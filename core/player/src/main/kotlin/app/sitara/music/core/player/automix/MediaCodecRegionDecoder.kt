@@ -6,6 +6,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.Cache
@@ -16,6 +17,7 @@ import app.sitara.music.source.api.StreamResolver
 import java.nio.ByteOrder
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -43,7 +45,8 @@ class MediaCodecRegionDecoder(
                     download != null -> extractor.setDataSource(download)
                     else -> extractor.setDataSource(url!!, emptyMap())
                 }
-                decodeSide(extractor, side, track.durationMs)
+                // A song skipped past stops decoding at once, so the next analysis does not wait behind it.
+                decodeSide(extractor, side, track.durationMs, DecodeBudget({ isActive }))
             } finally {
                 extractor.release()
             }
@@ -51,8 +54,20 @@ class MediaCodecRegionDecoder(
     }
 }
 
-/** Decodes [REGION_MS] from the start or the end of the selected file to mono floats. */
-fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Long): Pcm? {
+/**
+ * How long a decode may go on: until [keepGoing] says no (its analysis was cancelled) or [DECODE_BUDGET_MS] of
+ * [now]'s clock have passed, so a codec or a stream that stops answering cannot hold the analyser for long.
+ */
+class DecodeBudget(private val keepGoing: () -> Boolean, private val now: () -> Long = SystemClock::elapsedRealtime, budgetMs: Long = DECODE_BUDGET_MS) {
+    private val deadline = now() + budgetMs
+
+    val cancelled: Boolean get() = !keepGoing()
+
+    fun allows(): Boolean = keepGoing() && now() < deadline
+}
+
+/** Decodes [REGION_MS] from the start or the end of the selected file to mono floats, within [budget]. */
+fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Long, budget: DecodeBudget = DecodeBudget({ true })): Pcm? {
     val index = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
         ?: return null
     extractor.selectTrack(index)
@@ -74,8 +89,7 @@ fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Lo
         codec.start()
         val info = MediaCodec.BufferInfo()
         var inputDone = false
-        var steps = 0
-        while (steps++ < MAX_STEPS) {
+        while (budget.allows()) {
             if (!inputDone) {
                 val slot = codec.dequeueInputBuffer(TIMEOUT_US)
                 if (slot >= 0) {
@@ -122,7 +136,7 @@ fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Lo
         runCatching { codec.stop() }
         codec.release()
     }
-    if (mono.size < rate) return null
+    if (budget.cancelled || mono.size < rate) return null
     return Pcm(mono.toArray(), rate, firstUs / 1_000)
 }
 
@@ -141,5 +155,5 @@ private class FloatList {
 
 private const val TIMEOUT_US = 10_000L
 
-// Enough loop turns for any 30 s of audio; a codec that stops answering ends the decode instead of hanging.
-private const val MAX_STEPS = 200_000
+// 30 s of audio decodes in well under a second on a phone; a read of a slow stream gets the rest.
+const val DECODE_BUDGET_MS = 20_000L
