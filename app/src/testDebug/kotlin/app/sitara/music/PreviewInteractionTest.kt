@@ -96,6 +96,16 @@ class PreviewInteractionTest {
         compose.onNodeWithText("Open").assertIsDisplayed()
     }
 
+    // The sheet did not scroll, so at large text in a short window its last songs were cut off out of reach.
+    @Config(qualifiers = "w411dp-h480dp-xxhdpi", fontScale = 2.0f)
+    @Test fun everySongOfThePreviewIsReachableAtLargeTextInAShortWindow() {
+        render(DetailState.AlbumReady(Fixtures.album))
+        longPressAlbum()
+        val last = Fixtures.album.tracks.take(5).last().title
+        compose.onNodeWithTag("collection-preview").performScrollToNode(hasText(last))
+        compose.onNode(hasText(last) and hasAnyAncestor(hasTestTag("collection-preview"))).assertIsDisplayed()
+    }
+
     // Tiles told TalkBack "More options" for a long press that opens the preview.
     @Test fun aTileWhoseLongPressOpensThePreviewSaysSo() {
         compose.setContent {

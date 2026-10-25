@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,7 +58,8 @@ fun CollectionPreviewSheet(
     onShare: (() -> Unit)?,
 ) {
     val songs = state.songs()
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp).testTag("collection-preview")) {
+    // Scrolls when the sheet is taller than the window (large text, a short or landscape window), so every song stays reachable.
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp).testTag("collection-preview")) {
         Row(Modifier.fillMaxWidth().padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             val round = preview.kind == CollectionPreview.Kind.ARTIST
             ArtworkImage(preview.artwork, Modifier.size(72.dp), cornerRadius = if (round) 36.dp else SitaraRadius.Cover)
