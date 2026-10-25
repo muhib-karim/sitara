@@ -63,7 +63,10 @@ class PlaylistImporter(
     private val dao: ImportDao,
     private val catalogue: ImportCatalogue,
     private val clock: () -> Long = System::currentTimeMillis,
-    /** Reads a public Spotify list; failures the listener can act on are [ImportFailedException]s. */
+    /**
+     * Reads a public Spotify list, its name in the listener's language when Spotify gives none; failures the listener can
+     * act on are [ImportFailedException]s.
+     */
     private val spotify: suspend (SpotifyLink) -> SourceSongList = { throw ImportFailedException(ImportProblem.LINK_NOT_RECOGNISED) },
 ) {
     /** The newest import not finished yet, if any. */
@@ -160,7 +163,7 @@ class PlaylistImporter(
         }
         is ImportSource.SpotifyList -> {
             val list = spotify(source.link)
-            SourceRows(list.name.ifBlank { "Spotify playlist" }, list.songs.pending(), list.truncated)
+            SourceRows(list.name.ifBlank { source.link.id }, list.songs.pending(), list.truncated)
         }
     }
 

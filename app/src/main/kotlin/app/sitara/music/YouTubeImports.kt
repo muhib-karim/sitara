@@ -61,9 +61,9 @@ class YouTubeImportCatalogue(private val youtube: YouTubeMusicSource) : ImportCa
     }
 }
 
-/** A public Spotify list for an import, with Spotify's answers worded as import problems. */
-suspend fun readSpotifyList(reader: SpotifyEmbedReader, link: SpotifyLink): SourceSongList = try {
-    reader.read(link)
+/** A public Spotify list for an import, named [fallbackName] when Spotify gives no name, with Spotify's answers worded as import problems. */
+suspend fun readSpotifyList(reader: SpotifyEmbedReader, link: SpotifyLink, fallbackName: String): SourceSongList = try {
+    reader.read(link).let { list -> if (list.name.isBlank()) list.copy(name = fallbackName) else list }
 } catch (e: SpotifyException) {
     throw ImportFailedException(
         if (e.reason == SpotifyException.Reason.NOT_FOUND) ImportProblem.PLAYLIST_UNAVAILABLE else ImportProblem.SPOTIFY_UNREADABLE,

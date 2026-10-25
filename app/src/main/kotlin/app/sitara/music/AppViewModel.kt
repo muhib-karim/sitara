@@ -120,7 +120,7 @@ class AppViewModel(private val app: SitaraApplication) :
 
     /** Import playlist: runs here, so an import goes on while the listener browses. */
     private val spotifyReader by lazy { spotifyEmbedReader() }
-    val imports = PlaylistImports(viewModelScope, app.library.importer(YouTubeImportCatalogue(app.youtube)) { readSpotifyList(spotifyReader, it) }) { uri ->
+    val imports = PlaylistImports(viewModelScope, app.library.importer(YouTubeImportCatalogue(app.youtube)) { readSpotifyList(spotifyReader, it, app.getString(R.string.app_imported_playlist)) }) { uri ->
         readPlaylistFile(app.contentResolver, Uri.parse(uri), app.getString(R.string.app_imported_playlist))
     }
     private val importRequests = Channel<Unit>(Channel.CONFLATED)

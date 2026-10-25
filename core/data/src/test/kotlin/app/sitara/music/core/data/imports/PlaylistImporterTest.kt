@@ -117,6 +117,14 @@ class PlaylistImporterTest {
         assertFalse(importer.job(whole).first()!!.mayHaveMore)
     }
 
+    // An English "Spotify playlist" used to name it, in Bangla too, and for albums as well.
+    @Test
+    fun `a Spotify list without a name gets no English one from the importer`() = runTest {
+        spotifyLists["sp3"] = SourceSongList("", listOf(SourceSong("Hallelujah", "Leonard Cohen")))
+        val id = importer.open(ImportSource.SpotifyList(SpotifyLink(SpotifyLink.Kind.ALBUM, "sp3")))
+        assertEquals("sp3", importer.job(id).first()!!.name)
+    }
+
     @Test
     fun `a Spotify list that cannot be read starts nothing`() = runTest {
         val failure = runCatching { importer.open(ImportSource.SpotifyList(SpotifyLink(SpotifyLink.Kind.ALBUM, "missing"))) }.exceptionOrNull()
