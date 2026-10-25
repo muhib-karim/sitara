@@ -54,6 +54,8 @@
     <string name="library_empty_albums">Save an album from its page to keep it here.</string>
     <string name="library_empty_artists">Save an artist from their page to keep them here.</string>
     <string name="library_artist">Artist</string>
+    <string name="library_various_artists">Various artists</string>
+    <string name="library_phone_storage">Phone storage</string>
     <string name="library_new_playlist">New playlist</string>
     <string name="library_change_order">Change the order</string>
     <string name="library_order_description">Order: %1$s</string>
@@ -223,6 +225,9 @@
     <string name="library_stats_nothing_year">Nothing played this year yet</string>
     <string name="library_stats_empty_body">A play counts after 30 seconds, or half of a short song. Keep listening and your top songs, artists and hours appear here.</string>
     <string name="library_stats_loading">Loading your stats</string>
+    <string name="library_listened_min">%1$d min</string>
+    <string name="library_listened_h">%1$d h</string>
+    <string name="library_listened_h_min">%1$d h %2$d min</string>
 
     <!-- Stats share card -->
     <string name="library_share_image">Share image</string>

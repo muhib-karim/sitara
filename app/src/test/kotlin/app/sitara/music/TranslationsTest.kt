@@ -55,17 +55,37 @@ class TranslationsTest {
         assertTrue("strings were found ($total)", total > 500)
     }
 
+    // Text("…") alone let English through in content descriptions, icon labels, custom actions and model labels.
     @Test
     fun `screens draw no English literal outside the resources`() {
         val allowed = setOf("Text(\"Sitara\"", "Text(\"music.youtube.com/playlist?list=…\")")
-        val literal = Regex("""Text\("[A-Za-z][^"]*"""")
-        val found = modules.filter { it != "core/player" }.flatMap { module ->
+        val word = "\"[A-Za-z][^\"]*\""
+        val literals = listOf(
+            Regex("""Text\(\s*(text\s*=\s*)?$word"""),
+            Regex("""(contentDescription|stateDescription|onClickLabel|onLongClickLabel)\s*=\s*$word"""),
+            Regex("""\bIcon\([^,()]+,\s*$word"""),
+            Regex("""CustomAccessibilityAction\(\s*$word"""),
+        )
+        val found = (modules.filter { it != "core/player" } + listOf("core/model", "core/common")).flatMap { module ->
             root.resolve("$module/src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.flatMap { file ->
                 file.readLines().mapIndexedNotNull { index, line ->
-                    literal.find(line)?.value?.takeIf { value -> allowed.none { line.contains(it) } }?.let { "${file.name}:${index + 1} $it" }
+                    literals.firstNotNullOfOrNull { it.find(line)?.value }?.takeIf { allowed.none { line.contains(it) } }?.let { "${file.name}:${index + 1} $it" }
                 }
             }.toList()
         }
         assertTrue("Hard-coded text:\n" + found.joinToString("\n"), found.isEmpty())
+    }
+
+    @Test
+    fun `words shown from the model come from the screens, not from English in the model`() {
+        // Names and counts On this phone, the artist share sheet and listening time used to carry English from here.
+        val model = root.resolve("core/model/src/main/kotlin/app/sitara/music/core/model")
+        val leaks = listOf("\"Various artists\"", " songs\"", "\"1 song\"", "ShareTarget(name, \"Artist\"")
+        val found = model.walkTopDown().filter { it.extension == "kt" }.flatMap { file ->
+            file.readLines().mapIndexedNotNull { index, line -> leaks.firstOrNull { line.contains(it) }?.let { "${file.name}:${index + 1} $it" } }
+        }.toList()
+        assertTrue("English in the model:\n" + found.joinToString("\n"), found.isEmpty())
+        val common = root.resolve("core/common/src/main/kotlin/app/sitara/music/core/common/Outcome.kt").readText()
+        assertTrue("listening time is worded by the screens", "\" min\"" !in common && "min\"" !in common)
     }
 }

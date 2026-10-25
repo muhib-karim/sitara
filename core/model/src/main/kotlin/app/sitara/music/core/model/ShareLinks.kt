@@ -13,7 +13,8 @@ fun Album.shareTarget(): ShareTarget? = if (tracks.isNotEmpty() && tracks.all { 
 
 fun Playlist.shareTarget(): ShareTarget = playlistTarget(id, title, curator, artwork)
 
-fun Artist.shareTarget(): ShareTarget = ShareTarget(name, "Artist", "$MUSIC/channel/$id", artwork)
+/** An artist's link; [subtitle] is the word for an artist in the listener's language, shown in the sheet and on the card. */
+fun Artist.shareTarget(subtitle: String): ShareTarget = ShareTarget(name, subtitle, "$MUSIC/channel/$id", artwork)
 
 // YouTube Music's browse ids put "VL" before a playlist id.
 private fun playlistTarget(id: String, title: String, subtitle: String, artwork: Artwork) =

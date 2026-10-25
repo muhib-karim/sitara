@@ -14,7 +14,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
-import app.sitara.music.core.common.formatListening
 import app.sitara.music.core.model.DarkMode
 import app.sitara.music.core.model.ListeningStats
 import app.sitara.music.core.model.SearchFilter
@@ -125,11 +124,21 @@ class StatsInteractionTest {
         assertEquals(top.map { it.track } to 1, played)
     }
 
+    // As Stats words it in English: "42 min", "1 h 5 min", "12 h".
+    private fun listened(ms: Long): String {
+        val minutes = ms / 60_000
+        return when {
+            minutes < 60 -> "$minutes min"
+            minutes % 60 == 0L -> "${minutes / 60} h"
+            else -> "${minutes / 60} h ${minutes % 60} min"
+        }
+    }
+
     @Test fun tappingATopArtistOpensTheirPage() {
         render(Tab.LIBRARY)
         openFromLibrary()
         val artist = sampleListeningStats(StatsRange.WEEK).topArtists.first()
-        val tile = "${artist.name}, ${artist.plays} plays · ${formatListening(artist.listenedMs)}"
+        val tile = "${artist.name}, ${artist.plays} plays · ${listened(artist.listenedMs)}"
         stats.performScrollToNode(hasContentDescription(tile))
         compose.onNodeWithContentDescription(tile).performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithTag("detail-content").performScrollToNode(hasText("Albums and singles"))

@@ -149,7 +149,7 @@ fun DetailScreen(
                     val isSaved = page.artist.id in saved.artists
                     DetailHeader(
                         page.artist.artwork, page.artist.name, stringResource(R.string.library_artist), artistSummary(page), null,
-                        songs, settings, onBack, onPlay, onShuffle, round = true, share = page.artist.shareTarget(), onShare = onShare,
+                        songs, settings, onBack, onPlay, onShuffle, round = true, share = page.artist.shareTarget(stringResource(R.string.library_artist)), onShare = onShare,
                     ) { SaveButton(isSaved) { library.setSaved(page.artist, !isSaved) } }
                 }
                 if (songs.isEmpty() && page.releases.isEmpty()) {

@@ -48,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.sitara.music.core.common.formatListening
 import app.sitara.music.core.designsystem.ArtworkImage
 import app.sitara.music.core.designsystem.GlassIconButton
 import app.sitara.music.core.designsystem.PlaceholderBlock
@@ -175,7 +174,7 @@ private fun Totals(stats: ListeningStats, range: StatsRange) {
             .background(colors.surfaceContainerHigh).semantics(mergeDescendants = true) {}.padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(formatListening(stats.listenedMs), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold, color = colors.primary)
+        Text(listenedText(stats.listenedMs), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold, color = colors.primary)
         Text(listenedIn(range), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
         Text(plays(stats.plays), style = MaterialTheme.typography.titleMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
     }
@@ -192,7 +191,7 @@ private fun HourChart(stats: ListeningStats) {
     val busiest = hours.indices.filter { hours[it] > 0 }.sortedByDescending { hours[it] }.take(3)
     val summary = stringResource(
         R.string.library_stats_hours_summary,
-        busiest.map { stringResource(R.string.library_stats_hour_entry, hourLabel(it), formatListening(hours[it])) }.joinToString("; "),
+        busiest.map { stringResource(R.string.library_stats_hour_entry, hourLabel(it), listenedText(hours[it])) }.joinToString("; "),
     )
     val peak = MaterialTheme.colorScheme.primary
     val rest = peak.copy(alpha = 0.45f)
@@ -332,7 +331,20 @@ private fun listenedIn(range: StatsRange): String = stringResource(
 private fun plays(count: Int): String = pluralStringResource(R.plurals.library_play_count, count, count)
 
 @Composable
-private fun playsAndTime(count: Int, ms: Long): String = stringResource(R.string.library_joined, plays(count), formatListening(ms))
+private fun playsAndTime(count: Int, ms: Long): String = stringResource(R.string.library_joined, plays(count), listenedText(ms))
 
 /** The hour in the phone's own clock style: "9:00 PM" or "21:00". */
 private fun hourLabel(hour: Int): String = LocalTime.of(hour, 0).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+
+/** Time spent listening in whole minutes, in the listener's language and digits: "42 min", "1 h 5 min", "12 h". */
+@Composable
+internal fun listenedText(ms: Long): String {
+    val minutes = ms.coerceAtLeast(0) / 60_000
+    val h = minutes / 60
+    val m = minutes % 60
+    return when {
+        h == 0L -> stringResource(R.string.library_listened_min, m)
+        m == 0L -> stringResource(R.string.library_listened_h, h)
+        else -> stringResource(R.string.library_listened_h_min, h, m)
+    }
+}

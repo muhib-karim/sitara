@@ -112,6 +112,7 @@ import app.sitara.music.feature.library.SavedIds
 import app.sitara.music.feature.library.SongActions
 import app.sitara.music.feature.library.StatsScreen
 import app.sitara.music.feature.library.groups
+import app.sitara.music.feature.library.localLabels
 import app.sitara.music.feature.player.EqualiserScreen
 import app.sitara.music.feature.player.PlayerActions
 import app.sitara.music.feature.player.PlayerSheet
@@ -406,7 +407,8 @@ fun SitaraShell(
                                 contentPadding = contentPadding,
                             )
                         } else if (route is DetailRoute.LocalGroup) {
-                            val group = remember(local.songs, route) { local.songs.groups(route.kind, LibrarySort.RECENTLY_ADDED).firstOrNull { it.key == route.key } }
+                            val labels = localLabels()
+                            val group = remember(local.songs, route, labels) { local.songs.groups(route.kind, LibrarySort.RECENTLY_ADDED, labels).firstOrNull { it.key == route.key } }
                             LocalGroupScreen(group, onBack = { detailStack = detailStack.dropLast(1) }, onPlay = onPlay, onShuffle = onShuffle, onTrackMenu = openMenu, contentPadding = contentPadding)
                         } else if (route != null) {
                             val state by remember(details, route) { details.state(route) }.collectAsState()

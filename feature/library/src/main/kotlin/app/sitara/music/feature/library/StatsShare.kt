@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.sitara.music.core.common.formatListening
 import app.sitara.music.core.designsystem.ArtworkBackdrop
 import app.sitara.music.core.designsystem.ArtworkImage
 import app.sitara.music.core.designsystem.PillButton
@@ -89,7 +88,7 @@ fun StatsShareCard(stats: ListeningStats, range: StatsRange, modifier: Modifier 
     val heading = stringResource(R.string.library_share_heading, range.displayName())
     val summary = listOfNotNull(
         heading,
-        stringResource(R.string.library_share_listened_summary, formatListening(stats.listenedMs)),
+        stringResource(R.string.library_share_listened_summary, listenedText(stats.listenedMs)),
         artist?.let { stringResource(R.string.library_share_top_artist_summary, it.name) },
         stringResource(
             R.string.library_share_top_songs_summary,
@@ -108,7 +107,7 @@ fun StatsShareCard(stats: ListeningStats, range: StatsRange, modifier: Modifier 
             }
             top.firstOrNull()?.let { ArtworkImage(it.track.artwork, Modifier.padding(top = 20.dp).fillMaxWidth(0.42f), cornerRadius = SitaraRadius.Tile) }
             Spacer(Modifier.weight(1f))
-            Text(formatListening(stats.listenedMs), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = SitaraColors.StageContent)
+            Text(listenedText(stats.listenedMs), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = SitaraColors.StageContent)
             Text(stringResource(R.string.library_share_listened), style = MaterialTheme.typography.titleMedium, color = SitaraColors.StageSecondary)
             artist?.let {
                 Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

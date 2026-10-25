@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -55,6 +56,7 @@ import app.sitara.music.core.model.LibraryLayout
 import app.sitara.music.core.model.LibrarySort
 import app.sitara.music.core.model.LocalFolder
 import app.sitara.music.core.model.LocalGroup
+import app.sitara.music.core.model.LocalLabels
 import app.sitara.music.core.model.LocalSong
 import app.sitara.music.core.model.PlayCount
 import app.sitara.music.core.model.Track
@@ -84,13 +86,13 @@ enum class LocalKind(val label: String) {
 val LocalKind.sorts: List<LibrarySort>
     get() = if (this == LocalKind.SONGS) LibrarySort.entries else listOf(LibrarySort.RECENTLY_ADDED, LibrarySort.A_TO_Z)
 
-/** The groups of [kind] (not songs) in [sort]. */
-fun List<LocalSong>.groups(kind: LocalKind, sort: LibrarySort): List<LocalGroup> {
+/** The groups of [kind] (not songs) in [sort], named with [labels]. */
+fun List<LocalSong>.groups(kind: LocalKind, sort: LibrarySort, labels: LocalLabels): List<LocalGroup> {
     val groups = when (kind) {
         LocalKind.SONGS -> return emptyList()
-        LocalKind.ALBUMS -> albums()
-        LocalKind.ARTISTS -> artists()
-        LocalKind.FOLDERS -> folders()
+        LocalKind.ALBUMS -> albums(labels)
+        LocalKind.ARTISTS -> artists(labels)
+        LocalKind.FOLDERS -> folders(labels)
     }
     return if (sort == LibrarySort.A_TO_Z) groups.sortedWith(compareBy(Collator.getInstance()) { it.title }) else groups
 }
@@ -145,7 +147,8 @@ fun LocalScreen(
     val order = sort.takeIf { it in kind.sorts } ?: LibrarySort.RECENTLY_ADDED
     if (sorting) SortSheet(kind.orderTitle(), kind.sorts, order, library::setLibrarySort) { sorting = false }
     val songs = remember(state.songs, order, counts) { state.songs.map { it.track }.inOrder(order, counts) }
-    val groups = remember(state.songs, kind, order) { state.songs.groups(kind, order) }
+    val labels = localLabels()
+    val groups = remember(state.songs, kind, order, labels) { state.songs.groups(kind, order, labels) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = ((maxWidth - SitaraSpacing.Gutter * 2 + TileGap) / (TileWidth + TileGap)).toInt().coerceAtLeast(2)
         LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("local-content"), contentPadding = contentPadding) {
@@ -338,3 +341,14 @@ private fun LocalKind.orderTitle(): String = stringResource(
         LocalKind.FOLDERS -> R.string.library_order_folders_by
     },
 )
+
+/** The words On this phone names its groups with, in the app's language. */
+@Composable
+fun localLabels(): LocalLabels {
+    val resources = LocalContext.current.resources
+    val various = stringResource(R.string.library_various_artists)
+    val storage = stringResource(R.string.library_phone_storage)
+    return remember(resources, various, storage) {
+        LocalLabels(various, storage) { count -> resources.getQuantityString(R.plurals.library_song_count, count, count) }
+    }
+}

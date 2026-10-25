@@ -13,7 +13,8 @@ class ShareLinksTest {
         assertEquals("https://music.youtube.com/playlist?list=OLAK5uy_abc", Album("OLAK5uy_abc", "Album", "Artist", 2024, art, emptyList()).shareTarget()?.link)
         assertEquals("https://music.youtube.com/playlist?list=PL123", Playlist("VLPL123", "Road trip", "", art, emptyList(), curator = "Sam").shareTarget().link)
         assertEquals("Sam", Playlist("PL123", "Road trip", "", art, emptyList(), curator = "Sam").shareTarget().subtitle)
-        assertEquals("https://music.youtube.com/channel/UC1", Artist("UC1", "Orchid Lane", art).shareTarget().link)
+        assertEquals("https://music.youtube.com/channel/UC1", Artist("UC1", "Orchid Lane", art).shareTarget("শিল্পী").link)
+        assertEquals("শিল্পী", Artist("UC1", "Orchid Lane", art).shareTarget("শিল্পী").subtitle)
     }
 
     @Test

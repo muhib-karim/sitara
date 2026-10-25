@@ -54,6 +54,8 @@
     <string name="library_empty_albums">অ্যালবামের পাতা থেকে সংরক্ষণ করলে সেটি এখানে থাকবে।</string>
     <string name="library_empty_artists">শিল্পীর পাতা থেকে সংরক্ষণ করলে তিনি এখানে থাকবেন।</string>
     <string name="library_artist">শিল্পী</string>
+    <string name="library_various_artists">বিভিন্ন শিল্পী</string>
+    <string name="library_phone_storage">ফোনের স্টোরেজ</string>
     <string name="library_new_playlist">নতুন প্লেলিস্ট</string>
     <string name="library_change_order">ক্রম বদলান</string>
     <string name="library_order_description">ক্রম: %1$s</string>
@@ -223,6 +225,9 @@
     <string name="library_stats_nothing_year">এই বছরে এখনো কিছু শোনা হয়নি</string>
     <string name="library_stats_empty_body">৩০ সেকেন্ড, বা ছোট গানের অর্ধেক শোনার পর একবার শোনা গোনা হয়। শুনতে থাকুন, আপনার সেরা গান, শিল্পী আর সময় এখানে দেখাবে।</string>
     <string name="library_stats_loading">আপনার পরিসংখ্যান লোড হচ্ছে</string>
+    <string name="library_listened_min">%1$d মিনিট</string>
+    <string name="library_listened_h">%1$d ঘণ্টা</string>
+    <string name="library_listened_h_min">%1$d ঘণ্টা %2$d মিনিট</string>
 
     <!-- Stats share card -->
     <string name="library_share_image">ছবি শেয়ার করুন</string>

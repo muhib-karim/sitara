@@ -51,23 +51,31 @@ data class LocalGroup(
     val addedAt: Long,
 )
 
-/** Albums by name whatever the case, songs in track order (unnumbered ones after, by title), named by their artist or "Various artists". */
-fun List<LocalSong>.albums(): List<LocalGroup> = grouped({ it.track.album.lowercase() }, { it.track.album }) { songs ->
-    songs.map { it.track.artist.lowercase() }.distinct().singleOrNull()?.let { songs.first().track.artist } ?: "Various artists"
+/** The words groups of songs on the phone are named with, in the listener's language. */
+class LocalLabels(
+    /** An album's subtitle when its songs have more than one artist. */
+    val variousArtists: String,
+    /** The folder of files at the top of the storage. */
+    val phoneStorage: String,
+    val songCount: (Int) -> String,
+)
+
+/** Albums by name whatever the case, songs in track order (unnumbered ones after, by title), named by their artist or as various artists. */
+fun List<LocalSong>.albums(labels: LocalLabels): List<LocalGroup> = grouped({ it.track.album.lowercase() }, { it.track.album }) { songs ->
+    songs.map { it.track.artist.lowercase() }.distinct().singleOrNull()?.let { songs.first().track.artist } ?: labels.variousArtists
 }
 
 /** Artists by name whatever the case, with how many songs each has. */
-fun List<LocalSong>.artists(): List<LocalGroup> = grouped({ it.track.artist.lowercase() }, { it.track.artist }) { songCount(it.size) }
+fun List<LocalSong>.artists(labels: LocalLabels): List<LocalGroup> = grouped({ it.track.artist.lowercase() }, { it.track.artist }) { labels.songCount(it.size) }
 
-/** The folders the files sit in ("Music/Orbit"), named by the last one; files at the top of the storage are in "Phone storage". */
-fun List<LocalSong>.folders(): List<LocalGroup> =
-    grouped({ it.path.substringBeforeLast('/', "").ifEmpty { TOP_FOLDER } }, { it.path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { TOP_FOLDER } }) {
-        songCount(it.size)
+/** The folders the files sit in ("Music/Orbit"), named by the last one; files at the top of the storage are in the phone storage group. */
+fun List<LocalSong>.folders(labels: LocalLabels): List<LocalGroup> =
+    grouped({ it.path.substringBeforeLast('/', "").ifEmpty { TOP_FOLDER_KEY } }, { it.path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { labels.phoneStorage } }) {
+        labels.songCount(it.size)
     }
 
-private const val TOP_FOLDER = "Phone storage"
-
-private fun songCount(count: Int) = if (count == 1) "1 song" else "$count songs"
+// The top folder's key, kept in saved pages, so it stays the same in every language.
+private const val TOP_FOLDER_KEY = "Phone storage"
 
 // Groups keep the title their first song gives them and come newest first.
 private fun List<LocalSong>.grouped(key: (LocalSong) -> String, title: (LocalSong) -> String, subtitle: (List<LocalSong>) -> String): List<LocalGroup> =
