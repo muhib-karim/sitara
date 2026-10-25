@@ -7,7 +7,9 @@ import app.sitara.music.source.api.ResolvedStream
 import app.sitara.music.source.api.StreamResolver
 import com.grack.nanojson.JsonObject
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.URLEncoder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import org.schabi.newpipe.extractor.NewPipe
@@ -52,7 +54,16 @@ internal class ClientStreamResolver(
     override suspend fun resolve(track: Track): ResolvedStream {
         require(isVideoId(track.id)) { "${track.id} is not a YouTube video id" }
         val proof = token(track.id)
-        val response = runInterruptible(Dispatchers.IO) { playerResponse(track.id, proof) }
+        val response = try {
+            runInterruptible(Dispatchers.IO) { playerResponse(track.id, proof) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: InterruptedIOException) {
+            throw e
+        } catch (e: Exception) {
+            // The request itself can meet the bot check (a 429 from NewPipe's downloader) before any playability status.
+            throw refusalOf(id, e)
+        }
         val playability = response.getObject("playabilityStatus")
         val status = playability.getString("status")
         if (!status.equals("OK", ignoreCase = true)) throw refusalOf(id, track.id, status, playability.getString("reason"))

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 
 class ClientStreamResolverTest {
     private val track = Track("gsZauX8gwxo", "expectations", "Artist", "", 200_000, Artwork(listOf(0)))
@@ -89,6 +90,24 @@ class ClientStreamResolverTest {
 
         assertEquals(null, sent)
         assertEquals("https://rr1.googlevideo.com/videoplayback?itag=251&expire=1760000000", stream.url)
+    }
+
+    // A 429 on the request itself escaped unclassified, so a bot check met only here read as a song failure.
+    @Test
+    fun `a bot check on the request itself is a challenge refusal`() {
+        val resolver = ClientStreamResolver("youtube-ios", { AudioQuality.HIGH }) { _, _ -> throw ReCaptchaException("Rate limited by www.youtube.com", "https://www.youtube.com/youtubei/v1/player") }
+
+        val e = assertThrows<StreamRefusedException> { runBlocking { resolver.resolve(track) } }
+
+        assertEquals(Refusal.CHALLENGE, e.refusal)
+        assertEquals("youtube-ios", e.routeId)
+    }
+
+    @Test
+    fun `any other request failure is still told apart as other`() {
+        val resolver = ClientStreamResolver("youtube-ios", { AudioQuality.HIGH }) { _, _ -> throw IOException("connection reset") }
+
+        assertEquals(Refusal.OTHER, assertThrows<StreamRefusedException> { runBlocking { resolver.resolve(track) } }.refusal)
     }
 
     @Test
