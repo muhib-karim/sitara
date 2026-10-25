@@ -19,7 +19,7 @@ class ClientStreamResolverTest {
 
     private fun response(json: String): JsonObject = JsonParser.`object`().from(json)
 
-    private fun resolver(json: String) = ClientStreamResolver("youtube-test", { AudioQuality.HIGH }) { response(json) }
+    private fun resolver(json: String) = ClientStreamResolver("youtube-test", { AudioQuality.HIGH }) { _, _ -> response(json) }
 
     private fun format(itag: Int, mime: String, bitrate: Int, url: String? = "https://rr1.googlevideo.com/videoplayback?itag=$itag&expire=1760000000", extra: String = "") =
         """{"itag":$itag,"mimeType":"$mime","averageBitrate":$bitrate${url?.let { ",\"url\":\"$it\"" } ?: ",\"signatureCipher\":\"s=x\""}$extra}"""
@@ -69,6 +69,29 @@ class ClientStreamResolverTest {
     }
 
     @Test
+    fun `with a token the request carries it and the stream url gets its pot`() = runBlocking {
+        val token = ChallengeToken("visitor", "request-token", "stream-token", expiresAtMs = Long.MAX_VALUE)
+        var sent: ChallengeToken? = null
+        val resolver = ClientStreamResolver("youtube-ios", { AudioQuality.HIGH }, { token }) { _, proof -> sent = proof; response(ok(format(251, "audio/webm; codecs=\\\"opus\\\"", 141_000))) }
+
+        val stream = resolver.resolve(track)
+
+        assertEquals(token, sent)
+        assertEquals("https://rr1.googlevideo.com/videoplayback?itag=251&expire=1760000000&pot=stream-token", stream.url)
+    }
+
+    @Test
+    fun `without a token the request and the url are as they always were`() = runBlocking {
+        var sent: ChallengeToken? = ChallengeToken("x", "y", "z", 0)
+        val resolver = ClientStreamResolver("youtube-ios", { AudioQuality.HIGH }) { _, proof -> sent = proof; response(ok(format(251, "audio/webm; codecs=\\\"opus\\\"", 141_000))) }
+
+        val stream = resolver.resolve(track)
+
+        assertEquals(null, sent)
+        assertEquals("https://rr1.googlevideo.com/videoplayback?itag=251&expire=1760000000", stream.url)
+    }
+
+    @Test
     fun `a bot-checked player response is a challenge refusal`() {
         val json = """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you’re not a bot"}}"""
 
@@ -97,7 +120,7 @@ class ClientStreamResolverTest {
     @Test
     fun `rejects ids that are not YouTube video ids without a request`() {
         var asked = false
-        val resolver = ClientStreamResolver("youtube-test", { AudioQuality.HIGH }) { asked = true; response(ok()) }
+        val resolver = ClientStreamResolver("youtube-test", { AudioQuality.HIGH }) { _, _ -> asked = true; response(ok()) }
 
         assertThrows<IllegalArgumentException> { runBlocking { resolver.resolve(track.copy(id = "sample:1")) } }
         assertEquals(false, asked)
