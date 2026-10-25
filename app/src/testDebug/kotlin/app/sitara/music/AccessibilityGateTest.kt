@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import app.sitara.music.core.model.DarkMode
+import app.sitara.music.core.model.PlaybackFailure
 import app.sitara.music.core.model.SearchFilter
 import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.feature.library.DetailState
@@ -54,7 +55,10 @@ class AccessibilityGateTest {
         lyrics = LyricsState.Found(runBlocking { source.lyrics(track)!! }), lyricsSources = listOf("LRCLIB"),
     )
 
-    private fun render(tab: Tab = Tab.HOME, route: DetailRoute? = null, settingsOpen: Boolean = false, expanded: Boolean = false, page: Int = 0, details: DetailPages? = null) {
+    private fun render(
+        tab: Tab = Tab.HOME, route: DetailRoute? = null, settingsOpen: Boolean = false, expanded: Boolean = false, page: Int = 0, details: DetailPages? = null,
+        player: PlayerUiState = playing,
+    ) {
         compose.setContent {
             SitaraShell(
                 settings = SitaraSettings(darkMode = DarkMode.DARK, reducedMotion = true, dynamicColor = false),
@@ -63,7 +67,7 @@ class AccessibilityGateTest {
                 query = "",
                 searchFilter = SearchFilter.SONGS,
                 search = SearchState.Idle,
-                player = playing,
+                player = player,
                 actions = PlayerActions.None,
                 details = details ?: SampleDetailPages(source),
                 onQueryChange = {},
@@ -170,6 +174,11 @@ class AccessibilityGateTest {
     @Test fun nowPlaying() {
         render(expanded = true)
         assertNone(problems("Now Playing"))
+    }
+
+    @Test fun nowPlayingBotCheck() {
+        render(expanded = true, player = playing.copy(isPlaying = false, failed = true, failure = PlaybackFailure.CHALLENGE, ownCopy = SampleCatalog.tracks[1]))
+        assertNone(problems("Now Playing, bot check"))
     }
 
     @Test fun lyrics() {
