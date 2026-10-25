@@ -104,6 +104,18 @@ class DownloadExporterTest {
         assertEquals(setOf("Sitara Ensemble - Saffron Morning.opus", "Sitara Ensemble - Saffron Morning (2).opus"), folder.files.keys)
     }
 
+    // Before the suffix went after the cut, a long name's " (2)" was cut away and the search for a free name never ended.
+    @Test(timeout = 10_000)
+    fun `two songs of one long name both keep a file`() = runBlocking {
+        val long = opusSong.copy(title = "A very long title ".repeat(8))
+        val twin = long.copy(id = "a2")
+        val folder = Folder()
+        val done = exporter(songs = listOf(long, twin), files = mapOf("a1" to fixture("tone.webm"), "a2" to fixture("tone.webm"))).export(folder) { _, _ -> }
+        assertEquals(2, (done as DownloadExport.Done).exported)
+        assertEquals(2, folder.files.size)
+        assertTrue(folder.files.keys.any { it.endsWith(" (2).opus") })
+    }
+
     @Test
     fun `plain lyrics go into the tag only, and the chosen source wins`() = runBlocking {
         val lyrics = Lyrics(

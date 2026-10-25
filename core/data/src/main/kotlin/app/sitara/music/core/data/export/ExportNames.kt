@@ -2,12 +2,14 @@ package app.sitara.music.core.data.export
 
 /**
  * "Artist - Title.ext" made safe for any folder: characters file systems refuse become spaces, runs of spaces and
- * dots at the ends go, and the name is cut to [MAX_NAME] characters before the extension.
+ * dots at the ends go, and the name is cut to [MAX_NAME] characters before the extension. A [suffix] (" (2)" for a
+ * second song of one name) goes after the cut, so a long name keeps it.
  */
-fun exportFileName(artist: String, title: String, extension: String): String {
+fun exportFileName(artist: String, title: String, extension: String, suffix: String = ""): String {
     val stem = listOf(artist, title).map(::clean).filter { it.isNotEmpty() }.joinToString(" - ").ifEmpty { "Untitled" }
-    val cut = if (stem.length > MAX_NAME) stem.take(MAX_NAME).trimEnd(' ', '.', '-') else stem
-    return "$cut.$extension"
+    val room = MAX_NAME - suffix.length
+    val cut = if (stem.length > room) stem.take(room).trimEnd(' ', '.', '-') else stem
+    return "$cut$suffix.$extension"
 }
 
 /** The same name with another extension, for the .lrc beside a song. */

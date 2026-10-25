@@ -158,6 +158,15 @@ class ExportFormatsTest {
     }
 
     @Test
+    fun `a suffix survives the cut of a long name`() {
+        val first = exportFileName("A".repeat(100), "B".repeat(100), "opus")
+        val second = exportFileName("A".repeat(100), "B".repeat(100), "opus", " (2)")
+        assertTrue(second.endsWith(" (2).opus"))
+        assertTrue(second.length <= 125)
+        assertTrue(first != second)
+    }
+
+    @Test
     fun `lrc files gain headers only when missing`() {
         val plain = lrcFile(tags, "[00:01.00]First line\n[00:02.50]Second line\n")
         assertEquals(

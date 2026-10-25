@@ -38,6 +38,9 @@ interface ExportFolder {
 private val webmOpusToOgg: (ByteArray, OutputStream, SongTags) -> Unit = { bytes, out, tags -> webmOpusToOgg(bytes, out, tags) }
 private val mp4Tagger: (ByteArray, OutputStream, SongTags) -> Unit = { bytes, out, tags -> tagMp4(bytes, tags, out) }
 
+// Songs of one name numbered " (2)" and on; past this many, the song's id tells them apart.
+private const val MAX_TWINS = 999
+
 /**
  * Turns downloaded songs into files a music app or a computer can read: WebM Opus becomes Ogg Opus, MP4 is tagged in
  * place, both with the title, artist, album, cover and plain lyrics; synced lyrics go into an .lrc file beside the song.
@@ -91,9 +94,10 @@ class DownloadExporter(
         }
         val (synced, plain) = lyricsOf(track.id)
         val tags = SongTags(track.title, track.artist, track.album, track.durationMs, cover(track), "image/jpeg", plain)
-        val name = generateSequence(1) { it + 1 }
-            .map { n -> exportFileName(track.artist, if (n == 1) track.title else "${track.title} ($n)", extension) }
-            .first { it.substringBeforeLast('.').lowercase() !in taken }
+        val name = (1..MAX_TWINS).asSequence()
+            .map { n -> exportFileName(track.artist, track.title, extension, if (n == 1) "" else " ($n)") }
+            .firstOrNull { it.substringBeforeLast('.').lowercase() !in taken }
+            ?: exportFileName(track.artist, track.title, extension, " (${track.id})")
         taken += name.substringBeforeLast('.').lowercase()
         val tagged = withContext(Dispatchers.IO) {
             val wroteTags = tagger != null && try {
@@ -138,7 +142,10 @@ class DownloadExports(
         status.value = DownloadExport.Working(0, 0)
         scope.launch {
             status.value = try {
-                exporter.export(folderOf(treeUri)) { done, total -> status.value = DownloadExport.Working(done, total) }
+                // Off the main thread: names, lyrics and folder listings are worked out per song.
+                withContext(Dispatchers.Default) {
+                    exporter.export(folderOf(treeUri)) { done, total -> status.value = DownloadExport.Working(done, total) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
