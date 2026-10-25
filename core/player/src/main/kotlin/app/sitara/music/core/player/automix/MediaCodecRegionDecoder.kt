@@ -12,6 +12,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.Cache
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.model.localUri
+import app.sitara.music.core.player.StreamPolicy
 import app.sitara.music.core.player.cachedDownloadSource
 import app.sitara.music.source.api.StreamResolver
 import java.nio.ByteOrder
@@ -36,7 +37,12 @@ class MediaCodecRegionDecoder(
         val local = track.localUri
         val download = if (local == null) cachedDownloadSource(cache, track.id) else null
         if (local == null && download == null && !streamsAllowed()) throw AnalysisDeferredException()
-        val url = if (local == null && download == null) streams.resolve(track).url else null
+        val url = if (local == null && download == null) {
+            // Streams only over https, as playback has them; the extractor would open anything it is given.
+            streams.resolve(track).url.takeIf(StreamPolicy::mayStream) ?: return null
+        } else {
+            null
+        }
         return withContext(Dispatchers.IO) {
             val extractor = MediaExtractor()
             try {
@@ -66,6 +72,18 @@ class DecodeBudget(private val keepGoing: () -> Boolean, private val now: () -> 
     fun allows(): Boolean = keepGoing() && now() < deadline
 }
 
+/**
+ * The span of [side] in a song of [durationUs] microseconds, start to end; null for the end of a song whose length is
+ * unknown, which would otherwise read its start and keep it as its end.
+ */
+internal fun regionOf(side: SongSide, durationUs: Long): Pair<Long, Long>? {
+    val regionUs = REGION_MS * 1_000
+    if (side == SongSide.INTRO) return 0L to regionUs
+    if (durationUs <= 0) return null
+    val startUs = max(0L, durationUs - regionUs)
+    return startUs to startUs + regionUs
+}
+
 /** Decodes [REGION_MS] from the start or the end of the selected file to mono floats, within [budget]. */
 fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Long, budget: DecodeBudget = DecodeBudget({ true })): Pcm? {
     val index = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
@@ -74,9 +92,7 @@ fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Lo
     val format = extractor.getTrackFormat(index)
     val mime = format.getString(MediaFormat.KEY_MIME) ?: return null
     val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else fallbackDurationMs * 1_000
-    val regionUs = REGION_MS * 1_000
-    val startUs = if (side == SongSide.INTRO) 0L else max(0L, durationUs - regionUs)
-    val endUs = startUs + regionUs
+    val (startUs, endUs) = regionOf(side, durationUs) ?: return null
     if (startUs > 0) extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
     var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
     var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
