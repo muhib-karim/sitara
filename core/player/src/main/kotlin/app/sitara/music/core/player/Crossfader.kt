@@ -77,6 +77,9 @@ internal class Crossfader(
     // Whether the player screen was told of a blend, so every way a blend ends tells it the blend is over.
     private var blendShown = false
 
+    // The hand-over's own seek to the next song, still to be reported; any other seek ends the blend.
+    private var handOverSeek = false
+
     private val effectiveWindowMs get() = if (windowMs == 0L && automix) AUTOMIX_FALLBACK_MS else windowMs
 
     init {
@@ -110,7 +113,12 @@ internal class Crossfader(
     }
 
     override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
-        if (reason == Player.DISCONTINUITY_REASON_SEEK && newPosition.mediaItem != handedTo) stop()
+        if (reason != Player.DISCONTINUITY_REASON_SEEK) return
+        if (handOverSeek && newPosition.mediaItem == handedTo) {
+            handOverSeek = false
+            return
+        }
+        stop()
     }
 
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -129,6 +137,7 @@ internal class Crossfader(
         armedPlan = null
         handedTo = null
         blendShown = false
+        handOverSeek = false
         tail.stop()
         tail.clearMediaItems()
         // A stretched tail goes back to the session's speed, so nothing of a blend outlives it.
@@ -237,6 +246,7 @@ internal class Crossfader(
                 return@launch
             }
             handedTo = next
+            handOverSeek = true
             main.seekTo(nextIndex, plan.incomingStartMs)
             // Stopped by the seek itself (another item came up): nothing to show.
             if (handedTo != next) return@launch

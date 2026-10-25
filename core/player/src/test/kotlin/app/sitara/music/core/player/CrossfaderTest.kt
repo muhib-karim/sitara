@@ -199,6 +199,19 @@ class CrossfaderTest {
         assertNothingLeftBehind()
     }
 
+    // Every seek within the incoming song was taken for the hand-over's own, so a listener's seek left the blend running.
+    @Test
+    fun `a listener's seek within the incoming song ends the blend, the hand-over's own does not`() {
+        midBlend()
+        val inB = Player.PositionInfo(null, 1, b, null, 1, 1_480, 1_480, -1, -1)
+        crossfader.onPositionDiscontinuity(inB, inB, Player.DISCONTINUITY_REASON_SEEK) // the hand-over's seek, reported
+        assertTrue("the blend goes on", mainVolumes.last() < 1f)
+
+        val later = Player.PositionInfo(null, 1, b, null, 1, 60_000, 60_000, -1, -1)
+        crossfader.onPositionDiscontinuity(inB, later, Player.DISCONTINUITY_REASON_SEEK)
+        assertNothingLeftBehind()
+    }
+
     @Test
     fun `skipping mid-blend leaves no attenuation or stretch behind`() {
         midBlend()
