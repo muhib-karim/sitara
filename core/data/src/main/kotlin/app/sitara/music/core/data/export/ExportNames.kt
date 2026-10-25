@@ -1,5 +1,7 @@
 package app.sitara.music.core.data.export
 
+import java.util.Locale
+
 /**
  * "Artist - Title.ext" made safe for any folder: characters file systems refuse become spaces, runs of spaces and
  * dots at the ends go, and the name is cut to [MAX_NAME] characters before the extension. A [suffix] (" (2)" for a
@@ -37,7 +39,8 @@ fun lrcFile(tags: SongTags, synced: String): String {
         if ("al" !in present && tags.album.isNotBlank()) add("[al:${tags.album}]")
         if ("length" !in present && tags.durationMs > 0) {
             val seconds = tags.durationMs / 1000
-            add("[length:%02d:%02d]".format(seconds / 60, seconds % 60))
+            // ASCII digits whatever the phone's language: LRC readers do not read Bengali ones.
+            add(String.format(Locale.ROOT, "[length:%02d:%02d]", seconds / 60, seconds % 60))
         }
     }
     return (headers + lines.dropLastWhile { it.isBlank() }).joinToString("\n", postfix = "\n")

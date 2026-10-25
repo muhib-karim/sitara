@@ -3,6 +3,7 @@ package app.sitara.music.core.data.export
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Base64
+import java.util.Locale
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -175,6 +176,17 @@ class ExportFormatsTest {
         )
         val own = lrcFile(tags, "[ti:Own]\n[ar:Own artist]\n[00:01.00]First line")
         assertTrue(own.startsWith("[al:Orbit — রাগ]\n[length:00:02]\n[ti:Own]"))
+    }
+
+    @Test
+    fun `the lrc length header keeps ascii digits with the phone in bangla`() {
+        val before = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("bn-BD"))
+        try {
+            assertTrue(lrcFile(SongTags("Song", "Artist", "", 225_000, null, null, null), "[00:01.00]One").contains("[length:03:45]\n"))
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 
     @Test
