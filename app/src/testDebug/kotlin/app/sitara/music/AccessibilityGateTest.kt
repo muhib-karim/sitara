@@ -1,9 +1,16 @@
 package app.sitara.music
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -95,12 +102,14 @@ class AccessibilityGateTest {
             .mapNotNull { node ->
                 val name = node.label()
                 val bounds = node.touchBoundsInRoot
-                // Controls cut by the screen's edge (a carousel's next card) are measured where they are whole.
-                val clipped = bounds.left <= 0f || bounds.top <= 0f
+                // The whole control, also where the screen's edge or a list cuts it (a carousel's next card, a row half
+                // scrolled away): its own size, or its touch target where Compose makes that larger.
+                val width = maxOf(bounds.width, node.size.width.toFloat())
+                val height = maxOf(bounds.height, node.size.height.toFloat())
                 when {
                     name == null -> "$screen: a control without a name at $bounds"
-                    !clipped && (bounds.width < minimum || bounds.height < minimum) ->
-                        "$screen: \"$name\" is ${with(compose.density) { bounds.width.toDp() }} × ${with(compose.density) { bounds.height.toDp() }}"
+                    width < minimum || height < minimum ->
+                        "$screen: \"$name\" is ${with(compose.density) { width.toDp() }} × ${with(compose.density) { height.toDp() }}"
                     else -> null
                 }
             }.toSet()
@@ -126,6 +135,15 @@ class AccessibilityGateTest {
         assertTrue("the gate saw no controls at all", checked > 0)
         assertTrue("no heading for TalkBack to jump between", headings > 0)
         println("accessibility gate: $checked controls checked")
+    }
+
+    // The gate used to skip every control touching the screen's left or top edge, so a short full-width row passed.
+    @Test fun theGateCatchesAShortRowAlongTheScreensEdge() {
+        compose.setContent {
+            Box(Modifier.fillMaxWidth().height(36.dp).semantics { contentDescription = "Short row"; onClick { true } })
+        }
+        compose.waitForIdle()
+        assertTrue(problems("Fixture").any { "Short row" in it })
     }
 
     @Test fun home() {
