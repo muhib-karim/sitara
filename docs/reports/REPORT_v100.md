@@ -154,3 +154,129 @@ Each push ran CI, Secret scan and Device screens; screenshot baselines came from
 
 Google account library sync (signing in to a Google account inside an unofficial client), Cast (Google's closed Cast
 SDK), listen together (needs a server), Discord presence (a signed-in user token). Wear is not built yet.
+
+## Pass 3: what passes 2 and 3 found and fixed (2026-10-25)
+
+Pass 2: Claude Code · Opus 5.5, with a parallel review of pass 1 by Codex (GPT-6 Astra,
+[PASS2_ASTRA_REVIEW.md](../review/PASS2_ASTRA_REVIEW.md)). Pass 3: DeepSeek V4.1 Flash via Codex reviewed pass 2
+([PASS3_DEEPSEEK_REVIEW.md](../review/PASS3_DEEPSEEK_REVIEW.md)); Claude Code made the fixes. Plan and every finding with
+file, failure and test: [PASS2_PLAN.md](../plan/PASS2_PLAN.md). Branch `beta/pass2-review`, PR #1 (draft), not merged,
+**no tag**. No local Gradle, builds or emulator; only the perf gate's Python tests ran locally. Every build and test ran
+in CI on the maintainer's pushes.
+
+### Found and fixed in pass 1's work (pass 2, with Astra's findings merged)
+
+- **Export:**
+  - Long duplicate names looped forever on the main thread (an ANR).
+  - One unreadable song ended the whole export as "Couldn't write to that folder", and a write cut short left a song
+    that looked whole. Each song's trouble is now its own, counted as "couldn't be read", and part-written songs and
+    `.lrc` files are deleted.
+  - `.lrc` length digits followed the Bangla locale.
+  - A failed Opus conversion was written as WebM under an `.opus` name.
+  - A turned-down lyrics source came back as an `.lrc`.
+  - Names shifted between exports and left stale `.lrc` files.
+  - An MP4 with a 64-bit box inside `moov` was written with every offset wrong.
+  - Names were capped by characters, so Bangla and CJK names could pass 255 bytes.
+- **Lyrics and import:**
+  - KuGou took "Low" for Slowdive.
+  - KuGou dropped Bangla vowel signs (তারা matched তীর).
+  - KuGou kept credits-only answers as lyrics for good.
+  - A nameless Spotify list got an English name.
+- **Automix:**
+  - A decode ignored cancellation and could hold the analyser for about an hour.
+  - A seek past the planned bar line gave no fade at all.
+  - A queue edit during the hand-over seeked to another song and left the readout on screen.
+  - The tail ran at a stale speed.
+  - A listener's seek in the incoming song didn't end the blend.
+  - Equal tempos were never nudged onto the beat.
+  - Turning Automix off left analyses running, and analyses dropped from memory never reloaded.
+  - A cancelled job could untrack its replacement.
+  - The analyser followed the wrong next song with repeat on, and didn't retry a deferred analysis once on Wi-Fi.
+  - Analysis didn't apply the https-only rule, and a song of unknown length had its start decoded as its end.
+  - Below 30 BPM the planner crashed; very short regions read past the beat tracker's buffer.
+  - The readout said "1 bars".
+- **c10:**
+  - "Share QR image" did nothing.
+  - The language sheet reopened after a switch.
+  - English was left in Bangla: the artist share sheet and its QR card, listening time on Stats, On this phone.
+  - TalkBack said "More options" on tiles that open a preview.
+  - Notification buttons and the widget kept the old language after a switch.
+  - The preview sheet couldn't scroll at large text.
+- **Test gates:**
+  - The translations check missed content descriptions and the model.
+  - The accessibility gate skipped every control touching the left or top edge. With that fixed, it measures controls
+    as laid out, with text measured as Android measures it (native graphics). It found the track row's More button at
+    40 dp (now 48 dp).
+  - Plain lyric lines (44 dp tall, full width) keep their spacing under one named exemption, at least 24 dp tall per
+    WCAG 2.5.8.
+
+### New in pass 2: the bot check
+
+- **Before:** every route's failure read as "Couldn't play this song", and Media3 retried each failed lookup three
+  more times, up to four passes over every route per song.
+- **Routes classify their failures:** each route refuses with a kind (challenge, the song itself, other).
+  `StreamFailure.ChallengeRequired` means a route was bot-checked and none refused the song.
+- **No retry storm:** `StreamLoadErrorPolicy` stops the retries.
+- **What the listener sees:**
+  - Now Playing says "YouTube is asking this network to prove it isn't a bot". It explains that Sitara can't answer
+    the check, that it may pass later or on another network, and that downloads and songs on the phone still play.
+  - It offers Try again, and Play your copy when a confident match exists among the phone's songs and other
+    downloads.
+  - The dock, car and lock screen say it too, in English and a Bangla draft.
+- **Token port:** a `ChallengeProvider`/PoToken port in `:source:youtube` follows PLAN_ASTRA 4.5. It ships only
+  `NoChallengeProvider`, so requests are unchanged. There is no token farm, remote script or built-in token.
+- **CI check:** CI's live smoke test now skips on a runner's bot check with a log line. On the runner, all three
+  routes were classified as challenges.
+
+### Found and fixed in pass 2's work (pass 3)
+
+- A bot check met by the visionOS or iOS request itself (a 429) was unclassified and read as a song failure.
+- A removed or unavailable video read as "other", so beside one route's bot check it showed the bot-check state.
+- Play your copy could offer a live or acoustic recording of the same title and artist. Copies must now be within
+  5 s of the song's length.
+- A failed `.lrc` write left a short sidecar.
+- Kept open on purpose, and documented in the KDoc and PASS2_PLAN's next steps: automix analysis of a stream can't cut
+  short one blocking extractor read on a stalled connection. The budget and cancellation act between reads.
+
+### Tests
+
+New or extended:
+- **Export:** `DownloadExporterTest`, `ExportFormatsTest`.
+- **Lyrics and import:** `KugouLyricsProviderTest`, `PlaylistImporterTest`, `OwnCopyTest`.
+- **Automix:** `SongAnalyserTest`, `DecodeBudgetTest`, `CrossfaderTest`, `AutomixPlannerTest`, `BeatTrackerTest`,
+  `QueueEngineTest`.
+- **Player and session:** `PlaybackEngineTest`, `PlaybackFailuresTest`, `StreamLoadErrorPolicyTest`,
+  `PlaybackServiceTest` (the bot-check wording and a language switch).
+- **Sources:** `FallbackStreamResolverTest`, `RouteRefusalsTest`, `ClientStreamResolverTest`, `ChallengeProviderTest`.
+- **App:** `ShareInteractionTest`, `LanguageSettingTest`, `PreviewInteractionTest`, `PlayerInteractionTest`,
+  `AccessibilityGateTest`, `TranslationsTest`, `ShareLinksTest`, `LocalSongsTest`, `test_perf_gate.py`.
+- **Screenshots:** five bot-check baselines (`player_bot_check`, `_copy`, `_small`, `mini_player_bot_check`, `_bn`) from
+  Record screenshots 40192113462, inspected.
+
+### CI and measurements
+
+- **Red runs, each fixed in the next push:**
+  - CI 40189822852 at checkpoint 1: the More button, the gate's own fixture, FileProvider's cached roots in tests.
+  - CI 40190651496: legacy text measurement in the gate, and an import order.
+  - CI 40191598143: the smoke test's bot-check skip, and the bot-check baselines not yet recorded.
+- **Green at `4272721`:** CI 40192622047, Secret scan 40192622088, Device screens 40192622041.
+- The pass-3 fixes after `4272721` are checked by the maintainer's next push.
+- Perf limits are now 2000 ms cold start and 200 ms frame p90, and all five starts must be measured.
+- Device screens measurements so far:
+
+| Run | Cold start median (range) | Frame p90 |
+|---|---|---|
+| 40013999720 (first, pass 1) | 1,549 ms (1,413-1,733) | not gated (janky share 100 %) |
+| 40019705866 at `5f22deb` | 1,323 ms | 150 ms |
+| Device screens at `7440774` | 1,444 ms | 150 ms |
+| 40192622041 at `4272721` | 1,481 ms (1,372-1,603) | 150 ms |
+
+### Not verified (added to the list above)
+
+- The bot-check state on a network YouTube actually checks: the wording, Try again doing one lookup, and the car and
+  lock screen text.
+- Play your copy with a real collection and downloads.
+- Share QR image opening the share sheet on a phone.
+- Switching the app's language in Appearance on Android 13+: the sheet closing, and the notification and widget
+  re-wording.
+- The Bangla wording of the bot-check state, by a native editor.
