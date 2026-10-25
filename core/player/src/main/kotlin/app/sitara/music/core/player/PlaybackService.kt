@@ -120,7 +120,7 @@ class PlaybackService : MediaLibraryService() {
             .setCache(dependencies.downloadCache)
             .setUpstreamDataSourceFactory(stream)
             .setCacheWriteDataSinkFactory(null)
-        val mediaSources = DefaultMediaSourceFactory(dataSource)
+        val mediaSources = DefaultMediaSourceFactory(dataSource).setLoadErrorHandlingPolicy(StreamLoadErrorPolicy())
         val music = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSources)
