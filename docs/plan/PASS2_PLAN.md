@@ -81,10 +81,39 @@ lower the louder side twice (up to 6 dB). That gets an ear check on a phone befo
 | U6 | L | `core/designsystem/.../CollectionComponents.kt:67, 71` | Album/playlist/artist tiles open the preview on long-press, but TalkBack announces "More options" | `ArtworkTile(onLongClickLabel = …)`; preview callers pass `ds_preview` | `PreviewInteractionTest.tileLongPressIsLabelledPreview`† |
 | U7 | L | `core/player/.../PlaybackService.kt:180-183`; `SitaraApplication.kt:184` | After a language change, the notification/lock-screen buttons keep their old labels until like, shuffle or repeat changes, and the widget keeps its old text | `PlaybackService.onConfigurationChanged` re-posts `SessionActions.buttons(...)`; the Application's `ComponentCallbacks` call `SitaraWidget().updateAll(this)` on a locale change | `PlaybackServiceTest.localeChangeRepostsButtons` |
 
+### 1e. From the Astra review (`docs/review/PASS2_ASTRA_REVIEW.md`)
+
+Codex (GPT-6 Astra) reviewed pass 1 in parallel. Its #1, #2, #3, #7, #8, #12, #16, #18 and #19 are E1, E7, E2, A1, A7,
+U1, U3, U4 and E2 above. The new items below were each re-read in the source and hold; Source: Astra.
+
+| # | Sev | Where | Defect → failure | Fix | Test first |
+|---|---|---|---|---|---|
+| X4 | M | `DownloadExports.kt:88, 110` | A WebM marked `A_OPUS` whose `OpusHead` is missing passes `isOpusWebm`, the remux fails, and the fallback writes the raw WebM into the `.opus` name already picked, so apps expecting Ogg Opus can't read it | The untagged fallback of an Opus remux writes `<stem>.webm`, deletes any partial `.opus`, and the `.lrc` follows the name actually written | `DownloadExporterTest.failedOpusRemuxIsCopiedAsWebm` |
+| X5 | M | `DownloadExports.kt:118` (`lyricsOf`) | Synced and plain text are picked independently across providers, so choosing YouTube Music's plain lyrics over a wrong LRCLIB synced match still exports LRCLIB's `.lrc` | Take the chosen provider's row as a unit; fall back to the other providers only when that row has no lyrics | `DownloadExporterTest.chosenPlainLyricsKeepARejectedLrcOut` |
+| X6 | M | `automix/SongAnalyser.kt:52, 66`; `PlaybackService.kt:189` | `follow()` returns early when disabled, before cancelling, so turning Automix off leaves queued and running analyses resolving, reading and decoding | `enabled = false` cancels and clears every job and its `asked` mark, so turning it on again retries unfinished sides | `SongAnalyserTest.turningAutomixOffCancelsItsAnalyses` |
+| X9 | M | `SongAnalyser.kt:54, 79` | `known` keeps 64 songs but `asked` keeps every success, so a song evicted from `known` is never read back from Room until the service restarts | `asked` holds only running and failed sides; a side done before is looked up in the store again (no decode) | `SongAnalyserTest.evictedAnalysisIsReadBackFromTheStore` |
+| X10 | M | `Crossfader.kt:110` | Seeks within the incoming song are exempt for the whole blend (`newPosition.mediaItem != handedTo`), so a listener's seek in song b leaves the outgoing audio and the attenuation running | Exempt only the one hand-over seek, once | `CrossfaderTest.aSeekWithinTheIncomingSongEndsTheBlend` |
+| X11 | M | `Crossfader.kt:215, 240`; `AutomixPlanner.kt` | Exactly equal tempos give `tailSpeed == 1f`, which turns beat correction off, so the offset from the tail's start and the 80 ms hand-over stays for the whole blend | `Transition.tempoMatched`; nudge onto the beat whenever tempos are matched, also at 1:1; unmatched tempos stay unnudged | `CrossfaderTest.equalTemposAreNudgedOntoTheBeat`, `AutomixPlannerTest.equalTemposCountAsMatched` |
+| X13 | M | `feature/library/.../CollectionPreviewSheet.kt:59, 96` | The header, the wrapping buttons and five song rows sit in a plain `Column`; at 200 % text or in a short window the last rows are clipped with no way to reach them | `verticalScroll` on the sheet's column | `PreviewInteractionTest.fifthSongIsReachableAtLargeTextInAShortWindow`† |
+| X14 | M | `source/lyrics/.../KugouLyricsProvider.kt:143` | The artist check accepts substrings, so "Low" matches "Slowdive" and a same-title song within 3 s gives another artist's lyrics | Compare whole normalised names after splitting collaborations (notes in brackets dropped) | `KugouLyricsProviderTest.anotherArtistContainingTheNameIsRefused` |
+| X15 | M | `KugouLyricsProvider.kt:154` (`normalised`) | `isLetterOrDigit` drops combining marks, so Bangla `তারা` and `তীর` both become `তর` and a wrong song's lyrics can be cached | NFC, then keep letters, digits and combining marks (`Mn`/`Mc`) | `KugouLyricsProviderTest.banglaVowelSignsKeepTitlesApart` |
+| X17 | M | `tools/perf_gate.py:45, 58` | A start with no `TotalTime` is dropped, so one good start out of five passes as "the median of five" | `check` fails unless all five starts were measured; folded into the perf commit (section 3) | `test_perf_gate.py.test_missing_cold_starts_fail_the_gate` |
+
 Checked and sound, so no work is needed: the QR encoder (RS, interleaving, version/format bits, masks, v10 count
 bits), Ogg CRC/granules/pages, WebM lacing, MP4 64-bit/co64/tfhd/tfra parsing, `readWholeDownload`, cancellation
 re-throws, MediaCodec/MediaExtractor release and format-change handling, Room 9→10→11 auto-migrations, predictive
 back, `localeConfig`, en/bn key and argument parity across all modules (scripted), plural `other` forms.
+
+### Notes from doing the work
+
+- U3: Compose already pads a pointer control's touch target to 48 dp, so the old exemption mostly hid semantics-only
+  controls. The gate now measures every control whole (its own size, or its touch target where that is larger). The
+  rows read for it are 48 dp or taller, so no row changes were made; CI says whether any control fails.
+- E3: a failed write deletes the file it was writing, including an earlier export's file of that name, rather than
+  writing to a `.part` file and renaming it. Not every documents provider supports rename, so this works on all of them.
+- E2: songs over the 160 MB cap still count as "not fully downloaded" (a rare case; `readWholeDownload` returns null).
+- A1: the fix is in `decodeSide`, which needs `MediaCodec`, so it is tested through `DecodeBudget`. A fake-decoder test
+  in `SongAnalyserTest` wouldn't exercise it, so there isn't one.
 
 ---
 
@@ -311,11 +340,12 @@ loads. If it flakes at 200, switch the swipe target to Library (local fixtures) 
 1. `docs(plan): PASS2_PLAN` (this file).
 2. H/M review fixes: E1 → U1 → E2 → E3 → A1 → A2 → A3 → U3 (gate, then one commit per row family it flags) → U2 →
    U5 + U4 → E4. **Checkpoint 1**: stop; the maintainer pushes and reports CI.
-3. The L review fixes (E5-E7, K1, S1, A4-A11, U6, U7), grouped by file, plus any Codex findings handed over.
+3. The Astra items (X4, X5, X6, X9, X10, X11, X13, X14, X15) and the L review fixes (E5-E7, K1, S1, A4-A11, U6, U7),
+   grouped by file.
 4. Bot check: api failure types → route refusals → ChallengeProvider port → load error policy → engine/session failure
    kind + WordedErrors → OwnCopy → UI + strings (en/bn) + interaction tests + screenshot cases → ARCHITECTURE.
    **Checkpoint 2**: stop; the maintainer pushes, reports CI and records the new baselines.
-5. `perf: tighten thresholds` with the test.
+5. `perf: tighten thresholds` with the test, and X17 (all five cold starts must be measured).
 6. Report addendum `docs/reports/REPORT_v100.md` → "Pass 2" section (fixes, tests, not verified), PROJECT_BRAIN.
    gitleaks over the branch before each checkpoint. Baselines from the Record screenshots run get their own
    `test(screenshots)` commit after inspection.
