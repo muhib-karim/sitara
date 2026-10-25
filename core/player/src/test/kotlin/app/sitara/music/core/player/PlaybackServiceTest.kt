@@ -220,6 +220,25 @@ class PlaybackServiceTest {
         controller.destroy()
     }
 
+    // The buttons were worded only when like, shuffle or repeat changed, so they kept the old language after a switch.
+    @Test
+    fun `the notification's buttons are worded again in a new language`() {
+        val app = RuntimeEnvironment.getApplication() as TestApp
+        app.saved = SavedQueue(songs, currentIndex = 1, positionMs = 0, repeatMode = RepeatMode.OFF)
+        val controller = Robolectric.buildService(PlaybackService::class.java).create()
+        shadowOf(Looper.getMainLooper()).idle()
+        val service = controller.get()
+        fun names() = checkNotNull(service.session).mediaButtonPreferences.map { it.displayName.toString() }
+        assertEquals("Shuffle", names()[1])
+
+        RuntimeEnvironment.setQualifiers("bn")
+        service.onConfigurationChanged(service.resources.configuration)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("শাফল", names()[1])
+        controller.destroy()
+    }
+
     @Test
     fun `with nothing queued the heart does nothing`() {
         val controller = Robolectric.buildService(PlaybackService::class.java).create()

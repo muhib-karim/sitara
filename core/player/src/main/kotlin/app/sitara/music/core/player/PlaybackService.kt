@@ -2,6 +2,7 @@ package app.sitara.music.core.player
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.media.audiofx.AudioEffect
 import android.net.ConnectivityManager
 import android.net.Network
@@ -265,6 +266,13 @@ class PlaybackService : MediaLibraryService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // The notification's and lock screen's buttons are worded when they are put up; a new language words them again.
+        val queue = engine?.state?.value?.queue ?: return
+        session?.setMediaButtonPreferences(SessionActions.buttons(this, currentLiked, queue.shuffled, queue.repeatMode))
     }
 
     override fun onDestroy() {

@@ -4,6 +4,7 @@ import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.Uri
@@ -254,6 +255,12 @@ class SitaraApplication :
                 Log.w("Sitara", "Library write failed", e)
             }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // The widget's words and colours are drawn once; a new language (or dark theme) draws them again.
+        if (hasWidgets()) appScope.launch { SitaraWidget().updateAll(this@SitaraApplication) }
     }
 
     override fun onCreate() {
