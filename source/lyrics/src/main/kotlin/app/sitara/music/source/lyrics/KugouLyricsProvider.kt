@@ -9,6 +9,7 @@ import com.grack.nanojson.JsonObject
 import com.grack.nanojson.JsonParser
 import com.grack.nanojson.JsonParserException
 import java.io.IOException
+import java.text.Normalizer
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -89,6 +90,8 @@ class KugouLyricsProvider(
             runCatching { String(Base64.getMimeDecoder().decode(content), Charsets.UTF_8) }.getOrNull()
         }?.let { withoutCredits(it, pick.getString("song").orEmpty(), pick.getString("singer").orEmpty()) }
             ?: return CachedLyrics(null, null, now)
+        // Only credits and header tags left: no lyrics, a miss asked again in a week rather than kept as empty lyrics.
+        if (text.lines().none { it.replace(TIMESTAMP, "").replace(HEADER_TAG, "").isNotBlank() }) return CachedLyrics(null, null, now)
         val matched = LyricsSong(pick.getString("song").orEmpty(), pick.getString("singer").orEmpty(), pick.getLong("duration"))
         val synced = TIMESTAMP.containsMatchIn(text)
         return CachedLyrics(text.takeIf { synced }, text.takeIf { !synced }, now, matched)
@@ -119,6 +122,9 @@ internal const val KUGOU_DURATION_TOLERANCE_MS = 3_000L
 
 private val TIMESTAMP = Regex("""\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?]""")
 
+// An LRC header tag: [ti:…], [ar:…], [id:$00000000], [offset:0].
+private val HEADER_TAG = Regex("""\[[A-Za-z]+:[^\]]*]""")
+
 /**
  * A candidate of the same length (when both are known) by the same artist (when the song names one) whose title is the
  * song's: equal once case, spaces, punctuation and bracketed notes are set aside, or one holding the other with at
@@ -135,15 +141,19 @@ internal fun matches(candidate: JsonObject, title: String, artist: String, durat
     return titleMatches && sameArtist(candidate.getString("singer").orEmpty(), artist)
 }
 
-/** Whether a credit names one of [artist]'s artists; any credit passes when the song names none. */
+/**
+ * Whether a credit names one of [artist]'s artists, each name whole ("Low" is not "Slowdive"); any credit passes when
+ * the song names none.
+ */
 private fun sameArtist(credit: String, artist: String): Boolean {
     val wanted = artist.artistNames()
     if (wanted.isEmpty()) return true
-    val found = credit.artistNames()
-    return found.any { name -> wanted.any { it == name || it.contains(name) || name.contains(it) } }
+    return credit.artistNames().any { it in wanted }
 }
 
-private fun String.artistNames(): List<String> = split(ARTIST_SEPARATORS).map { it.normalised() }.filter { it.isNotEmpty() }
+// Each credited artist without bracketed aliases ("Coldplay (酷玩乐队)") or a leading "The".
+private fun String.artistNames(): List<String> =
+    withoutNotes().split(ARTIST_SEPARATORS).map { it.trim().replace(LEADING_THE, "").normalised() }.filter { it.isNotEmpty() }
 
 private fun String.withoutNotes(): String = replace(NOTES, " ")
 
@@ -151,7 +161,17 @@ private const val TITLE_SHARE = 0.75
 private val NOTES = Regex("""\([^)]*\)|\[[^\]]*]|（[^）]*）""")
 private val ARTIST_SEPARATORS = Regex("""\s*(?:,|、|/|&|;|\bfeat\.?|\bft\.?|\band\b|\bx\b)\s*""", RegexOption.IGNORE_CASE)
 
-private fun String.normalised() = lowercase().filter { it.isLetterOrDigit() }
+private val LEADING_THE = Regex("""^the\s+""", RegexOption.IGNORE_CASE)
+
+/**
+ * Lower-case letters, digits and the vowel signs and other marks of scripts that write with them (Bangla তারা and তীর
+ * stay apart); accents on Latin letters are dropped, so "Beyoncé" and "Beyonce" meet.
+ */
+private fun String.normalised() = LATIN_ACCENTS.replace(Normalizer.normalize(this, Normalizer.Form.NFKD), "").lowercase()
+    .filter { it.isLetterOrDigit() || Character.getType(it) in MARKS }
+
+private val LATIN_ACCENTS = Regex("""(?<=\p{IsLatin})\p{Mn}+""")
+private val MARKS = setOf(Character.NON_SPACING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt())
 
 // Credits KuGou writes as lyric lines: "Lyrics by：…", "词：…", "Composed by: …", "制作人：…".
 private val CREDIT = Regex(

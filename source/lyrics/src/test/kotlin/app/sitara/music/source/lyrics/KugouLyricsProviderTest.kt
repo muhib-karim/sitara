@@ -118,6 +118,36 @@ class KugouLyricsProviderTest {
         assertEquals(1, sent.size)
     }
 
+    // Artist names used to match as substrings, so "Low" took Slowdive's song of the same name.
+    @Test
+    fun `another artist whose name holds the song's artist is not taken`() = runTest {
+        answers["/search"] = search(candidate("1", "Paper Lanterns", singer = "Slowdive"))
+
+        assertNull(provider.lyrics(song.copy(artist = "Low")))
+        assertEquals(1, sent.size)
+    }
+
+    // Vowel signs were dropped as non-letters, so তারা and তীর both read as তর.
+    @Test
+    fun `bangla titles that differ only in their vowel signs stay apart`() = runTest {
+        val tara = song.copy(id = "v3", title = "তারা", artist = "Xefer")
+        answers["/search"] = search(candidate("1", "তীর", singer = "Xefer"), candidate("2", "তারা", singer = "Xefer"))
+        answers["/download"] = download("[00:01.00]তারা")
+
+        provider.lyrics(tara)
+
+        assertEquals("2", sent[1].url.queryParameter("id"))
+    }
+
+    @Test
+    fun `an answer of nothing but credits is a miss, not empty lyrics kept for good`() = runTest {
+        answers["/search"] = search(candidate("1", "Paper Lanterns"))
+        answers["/download"] = download("[ti:Paper Lanterns]\n[ar:Orchid Lane]\n[00:04.10]Lyrics by：Someone\n[00:08.20]Composed by：Someone Else")
+
+        assertNull(provider.lyrics(song))
+        assertEquals(CachedLyrics(null, null, 1_000L), cache.entries["v1"])
+    }
+
     @Test
     fun `bracketed notes and a featured credit do not stop a match`() = runTest {
         answers["/search"] = search(candidate("1", "Paper Lanterns (Live)", singer = "Orchid Lane、Lumen Drift"))
