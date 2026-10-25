@@ -24,6 +24,15 @@ class OwnCopyTest {
         assertNull(ownCopy(wanted, listOf(wanted, track("near", "Niye Jabe", "Someone Else", 320_000))))
     }
 
+    // An exact title and artist scored 0.9 whatever the length, so a live recording was offered as the song.
+    @Test
+    fun `the same title and artist at another length is another recording, not a copy`() {
+        val live = track("live", "Niye Jabe Ki (Live)", "Xefer", durationMs = 245_000, local = true)
+        assertNull(ownCopy(wanted, listOf(live)))
+        val sameLength = track("album", "Niye Jabe Ki", "Xefer", durationMs = 202_000)
+        assertEquals("a couple of seconds apart is the same recording", sameLength, ownCopy(wanted, listOf(live, sameLength)))
+    }
+
     @Test
     fun `a song on the phone wins a tie with a download`() {
         val download = track("d1", "Niye Jabe Ki", "Xefer")
