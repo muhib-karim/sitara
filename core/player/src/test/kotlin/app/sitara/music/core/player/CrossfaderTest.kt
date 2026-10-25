@@ -131,6 +131,19 @@ class CrossfaderTest {
         verify { main.seekTo(1, 0) }
     }
 
+    // The plan's bar line used to be the only fade point: past it the songs met with no fade at all.
+    @Test
+    fun `past the planned bar line the songs still get the plain fade at the end`() {
+        withBeats()
+        crossfader.automix = true
+        assertTrue(plan.onBeat && plan.fadeAtMs < 233_000)
+        playTo(233_000)
+
+        verify { tail.setMediaItem(a, 234_000) }
+        blendFor(500, 234_000)
+        verify { main.seekTo(1, 0) }
+    }
+
     @Test
     fun `with automix off and crossfade at four seconds the blend is at the end, as before`() {
         withBeats()

@@ -149,7 +149,9 @@ internal class Crossfader(
         val positionMs = main.currentPosition
         val next = nextItem() ?: return
         if (!overlapsNext(item, next, durationMs, window)) return
-        val plan = planFor(item, next, durationMs, window)
+        val planned = planFor(item, next, durationMs, window)
+        // A bar line already passed (a seek past it, an intro analysed late) still leaves the plain fade at the end.
+        val plan = if (planned.onBeat && positionMs >= planned.fadeAtMs) plainPlan(durationMs, window) else planned
         if (positionMs < (plan.fadeAtMs - Crossfade.PREPARE_LEAD_MS).coerceAtLeast(0) || positionMs >= plan.fadeAtMs) return
         stop()
         armedFor = item
@@ -166,8 +168,11 @@ internal class Crossfader(
             .send()
     }
 
+    private fun plainPlan(durationMs: Long, window: Long) =
+        Transition((durationMs - window).coerceAtLeast(0), window.coerceAtMost(durationMs), 0, 1f, 0f, onBeat = false)
+
     private fun planFor(item: MediaItem, next: MediaItem, durationMs: Long, window: Long): Transition {
-        val plain = Transition((durationMs - window).coerceAtLeast(0), window.coerceAtMost(durationMs), 0, 1f, 0f, onBeat = false)
+        val plain = plainPlan(durationMs, window)
         if (!automix) return plain
         val current = trackOf(item) ?: return plain
         val following = trackOf(next) ?: return plain
