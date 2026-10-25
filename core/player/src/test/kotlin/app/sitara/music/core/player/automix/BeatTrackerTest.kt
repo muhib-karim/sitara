@@ -142,4 +142,12 @@ class BeatTrackerTest {
         assertEquals(12_000, rate)
         assertEquals(124.0, BeatTracker.analyse(mono, rate).grid!!.bpm, 124 * 0.02)
     }
+
+    // Under about 0.6 s the lag range was empty and the autocorrelation was read past its end.
+    @Test
+    fun `a region too short for two beats has no confident tempo and does not throw`() {
+        val clicks = FloatArray(512 + 128 * 20) { if (it % 400 < 20) 0.8f else 0f }
+        val grid = BeatTracker.analyse(clicks, 11_025).grid
+        assertTrue(grid == null || grid.confidence < BeatTracker.MIN_CONFIDENCE)
+    }
 }

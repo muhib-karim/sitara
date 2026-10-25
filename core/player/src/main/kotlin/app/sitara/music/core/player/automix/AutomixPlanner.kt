@@ -59,8 +59,10 @@ object AutomixPlanner {
         val stretch = listOf(1.0, 2.0, 0.5).map { inGrid.bpm * it / outGrid.bpm }.minBy { abs(it - 1) }
         val matched = abs(stretch - 1) <= MAX_STRETCH
         val longest = if (matched) MAX_WINDOW_MS else UNMATCHED_WINDOW_MS
+        // A bar longer than the longest blend (under 30 BPM, as only a damaged analysis gives) is no plan at all.
         val bars = listOf(16, 8, 4, 2, 1).firstOrNull { (it * outGrid.barMs).toLong() in MIN_WINDOW_MS..longest }
-            ?: listOf(16, 8, 4, 2, 1).first { (it * outGrid.barMs).toLong() <= longest }
+            ?: listOf(16, 8, 4, 2, 1).firstOrNull { (it * outGrid.barMs).toLong() <= longest }
+            ?: return fallback
         val windowMs = (bars * outGrid.barMs).toLong()
         val end = minOf(outro.lastSoundMs, outDurationMs)
         val fadeAtMs = outGrid.downbeatAtOrBefore(end - windowMs)

@@ -106,6 +106,15 @@ class AutomixPlannerTest {
         }
     }
 
+    // It threw instead, in the crossfader's loop on the service's scope, which would have ended the app.
+    @Test
+    fun `a bar longer than the longest blend falls back instead of throwing`() {
+        // Unmatched tempos blend for at most 8 s, and a bar at 25 BPM is 9.6 s.
+        val plan = AutomixPlanner.plan(outgoing(bpm = 25.0), duration, incoming(bpm = 40.0), 6_000)
+        assertFalse(plan.onBeat)
+        assertEquals(6_000, plan.windowMs)
+    }
+
     @Test
     fun `a beat grid that would not fit in the song falls back`() {
         val plan = AutomixPlanner.plan(outgoing(lastSound = 3_000), duration, incoming(), 6_000)

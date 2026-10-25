@@ -113,6 +113,8 @@ object BeatTracker {
     private fun tempoPeriod(onset: FloatArray, fps: Double): Pair<Double, Double> {
         val minLag = (fps * 60 / MAX_BPM).toInt()
         val maxLag = min(onset.size / 2, (fps * 60 / MIN_BPM).toInt() + 1)
+        // Too short to hold two beats at the fastest tempo: no tempo to speak of.
+        if (maxLag <= minLag) return minLag.toDouble() to 0.0
         val ac = DoubleArray(maxLag + 2)
         for (lag in 0..maxLag + 1) {
             var sum = 0.0
