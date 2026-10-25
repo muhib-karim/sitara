@@ -142,6 +142,23 @@ class DownloadExporterTest {
         assertTrue(text(folder.files.values.single()).contains("LYRICS=From YouTube Music"))
     }
 
+    // Synced and plain text used to be picked across sources apart, so LRCLIB's turned-down lines came back as an .lrc.
+    @Test
+    fun `chosen plain lyrics keep a turned-down source's lrc out`() = runBlocking {
+        val lyrics = Lyrics(
+            mapOf(
+                ("a1" to "lrclib") to CachedLyrics("[00:01.00]Wrong song", "Wrong song", 0, null),
+                ("a1" to "youtube-music") to CachedLyrics(null, "Right song", 0, null),
+            ),
+            chosen = mapOf("a1" to "youtube-music"),
+        )
+        val folder = Folder()
+        val done = exporter(songs = listOf(opusSong), lyrics = lyrics).export(folder) { _, _ -> }
+        assertEquals(0, (done as DownloadExport.Done).withLyrics)
+        assertEquals(setOf("Sitara Ensemble - Saffron Morning.opus"), folder.files.keys)
+        assertTrue(text(folder.files.values.single()).contains("LYRICS=Right song"))
+    }
+
     @Test
     fun `a file of an unknown kind is skipped and webm that is not opus is copied untagged`() = runBlocking {
         val webm = fixture("tone.webm")

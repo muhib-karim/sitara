@@ -167,10 +167,18 @@ class DownloadExporter(
         return SongOutcome.Written(lyrics = synced != null, tagged = tagged)
     }
 
-    /** Synced lyrics for an .lrc file and plain text for the tag: the listener's chosen source first, then any that has them. */
+    /**
+     * Synced lyrics for an .lrc file and plain text for the tag. The listener's chosen source is taken whole, so a source
+     * they turned down never comes back as an .lrc; without a choice (or when the chosen one has none), any that has them.
+     */
     private suspend fun lyricsOf(trackId: String): Pair<String?, String?> {
-        val chosen = lyrics.choice(trackId)
-        val rows = (listOfNotNull(chosen) + lyricSources).distinct().mapNotNull { lyrics.get(trackId, it) }
+        lyrics.choice(trackId)?.let { chosen ->
+            val row = lyrics.get(trackId, chosen)
+            val synced = row?.synced?.takeIf(String::isNotBlank)
+            val plain = row?.plain?.takeIf(String::isNotBlank)
+            if (synced != null || plain != null) return synced to plain
+        }
+        val rows = lyricSources.mapNotNull { lyrics.get(trackId, it) }
         val synced = rows.firstNotNullOfOrNull { it.synced?.takeIf(String::isNotBlank) }
         val plain = rows.firstNotNullOfOrNull { it.plain?.takeIf(String::isNotBlank) }
         return synced to plain
