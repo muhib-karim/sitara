@@ -267,6 +267,16 @@ class DownloadExporterTest {
         assertTrue(folder.files.containsKey("Sitara Ensemble - Saffron Morning (2).m4a"))
     }
 
+    // Only the song was guarded: a drive that filled while the .lrc was written left it short under its final name.
+    @Test
+    fun `a folder that fails while writing the lrc leaves no part-written lrc`() = runBlocking {
+        val lyrics = Lyrics(mapOf(("a1" to "lrclib") to CachedLyrics("[00:01.00]First line", null, 0, null)))
+        val folder = Folder().apply { fullAt = "Sitara Ensemble - Saffron Morning.lrc" }
+        val failure = runCatching { exporter(songs = listOf(opusSong), lyrics = lyrics).export(folder) { _, _ -> } }.exceptionOrNull()
+        assertTrue(failure is ExportFolderException)
+        assertFalse(folder.files.containsKey("Sitara Ensemble - Saffron Morning.lrc"))
+    }
+
     @Test
     fun `an lrc left under a song's name is removed when the song has no synced lyrics`() = runBlocking {
         val folder = Folder(existing = setOf("Sitara Ensemble - Saffron Morning.lrc"))

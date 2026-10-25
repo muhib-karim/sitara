@@ -168,7 +168,13 @@ class DownloadExporter(
         val lrc = sidecarName(written, "lrc")
         withContext(Dispatchers.IO) {
             when {
-                synced != null -> folder.write(lrc) { it.write(lrcFile(tags, synced).toByteArray()) }
+                synced != null -> try {
+                    folder.write(lrc) { it.write(lrcFile(tags, synced).toByteArray()) }
+                } catch (e: Throwable) {
+                    // An .lrc written part way would look whole, as a song would: it goes.
+                    runCatching { folder.delete(lrc) }
+                    throw e
+                }
                 // An .lrc an earlier export left under this name is another song's lyrics, or lyrics since turned down.
                 lrc in existing -> folder.delete(lrc)
             }
