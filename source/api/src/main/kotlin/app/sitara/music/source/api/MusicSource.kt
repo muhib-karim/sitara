@@ -146,6 +146,9 @@ class StreamUnavailableException(
     trackId: String,
     val causes: List<Throwable>,
 ) : Exception("No resolver could stream $trackId (${causes.size} failed)") {
+    /** Why, as the listener is told: a bot check on this network, or anything else. */
+    val failure: StreamFailure = streamFailureOf(causes)
+
     init {
         causes.forEach { addSuppressed(it) } // so a logged stack trace shows why each resolver failed
     }

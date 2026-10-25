@@ -83,4 +83,41 @@ class FallbackStreamResolverTest {
         val e = assertThrows<StreamUnavailableException> { runBlocking { chain.resolve(track) } }
         assertEquals(2, e.causes.size)
     }
+
+    private fun refusing(id: String, refusal: Refusal) = object : StreamResolver {
+        override val id = id
+        override suspend fun resolve(track: Track): ResolvedStream = throw StreamRefusedException(id, refusal, "$id: $refusal")
+    }
+
+    private fun failureOf(vararg routes: StreamResolver): StreamFailure =
+        assertThrows<StreamUnavailableException> { runBlocking { FallbackStreamResolver(routes.toList()).resolve(track) } }.failure
+
+    @Test
+    fun `every route challenged is a bot check on this network`() {
+        assertEquals(StreamFailure.ChallengeRequired, failureOf(refusing("a", Refusal.CHALLENGE), refusing("b", Refusal.CHALLENGE)))
+    }
+
+    @Test
+    fun `a challenge beside routes that were offline or broke is still a bot check`() {
+        assertEquals(StreamFailure.ChallengeRequired, failureOf(refusing("a", Refusal.CHALLENGE), resolver("b", null), refusing("c", Refusal.OTHER)))
+    }
+
+    @Test
+    fun `a song refused for itself is the song's trouble, even beside a challenge`() {
+        assertEquals(StreamFailure.Other, failureOf(refusing("a", Refusal.CHALLENGE), refusing("b", Refusal.SONG)))
+    }
+
+    @Test
+    fun `no challenge is any other failure`() {
+        assertEquals(StreamFailure.Other, failureOf(resolver("a", null), refusing("b", Refusal.OTHER)))
+    }
+
+    @Test
+    fun `a cancelled lookup is not turned into a failure`() {
+        val cancelled = object : StreamResolver {
+            override val id = "a"
+            override suspend fun resolve(track: Track): ResolvedStream = throw kotlinx.coroutines.CancellationException("left")
+        }
+        assertThrows<kotlinx.coroutines.CancellationException> { runBlocking { FallbackStreamResolver(listOf(cancelled, resolver("b", "https://b"))).resolve(track) } }
+    }
 }
