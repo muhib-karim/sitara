@@ -3,6 +3,8 @@ package app.sitara.music.source.youtube
 import app.sitara.music.core.model.Artwork
 import app.sitara.music.core.model.AudioQuality
 import app.sitara.music.core.model.Track
+import app.sitara.music.source.api.Refusal
+import app.sitara.music.source.api.StreamRefusedException
 import com.grack.nanojson.JsonObject
 import com.grack.nanojson.JsonParser
 import java.io.IOException
@@ -64,6 +66,16 @@ class ClientStreamResolverTest {
         val json = ok(format(140, "audio/mp4; codecs=\\\"mp4a.40.2\\\"", 128_000, url = "https://a.example/m4a"), format(251, "audio/webm; codecs=\\\"opus\\\"", 128_000, url = "https://a.example/opus"))
 
         assertEquals("https://a.example/opus", resolver(json).resolve(track).url)
+    }
+
+    @Test
+    fun `a bot-checked player response is a challenge refusal`() {
+        val json = """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you’re not a bot"}}"""
+
+        val e = assertThrows<StreamRefusedException> { runBlocking { resolver(json).resolve(track) } }
+
+        assertEquals(Refusal.CHALLENGE, e.refusal)
+        assertEquals("youtube-test", e.routeId)
     }
 
     @Test

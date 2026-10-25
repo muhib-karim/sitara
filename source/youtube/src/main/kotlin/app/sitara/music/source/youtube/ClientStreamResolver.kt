@@ -46,7 +46,7 @@ internal class ClientStreamResolver(
         val response = runInterruptible(Dispatchers.IO) { playerResponse(track.id) }
         val playability = response.getObject("playabilityStatus")
         val status = playability.getString("status")
-        if (!status.equals("OK", ignoreCase = true)) throw IOException("$id refused ${track.id}: $status \"${playability.getString("reason")}\"")
+        if (!status.equals("OK", ignoreCase = true)) throw refusalOf(id, track.id, status, playability.getString("reason"))
         return selectAudioFormat(response.getObject("streamingData").getArray("adaptiveFormats").filterIsInstance<JsonObject>(), quality())
             ?: throw IOException("$id has no playable audio format for ${track.id}")
     }

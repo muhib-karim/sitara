@@ -5,6 +5,8 @@ import app.sitara.music.core.model.Track
 import app.sitara.music.source.api.ResolvedStream
 import app.sitara.music.source.api.StreamResolver
 import java.io.IOException
+import java.io.InterruptedIOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import org.schabi.newpipe.extractor.ServiceList
@@ -17,7 +19,16 @@ class YouTubeStreamResolver(private val quality: () -> AudioQuality) : StreamRes
     override suspend fun resolve(track: Track): ResolvedStream {
         require(isVideoId(track.id)) { "${track.id} is not a YouTube video id" }
         // Interruptible, so a cancelled load stops the blocking extractor call instead of waiting for it.
-        val info = runInterruptible(Dispatchers.IO) { StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=${track.id}") }
+        val info = try {
+            runInterruptible(Dispatchers.IO) { StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=${track.id}") }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: InterruptedIOException) {
+            throw e
+        } catch (e: Exception) {
+            // Told apart for the listener: a bot check on this network, the song refused for itself, or anything else.
+            throw refusalOf(id, e)
+        }
         return selectAudioStream(info.audioStreams, quality()) ?: throw IOException("No playable audio stream for ${track.id}")
     }
 }
