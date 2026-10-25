@@ -5,6 +5,7 @@ import app.sitara.music.core.model.SongBeats
 import app.sitara.music.core.model.Track
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,11 +50,21 @@ class SongAnalyser(
     private val decoder: RegionDecoder,
     private val work: CoroutineDispatcher = Dispatchers.Default,
 ) {
+    /** Whether automix is on; turning it off stops every analysis under way (asked again once it is back on). */
     var enabled = false
+        set(value) {
+            field = value
+            if (!value) {
+                jobs.values.forEach { it.cancel() }
+                asked.removeAll(jobs.keys)
+                jobs.clear()
+            }
+        }
 
     private val known = object : LinkedHashMap<String, SongBeats>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SongBeats>?) = size > MEMORY_SONGS
     }
+    // Sides being analysed or that could not be; a side analysed before is found in known or read back from the store.
     private val asked = mutableSetOf<Pair<String, SongSide>>()
     private val jobs = mutableMapOf<Pair<String, SongSide>, Job>()
     private val oneAtATime = Mutex()
@@ -61,8 +72,12 @@ class SongAnalyser(
     /** The analysis of [trackId] so far, if any. Main thread. */
     fun beatsOf(trackId: String): SongBeats? = known[trackId]
 
+    // The songs followed last, asked for again by followAgain.
+    private var followed: Pair<Track?, Track?> = null to null
+
     /** Asks for the outro of [current] and the intro of [next]. Main thread. */
     fun follow(current: Track?, next: Track?) {
+        followed = current to next
         if (!enabled) return
         val wanted = listOfNotNull(current?.let { it to SongSide.OUTRO }, next?.let { it to SongSide.INTRO })
         val keys = wanted.map { (track, side) -> track.id to side }.toSet()
@@ -74,10 +89,13 @@ class SongAnalyser(
         wanted.forEach { (track, side) -> ask(track, side) }
     }
 
+    /** Asks again for what was followed last: a side deferred on a metered network is read once the network allows. Main thread. */
+    fun followAgain() = follow(followed.first, followed.second)
+
     private fun ask(track: Track, side: SongSide) {
         val key = track.id to side
-        if (!asked.add(key) || known[track.id]?.has(side) == true) return
-        jobs[key] = scope.launch {
+        if (known[track.id]?.has(side) == true || !asked.add(key)) return
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 oneAtATime.withLock {
                     val beats = try {
@@ -91,11 +109,16 @@ class SongAnalyser(
                         null
                     }
                     if (beats != null) known[track.id] = merge(known[track.id], beats)
+                    // Done: if it is ever dropped from memory, the store has it.
+                    if (beats?.has(side) == true) asked.remove(key)
                 }
             } finally {
-                jobs.remove(key)
+                // A job cancelled while running ends later; it must not take a newer job of the same side off the list.
+                if (jobs[key] === coroutineContext[Job]) jobs.remove(key)
             }
         }
+        jobs[key] = job
+        job.start()
     }
 
     private suspend fun findOrAnalyse(track: Track, side: SongSide): SongBeats? {

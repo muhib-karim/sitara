@@ -6,9 +6,11 @@ import app.sitara.music.core.model.RegionBeats
 import app.sitara.music.core.model.SongBeats
 import app.sitara.music.core.model.Track
 import java.io.IOException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -44,6 +46,25 @@ class SongAnalyserTest {
             if (deferred) throw AnalysisDeferredException()
             val fixture = BeatFixture(124.0, seconds = 12.0)
             return Pcm(fixture.samples, fixture.sampleRate, if (side == SongSide.OUTRO) track.durationMs - 12_000 else 0)
+        }
+    }
+
+    /** Hangs on the songs in [hanging] until cancelled, and notes each cancel. */
+    private class HangingDecoder(private val hanging: Set<String>) : RegionDecoder {
+        val calls = mutableListOf<Pair<String, SongSide>>()
+        val cancelled = mutableListOf<String>()
+
+        override suspend fun decode(track: Track, side: SongSide): Pcm? {
+            calls += track.id to side
+            if (track.id in hanging) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled += track.id
+                }
+            }
+            val fixture = BeatFixture(124.0, seconds = 12.0)
+            return Pcm(fixture.samples, fixture.sampleRate, 0)
         }
     }
 
@@ -144,6 +165,73 @@ class SongAnalyserTest {
         advanceUntilIdle()
 
         assertEquals(2, decoder.calls.size)
+        assertNotNull(analyser.beatsOf("a")?.outro)
+    }
+
+    // follow() returned early once automix was off, before cancelling, so analyses went on reading and decoding.
+    @Test
+    fun `turning automix off stops the analyses under way, and they are asked again once it is back on`() = runTest {
+        val decoder = HangingDecoder(setOf("a"))
+        val analyser = analyser(Store(), decoder)
+        analyser.follow(a, null)
+        runCurrent()
+        analyser.enabled = false
+        analyser.follow(a, null)
+        runCurrent()
+        assertEquals(listOf("a"), decoder.cancelled)
+
+        analyser.enabled = true
+        analyser.follow(a, null)
+        runCurrent()
+        assertEquals(2, decoder.calls.size)
+        analyser.enabled = false
+    }
+
+    // Done sides stayed "asked" for good while memory keeps 64 songs, so one dropped from memory was never read back.
+    @Test
+    fun `an analysis dropped from memory is read back from the store without decoding`() = runTest {
+        val store = Store()
+        val songs = (0..64).map { Track("s$it", "Song $it", "Artist", "", 200_000, Artwork(listOf(0))) }
+        songs.forEach { store.rows[it.id] = SongBeats(it.id, outro = RegionBeats(BeatGrid(120.0, 180_000, 0.9f), -9f, 0, 199_000)) }
+        val decoder = Decoder()
+        val analyser = analyser(store, decoder)
+        songs.forEach { analyser.follow(it, null); advanceUntilIdle() }
+        assertNull("the first song has left memory", analyser.beatsOf("s0"))
+
+        analyser.follow(songs[0], null)
+        advanceUntilIdle()
+
+        assertNotNull(analyser.beatsOf("s0")?.outro)
+        assertTrue(decoder.calls.isEmpty())
+    }
+
+    // A cancelled job's cleanup used to take the newer job of the same side off the list, so a skip could not stop it.
+    @Test
+    fun `a song asked for again while its cancelled analysis winds down can still be stopped`() = runTest {
+        val c = Track("c", "Later", "Artist", "", 200_000, Artwork(listOf(0)))
+        val decoder = HangingDecoder(setOf("b"))
+        val analyser = analyser(Store(), decoder)
+        analyser.follow(null, b)
+        runCurrent()
+        analyser.follow(null, c)
+        analyser.follow(null, b)
+        runCurrent()
+        analyser.follow(null, null)
+        runCurrent()
+
+        assertEquals(listOf("b", "b"), decoder.cancelled)
+    }
+
+    @Test
+    fun `following again asks for a side deferred on a metered network once it may be read`() = runTest {
+        val decoder = Decoder(deferred = true)
+        val analyser = analyser(Store(), decoder)
+        analyser.follow(a, null)
+        advanceUntilIdle()
+        decoder.deferred = false
+        analyser.followAgain()
+        advanceUntilIdle()
+
         assertNotNull(analyser.beatsOf("a")?.outro)
     }
 }
