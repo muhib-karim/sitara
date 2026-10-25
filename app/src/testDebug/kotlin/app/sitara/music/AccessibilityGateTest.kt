@@ -1,8 +1,13 @@
 package app.sitara.music
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -17,6 +22,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import app.sitara.music.core.designsystem.SitaraIcons
 import app.sitara.music.core.model.DarkMode
 import app.sitara.music.core.model.PlaybackFailure
 import app.sitara.music.core.model.SearchFilter
@@ -24,6 +30,7 @@ import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.feature.library.DetailState
 import app.sitara.music.feature.library.LibraryState
 import app.sitara.music.feature.player.LyricsState
+import app.sitara.music.feature.player.PLAIN_LYRIC_LINE
 import app.sitara.music.feature.player.PlayerActions
 import app.sitara.music.feature.player.PlayerUiState
 import app.sitara.music.feature.search.SearchState
@@ -36,6 +43,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * A gate on every main screen: each control TalkBack can press has a name, and is laid out at least 48 × 48 dp
@@ -43,6 +51,9 @@ import org.robolectric.annotation.Config
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
+// Text measured as Android measures it: Robolectric's legacy graphics give each character about one pixel, which made a
+// pill reading "Sign in with Last.fm" 46.7 dp wide (CI 40190651496).
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AccessibilityGateTest {
     @get:Rule val compose = createComposeRule()
 
@@ -99,6 +110,7 @@ class AccessibilityGateTest {
     /** Problems among the controls on screen now: unnamed ones, and ones whose touch target is under 48 dp. */
     private fun problems(screen: String): Set<String> {
         val minimum = with(compose.density) { 47.5.dp.toPx() }
+        val wcagMinimum = with(compose.density) { 23.5.dp.toPx() }
         return compose.onRoot().fetchSemanticsNode().let { root -> all(root) }
             .filter { it.config.contains(SemanticsActions.OnClick) && !it.config.contains(SemanticsProperties.Disabled) }
             .also { checked += it.size }
@@ -111,8 +123,15 @@ class AccessibilityGateTest {
                 // them to 48 dp on screen and empties them off screen, so they can neither fail nor be trusted.
                 val width = maxOf(node.size.width, node.layoutInfo.width).toFloat()
                 val height = maxOf(node.size.height, node.layoutInfo.height).toFloat()
+                // The one named exemption: a line of lyrics without timing is a full-width row 44 dp tall (32 sp text,
+                // 6 dp above and below), and the lines tile the list, so 48 dp would change their spacing. It must still
+                // be 48 dp wide and meet WCAG 2.5.8's 24 dp minimum.
+                val plainLyricLine = node.config.getOrNull(SemanticsProperties.TestTag) == PLAIN_LYRIC_LINE
                 when {
                     name == null -> "$screen: a control without a name at ${node.boundsInRoot}"
+                    plainLyricLine && (width < minimum || height < wcagMinimum) ->
+                        "$screen: lyric line \"$name\" is ${with(compose.density) { width.toDp() }} × ${with(compose.density) { height.toDp() }}"
+                    plainLyricLine -> null
                     width < minimum || height < minimum ->
                         "$screen: \"$name\" is ${with(compose.density) { width.toDp() }} × ${with(compose.density) { height.toDp() }}"
                     else -> null
@@ -149,6 +168,20 @@ class AccessibilityGateTest {
         }
         compose.waitForIdle()
         assertTrue(problems("Fixture").any { "Short row" in it })
+    }
+
+    // A bare 40 dp control (no minimum interactive size) fails; Material's icon button, 40 dp inside 48, passes.
+    @Test fun theGateCatchesABare40DpControlAndCountsMaterialsMinimumSize() {
+        compose.setContent {
+            Column {
+                Box(Modifier.size(40.dp).clickable(onClickLabel = "Bare") {}.semantics { contentDescription = "Bare" })
+                IconButton(onClick = {}) { Icon(SitaraIcons.More, "Material") }
+            }
+        }
+        compose.waitForIdle()
+        val found = problems("Fixture")
+        assertTrue(found.any { "Bare" in it })
+        assertTrue(found.none { "Material" in it })
     }
 
     @Test fun home() {

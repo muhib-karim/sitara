@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,6 +61,9 @@ private val LineStyle = LyricStyle.copy(textDirection = TextDirection.Content)
 private val PlainStyle = TextStyle(fontFamily = Inter, fontSize = 22.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, textDirection = TextDirection.Content)
 private val TranslationStyle = TextStyle(fontFamily = Inter, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium, textDirection = TextDirection.Content)
 private const val LINE_CONTENT_TYPE = "lyric"
+
+/** A line of lyrics without timing, as the accessibility gate knows it: full width, 44 dp tall in one line of text. */
+const val PLAIN_LYRIC_LINE = "plain-lyric-line"
 
 /**
  * Synced lyrics: the active line stays white and in focus and the list follows it; tapping a line seeks. Scrolling by
@@ -183,7 +187,7 @@ private fun PlainLyrics(lyrics: Lyrics, translation: List<String>?, contentColor
         itemsIndexed(lyrics.lines, key = { i, _ -> i }, contentType = { _, _ -> LINE_CONTENT_TYPE }) { i, line ->
             // Plain lines have nothing to seek to: a tap starts picking lines for a card, like a long press.
             Column(
-                Modifier.fillMaxWidth()
+                Modifier.fillMaxWidth().testTag(PLAIN_LYRIC_LINE)
                     .combinedClickable(onClickLabel = pickLabel, onLongClick = { picking.longPress(i) }) { if (!picking.tap(i)) picking.longPress(i) }
                     .graphicsLayer { alpha = if (picking.selection == null || i in picking.selection) 1f else ArtworkScrim.InactiveLyric }
                     .padding(horizontal = 28.dp, vertical = 6.dp),
