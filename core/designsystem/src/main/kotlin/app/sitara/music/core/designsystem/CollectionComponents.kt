@@ -64,11 +64,12 @@ fun ArtworkTile(
     onLongClick: (() -> Unit)? = null,
     covers: List<Artwork>? = null,
 ) {
-    val moreOptions = stringResource(R.string.ds_more_options)
+    // A long press opens a preview of an album, playlist or artist, or a song's menu.
+    val longClickLabel = stringResource(if (onLongClick is PreviewLongClick) R.string.ds_preview else R.string.ds_more_options)
     Column(
         // Only the top corners round: a full round clip cut the first letter of the subtitle's last line.
         modifier.clip(RoundedCornerShape(topStart = SitaraRadius.Tile, topEnd = SitaraRadius.Tile))
-            .combinedClickable(enabled = enabled, role = Role.Button, onClick = onClick, onLongClickLabel = onLongClick?.let { moreOptions }, onLongClick = onLongClick)
+            .combinedClickable(enabled = enabled, role = Role.Button, onClick = onClick, onLongClickLabel = onLongClick?.let { longClickLabel }, onLongClick = onLongClick)
             .semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

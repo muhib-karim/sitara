@@ -26,9 +26,14 @@ fun Artist.preview() = CollectionPreview(CollectionPreview.Kind.ARTIST, id, name
 @Composable
 fun PlaylistSummary.preview() = CollectionPreview(CollectionPreview.Kind.OWN_PLAYLIST, id.toString(), name, stringResource(R.string.ds_your_playlist), covers.firstOrNull() ?: EmptyCollectionArtwork)
 
+/** A long-press action that opens a preview; tiles tell TalkBack "Preview" for it rather than "More options". */
+class PreviewLongClick internal constructor(private val open: () -> Unit) : () -> Unit {
+    override fun invoke() = open()
+}
+
 /** A long-press action that opens [preview]. */
 @Composable
 fun previewOnLongClick(preview: CollectionPreview): () -> Unit {
     val open = LocalCollectionPreview.current
-    return { open(preview) }
+    return PreviewLongClick { open(preview) }
 }

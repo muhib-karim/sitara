@@ -11,6 +11,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import app.sitara.music.core.designsystem.ArtworkTile
+import app.sitara.music.core.designsystem.preview
+import app.sitara.music.core.designsystem.previewOnLongClick
 import app.sitara.music.core.model.DarkMode
 import app.sitara.music.core.model.SearchFilter
 import app.sitara.music.core.model.SearchResults
@@ -91,5 +94,14 @@ class PreviewInteractionTest {
         compose.onNodeWithText("Try again").assertIsDisplayed()
         // The header is there before any song: the preview opens at once.
         compose.onNodeWithText("Open").assertIsDisplayed()
+    }
+
+    // Tiles told TalkBack "More options" for a long press that opens the preview.
+    @Test fun aTileWhoseLongPressOpensThePreviewSaysSo() {
+        compose.setContent {
+            ArtworkTile(Fixtures.album.title, Fixtures.album.artist, Fixtures.album.artwork, {}, onLongClick = previewOnLongClick(Fixtures.album.preview()))
+        }
+        val node = compose.onNodeWithText(Fixtures.album.title).fetchSemanticsNode()
+        assertEquals("Preview", node.config[SemanticsActions.OnLongClick].label)
     }
 }
