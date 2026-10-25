@@ -66,6 +66,14 @@ class AutomixPlannerTest {
     }
 
     @Test
+    fun `equal tempos count as matched, unstretched, so their beats are kept together`() {
+        val equal = AutomixPlanner.plan(outgoing(bpm = 124.0), duration, incoming(bpm = 124.0), 6_000)
+        assertEquals(1f, equal.tailSpeed)
+        assertTrue(equal.tempoMatched)
+        assertFalse(AutomixPlanner.plan(outgoing(bpm = 124.0), duration, incoming(bpm = 150.0), 6_000).tempoMatched)
+    }
+
+    @Test
     fun `half time counts as the same tempo`() {
         val plan = AutomixPlanner.plan(outgoing(bpm = 170.0), duration, incoming(bpm = 87.0), 6_000)
         assertEquals(174f / 170f, plan.tailSpeed, 1e-4f)

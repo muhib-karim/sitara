@@ -269,7 +269,9 @@ internal class Crossfader(
                 main.volume = incoming
                 val outGrid = plan.outgoingGrid
                 val inGrid = plan.incomingGrid
-                if (outGrid != null && inGrid != null && plan.tailSpeed != 1f && now() - lastSync >= SYNC_INTERVAL_MS) {
+                // Kept on the beat whenever the tempos are matched, equal ones too: the tail's start and the hand-over leave
+                // the two a few tens of milliseconds apart. Unmatched tempos drift and are kept short instead.
+                if (outGrid != null && inGrid != null && plan.tempoMatched && now() - lastSync >= SYNC_INTERVAL_MS) {
                     lastSync = now()
                     // The incoming song's beat phase at its tempo against the outgoing song's: nudge the tail toward it.
                     // At half or double time, one song's beat lines up with every other beat of the other.

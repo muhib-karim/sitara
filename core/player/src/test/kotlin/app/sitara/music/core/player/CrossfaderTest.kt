@@ -285,6 +285,23 @@ class CrossfaderTest {
         assertNull(blends.last())
     }
 
+    // Correction ran only for stretched blends, so equal tempos kept the hand-over's offset for the whole blend.
+    @Test
+    fun `equal tempos are nudged onto the beat too`() {
+        beats["a"] = SongBeats("a", outro = RegionBeats(BeatGrid(124.0, 210_321, 0.8f), -10f, 210_000, 239_000))
+        beats["b"] = SongBeats("b", intro = RegionBeats(BeatGrid(124.0, 1_480, 0.8f), -12f, 1_450, 30_000))
+        crossfader.automix = true
+        assertEquals(1f, plan.tailSpeed)
+        playTo(plan.fadeAtMs - 5_000)
+        blendFor(100, plan.fadeAtMs)
+        position = 1_480 + (60_000 / 124.0 * 0.1).toLong() // a tenth of a beat ahead
+        tailPosition = plan.fadeAtMs
+        scope.advanceTimeBy(400)
+        scope.runCurrent()
+        val speed = tailParameters.last().speed
+        assertTrue("speed $speed", speed > 1f && speed <= 1.03f)
+    }
+
     @Test
     fun `a queue edit before the blend drops the prepared tail so the next plan follows the new queue`() {
         withBeats()

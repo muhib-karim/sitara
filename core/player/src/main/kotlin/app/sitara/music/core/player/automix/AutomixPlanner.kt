@@ -24,6 +24,8 @@ data class Transition(
     val bars: Int = 0,
     val outgoingGrid: BeatGrid? = null,
     val incomingGrid: BeatGrid? = null,
+    /** Whether the tempos are matched (also when already equal, at a [tailSpeed] of 1), so the beats can be kept together. */
+    val tempoMatched: Boolean = false,
 )
 
 /**
@@ -69,7 +71,7 @@ object AutomixPlanner {
         val incomingStartMs = if (start > MAX_INTRO_SKIP_MS) 0 else start
         return Transition(
             fadeAtMs, windowMs, incomingStartMs, if (matched) stretch.toFloat() else 1f, matchDb, onBeat = true,
-            bars = bars, outgoingGrid = outGrid, incomingGrid = inGrid,
+            bars = bars, outgoingGrid = outGrid, incomingGrid = inGrid, tempoMatched = matched,
         )
     }
 
