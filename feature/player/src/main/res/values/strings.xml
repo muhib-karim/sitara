@@ -27,8 +27,12 @@
     <string name="player_playback_failed">Couldn’t play this song</string>
     <string name="player_skip">Skip</string>
     <string name="player_seek">Seek</string>
-    <string name="player_automix_readout">Automix · %1$d → %2$d BPM · %3$d bars</string>
-    <string name="player_automix_description">Automix: blending from %1$d to %2$d beats a minute over %3$d bars</string>
+    <string name="player_automix_readout">Automix · %1$d → %2$d BPM · %3$s</string>
+    <string name="player_automix_description">Automix: blending from %1$d to %2$d beats a minute over %3$s</string>
+    <plurals name="player_automix_bars">
+        <item quantity="one">%1$d bar</item>
+        <item quantity="other">%1$d bars</item>
+    </plurals>
     <string name="player_stream_format">%1$s · %2$d kbps</string>
     <string name="player_streaming_description">Streaming %1$s at %2$d kilobits per second</string>
 

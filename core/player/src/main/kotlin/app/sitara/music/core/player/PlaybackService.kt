@@ -156,7 +156,9 @@ class PlaybackService : MediaLibraryService() {
             trackOf = { item -> item.localConfiguration?.uri?.lastPathSegment?.let(port::track) },
             beatsOf = analyser::beatsOf,
             onBlend = { plan ->
-                val shown = plan?.let { p -> p.outgoingGrid?.let { out -> p.incomingGrid?.let { AutomixBlend(out.bpm.roundToInt(), it.bpm.roundToInt(), p.bars) } } }
+                // At 1.25x a 120 BPM song is heard at 150.
+                val speed = player.playbackParameters.speed
+                val shown = plan?.let { p -> p.outgoingGrid?.let { out -> p.incomingGrid?.let { AutomixBlend((out.bpm * speed).roundToInt(), (it.bpm * speed).roundToInt(), p.bars) } } }
                 PlaybackEngineRegistry.showBlend(shown)
             },
         ) {

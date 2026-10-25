@@ -27,8 +27,12 @@
     <string name="player_playback_failed">এই গানটি চালানো গেল না</string>
     <string name="player_skip">বাদ দিন</string>
     <string name="player_seek">গানের অবস্থান</string>
-    <string name="player_automix_readout">অটোমিক্স · %1$d → %2$d BPM · %3$d বার</string>
-    <string name="player_automix_description">অটোমিক্স: %3$d বার ধরে মিনিটে %1$d থেকে %2$d বিটে মেলানো হচ্ছে</string>
+    <string name="player_automix_readout">অটোমিক্স · %1$d → %2$d BPM · %3$s</string>
+    <string name="player_automix_description">অটোমিক্স: %3$s ধরে মিনিটে %1$d থেকে %2$d বিটে মেলানো হচ্ছে</string>
+    <plurals name="player_automix_bars">
+        <item quantity="one">%1$d বার</item>
+        <item quantity="other">%1$d বার</item>
+    </plurals>
     <string name="player_stream_format">%1$s · %2$d kbps</string>
     <string name="player_streaming_description">%1$s, প্রতি সেকেন্ডে %2$d কিলোবিট হারে স্ট্রিম হচ্ছে</string>
 

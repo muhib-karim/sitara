@@ -36,6 +36,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import app.sitara.music.core.model.AutomixBlend
 import app.sitara.music.core.model.DarkMode
 import app.sitara.music.core.model.EqualiserPreset
 import app.sitara.music.core.model.EqualiserSettings
@@ -100,6 +101,7 @@ class PlayerInteractionTest {
         systemEqualiser: Boolean = false,
         trimDb: Int = 0,
         playerRequests: Flow<Unit> = emptyFlow(),
+        blend: AutomixBlend? = null,
     ) {
         val source = FakeMusicSource()
         val track = SampleCatalog.tracks.first()
@@ -116,7 +118,7 @@ class PlayerInteractionTest {
                 player = PlayerUiState(
                     track = track, durationMs = durationMs, lyrics = lyricsState ?: LyricsState.Found(lyrics), positionMs = 15_300, upNext = upNext, upNextFromRadio = upNextFromRadio, tuning = tuning, sleepTimer = sleepTimer, failed = failed,
                     lyricsSources = lyricsSources, translation = translation,
-                    equaliser = equaliser, systemEqualiser = systemEqualiser, trimDb = trimDb,
+                    equaliser = equaliser, systemEqualiser = systemEqualiser, trimDb = trimDb, blend = blend,
                 ),
                 actions = actions,
                 details = SampleDetailPages(source),
@@ -160,6 +162,13 @@ class PlayerInteractionTest {
         var skips = 0
         override fun retryPlayback() { retries++ }
         override fun next() { skips++ }
+    }
+
+    // "%3$d bars" read "1 bars" for a one-bar blend.
+    @Test
+    fun automixReadoutCountsOneBar() {
+        render(expanded = true, blend = AutomixBlend(60, 60, 1))
+        compose.onNodeWithText("Automix · 60 → 60 BPM · 1 bar").assertExists()
     }
 
     @Test

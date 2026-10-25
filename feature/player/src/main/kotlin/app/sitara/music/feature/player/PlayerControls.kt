@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -180,9 +181,10 @@ private fun Scrubber(state: PlayerUiState, actions: PlayerActions) {
         val blend = state.blend
         if (blend != null) {
             // During an automix blend the readout says what is being matched.
-            val blendDescription = stringResource(R.string.player_automix_description, blend.fromBpm, blend.toBpm, blend.bars)
+            val bars = pluralStringResource(R.plurals.player_automix_bars, blend.bars, blend.bars)
+            val blendDescription = stringResource(R.string.player_automix_description, blend.fromBpm, blend.toBpm, bars)
             Text(
-                stringResource(R.string.player_automix_readout, blend.fromBpm, blend.toBpm, blend.bars), color = SitaraColors.StageSecondary,
+                stringResource(R.string.player_automix_readout, blend.fromBpm, blend.toBpm, bars), color = SitaraColors.StageSecondary,
                 style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics {
                     contentDescription = blendDescription
