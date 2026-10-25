@@ -54,6 +54,7 @@ import app.sitara.music.core.designsystem.PillButton
 import app.sitara.music.core.designsystem.SitaraColors
 import app.sitara.music.core.designsystem.SitaraIcons
 import app.sitara.music.core.designsystem.SitaraMotion
+import app.sitara.music.core.model.PlaybackFailure
 import app.sitara.music.core.model.RepeatMode
 
 @Composable
@@ -61,7 +62,7 @@ internal fun PlayerControls(state: PlayerUiState, actions: PlayerActions, modifi
     Column(modifier) {
         // The scrubber stays where it is on a failed song, still, so the screen keeps its shape and its times.
         Scrubber(state, actions)
-        if (state.failed) PlaybackFailed(actions)
+        if (state.failed) PlaybackFailed(state, actions)
         val shuffleState = stringResource(if (state.shuffled) R.string.player_state_on else R.string.player_state_off)
         val repeatState = stringResource(
             when (state.repeatMode) {
@@ -109,9 +110,16 @@ internal fun PlayerControls(state: PlayerUiState, actions: PlayerActions, modifi
     }
 }
 
-/** One row under the still scrubber, as tall as its buttons; on the Playing page the cover gives up the room, so the transport row stays put. */
+/**
+ * Under the still scrubber; on the Playing page the cover gives up the room, so the transport row stays put. A song
+ * that failed for itself is one row, as tall as its buttons; a bot check says what it is and what still plays.
+ */
 @Composable
-private fun PlaybackFailed(actions: PlayerActions) {
+private fun PlaybackFailed(state: PlayerUiState, actions: PlayerActions) {
+    if (state.failure == PlaybackFailure.CHALLENGE) {
+        BotCheck(state, actions)
+        return
+    }
     Row(
         Modifier.fillMaxWidth().padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -120,6 +128,28 @@ private fun PlaybackFailed(actions: PlayerActions) {
         Text(stringResource(R.string.player_playback_failed), color = SitaraColors.StageContent, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         PillButton(stringResource(R.string.player_try_again), actions::retryPlayback)
         PillButton(stringResource(R.string.player_skip), actions::next, primary = false)
+    }
+}
+
+/** YouTube's bot check on this network, said as it is: Try again, and Play your copy when the listener has one; Skip stays on the transport's Next. */
+@Composable
+private fun BotCheck(state: PlayerUiState, actions: PlayerActions) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            stringResource(R.string.player_bot_check_title), color = SitaraColors.StageContent, style = MaterialTheme.typography.titleSmall,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            stringResource(R.string.player_bot_check_body), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodySmall,
+            maxLines = 3, overflow = TextOverflow.Ellipsis,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton(stringResource(R.string.player_try_again), actions::retryPlayback)
+            if (state.ownCopy != null) PillButton(stringResource(R.string.player_play_own_copy), actions::playOwnCopy, primary = false)
+        }
     }
 }
 

@@ -38,6 +38,7 @@ internal class DemoPlayer(private var original: List<Track>, lyrics: Lyrics) : P
 
     override fun togglePlay() { state = state.copy(isPlaying = !state.isPlaying) }
     override fun retryPlayback() { state = state.copy(isPlaying = true, failed = false) }
+    override fun playOwnCopy() = Unit
     override fun next() = select(index + 1)
     override fun previous() = select(index - 1)
     override fun seekTo(positionMs: Long) { state = state.copy(positionMs = positionMs.coerceIn(0, state.durationMs)) }

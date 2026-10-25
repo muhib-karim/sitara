@@ -26,6 +26,10 @@
     <string name="player_repeat_one">একটি গান</string>
     <string name="player_playback_failed">এই গানটি চালানো গেল না</string>
     <string name="player_skip">বাদ দিন</string>
+    <string name="player_bot_check_title">YouTube এই নেটওয়ার্ককে প্রমাণ করতে বলছে যে এটি বট নয়</string>
+    <string name="player_bot_check_body">Sitara এই যাচাইয়ের উত্তর দিতে পারে না। পরে বা অন্য নেটওয়ার্কে হয়তো কাজ করবে। ডাউনলোড করা গান আর এই ফোনের গান এখনও বাজবে।</string>
+    <string name="player_bot_check_short">এই নেটওয়ার্কে YouTube-এর বট যাচাই</string>
+    <string name="player_play_own_copy">আপনার কপি বাজান</string>
     <string name="player_seek">গানের অবস্থান</string>
     <string name="player_automix_readout">অটোমিক্স · %1$d → %2$d BPM · %3$s</string>
     <string name="player_automix_description">অটোমিক্স: %3$s ধরে মিনিটে %1$d থেকে %2$d বিটে মেলানো হচ্ছে</string>

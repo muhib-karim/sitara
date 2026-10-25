@@ -69,6 +69,7 @@ import app.sitara.music.core.designsystem.SitaraRadius
 import app.sitara.music.core.designsystem.SitaraSpacing
 import app.sitara.music.core.designsystem.animateArtworkColor
 import app.sitara.music.core.designsystem.rememberArtworkTheme
+import app.sitara.music.core.model.PlaybackFailure
 import app.sitara.music.core.model.Track
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
@@ -254,7 +255,11 @@ private fun MiniPlayer(
                     // Folded, the row is shared with the open tab: the title stays, the artist goes, a failure still shows.
                     if (!folded || state.failed) {
                         Text(
-                            if (state.failed) stringResource(R.string.player_playback_failed) else track.artist,
+                            when {
+                                !state.failed -> track.artist
+                                state.failure == PlaybackFailure.CHALLENGE -> stringResource(R.string.player_bot_check_short)
+                                else -> stringResource(R.string.player_playback_failed)
+                            },
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,

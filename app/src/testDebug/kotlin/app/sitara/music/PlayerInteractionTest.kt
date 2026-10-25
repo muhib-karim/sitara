@@ -44,6 +44,7 @@ import app.sitara.music.core.model.Lyrics
 import app.sitara.music.core.model.LyricsLine
 import app.sitara.music.core.model.LyricsSong
 import app.sitara.music.core.model.LyricsTranslation
+import app.sitara.music.core.model.PlaybackFailure
 import app.sitara.music.core.model.PlaybackTuning
 import app.sitara.music.core.model.SearchFilter
 import app.sitara.music.core.model.SitaraSettings
@@ -97,6 +98,8 @@ class PlayerInteractionTest {
         tuning: PlaybackTuning = PlaybackTuning(),
         sleepTimer: SleepTimerStatus = SleepTimerStatus.Off,
         failed: Boolean = false,
+        failure: PlaybackFailure = PlaybackFailure.SONG,
+        ownCopy: Track? = null,
         equaliser: EqualiserSettings = EqualiserSettings(),
         systemEqualiser: Boolean = false,
         trimDb: Int = 0,
@@ -116,7 +119,7 @@ class PlayerInteractionTest {
                 searchFilter = SearchFilter.SONGS,
                 search = SearchState.Idle,
                 player = PlayerUiState(
-                    track = track, durationMs = durationMs, lyrics = lyricsState ?: LyricsState.Found(lyrics), positionMs = 15_300, upNext = upNext, upNextFromRadio = upNextFromRadio, tuning = tuning, sleepTimer = sleepTimer, failed = failed,
+                    track = track, durationMs = durationMs, lyrics = lyricsState ?: LyricsState.Found(lyrics), positionMs = 15_300, upNext = upNext, upNextFromRadio = upNextFromRadio, tuning = tuning, sleepTimer = sleepTimer, failed = failed, failure = failure, ownCopy = ownCopy,
                     lyricsSources = lyricsSources, translation = translation,
                     equaliser = equaliser, systemEqualiser = systemEqualiser, trimDb = trimDb, blend = blend,
                 ),
@@ -160,8 +163,58 @@ class PlayerInteractionTest {
     private class RecoveryActions : PlayerActions by PlayerActions.None {
         var retries = 0
         var skips = 0
+        var copies = 0
         override fun retryPlayback() { retries++ }
         override fun next() { skips++ }
+        override fun playOwnCopy() { copies++ }
+    }
+
+    private val botCheck = "YouTube is asking this network to prove it isn’t a bot"
+
+    // A bot check on every route used to read as any other failure, "Couldn't play this song", with a Skip that met it again.
+    @Test
+    fun aBotCheckInNowPlayingSaysWhatItIsAndOffersTryAgain() {
+        val actions = RecoveryActions()
+        render(expanded = true, actions = actions, failed = true, failure = PlaybackFailure.CHALLENGE)
+
+        compose.onNodeWithText(botCheck).assertIsDisplayed()
+        compose.onNodeWithText("Sitara can’t answer that check. It may pass later or on another network. Downloads and songs on this phone still play.").assertIsDisplayed()
+        compose.onNodeWithText("Couldn’t play this song").assertDoesNotExist()
+        compose.onNodeWithText("Play your copy").assertDoesNotExist()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(1, actions.retries)
+    }
+
+    @Test
+    fun aBotCheckOffersTheCopyTheListenerHas() {
+        val actions = RecoveryActions()
+        val copy = SampleCatalog.tracks[1]
+        render(expanded = true, actions = actions, failed = true, failure = PlaybackFailure.CHALLENGE, ownCopy = copy)
+
+        compose.onNodeWithText("Play your copy").performClick()
+        assertEquals(1, actions.copies)
+    }
+
+    @Test
+    fun aBotCheckInTheDockSaysSoInShort() {
+        render(failed = true, failure = PlaybackFailure.CHALLENGE)
+        compose.onNode(hasText("YouTube bot check on this network") and hasAnyAncestor(hasTestTag("playback-dock"))).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h568dp-xxhdpi")
+    fun aBotCheckKeepsTheSeekBarAndTransportOnScreenOnASmallPhone() {
+        render(expanded = true, failed = true, failure = PlaybackFailure.CHALLENGE, ownCopy = SampleCatalog.tracks[1])
+
+        val screenBottom = compose.onRoot().fetchSemanticsNode().size.height
+        val notInDock = !hasAnyAncestor(hasTestTag("playback-dock"))
+        listOf("Seek", "Shuffle", "Previous track", "Try again", "Next track", "Repeat").forEach { label ->
+            val node = compose.onNode(hasContentDescription(label) and notInDock).fetchSemanticsNode()
+            val bottom = node.positionInRoot.y + node.size.height
+            assertTrue("$label ends at $bottom px, below the screen's $screenBottom px", bottom <= screenBottom)
+        }
+        val copy = compose.onNode(hasText("Play your copy") and notInDock).fetchSemanticsNode()
+        assertTrue("Play your copy is on screen", copy.positionInRoot.y + copy.size.height <= screenBottom)
     }
 
     // "%3$d bars" read "1 bars" for a one-bar blend.

@@ -26,6 +26,10 @@
     <string name="player_repeat_one">one</string>
     <string name="player_playback_failed">Couldn’t play this song</string>
     <string name="player_skip">Skip</string>
+    <string name="player_bot_check_title">YouTube is asking this network to prove it isn’t a bot</string>
+    <string name="player_bot_check_body">Sitara can’t answer that check. It may pass later or on another network. Downloads and songs on this phone still play.</string>
+    <string name="player_bot_check_short">YouTube bot check on this network</string>
+    <string name="player_play_own_copy">Play your copy</string>
     <string name="player_seek">Seek</string>
     <string name="player_automix_readout">Automix · %1$d → %2$d BPM · %3$s</string>
     <string name="player_automix_description">Automix: blending from %1$d to %2$d beats a minute over %3$s</string>

@@ -50,6 +50,7 @@ import app.sitara.music.core.model.Lyrics
 import app.sitara.music.core.model.LyricsLine
 import app.sitara.music.core.model.LyricsSong
 import app.sitara.music.core.model.LyricsTranslation
+import app.sitara.music.core.model.PlaybackFailure
 import app.sitara.music.core.model.PlaybackTuning
 import app.sitara.music.core.model.ScrobbleAccount
 import app.sitara.music.core.model.ScrobbleService
@@ -593,6 +594,22 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-xxhdpi")
     fun playerFailedSmallPhone() = shot("player_failed_small", dark = true, expanded = true, playerState = playing.copy(isPlaying = false, positionMs = 0, failed = true))
+
+    // YouTube's bot check on this network: said as it is, with Try again, and Play your copy when the listener has one.
+    private val botChecked = playing.copy(isPlaying = false, positionMs = 0, failed = true, failure = PlaybackFailure.CHALLENGE)
+
+    @Test fun playerBotCheck() = shot("player_bot_check", dark = true, expanded = true, playerState = botChecked)
+
+    @Test fun playerBotCheckWithCopy() = shot("player_bot_check_copy", dark = false, expanded = true, playerState = botChecked.copy(ownCopy = playing.upNext.first()))
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xxhdpi")
+    fun playerBotCheckSmallPhone() = shot("player_bot_check_small", dark = true, expanded = true, playerState = botChecked.copy(ownCopy = playing.upNext.first()))
+
+    @Test fun miniPlayerBotCheck() = shot("mini_player_bot_check", dark = true, playerState = botChecked)
+
+    @Config(qualifiers = "bn-w411dp-h891dp-xxhdpi")
+    @Test fun playerBotCheckBangla() = shot("player_bot_check_bn", dark = true, expanded = true, playerState = botChecked.copy(ownCopy = playing.upNext.first()))
 
     @Test fun playerLiked() = shot("player_liked", dark = true, expanded = true, playerState = playing.copy(liked = true))
 

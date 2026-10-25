@@ -9,16 +9,19 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.sitara.music.core.data.imports.ownCopy
 import app.sitara.music.core.data.local.folderName
 import app.sitara.music.core.data.local.hasMusicPermission
 import app.sitara.music.core.data.local.keepFolder
 import app.sitara.music.core.model.Album
 import app.sitara.music.core.model.Artist
+import app.sitara.music.core.model.DownloadState
 import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.LibraryLayout
 import app.sitara.music.core.model.LibrarySort
 import app.sitara.music.core.model.ListeningStats
 import app.sitara.music.core.model.LocalFolder
+import app.sitara.music.core.model.PlaybackFailure
 import app.sitara.music.core.model.PlaylistSummary
 import app.sitara.music.core.model.SearchFilter
 import app.sitara.music.core.model.SitaraSettings
@@ -266,8 +269,15 @@ class AppViewModel(private val app: SitaraApplication) :
             liked = s.queue.current?.id in saved.tracks,
             tuning = s.tuning,
             failed = s.failed,
+            failure = s.failure ?: PlaybackFailure.SONG,
         )
     }
+
+    // While YouTube bot-checks this network: a copy of the song the listener has, on the phone or as another download.
+    private val copyOnHand: Flow<Track?> = combine(player.state, app.songDownloads.songs, app.library.local.songs) { s, downloads, local ->
+        val song = s.queue.current?.takeIf { s.failure == PlaybackFailure.CHALLENGE } ?: return@combine null
+        ownCopy(song, local.map { it.track } + downloads.filter { it.state == DownloadState.DOWNLOADED }.map { it.track })
+    }.distinctUntilChanged()
 
     private val translating = MutableStateFlow(false)
 
@@ -291,7 +301,9 @@ class AppViewModel(private val app: SitaraApplication) :
 
     val playerState: StateFlow<PlayerUiState> = combine(nowPlaying, settings, trimDb, app.streamFormats, translation) { ui, s, trim, formats, translated ->
         ui.copy(equaliser = s.equaliser, systemEqualiser = systemEqualiser, trimDb = trim, stream = ui.track?.let { formats[it.id] }, translation = translated)
-    }.combine(PlaybackEngineRegistry.blend) { ui, blend -> ui.copy(blend = blend) }.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerUiState())
+    }.combine(PlaybackEngineRegistry.blend) { ui, blend -> ui.copy(blend = blend) }
+        .combine(copyOnHand) { ui, copy -> ui.copy(ownCopy = copy) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PlayerUiState())
 
     init {
         player.connect()
@@ -512,6 +524,13 @@ class AppViewModel(private val app: SitaraApplication) :
 
     override fun togglePlay() = player.togglePlay()
     override fun retryPlayback() = player.retry()
+
+    // The copy goes in after the song YouTube refused and plays at once; the refused song stays behind it in the queue.
+    override fun playOwnCopy() {
+        val copy = playerState.value.ownCopy ?: return
+        player.playNext(listOf(copy))
+        player.next()
+    }
     override fun next() = player.next()
     override fun previous() = player.previous()
     override fun seekTo(positionMs: Long) = player.seekTo(positionMs)

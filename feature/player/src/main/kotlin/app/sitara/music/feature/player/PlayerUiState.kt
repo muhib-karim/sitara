@@ -4,6 +4,7 @@ import app.sitara.music.core.model.AutomixBlend
 import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.Lyrics
 import app.sitara.music.core.model.LyricsTranslation
+import app.sitara.music.core.model.PlaybackFailure
 import app.sitara.music.core.model.PlaybackTuning
 import app.sitara.music.core.model.RepeatMode
 import app.sitara.music.core.model.StreamFormat
@@ -35,6 +36,10 @@ data class PlayerUiState(
     val tuning: PlaybackTuning = PlaybackTuning(),
     /** The current song could not be played; the player surfaces offer Try again and Skip instead of Play. */
     val failed: Boolean = false,
+    /** Why it could not, while [failed]: the song, or a bot check YouTube puts to this network. */
+    val failure: PlaybackFailure = PlaybackFailure.SONG,
+    /** A copy of the current song the listener has (on the phone, or another download), offered during a bot check. */
+    val ownCopy: Track? = null,
     /** The equaliser as the listener set it. */
     val equaliser: EqualiserSettings = EqualiserSettings(),
     /** The device has an equaliser of its own that Sitara can hand its sound to. */
@@ -82,6 +87,9 @@ interface PlayerActions {
 
     /** Loads the current song again after it failed to play. */
     fun retryPlayback()
+
+    /** Plays [PlayerUiState.ownCopy] in place of the song YouTube would not stream. */
+    fun playOwnCopy()
     fun next()
     fun previous()
     fun seekTo(positionMs: Long)
@@ -150,6 +158,7 @@ interface PlayerActions {
     object None : PlayerActions {
         override fun togglePlay() = Unit
         override fun retryPlayback() = Unit
+        override fun playOwnCopy() = Unit
         override fun next() = Unit
         override fun previous() = Unit
         override fun seekTo(positionMs: Long) = Unit
