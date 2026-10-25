@@ -260,7 +260,8 @@ New or extended:
   - CI 40190651496: legacy text measurement in the gate, and an import order.
   - CI 40191598143: the smoke test's bot-check skip, and the bot-check baselines not yet recorded.
 - **Green at `4272721`:** CI 40192622047, Secret scan 40192622088, Device screens 40192622041.
-- The pass-3 fixes after `4272721` are checked by the maintainer's next push.
+- **Green at `720fe74` (head, pass-3 fixes included):** CI 40195125851, Secret scan 40195125824, Device screens
+  40195125818. CI 40194419333 at `1d7975e` failed to compile one JUnit 5 assertion (message first); `720fe74` fixed it.
 - Perf limits are now 2000 ms cold start and 200 ms frame p90, and all five starts must be measured.
 - Device screens measurements so far:
 
@@ -270,6 +271,12 @@ New or extended:
 | 40019705866 at `5f22deb` | 1,323 ms | 150 ms |
 | 40021937869 at `7440774` | 1,444 ms | 150 ms |
 | 40192622041 at `4272721` | 1,481 ms (1,372-1,603) | 150 ms |
+| 40195125818 at `720fe74` | 1,624 ms (1,558-1,654) | 200 ms (p50 150 ms) |
+
+The `720fe74` run passed, but its frame p90 sat exactly on the 200 ms limit, and its cold start was the slowest
+measured so far. The pass-3 commits after `4272721` change no UI code, so the most likely cause is the runner and Home's
+live feed (Home scrolls whatever the feed loaded). If the gate flakes at 200 ms, move the swipe target to Library
+(local fixtures) before raising any limit, as PASS2_PLAN says.
 
 ### Not verified (added to the list above)
 
