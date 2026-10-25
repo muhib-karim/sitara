@@ -134,7 +134,8 @@ class DownloadExporter(
             .firstOrNull { it.substringBeforeLast('.').lowercase() !in taken }
             ?: exportFileName(track.artist, track.title, extension, " (${track.id})")
         taken += name.substringBeforeLast('.').lowercase()
-        val tagged = withContext(Dispatchers.IO) {
+        val (written, tagged) = withContext(Dispatchers.IO) {
+            var target = name
             try {
                 val wroteTags = tagger != null && try {
                     folder.write(name) { out -> tagger(bytes, out, tags) }
@@ -147,15 +148,22 @@ class DownloadExporter(
                 } catch (e: IllegalArgumentException) {
                     false
                 }
-                if (!wroteTags) folder.write(name) { it.write(bytes) }
-                wroteTags
+                if (!wroteTags) {
+                    // An Opus WebM that could not be rewritten as Ogg is still WebM: named so, not as .opus.
+                    if (extension == "opus") {
+                        folder.delete(name)
+                        target = sidecarName(name, "webm")
+                    }
+                    folder.write(target) { it.write(bytes) }
+                }
+                target to wroteTags
             } catch (e: Throwable) {
                 // A song written part way (a full drive, a tagger out of memory, a cancel) would look whole: it goes.
-                runCatching { folder.delete(name) }
+                runCatching { folder.delete(target) }
                 throw e
             }
         }
-        if (synced != null) withContext(Dispatchers.IO) { folder.write(sidecarName(name, "lrc")) { it.write(lrcFile(tags, synced).toByteArray()) } }
+        if (synced != null) withContext(Dispatchers.IO) { folder.write(sidecarName(written, "lrc")) { it.write(lrcFile(tags, synced).toByteArray()) } }
         return SongOutcome.Written(lyrics = synced != null, tagged = tagged)
     }
 

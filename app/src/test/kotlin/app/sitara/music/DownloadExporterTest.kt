@@ -153,6 +153,20 @@ class DownloadExporterTest {
         assertEquals(setOf("Sitara Ensemble - Saffron Morning.webm"), folder.files.keys)
     }
 
+    // It used to keep the .opus name over WebM bytes, which apps that read Ogg Opus cannot play.
+    @Test
+    fun `an opus webm that cannot be rewritten is copied as webm, its lrc beside it`() = runBlocking {
+        val webm = fixture("tone.webm")
+        val at = text(webm).indexOf("OpusHead")
+        val headless = webm.copyOf().also { "OpusXead".toByteArray().copyInto(it, at) }
+        val lyrics = Lyrics(mapOf(("a1" to "lrclib") to CachedLyrics("[00:01.00]One", null, 0, null)))
+        val folder = Folder()
+        val done = exporter(songs = listOf(opusSong), files = mapOf("a1" to headless), lyrics = lyrics).export(folder) { _, _ -> }
+        assertEquals(DownloadExport.Done(exported = 1, withLyrics = 1, untagged = 1, skipped = 0), done)
+        assertEquals(setOf("Sitara Ensemble - Saffron Morning.webm", "Sitara Ensemble - Saffron Morning.lrc"), folder.files.keys)
+        assertArrayEquals(headless, folder.files.getValue("Sitara Ensemble - Saffron Morning.webm"))
+    }
+
     @Test
     fun `a file the parsers choke on is copied untagged and the export goes on`() = runBlocking {
         // An MP4 whose moov claims more bytes than the file has: the box walk refuses it.
