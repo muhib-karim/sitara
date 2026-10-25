@@ -37,6 +37,9 @@ interface ExportFolder {
 
     /** Writes the file [name] through [content], replacing it if it is there. */
     fun write(name: String, content: (OutputStream) -> Unit)
+
+    /** Removes the file [name] if it is there. */
+    fun delete(name: String)
 }
 
 /** The picked folder could not be listed or written: a revoked grant, a full drive, a provider error. */
@@ -132,19 +135,25 @@ class DownloadExporter(
             ?: exportFileName(track.artist, track.title, extension, " (${track.id})")
         taken += name.substringBeforeLast('.').lowercase()
         val tagged = withContext(Dispatchers.IO) {
-            val wroteTags = tagger != null && try {
-                folder.write(name) { out -> tagger(bytes, out, tags) }
-                true
-            } catch (e: UnsupportedAudioException) {
-                false
-            } catch (e: IndexOutOfBoundsException) {
-                // Data the parsers did not expect: the file is copied as it is (a second write replaces any part written).
-                false
-            } catch (e: IllegalArgumentException) {
-                false
+            try {
+                val wroteTags = tagger != null && try {
+                    folder.write(name) { out -> tagger(bytes, out, tags) }
+                    true
+                } catch (e: UnsupportedAudioException) {
+                    false
+                } catch (e: IndexOutOfBoundsException) {
+                    // Data the parsers did not expect: the file is copied as it is (a second write replaces any part written).
+                    false
+                } catch (e: IllegalArgumentException) {
+                    false
+                }
+                if (!wroteTags) folder.write(name) { it.write(bytes) }
+                wroteTags
+            } catch (e: Throwable) {
+                // A song written part way (a full drive, a tagger out of memory, a cancel) would look whole: it goes.
+                runCatching { folder.delete(name) }
+                throw e
             }
-            if (!wroteTags) folder.write(name) { it.write(bytes) }
-            wroteTags
         }
         if (synced != null) withContext(Dispatchers.IO) { folder.write(sidecarName(name, "lrc")) { it.write(lrcFile(tags, synced).toByteArray()) } }
         return SongOutcome.Written(lyrics = synced != null, tagged = tagged)
@@ -222,6 +231,11 @@ class DocumentTreeFolder(private val resolver: ContentResolver, tree: Uri) : Exp
         } catch (e: IOException) {
             throw ExportFolderException("Cannot write $name", e)
         }
+    }
+
+    override fun delete(name: String) {
+        val uri = known.remove(name) ?: return
+        folderStep("delete $name") { DocumentsContract.deleteDocument(resolver, uri) }
     }
 
     /** A provider call whose failure (I/O, a revoked grant, a provider that is gone) is the folder's. */

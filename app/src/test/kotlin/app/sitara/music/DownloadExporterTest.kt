@@ -40,8 +40,15 @@ class DownloadExporterTest {
 
         override fun write(name: String, content: (OutputStream) -> Unit) {
             writes++
-            if (name == fullAt) throw ExportFolderException("drive full")
+            if (name == fullAt) {
+                files[name] = byteArrayOf(0x4F, 0x67) // the drive filled up two bytes in
+                throw ExportFolderException("drive full")
+            }
             files[name] = ByteArrayOutputStream().also(content).toByteArray()
+        }
+
+        override fun delete(name: String) {
+            files.remove(name)
         }
     }
 
@@ -184,10 +191,11 @@ class DownloadExporterTest {
     private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
 
     @Test
-    fun `a folder that fails while writing still ends the export`() = runBlocking {
+    fun `a folder that fails while writing ends the export and leaves no part-written song`() = runBlocking {
         val folder = Folder().apply { fullAt = "Sitara Ensemble - Saffron Morning.opus" }
         val failure = runCatching { exporter().export(folder) { _, _ -> } }.exceptionOrNull()
         assertTrue(failure is ExportFolderException)
+        assertFalse(folder.files.containsKey("Sitara Ensemble - Saffron Morning.opus"))
     }
 
     @Test
