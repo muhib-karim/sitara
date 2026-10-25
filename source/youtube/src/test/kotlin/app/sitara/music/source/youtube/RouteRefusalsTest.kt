@@ -24,11 +24,16 @@ class RouteRefusalsTest {
         assertEquals(Refusal.SONG, refusalOf("youtube", GeographicRestrictionException("Not available in your country")).refusal)
     }
 
+    // A removed song read as other, so beside one route's bot check it showed the bot-check state.
+    @Test
+    fun `a removed or unavailable song is the song's trouble`() {
+        assertEquals(Refusal.SONG, refusalOf("youtube", ContentNotAvailableException("Got error: \"Video unavailable\"")).refusal)
+    }
+
     @Test
     fun `anything else is other, and the route is named`() {
-        val refused = refusalOf("youtube", ContentNotAvailableException("Got error: \"Video unavailable\""))
+        val refused = refusalOf("youtube", IOException("timeout"))
         assertEquals(Refusal.OTHER, refused.refusal)
-        assertEquals(Refusal.OTHER, refusalOf("youtube", IOException("timeout")).refusal)
         assertEquals("youtube", refused.routeId)
     }
 
@@ -40,11 +45,14 @@ class RouteRefusalsTest {
     }
 
     @Test
-    fun `a client's private, age-restricted or blocked song is the song's, a plain unavailable is other`() {
+    fun `a client's private, age-restricted, blocked, removed or unavailable song is the song's, an unknown reason is other`() {
         assertEquals(Refusal.SONG, refusalOf("c", "v", "LOGIN_REQUIRED", "This video is private").refusal)
         assertEquals(Refusal.SONG, refusalOf("c", "v", "LOGIN_REQUIRED", "Sign in to confirm your age").refusal)
         assertEquals(Refusal.SONG, refusalOf("c", "v", "UNPLAYABLE", "The uploader has not made this video available in your country").refusal)
-        assertEquals(Refusal.OTHER, refusalOf("c", "v", "UNPLAYABLE", null).refusal)
-        assertEquals(Refusal.OTHER, refusalOf("c", "v", "ERROR", "Video unavailable").refusal)
+        assertEquals(Refusal.SONG, refusalOf("c", "v", "ERROR", "Video unavailable").refusal)
+        assertEquals(Refusal.SONG, refusalOf("c", "v", "UNPLAYABLE", "This video has been removed by the uploader").refusal)
+        assertEquals(Refusal.SONG, refusalOf("c", "v", "UNPLAYABLE", "This video is no longer available").refusal)
+        assertEquals("an unknown or missing reason stays other", Refusal.OTHER, refusalOf("c", "v", "UNPLAYABLE", null).refusal)
+        assertEquals(Refusal.OTHER, refusalOf("c", "v", "UNPLAYABLE", "Playback on other websites has been disabled").refusal)
     }
 }
