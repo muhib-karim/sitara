@@ -4,27 +4,42 @@ import java.util.Locale
 
 /**
  * "Artist - Title.ext" made safe for any folder: characters file systems refuse become spaces, runs of spaces and
- * dots at the ends go, and the name is cut to [MAX_NAME] characters before the extension. A [suffix] (" (2)" for a
- * second song of one name) goes after the cut, so a long name keeps it.
+ * dots at the ends go, and the name is cut to [MAX_NAME_BYTES] bytes of UTF-8 before the extension (file systems count
+ * bytes, and a Bangla letter takes three), never inside a character. A [suffix] (" (2)" for a second song of one
+ * name) goes after the cut, so a long name keeps it.
  */
 fun exportFileName(artist: String, title: String, extension: String, suffix: String = ""): String {
     val stem = listOf(artist, title).map(::clean).filter { it.isNotEmpty() }.joinToString(" - ").ifEmpty { "Untitled" }
-    val room = MAX_NAME - suffix.length
-    val cut = if (stem.length > room) stem.take(room).trimEnd(' ', '.', '-') else stem
+    val cut = stem.takeUtf8(MAX_NAME_BYTES - suffix.toByteArray().size).trimEnd(' ', '.', '-')
     return "$cut$suffix.$extension"
+}
+
+/** As many whole characters (code points) from the start as fit in [bytes] bytes of UTF-8. */
+private fun String.takeUtf8(bytes: Int): String {
+    var used = 0
+    var end = 0
+    while (end < length) {
+        val point = codePointAt(end)
+        val size = String(Character.toChars(point)).toByteArray().size
+        if (used + size > bytes) break
+        used += size
+        end += Character.charCount(point)
+    }
+    return substring(0, end)
 }
 
 /** The same name with another extension, for the .lrc beside a song. */
 fun sidecarName(fileName: String, extension: String): String = fileName.substringBeforeLast('.') + "." + extension
 
 private fun clean(part: String): String = part
-    .map { c -> if (c in RESERVED || c.code < 32) ' ' else c }
+    .map { c -> if (c in RESERVED || c.code < 32 || c.code == 127) ' ' else c }
     .joinToString("")
     .replace(Regex("\\s+"), " ")
     .trim(' ', '.')
 
 private const val RESERVED = "\\/:*?\"<>|"
-private const val MAX_NAME = 120
+// Room for an extension and a suffix within the 255 bytes most file systems allow a name.
+private const val MAX_NAME_BYTES = 200
 
 /**
  * An .lrc file for synced lyrics: `[ti:]`, `[ar:]`, `[al:]` and `[length:]` headers added unless the lyrics carry

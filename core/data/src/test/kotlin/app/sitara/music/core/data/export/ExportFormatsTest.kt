@@ -173,8 +173,9 @@ class ExportFormatsTest {
         assertEquals("Untitled.opus", exportFileName("", "  ", "opus"))
         assertEquals("Sitara - x.lrc", sidecarName("Sitara - x.opus", "lrc"))
         val long = exportFileName("A".repeat(100), "B".repeat(100), "opus")
-        assertTrue(long.length <= 125)
+        assertTrue(long.toByteArray().size <= 205)
         assertTrue(long.endsWith(".opus"))
+        assertEquals("A - B.opus", exportFileName("A\u007F", "B", "opus"))
     }
 
     @Test
@@ -182,8 +183,24 @@ class ExportFormatsTest {
         val first = exportFileName("A".repeat(100), "B".repeat(100), "opus")
         val second = exportFileName("A".repeat(100), "B".repeat(100), "opus", " (2)")
         assertTrue(second.endsWith(" (2).opus"))
-        assertTrue(second.length <= 125)
+        assertTrue(second.toByteArray().size <= 205)
         assertTrue(first != second)
+    }
+
+    // A cap of 120 characters let a Bangla name reach 360 bytes, past the 255 a file system allows.
+    @Test
+    fun `a long bangla name fits in a file system's 255 bytes`() {
+        val name = exportFileName("সিতারা সমবেত", "ভোরের জাফরান রাগের দীর্ঘ আলাপ ".repeat(6), "opus", " (2)")
+        assertTrue(name.toByteArray().size <= 255)
+        assertTrue(name.endsWith(" (2).opus"))
+    }
+
+    @Test
+    fun `a name is never cut inside a character`() {
+        val name = exportFileName("", "a".repeat(199) + "\uD83C\uDFB5 tail", "opus")
+        val stem = name.removeSuffix(".opus")
+        assertTrue(stem.isNotEmpty() && !Character.isHighSurrogate(stem.last()))
+        assertEquals("a".repeat(199), stem)
     }
 
     @Test
