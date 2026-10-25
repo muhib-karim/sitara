@@ -120,6 +120,11 @@ back, `localeConfig`, en/bn key and argument parity across all modules (scripted
   Material's minimum interactive wrapper) and not touch bounds. The QR image test failed on FileProvider's static root
   cache, which carries one Robolectric test's data folder into the next. Sharing tests now reset it; the app's paths
   file was already right.
+- CI 40190651496 on f7eb580: the layout measure failed 12 screens with widths of 40 dp of padding plus one pixel per
+  character ("Sign in with Last.fm" 46.7 dp): Robolectric's legacy graphics, not a wrong node. The gate now runs with
+  native graphics (as the screenshots do). Plain lyric lines are really 44 dp tall at a 44 dp pitch and keep their
+  spacing under one named exemption (`PLAIN_LYRIC_LINE`: at least 48 dp wide and 24 dp tall, WCAG 2.5.8). Two new
+  fixtures check that a bare 40 dp control fails and Material's icon button passes. ktlint: one import order slip.
 - X11 turned out small: `Transition.tempoMatched` plus one condition, with planner and crossfader tests. It is fixed
   rather than listed as next.
 - A6 is tested through `QueueState.followingEntry` (the service change is one line). U7's widget redraw runs on any
