@@ -2,6 +2,7 @@ package app.sitara.music.core.player
 
 import app.sitara.music.core.model.Artwork
 import app.sitara.music.core.model.Listen
+import app.sitara.music.core.model.PlaybackFailure
 import app.sitara.music.core.model.PlaybackTuning
 import app.sitara.music.core.model.RepeatMode
 import app.sitara.music.core.model.SavedQueue
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -43,6 +45,21 @@ class PlaybackEngineTest {
     private fun PlaybackEngine.failCurrent() {
         port.playing = false
         onPlayerError()
+    }
+
+    @Test
+    fun `a bot check is kept as the failure until the song is tried again, and never skips`() = runTest {
+        val engine = engine()
+        engine.play(five, 0)
+        port.playing = false
+        engine.onPlayerError(PlaybackFailure.CHALLENGE)
+
+        assertEquals(PlaybackFailure.CHALLENGE, engine.state.value.failure)
+        assertEquals("t1", engine.state.value.queue.current?.id)
+        engine.retry()
+        assertNull(engine.state.value.failure)
+        engine.failCurrent()
+        assertEquals("a later failure has its own reason", PlaybackFailure.SONG, engine.state.value.failure)
     }
 
     @Test

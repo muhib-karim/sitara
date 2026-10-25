@@ -37,6 +37,7 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import app.sitara.music.core.model.AutomixBlend
 import app.sitara.music.core.model.EqualiserSettings
+import app.sitara.music.core.model.PlaybackFailure
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.player.automix.MediaCodecRegionDecoder
 import app.sitara.music.core.player.automix.SongAnalyser
@@ -173,7 +174,13 @@ class PlaybackService : MediaLibraryService() {
         }
         player.addListener(EngineListener(engine))
         this.engine = engine
-        session = MediaLibrarySession.Builder(this, WordedErrors(player) { getString(R.string.player_service_song_failed) }, callback).build()
+        session = MediaLibrarySession.Builder(
+            this,
+            WordedErrors(player) { error ->
+                getString(if (playbackFailureOf(error) == PlaybackFailure.CHALLENGE) R.string.player_service_bot_check else R.string.player_service_song_failed)
+            },
+            callback,
+        ).build()
         PlaybackEngineRegistry.attach(engine)
         scope.launch {
             restoreSavedQueue(engine)
@@ -325,7 +332,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) = engine.refresh()
 
-        override fun onPlayerError(error: PlaybackException) = engine.onPlayerError()
+        override fun onPlayerError(error: PlaybackException) = engine.onPlayerError(playbackFailureOf(error))
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) engine.onPausedAtEndOfItem()

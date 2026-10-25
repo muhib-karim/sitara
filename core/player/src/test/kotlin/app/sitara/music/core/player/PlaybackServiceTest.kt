@@ -28,13 +28,17 @@ import app.sitara.music.core.model.Artwork
 import app.sitara.music.core.model.EqualiserPreset
 import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.Listen
+import app.sitara.music.core.model.PlaybackFailure
 import app.sitara.music.core.model.PlaylistSummary
 import app.sitara.music.core.model.RepeatMode
 import app.sitara.music.core.model.SavedQueue
 import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.Track
+import app.sitara.music.source.api.Refusal
 import app.sitara.music.source.api.ResolvedStream
+import app.sitara.music.source.api.StreamRefusedException
 import app.sitara.music.source.api.StreamResolver
+import app.sitara.music.source.api.StreamUnavailableException
 import java.io.IOException
 import java.time.Duration
 import kotlin.io.path.createTempDirectory
@@ -63,10 +67,13 @@ class PlaybackServiceTest {
         var saved: SavedQueue? = null
         val saves = mutableListOf<SavedQueue>()
 
+        /** How every stream lookup fails in these tests. */
+        var streamFailure: () -> Exception = { IOException("No streams in tests") }
+
         override val streamResolver = object : StreamResolver {
             override val id = "offline"
 
-            override suspend fun resolve(track: Track): ResolvedStream = throw IOException("No streams in tests")
+            override suspend fun resolve(track: Track): ResolvedStream = throw streamFailure()
         }
 
         override val downloadCache: Cache by lazy { SimpleCache(createTempDirectory().toFile(), NoOpCacheEvictor(), StandaloneDatabaseProvider(this)) }
@@ -334,6 +341,26 @@ class PlaybackServiceTest {
             assertEquals(service.player.playerError?.errorCode, shown.playerError?.errorCode)
             assertTrue(shown.isCommandAvailable(Player.COMMAND_PLAY_PAUSE))
             assertTrue(shown.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun `a song every route met a bot check for is worded as one, on Now Playing's state and to the car and lock screen`() {
+        val app = RuntimeEnvironment.getApplication() as TestApp
+        app.saved = SavedQueue(songs, currentIndex = 0, positionMs = 0, repeatMode = RepeatMode.OFF)
+        app.streamFailure = { StreamUnavailableException("id1", listOf(StreamRefusedException("youtube", Refusal.CHALLENGE, "youtube: bot check"))) }
+        val controller = Robolectric.buildService(PlaybackService::class.java).create()
+        shadowOf(Looper.getMainLooper()).idle()
+        val service = controller.get()
+        val shown = checkNotNull(service.session).player
+        try {
+            val engine = checkNotNull(PlaybackEngineRegistry.engine.value)
+            engine.togglePlay()
+            idleUntil(advanceMs = 100) { shown.playerError != null }
+            assertEquals("YouTube is asking this network to prove it isn’t a bot. Downloads and songs on this phone still play.", shown.playerError?.message)
+            assertEquals(PlaybackFailure.CHALLENGE, engine.state.value.failure)
         } finally {
             controller.destroy()
         }

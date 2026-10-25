@@ -24,5 +24,6 @@
     <string name="player_service_repeat_off">রিপিট বন্ধ করুন</string>
 
     <string name="player_service_song_failed">গানটি বাজানো গেল না। আবার চেষ্টা করুন, এড়িয়ে যান, বা একটি ডাউনলোড বাজান।</string>
+    <string name="player_service_bot_check">YouTube এই নেটওয়ার্ককে প্রমাণ করতে বলছে যে এটি বট নয়। ডাউনলোড করা গান আর এই ফোনের গান এখনও বাজবে।</string>
     <string name="player_service_catalogue_unreachable">এখন YouTube Music-এ পৌঁছানো যাচ্ছে না। ডাউনলোড করা গান ইন্টারনেট ছাড়াই বাজে।</string>
 </resources>

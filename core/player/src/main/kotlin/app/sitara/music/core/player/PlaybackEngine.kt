@@ -1,6 +1,7 @@
 package app.sitara.music.core.player
 
 import app.sitara.music.core.model.Listen
+import app.sitara.music.core.model.PlaybackFailure
 import app.sitara.music.core.model.PlaybackTuning
 import app.sitara.music.core.model.RepeatMode
 import app.sitara.music.core.model.SavedQueue
@@ -21,9 +22,14 @@ data class PlaybackSnapshot(
     val tuning: PlaybackTuning = PlaybackTuning(),
     /** The entry the player last stopped on with an error; cleared once it plays or is retried. */
     val failedUid: Long? = null,
+    /** Why that entry failed. */
+    val failureKind: PlaybackFailure = PlaybackFailure.SONG,
 ) {
     /** The current song could not be played; the player waits for Retry or Skip. */
     val failed: Boolean get() = failedUid != null && failedUid == queue.currentEntry?.uid
+
+    /** Why the current song could not be played, while it could not. */
+    val failure: PlaybackFailure? get() = failureKind.takeIf { failed }
 }
 
 /**
@@ -250,9 +256,9 @@ class PlaybackEngine(
         refresh()
     }
 
-    /** The player stopped because the current entry could not be loaded or played. */
-    fun onPlayerError() {
-        _state.update { it.copy(failedUid = queue.currentEntry?.uid) }
+    /** The player stopped because the current entry could not be loaded or played, for [kind]'s reason. */
+    fun onPlayerError(kind: PlaybackFailure = PlaybackFailure.SONG) {
+        _state.update { it.copy(failedUid = queue.currentEntry?.uid, failureKind = kind) }
         refresh()
     }
 

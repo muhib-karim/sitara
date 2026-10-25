@@ -56,6 +56,15 @@ fun streamQuality(settings: SitaraSettings, onWifi: Boolean): AudioQuality {
     }
 }
 
+/** Why the current song could not be played, as the listener is told. */
+enum class PlaybackFailure {
+    /** The song, the connection or a stream route: Try again, skip it, or play a download. */
+    SONG,
+
+    /** YouTube is asking this network to prove it is not a bot, which Sitara cannot answer; downloads and songs on the phone still play. */
+    CHALLENGE,
+}
+
 /** What the playing stream is, for the readout in Now Playing; [label] is null unless both are known. */
 data class StreamFormat(val codec: String?, val bitrateKbps: Int) {
     val label: String? get() = codec?.takeIf { bitrateKbps > 0 }?.let { "$it · $bitrateKbps kbps" }

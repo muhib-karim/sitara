@@ -28,5 +28,6 @@
 
     <!-- Errors shown by cars, the lock screen and Bluetooth devices -->
     <string name="player_service_song_failed">Couldn’t play this song. Try again, skip it, or play a download.</string>
+    <string name="player_service_bot_check">YouTube is asking this network to prove it isn’t a bot. Downloads and songs on this phone still play.</string>
     <string name="player_service_catalogue_unreachable">Can’t reach YouTube Music right now. Downloads play with no connection.</string>
 </resources>
