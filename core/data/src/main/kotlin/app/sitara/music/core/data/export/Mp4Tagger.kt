@@ -17,6 +17,9 @@ fun tagMp4(file: ByteArray, tags: SongTags, out: OutputStream) {
     val newMoov = rebuildMoov(file, moov, tags, delta = 0)
     val delta = newMoov.size - moov.size
     val shifted = if (delta == 0) newMoov else rebuildMoov(file, moov, tags, delta)
+    // Moving offsets rebuilds containers with plain headers; had that changed moov's size (a 64-bit box header inside,
+    // stray bytes after a box), the audio would move by another amount than its offsets say. Copied untagged instead.
+    if (shifted.size != newMoov.size) throw UnsupportedAudioException("moov changed size while its offsets moved")
     // Fragment boxes are rewritten first, so a malformed one fails before anything is written.
     val rewritten = top.associateWith { box ->
         when {

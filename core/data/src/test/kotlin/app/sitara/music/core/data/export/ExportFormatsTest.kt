@@ -136,6 +136,25 @@ class ExportFormatsTest {
         assertEquals("Saffron Morning", ilst(out)["©nam"]?.let { String(it, Charsets.UTF_8) })
     }
 
+    // The shifting pass rebuilt trak with an 8-byte header, so every chunk offset came out 8 bytes wrong, unnoticed.
+    @Test(expected = UnsupportedAudioException::class)
+    fun `a moov holding a box with a 64-bit size header is refused rather than shifted wrong`() {
+        val input = fixture("tone.m4a")
+        val moov = boxes(input, 0, input.size).first { it.type == "moov" }
+        val trak = boxes(input, moov.dataStart, moov.end).first { it.type == "trak" }
+        val large = ByteArrayOutputStream().apply {
+            write(input, 0, trak.start)
+            write(byteArrayOf(0, 0, 0, 1) + "trak".toByteArray())
+            val size = (trak.end - trak.dataStart + 16).toLong()
+            write(ByteArray(8) { (size shr (56 - 8 * it)).toByte() })
+            write(input, trak.dataStart, input.size - trak.dataStart)
+        }.toByteArray()
+        // moov grows by the 8 bytes of the longer header.
+        val moovSize = moov.size + 8
+        for (i in 0 until 4) large[moov.start + i] = (moovSize shr (24 - 8 * i)).toByte()
+        tagMp4(large, tags)
+    }
+
     @Test
     fun `tagging twice replaces the items instead of adding more`() {
         val once = tagMp4(fixture("tone.m4a"), tags)
