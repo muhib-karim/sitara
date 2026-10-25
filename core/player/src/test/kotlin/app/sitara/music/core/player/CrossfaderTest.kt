@@ -233,6 +233,34 @@ class CrossfaderTest {
         assertTrue("speed $speed", speed > base && speed <= base * 1.03f)
     }
 
+    // The next song was read before the hand-over; a Play next in that moment sent the main player to another song
+    // with the first one's start point.
+    @Test
+    fun `a queue edit during the hand-over stops cleanly instead of starting another song mid-intro`() {
+        withBeats()
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        target.captured.handleMessage(0, null)
+        every { main.getMediaItemAt(1) } returns c
+        tailPosition = plan.fadeAtMs
+        scope.advanceTimeBy(500)
+        scope.runCurrent()
+
+        verify(exactly = 0) { main.seekTo(1, any<Long>()) }
+        assertNothingLeftBehind()
+    }
+
+    @Test
+    fun `a blend stopped by its own seek does not leave the readout on screen`() {
+        withBeats()
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        every { main.seekTo(1, any<Long>()) } answers { crossfader.onMediaItemTransition(c, Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) }
+        blendFor(500, plan.fadeAtMs)
+
+        assertNull(blends.last())
+    }
+
     @Test
     fun `a queue edit before the blend drops the prepared tail so the next plan follows the new queue`() {
         withBeats()

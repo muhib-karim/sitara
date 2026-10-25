@@ -74,6 +74,9 @@ internal class Crossfader(
     // The item the hand-over seeks the main player to; its transition is ours, not the listener's.
     private var handedTo: MediaItem? = null
 
+    // Whether the player screen was told of a blend, so every way a blend ends tells it the blend is over.
+    private var blendShown = false
+
     private val effectiveWindowMs get() = if (windowMs == 0L && automix) AUTOMIX_FALLBACK_MS else windowMs
 
     init {
@@ -121,10 +124,11 @@ internal class Crossfader(
         startMessage = null
         fading?.cancel()
         fading = null
-        val wasActive = armedFor != null || handedTo != null
+        val wasActive = armedFor != null || handedTo != null || blendShown
         armedFor = null
         armedPlan = null
         handedTo = null
+        blendShown = false
         tail.stop()
         tail.clearMediaItems()
         // A stretched tail goes back to the session's speed, so nothing of a blend outlives it.
@@ -225,11 +229,23 @@ internal class Crossfader(
                 if (share >= 1f) break
                 delay(FRAME_MS)
             }
+            // The queue may have changed since the fade point (Play next, a removal): the plan was for this next song only.
+            val nextIndex = main.nextMediaItemIndex
+            if (nextIndex == C.INDEX_UNSET || main.getMediaItemAt(nextIndex) != next) {
+                fading = null
+                stop()
+                return@launch
+            }
             handedTo = next
-            main.seekTo(main.nextMediaItemIndex, plan.incomingStartMs)
+            main.seekTo(nextIndex, plan.incomingStartMs)
+            // Stopped by the seek itself (another item came up): nothing to show.
+            if (handedTo != next) return@launch
             val baseSpeed = session.speed * plan.tailSpeed
             if (plan.tailSpeed != 1f) tail.playbackParameters = PlaybackParameters(baseSpeed, session.pitch)
-            if (plan.onBeat) onBlend(plan)
+            if (plan.onBeat) {
+                blendShown = true
+                onBlend(plan)
+            }
             // A tail that stalls or fails stops moving; the fade still ends on time with the next song at full volume.
             // The window is song time, so at half speed it takes twice as long on the clock.
             val endBy = now() + (plan.windowMs / baseSpeed).toLong() + FADE_GRACE_MS
