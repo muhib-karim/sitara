@@ -114,6 +114,18 @@ back, `localeConfig`, en/bn key and argument parity across all modules (scripted
 - E2: songs over the 160 MB cap still count as "not fully downloaded" (a rare case; `readWholeDownload` returns null).
 - A1: the fix is in `decodeSide`, which needs `MediaCodec`, so it is tested through `DecodeBudget`. A fake-decoder test
   in `SongAnalyserTest` wouldn't exercise it, so there isn't one.
+- CI 40189822852 on checkpoint 1: the stricter gate flagged the track row's More button (40 dp). The row now gives it
+  48 dp. The gate's own fixture still passed because Compose pads every on-screen touch bound to 48 dp and empties
+  off-screen ones, so the gate now measures layout size (the node's own, or its layout node's, which counts
+  Material's minimum interactive wrapper) and not touch bounds. The QR image test failed on FileProvider's static root
+  cache, which carries one Robolectric test's data folder into the next. Sharing tests now reset it; the app's paths
+  file was already right.
+- X11 turned out small: `Transition.tempoMatched` plus one condition, with planner and crossfader tests. It is fixed
+  rather than listed as next.
+- A6 is tested through `QueueState.followingEntry` (the service change is one line). U7's widget redraw runs on any
+  configuration change (language, dark theme) and has no Glance test.
+- E7: `known` is still keyed by the name Sitara asked for. The 200-byte cap removes the reason providers rename.
+- The perf commit (section 3) went in before checkpoint 2, so one push checks the new limits too.
 
 ---
 
