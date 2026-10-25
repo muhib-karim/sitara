@@ -12,6 +12,11 @@ import time
 
 STARTS = 5
 SWIPES = 6
+# A scroll pass that drew fewer frames than this is not a measurement. With zero frames, dumpsys gfxinfo
+# still prints every percentile as its top histogram bucket (4950ms) and "Janky frames: 0 (0.00%)", which
+# read as a 5-second frame time; the emulator's display surface can lose its GL context and draw nothing.
+MIN_FRAMES = 20
+FRAME_ATTEMPTS = 3
 
 
 def adb(*args: str) -> str:
@@ -31,6 +36,12 @@ def janky_percent(gfxinfo: str) -> float | None:
     return float(match.group(1)) if match else None
 
 
+def total_frames(gfxinfo: str) -> int | None:
+    """Total frames rendered since the last gfxinfo reset."""
+    match = re.search(r"Total frames rendered:\s*(\d+)", gfxinfo)
+    return int(match.group(1)) if match else None
+
+
 def frame_percentile_ms(gfxinfo: str, percentile: int) -> int | None:
     """A frame-time percentile (50, 90, 95, 99) from dumpsys gfxinfo, in milliseconds."""
     match = re.search(rf"^\s*{percentile}th percentile:\s*(\d+)ms", gfxinfo, re.MULTILINE)
@@ -46,20 +57,32 @@ def measure(package: str, activity: str, out: str) -> None:
         if value is not None:
             starts.append(value)
         time.sleep(2)
-    # Scroll Home with the app warm, then read the frames it drew.
-    adb("dumpsys", "gfxinfo", package, "reset")
-    for _ in range(SWIPES):
-        adb("input", "swipe", "540", "1800", "540", "600", "300")
-        time.sleep(0.6)
-        adb("input", "swipe", "540", "600", "540", "1800", "300")
-        time.sleep(0.6)
-    frames = adb("dumpsys", "gfxinfo", package)
+    # Scroll Home with the app warm, then read the frames it drew. A pass that drew too few frames is
+    # repeated (up to FRAME_ATTEMPTS); if none draws enough, the frame gate reports "not measured" and fails.
+    frames, frame_count, attempts = "", None, 0
+    for attempts in range(1, FRAME_ATTEMPTS + 1):
+        adb("am", "start", "-n", f"{package}/{activity}")
+        time.sleep(2)
+        adb("dumpsys", "gfxinfo", package, "reset")
+        for _ in range(SWIPES):
+            adb("input", "swipe", "540", "1800", "540", "600", "300")
+            time.sleep(0.6)
+            adb("input", "swipe", "540", "600", "540", "1800", "300")
+            time.sleep(0.6)
+        frames = adb("dumpsys", "gfxinfo", package)
+        frame_count = total_frames(frames)
+        if frame_count is not None and frame_count >= MIN_FRAMES:
+            break
+        print(f"scroll pass {attempts}: {frame_count} frames rendered, fewer than {MIN_FRAMES}; not a measurement", file=sys.stderr)
+    enough = frame_count is not None and frame_count >= MIN_FRAMES
     result = {
         "cold_start_ms": statistics.median(starts) if starts else None,
         "cold_starts": starts,
-        "frame_p50_ms": frame_percentile_ms(frames, 50),
-        "frame_p90_ms": frame_percentile_ms(frames, 90),
-        "janky_frames_percent": janky_percent(frames),
+        "frames_rendered": frame_count,
+        "frame_attempts": attempts,
+        "frame_p50_ms": frame_percentile_ms(frames, 50) if enough else None,
+        "frame_p90_ms": frame_percentile_ms(frames, 90) if enough else None,
+        "janky_frames_percent": janky_percent(frames) if enough else None,
     }
     with open(out, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2)
@@ -71,7 +94,13 @@ def check(result: dict, thresholds: dict) -> list[str]:
     for key in ("cold_start_ms", "frame_p90_ms"):
         value = result.get(key)
         if value is None:
-            problems.append(f"{key}: not measured")
+            if key == "frame_p90_ms" and "frames_rendered" in result:
+                problems.append(
+                    f"{key}: not measured ({result['frames_rendered']} frames rendered in "
+                    f"{result.get('frame_attempts')} scroll passes, need {MIN_FRAMES})"
+                )
+            else:
+                problems.append(f"{key}: not measured")
         elif value > thresholds[key]:
             problems.append(f"{key}: {value} is over {thresholds[key]}")
     return problems
