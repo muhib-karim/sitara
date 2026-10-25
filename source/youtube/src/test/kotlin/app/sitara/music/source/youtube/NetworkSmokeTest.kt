@@ -3,6 +3,11 @@ package app.sitara.music.source.youtube
 import app.sitara.music.core.model.Artwork
 import app.sitara.music.core.model.AudioQuality
 import app.sitara.music.core.model.Track
+import app.sitara.music.source.api.Refusal
+import app.sitara.music.source.api.StreamFailure
+import app.sitara.music.source.api.StreamRefusedException
+import app.sitara.music.source.api.StreamUnavailableException
+import app.sitara.music.source.api.streamFailureOf
 import java.net.InetAddress
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -47,8 +52,12 @@ class NetworkSmokeTest {
         val track = Track("x7kGuhlXmFI", "Niye Jabe Ki", "Xefer", "", 0, Artwork(listOf(0)))
         val outcomes = youTubeStreamRoutes { AudioQuality.HIGH }.map { route -> route.id to runCatching { route.resolve(track) } }
         outcomes.forEach { (id, outcome) -> println("route $id -> ${outcome.fold({ "${it.mimeType} ${it.bitrateKbps} kbps" }, { it.toString() })}") }
-        if (outcomes.none { it.second.isSuccess } && outcomes.any { it.second.exceptionOrNull() is SignInConfirmNotBotException }) {
-            abort<Unit>("YouTube asked this network to confirm it is not a bot")
+        val failures = outcomes.mapNotNull { it.second.exceptionOrNull() }
+        if (outcomes.none { it.second.isSuccess } && streamFailureOf(failures) == StreamFailure.ChallengeRequired) {
+            val checked = outcomes.filter { isBotCheck(it.second.exceptionOrNull()) }.map { it.first }
+            // Evidence that the routes' refusals are told apart: on a data-centre runner each one should be a challenge.
+            println("bot check: ${checked.size} of ${outcomes.size} routes refused as challenges (${checked.joinToString()}), so StreamFailure.ChallengeRequired")
+            abort<Unit>("YouTube asked this network to confirm it is not a bot (${checked.joinToString()})")
         }
         assertTrue(outcomes.any { it.second.isSuccess }, "no route could stream x7kGuhlXmFI")
     }
@@ -100,9 +109,19 @@ class NetworkSmokeTest {
         assertTrue(page.shelves.isNotEmpty(), "${first.title} opened no shelves")
     }
 
+    // A bot check on the runner is a skip with its reason; any other failure still fails.
     private inline fun <T> unlessBotChecked(block: () -> T): T = try {
         block()
-    } catch (e: SignInConfirmNotBotException) {
+    } catch (e: Exception) {
+        if (!isBotCheck(e)) throw e
+        println("bot check: ${e.message}")
         abort("YouTube asked this network to confirm it is not a bot: ${e.message}")
+    }
+
+    /** NewPipe's own bot-check exception, a route's challenge refusal, or a chain of routes that all met one. */
+    private fun isBotCheck(e: Throwable?): Boolean = generateSequence(e) { it.cause }.take(8).any {
+        it is SignInConfirmNotBotException ||
+            (it is StreamRefusedException && it.refusal == Refusal.CHALLENGE) ||
+            (it is StreamUnavailableException && it.failure == StreamFailure.ChallengeRequired)
     }
 }
