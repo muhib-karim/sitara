@@ -155,6 +155,17 @@ class CrossfaderTest {
         verify { main.seekTo(1, 0) }
     }
 
+    // The tail kept the speed it was loaded at while the blend was timed for the session's new one, so it was cut short.
+    @Test
+    fun `a speed change after the tail is loaded is the speed the blend plays at`() {
+        crossfader.windowMs = 4_000
+        playTo(230_000)
+        every { main.playbackParameters } returns PlaybackParameters(2f)
+        blendFor(500, 236_000)
+
+        assertEquals(PlaybackParameters(2f), tailParameters.last())
+    }
+
     private fun assertNothingLeftBehind() {
         assertEquals(1f, mainVolumes.last())
         assertEquals(PlaybackParameters.DEFAULT, tailParameters.last())

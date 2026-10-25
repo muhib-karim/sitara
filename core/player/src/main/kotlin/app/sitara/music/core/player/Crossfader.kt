@@ -241,7 +241,8 @@ internal class Crossfader(
             // Stopped by the seek itself (another item came up): nothing to show.
             if (handedTo != next) return@launch
             val baseSpeed = session.speed * plan.tailSpeed
-            if (plan.tailSpeed != 1f) tail.playbackParameters = PlaybackParameters(baseSpeed, session.pitch)
+            // Set even unstretched: the tail took the session's speed when it was loaded, which may have changed since.
+            tail.playbackParameters = PlaybackParameters(baseSpeed, session.pitch)
             if (plan.onBeat) {
                 blendShown = true
                 onBlend(plan)
