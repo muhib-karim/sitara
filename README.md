@@ -1,14 +1,11 @@
 <div align="center">
 
-<img src="docs/brand/sitara-logo.svg" alt="Sitara split-star logo" width="112">
-
-<h1>Sitara</h1>
-
-<p><strong>Your music, beautifully.</strong></p>
+<img src=".github/assets/banner.png" alt="Sitara: Your music, beautifully." width="100%">
 
 <br>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/muhib-karim/sitara/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/muhib-karim/sitara/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/muhib-karim/sitara?style=flat-square&color=F5B83D)](https://github.com/muhib-karim/sitara/releases/latest)
 [![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-8B7CFF?style=flat-square)](LICENSE)
 [![Kotlin 2.4](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-1.12-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
