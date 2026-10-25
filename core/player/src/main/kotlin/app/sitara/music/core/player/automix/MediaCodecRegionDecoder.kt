@@ -51,7 +51,7 @@ class MediaCodecRegionDecoder(
                     download != null -> extractor.setDataSource(download)
                     else -> extractor.setDataSource(url!!, emptyMap())
                 }
-                // A song skipped past stops decoding at once, so the next analysis does not wait behind it.
+                // A song skipped past stops decoding at its next read, so the next analysis does not wait behind it.
                 decodeSide(extractor, side, track.durationMs, DecodeBudget({ isActive }))
             } finally {
                 extractor.release()
@@ -62,7 +62,12 @@ class MediaCodecRegionDecoder(
 
 /**
  * How long a decode may go on: until [keepGoing] says no (its analysis was cancelled) or [DECODE_BUDGET_MS] of
- * [now]'s clock have passed, so a codec or a stream that stops answering cannot hold the analyser for long.
+ * [now]'s clock have passed. Both are asked between the extractor's and codec's calls, so a codec that stops answering
+ * (its calls time out after 10 ms) cannot hold the analyser for long. A single blocking read cannot be cut short: for
+ * a stream, `setDataSource(url)` and `readSampleData` can wait on a stalled connection for as long as the platform's
+ * own network timeouts allow, and the decode stops only once that call returns. Releasing the extractor from another
+ * thread meanwhile is not safe; a closable, time-bounded data source for streams is the fix, left for later
+ * (PASS2_PLAN, next). Songs on the phone and downloads read from local storage and do not stall.
  */
 class DecodeBudget(private val keepGoing: () -> Boolean, private val now: () -> Long = SystemClock::elapsedRealtime, budgetMs: Long = DECODE_BUDGET_MS) {
     private val deadline = now() + budgetMs

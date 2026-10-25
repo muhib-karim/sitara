@@ -367,6 +367,14 @@ loads. If it flakes at 200, switch the swipe target to Library (local fixtures) 
    gitleaks over the branch before each checkpoint. Baselines from the Record screenshots run get their own
    `test(screenshots)` commit after inspection.
 
+## Next (after pass 3)
+
+- Automix analysis of a stream cannot cut short one blocking extractor read (`setDataSource(url)`,
+  `readSampleData`) on a stalled connection; the budget and cancellation act between reads. Fix: feed streams through
+  a closable, time-bounded `MediaDataSource` (ranged reads with their own buffer, closed from the cancellation path),
+  with a test using a blocking source. Pass 3 (DeepSeek) finding 4, kept open on purpose.
+- `matchDb` with levelling on (section 1c note): an ear check on a phone before any change.
+
 ## Verification
 
 - Locally, without Gradle: `git diff --check`; `python3 -m unittest` in `tools/` (perf gate); gitleaks; a scripted
