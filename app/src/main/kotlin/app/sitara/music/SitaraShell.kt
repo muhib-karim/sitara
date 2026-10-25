@@ -271,6 +271,8 @@ fun SitaraShell(
         }
     }
     var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
+    // Outlives the share sheet, so the QR card is still drawn and offered after the sheet has slid away.
+    val shareScope = rememberCoroutineScope()
     var previewing by remember { mutableStateOf<CollectionPreview?>(null) }
     val openMenu: (Track) -> Unit = { menuTrack = it }
     val open: (DetailRoute) -> Unit = { detailStack = detailStack + it }
@@ -529,13 +531,12 @@ fun SitaraShell(
                 }
                 shareTarget?.let { target ->
                     val context = LocalContext.current
-                    val scope = rememberCoroutineScope()
                     val shareLinkTitle = stringResource(R.string.app_share_link)
                     SitaraSheet(onDismiss = { shareTarget = null }) { close ->
                         ShareSheetContent(
                             target,
                             onSendLink = { close { shareText(context, "${target.title}: ${target.link}", shareLinkTitle) } },
-                            onShareImage = { close { scope.launch { shareQrCard(context, target) } } },
+                            onShareImage = { close { shareScope.launch { shareQrCard(context, target) } } },
                         )
                     }
                 }

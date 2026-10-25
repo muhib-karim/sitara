@@ -1,6 +1,7 @@
 package app.sitara.music
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.core.content.IntentCompat
 import app.sitara.music.core.model.DarkMode
 import app.sitara.music.core.model.SearchFilter
 import app.sitara.music.core.model.SitaraSettings
@@ -75,6 +77,20 @@ class ShareInteractionTest {
         compose.onNodeWithText("Send link").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         assertEquals("Paper Lanterns: https://music.youtube.com/playlist?list=OLAK5uy_fixture", sentText())
+    }
+
+    // The card used to be drawn in a scope that ended with the sheet, so the share sheet never opened.
+    @Test fun theQrImageReachesTheShareSheetAfterTheSheetCloses() {
+        render()
+        compose.onNodeWithContentDescription("Share Paper Lanterns").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Share QR image").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(timeoutMillis = 10_000) { shadowOf(compose.activity).peekNextStartedActivity() != null }
+        compose.onNodeWithTag("qr-code").assertDoesNotExist()
+        val chooser = shadowOf(compose.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals("image/png", send.type)
+        assertTrue(IntentCompat.getParcelableExtra(send, Intent.EXTRA_STREAM, Uri::class.java) != null)
     }
 
     @Test fun aSongSharesFromItsMenu() {
