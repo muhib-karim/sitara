@@ -70,6 +70,15 @@ class QueueEngineTest {
         assertFalse(QueueState().setQueue(five, 4).withRepeat(RepeatMode.ONE).runningOut)
     }
 
+    // Automix analyses this song's start: with repeat all after the last song it is the first, with repeat one none.
+    @Test
+    fun `the song the player moves to by itself wraps with repeat all and is none with repeat one`() {
+        assertEquals("t2", QueueState().setQueue(five, 0).followingEntry?.track?.id)
+        assertEquals("t1", QueueState().setQueue(five, 4).withRepeat(RepeatMode.ALL).followingEntry?.track?.id)
+        assertNull(QueueState().setQueue(five, 4).followingEntry)
+        assertNull(QueueState().setQueue(five, 1).withRepeat(RepeatMode.ONE).followingEntry)
+    }
+
     @Test
     fun `move keeps the current track selected`() {
         val q = QueueState().setQueue(five, 1).move(from = 1, to = 4)

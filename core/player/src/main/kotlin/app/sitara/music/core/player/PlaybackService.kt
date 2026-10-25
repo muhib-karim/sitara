@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.os.Process
 import androidx.annotation.OptIn
@@ -93,6 +95,14 @@ class PlaybackService : MediaLibraryService() {
     }
     internal lateinit var crossfader: Crossfader
     private lateinit var analyser: SongAnalyser
+    private var connectivity: ConnectivityManager? = null
+
+    // A stream's end or start deferred on mobile data is read once the phone is on an unmetered network.
+    private val unmetered = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) scope.launch { analyser.followAgain() }
+        }
+    }
     internal lateinit var player: ExoPlayer
     internal lateinit var tail: ExoPlayer
 
@@ -137,8 +147,10 @@ class PlaybackService : MediaLibraryService() {
         port = Media3PlayerPort(player)
         // Streams are read for analysis only off metered networks; songs on the phone and downloads always.
         val connectivity = getSystemService(ConnectivityManager::class.java)
-        val unmetered = { connectivity?.isActiveNetworkMetered == false }
-        analyser = SongAnalyser(scope, dependencies.songBeats, MediaCodecRegionDecoder(this, streams, dependencies.downloadCache, unmetered))
+        this.connectivity = connectivity
+        val streamsAllowed = { connectivity?.isActiveNetworkMetered == false }
+        analyser = SongAnalyser(scope, dependencies.songBeats, MediaCodecRegionDecoder(this, streams, dependencies.downloadCache, streamsAllowed))
+        connectivity?.registerDefaultNetworkCallback(unmetered)
         crossfader = Crossfader(
             player, tail, scope,
             trackOf = { item -> item.localConfiguration?.uri?.lastPathSegment?.let(port::track) },
@@ -183,8 +195,9 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scope.launch {
-            // Automix reads the end of the playing song and the start of the next while they are known.
-            combine(engine.state.map { it.queue.current to it.queue.upNext.firstOrNull() }.distinctUntilChanged(), dependencies.playbackSettings.map { it.automix }) { songs, on -> songs to on }
+            // Automix reads the end of the playing song and the start of the song the player moves to next (the first again
+            // after the last with repeat all; none with repeat one).
+            combine(engine.state.map { it.queue.current to it.queue.followingEntry?.track }.distinctUntilChanged(), dependencies.playbackSettings.map { it.automix }) { songs, on -> songs to on }
                 .collect { (songs, on) ->
                     analyser.enabled = on
                     analyser.follow(songs.first, songs.second)
@@ -258,6 +271,7 @@ class PlaybackService : MediaLibraryService() {
         engine?.let(PlaybackEngineRegistry::detach)
         engine = null
         scope.cancel()
+        runCatching { connectivity?.unregisterNetworkCallback(unmetered) }
         systemEqualiser.close()
         PlaybackEngineRegistry.audioSessionId = SystemEqualiserSession.NO_SESSION
         crossfader.release()
