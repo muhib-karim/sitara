@@ -24,6 +24,7 @@ import app.sitara.music.feature.player.PlayerUiState
 import app.sitara.music.feature.search.SearchState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +37,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 class ShareInteractionTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Before fun freshFileProviderRoots() = forgetFileProviderRoots()
 
     private fun render() {
         compose.setContent {

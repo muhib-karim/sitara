@@ -10,6 +10,7 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -21,6 +22,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ShareImageTest {
+    @Before fun freshFileProviderRoots() = forgetFileProviderRoots()
+
     @Test fun anImageIsSharedFromTheCacheThroughTheAppsFileProvider() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val image = Bitmap.createBitmap(90, 160, Bitmap.Config.ARGB_8888)
