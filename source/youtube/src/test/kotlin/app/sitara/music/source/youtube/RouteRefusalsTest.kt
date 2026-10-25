@@ -52,7 +52,7 @@ class RouteRefusalsTest {
         assertEquals(Refusal.SONG, refusalOf("c", "v", "ERROR", "Video unavailable").refusal)
         assertEquals(Refusal.SONG, refusalOf("c", "v", "UNPLAYABLE", "This video has been removed by the uploader").refusal)
         assertEquals(Refusal.SONG, refusalOf("c", "v", "UNPLAYABLE", "This video is no longer available").refusal)
-        assertEquals("an unknown or missing reason stays other", Refusal.OTHER, refusalOf("c", "v", "UNPLAYABLE", null).refusal)
+        assertEquals(Refusal.OTHER, refusalOf("c", "v", "UNPLAYABLE", null).refusal, "an unknown or missing reason stays other")
         assertEquals(Refusal.OTHER, refusalOf("c", "v", "UNPLAYABLE", "Playback on other websites has been disabled").refusal)
     }
 }
