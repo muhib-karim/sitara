@@ -30,6 +30,7 @@
     <string name="ds_export_with_lyrics">%1$d with lyrics</string>
     <string name="ds_export_without_tags">%1$d without tags</string>
     <string name="ds_export_skipped">%1$d skipped, not fully downloaded</string>
+    <string name="ds_export_failed_songs">%1$d couldn\'t be read</string>
     <string name="ds_export_nothing_downloaded">Nothing downloaded to export yet</string>
     <string name="ds_export_folder_unwritable">Couldn\'t write to that folder. Pick another and try again.</string>
 

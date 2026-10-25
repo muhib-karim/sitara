@@ -34,11 +34,13 @@ class DownloadExporterTest {
         val files = existing.associateWith { ByteArray(1) }.toMutableMap()
         var writes = 0
         var broken = false
+        var fullAt: String? = null
 
         override fun names(): Set<String> = if (broken) throw IOException("revoked") else files.keys
 
         override fun write(name: String, content: (OutputStream) -> Unit) {
             writes++
+            if (name == fullAt) throw ExportFolderException("drive full")
             files[name] = ByteArrayOutputStream().also(content).toByteArray()
         }
     }
@@ -57,7 +59,8 @@ class DownloadExporterTest {
         songs: List<Track> = listOf(opusSong, aacSong),
         files: Map<String, ByteArray> = mapOf("a1" to fixture("tone.webm"), "b2" to fixture("tone_frag.m4a")),
         lyrics: LyricsCacheRepository = Lyrics(emptyMap()),
-    ) = DownloadExporter({ songs }, { files[it] }, lyrics, listOf("lrclib", "youtube-music"), { null })
+        unreadable: Set<String> = emptySet(),
+    ) = DownloadExporter({ songs }, { id -> if (id in unreadable) throw IOException("span gone") else files[id] }, lyrics, listOf("lrclib", "youtube-music"), { null })
 
     private fun text(bytes: ByteArray) = String(bytes, Charsets.ISO_8859_1)
 
@@ -139,7 +142,7 @@ class DownloadExporterTest {
         val vorbis = webm.copyOf().also { "A_VORB".toByteArray().copyInto(it, at) }
         val folder = Folder()
         val done = exporter(files = mapOf("a1" to vorbis, "b2" to "ID3 not ours".toByteArray())).export(folder) { _, _ -> }
-        assertEquals(DownloadExport.Done(exported = 1, withLyrics = 0, untagged = 1, skipped = 1), done)
+        assertEquals(DownloadExport.Done(exported = 1, withLyrics = 0, untagged = 1, skipped = 0, failed = 1), done)
         assertEquals(setOf("Sitara Ensemble - Saffron Morning.webm"), folder.files.keys)
     }
 
@@ -151,6 +154,40 @@ class DownloadExporterTest {
         val done = exporter(files = mapOf("a1" to fixture("tone.webm"), "b2" to broken)).export(folder) { _, _ -> }
         assertEquals(DownloadExport.Done(exported = 2, withLyrics = 0, untagged = 1, skipped = 0), done)
         assertArrayEquals(broken, folder.files.getValue("Sitara Ensemble - Second Light.m4a"))
+    }
+
+    // A download removed while the export runs used to end it with "Couldn't write to that folder".
+    @Test
+    fun `a song that cannot be read is counted and the others still export`() = runBlocking {
+        val folder = Folder()
+        val done = exporter(unreadable = setOf("a1")).export(folder) { _, _ -> }
+        assertEquals(DownloadExport.Done(exported = 1, withLyrics = 0, untagged = 0, skipped = 0, failed = 1), done)
+        assertEquals(setOf("Sitara Ensemble - Second Light.m4a"), folder.files.keys)
+    }
+
+    @Test
+    fun `a webm whose header runs past its parent is copied untagged`() = runBlocking {
+        // EBML header, then a Segment whose audio TrackEntry ends two bytes into its CodecPrivate's header.
+        val broken = bytes(
+            0x1A, 0x45, 0xDF, 0xA3, 0x80,
+            0x18, 0x53, 0x80, 0x67, 0x92,
+            0x16, 0x54, 0xAE, 0x6B, 0x87,
+            0xAE, 0x85, 0x83, 0x81, 0x02, 0x63, 0xA2,
+            0x85, 0x00, 0x00, 0x00, 0x00, 0x00,
+        )
+        val folder = Folder()
+        val done = exporter(songs = listOf(opusSong), files = mapOf("a1" to broken)).export(folder) { _, _ -> }
+        assertEquals(DownloadExport.Done(exported = 1, withLyrics = 0, untagged = 1, skipped = 0), done)
+        assertArrayEquals(broken, folder.files.getValue("Sitara Ensemble - Saffron Morning.webm"))
+    }
+
+    private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
+
+    @Test
+    fun `a folder that fails while writing still ends the export`() = runBlocking {
+        val folder = Folder().apply { fullAt = "Sitara Ensemble - Saffron Morning.opus" }
+        val failure = runCatching { exporter().export(folder) { _, _ -> } }.exceptionOrNull()
+        assertTrue(failure is ExportFolderException)
     }
 
     @Test

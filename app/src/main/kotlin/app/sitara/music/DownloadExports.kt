@@ -27,13 +27,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** A folder songs are written into. A name already there is overwritten, so exporting again does not make copies. */
+/**
+ * A folder songs are written into. A name already there is overwritten, so exporting again does not make copies.
+ * Failures of the folder itself (listing, creating or writing a file) are thrown as [ExportFolderException]; they end
+ * the export, while a song that cannot be read only counts as not exported.
+ */
 interface ExportFolder {
     fun names(): Set<String>
 
     /** Writes the file [name] through [content], replacing it if it is there. */
     fun write(name: String, content: (OutputStream) -> Unit)
 }
+
+/** The picked folder could not be listed or written: a revoked grant, a full drive, a provider error. */
+class ExportFolderException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
 private val webmOpusToOgg: (ByteArray, OutputStream, SongTags) -> Unit = { bytes, out, tags -> webmOpusToOgg(bytes, out, tags) }
 private val mp4Tagger: (ByteArray, OutputStream, SongTags) -> Unit = { bytes, out, tags -> tagMp4(bytes, tags, out) }
@@ -59,38 +66,63 @@ class DownloadExporter(
         var withLyrics = 0
         var untagged = 0
         var skipped = 0
+        var failed = 0
         withContext(Dispatchers.IO) { folder.names() }
         // Names taken in this export, without their extension and in any case: two songs of one name both keep their
         // file and their .lrc, also on card file systems that ignore case; a name from an earlier export is replaced.
         val taken = mutableSetOf<String>()
         songs.forEachIndexed { index, track ->
             progress(index, songs.size)
-            // A song too big for memory is skipped like one not fully downloaded, not the end of the export.
-            val written = try {
-                exportOne(track, folder, taken)
-            } catch (e: OutOfMemoryError) {
-                null
-            }
-            if (written == null) {
-                skipped++
-            } else {
-                exported++
-                if (written.lyrics) withLyrics++
-                if (!written.tagged) untagged++
+            when (val outcome = exportOneOrNot(track, folder, taken)) {
+                SongOutcome.NotWhole -> skipped++
+                SongOutcome.Unreadable -> failed++
+                is SongOutcome.Written -> {
+                    exported++
+                    if (outcome.lyrics) withLyrics++
+                    if (!outcome.tagged) untagged++
+                }
             }
         }
         progress(songs.size, songs.size)
-        return DownloadExport.Done(exported, withLyrics, untagged, skipped)
+        return DownloadExport.Done(exported, withLyrics, untagged, skipped, failed)
     }
 
-    private class Written(val lyrics: Boolean, val tagged: Boolean)
+    private sealed interface SongOutcome {
+        data object NotWhole : SongOutcome
 
-    private suspend fun exportOne(track: Track, folder: ExportFolder, taken: MutableSet<String>): Written? {
-        val bytes = readWhole(track.id) ?: return null
+        data object Unreadable : SongOutcome
+
+        class Written(val lyrics: Boolean, val tagged: Boolean) : SongOutcome
+    }
+
+    /**
+     * One song, whose own trouble (removed meanwhile, damaged, too big for memory, a kind not known) counts against it
+     * alone; a folder that fails ends the export.
+     */
+    private suspend fun exportOneOrNot(track: Track, folder: ExportFolder, taken: MutableSet<String>): SongOutcome = try {
+        exportOne(track, folder, taken)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ExportFolderException) {
+        throw e
+    } catch (e: IOException) {
+        SongOutcome.Unreadable
+    } catch (e: IllegalArgumentException) {
+        SongOutcome.Unreadable
+    } catch (e: IllegalStateException) {
+        SongOutcome.Unreadable
+    } catch (e: IndexOutOfBoundsException) {
+        SongOutcome.Unreadable
+    } catch (e: OutOfMemoryError) {
+        SongOutcome.Unreadable
+    }
+
+    private suspend fun exportOne(track: Track, folder: ExportFolder, taken: MutableSet<String>): SongOutcome {
+        val bytes = readWhole(track.id) ?: return SongOutcome.NotWhole
         val (extension, tagger) = when (sniffContainer(bytes.copyOf(16))) {
             AudioContainer.WEBM -> if (withContext(Dispatchers.Default) { isOpusWebm(bytes) }) "opus" to webmOpusToOgg else "webm" to null
             AudioContainer.MP4 -> "m4a" to mp4Tagger
-            AudioContainer.UNKNOWN -> return null
+            AudioContainer.UNKNOWN -> return SongOutcome.Unreadable
         }
         val (synced, plain) = lyricsOf(track.id)
         val tags = SongTags(track.title, track.artist, track.album, track.durationMs, cover(track), "image/jpeg", plain)
@@ -115,7 +147,7 @@ class DownloadExporter(
             wroteTags
         }
         if (synced != null) withContext(Dispatchers.IO) { folder.write(sidecarName(name, "lrc")) { it.write(lrcFile(tags, synced).toByteArray()) } }
-        return Written(lyrics = synced != null, tagged = tagged)
+        return SongOutcome.Written(lyrics = synced != null, tagged = tagged)
     }
 
     /** Synced lyrics for an .lrc file and plain text for the tag: the listener's chosen source first, then any that has them. */
@@ -165,22 +197,43 @@ class DocumentTreeFolder(private val resolver: ContentResolver, tree: Uri) : Exp
     private val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
     private val known = mutableMapOf<String, Uri>()
 
-    override fun names(): Set<String> {
+    override fun names(): Set<String> = folderStep("list the folder") {
         val columns = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME)
         resolver.query(children, columns, null, null, null)?.use { cursor ->
             while (cursor.moveToNext()) known[cursor.getString(1)] = DocumentsContract.buildDocumentUriUsingTree(parent, cursor.getString(0))
         } ?: throw IOException("Folder cannot be listed")
-        return known.keys
+        known.keys
     }
 
     override fun write(name: String, content: (OutputStream) -> Unit) {
-        val uri = known[name] ?: DocumentsContract.createDocument(resolver, parent, "application/octet-stream", name)?.also { known[name] = it }
-            ?: throw IOException("Cannot create $name")
-        // "wt" truncates, so a shorter file over an older export keeps no stale tail.
-        resolver.openOutputStream(uri, "wt")?.use { raw ->
-            val buffered = raw.buffered()
-            content(buffered)
-            buffered.flush()
-        } ?: throw IOException("Cannot write $name")
+        val uri = folderStep("create $name") {
+            known[name] ?: DocumentsContract.createDocument(resolver, parent, "application/octet-stream", name)?.also { known[name] = it }
+                ?: throw IOException("Cannot create $name")
+        }
+        // "wt" truncates, so a shorter file over an older export keeps no stale tail. The content works on bytes held in
+        // memory, so an IOException while writing is the folder's (a full drive, a revoked grant).
+        val stream = folderStep("open $name") { resolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot write $name") }
+        try {
+            stream.use { raw ->
+                val buffered = raw.buffered()
+                content(buffered)
+                buffered.flush()
+            }
+        } catch (e: IOException) {
+            throw ExportFolderException("Cannot write $name", e)
+        }
+    }
+
+    /** A provider call whose failure (I/O, a revoked grant, a provider that is gone) is the folder's. */
+    private inline fun <T> folderStep(what: String, step: () -> T): T = try {
+        step()
+    } catch (e: IOException) {
+        throw ExportFolderException("Cannot $what", e)
+    } catch (e: SecurityException) {
+        throw ExportFolderException("Cannot $what", e)
+    } catch (e: IllegalArgumentException) {
+        throw ExportFolderException("Cannot $what", e)
+    } catch (e: IllegalStateException) {
+        throw ExportFolderException("Cannot $what", e)
     }
 }

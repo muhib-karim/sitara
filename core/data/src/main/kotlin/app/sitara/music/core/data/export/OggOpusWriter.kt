@@ -44,6 +44,9 @@ fun isOpusWebm(webm: ByteArray): Boolean = try {
     false
 } catch (e: IndexOutOfBoundsException) {
     false
+} catch (e: IllegalArgumentException) {
+    // An element header that runs past its parent: not WebM this reader can rewrite.
+    false
 }
 
 /** The OpusTags header packet: Vorbis comments for the song, plain lyrics and the cover. */

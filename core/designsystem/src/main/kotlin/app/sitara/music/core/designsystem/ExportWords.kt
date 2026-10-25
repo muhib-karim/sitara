@@ -20,6 +20,7 @@ fun exportSummary(export: DownloadExport): String? = when (export) {
         if (export.withLyrics > 0) stringResource(R.string.ds_export_with_lyrics, export.withLyrics) else null,
         if (export.untagged > 0) stringResource(R.string.ds_export_without_tags, export.untagged) else null,
         if (export.skipped > 0) stringResource(R.string.ds_export_skipped, export.skipped) else null,
+        if (export.failed > 0) stringResource(R.string.ds_export_failed_songs, export.failed) else null,
     ).joinToString(" · ")
     is DownloadExport.Failed -> when (export.problem) {
         ExportProblem.NOTHING_DOWNLOADED -> stringResource(R.string.ds_export_nothing_downloaded)

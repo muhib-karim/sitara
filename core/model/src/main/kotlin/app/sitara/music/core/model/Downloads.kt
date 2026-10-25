@@ -30,9 +30,10 @@ sealed interface DownloadExport {
 
     /**
      * [exported] files written, [withLyrics] of them with an .lrc beside them, [untagged] copied as they were (a format
-     * the exporter cannot tag), [skipped] not exported because their download is not whole.
+     * the exporter cannot tag), [skipped] not exported because their download is not whole, [failed] not exported
+     * because they could not be read or are of a kind the exporter does not know (a damaged file, one removed meanwhile).
      */
-    data class Done(val exported: Int, val withLyrics: Int, val untagged: Int, val skipped: Int) : DownloadExport
+    data class Done(val exported: Int, val withLyrics: Int, val untagged: Int, val skipped: Int, val failed: Int = 0) : DownloadExport
 
     data class Failed(val problem: ExportProblem) : DownloadExport
 }

@@ -30,6 +30,7 @@
     <string name="ds_export_with_lyrics">লিরিকসসহ %1$dটি</string>
     <string name="ds_export_without_tags">ট্যাগ ছাড়া %1$dটি</string>
     <string name="ds_export_skipped">%1$dটি বাদ, পুরো ডাউনলোড হয়নি</string>
+    <string name="ds_export_failed_songs">%1$dটি পড়া গেল না</string>
     <string name="ds_export_nothing_downloaded">এক্সপোর্ট করার মতো এখনও কিছু ডাউনলোড হয়নি</string>
     <string name="ds_export_folder_unwritable">ওই ফোল্ডারে লেখা গেল না। অন্য একটি বেছে নিয়ে আবার চেষ্টা করুন।</string>
 
