@@ -56,6 +56,7 @@ private const val MAX_TWINS = 999
  * place, both with the title, artist, album, cover and plain lyrics; synced lyrics go into an .lrc file beside the song.
  */
 class DownloadExporter(
+    /** The downloaded songs, newest first (as Library lists them). */
     private val downloaded: suspend () -> List<Track>,
     private val readWhole: suspend (String) -> ByteArray?,
     private val lyrics: LyricsCacheRepository,
@@ -70,13 +71,14 @@ class DownloadExporter(
         var untagged = 0
         var skipped = 0
         var failed = 0
-        withContext(Dispatchers.IO) { folder.names() }
+        val existing = withContext(Dispatchers.IO) { folder.names().toSet() }
         // Names taken in this export, without their extension and in any case: two songs of one name both keep their
         // file and their .lrc, also on card file systems that ignore case; a name from an earlier export is replaced.
+        // The oldest download names first, so a song keeps its name when a newer one of the same name arrives.
         val taken = mutableSetOf<String>()
-        songs.forEachIndexed { index, track ->
+        songs.asReversed().forEachIndexed { index, track ->
             progress(index, songs.size)
-            when (val outcome = exportOneOrNot(track, folder, taken)) {
+            when (val outcome = exportOneOrNot(track, folder, taken, existing)) {
                 SongOutcome.NotWhole -> skipped++
                 SongOutcome.Unreadable -> failed++
                 is SongOutcome.Written -> {
@@ -102,8 +104,8 @@ class DownloadExporter(
      * One song, whose own trouble (removed meanwhile, damaged, too big for memory, a kind not known) counts against it
      * alone; a folder that fails ends the export.
      */
-    private suspend fun exportOneOrNot(track: Track, folder: ExportFolder, taken: MutableSet<String>): SongOutcome = try {
-        exportOne(track, folder, taken)
+    private suspend fun exportOneOrNot(track: Track, folder: ExportFolder, taken: MutableSet<String>, existing: Set<String>): SongOutcome = try {
+        exportOne(track, folder, taken, existing)
     } catch (e: CancellationException) {
         throw e
     } catch (e: ExportFolderException) {
@@ -120,7 +122,7 @@ class DownloadExporter(
         SongOutcome.Unreadable
     }
 
-    private suspend fun exportOne(track: Track, folder: ExportFolder, taken: MutableSet<String>): SongOutcome {
+    private suspend fun exportOne(track: Track, folder: ExportFolder, taken: MutableSet<String>, existing: Set<String>): SongOutcome {
         val bytes = readWhole(track.id) ?: return SongOutcome.NotWhole
         val (extension, tagger) = when (sniffContainer(bytes.copyOf(16))) {
             AudioContainer.WEBM -> if (withContext(Dispatchers.Default) { isOpusWebm(bytes) }) "opus" to webmOpusToOgg else "webm" to null
@@ -163,7 +165,14 @@ class DownloadExporter(
                 throw e
             }
         }
-        if (synced != null) withContext(Dispatchers.IO) { folder.write(sidecarName(written, "lrc")) { it.write(lrcFile(tags, synced).toByteArray()) } }
+        val lrc = sidecarName(written, "lrc")
+        withContext(Dispatchers.IO) {
+            when {
+                synced != null -> folder.write(lrc) { it.write(lrcFile(tags, synced).toByteArray()) }
+                // An .lrc an earlier export left under this name is another song's lyrics, or lyrics since turned down.
+                lrc in existing -> folder.delete(lrc)
+            }
+        }
         return SongOutcome.Written(lyrics = synced != null, tagged = tagged)
     }
 

@@ -244,13 +244,34 @@ class DownloadExporterTest {
             songs = listOf(opusSong, lower, asAac), files = mapOf("a1" to fixture("tone.webm"), "a2" to fixture("tone.webm"), "a3" to fixture("tone_frag.m4a")),
             lyrics = lyrics,
         ).export(folder) { _, _ -> }
+        // Named oldest first: the songs come newest first, so the last one listed keeps the plain name.
         assertEquals(
             setOf(
-                "Sitara Ensemble - Saffron Morning.opus", "Sitara Ensemble - Saffron Morning.lrc",
-                "sitara ensemble - saffron morning (2).opus", "Sitara Ensemble - Saffron Morning (3).m4a", "Sitara Ensemble - Saffron Morning (3).lrc",
+                "Sitara Ensemble - Saffron Morning.m4a", "Sitara Ensemble - Saffron Morning.lrc",
+                "sitara ensemble - saffron morning (2).opus", "Sitara Ensemble - Saffron Morning (3).opus", "Sitara Ensemble - Saffron Morning (3).lrc",
             ),
             folder.files.keys,
         )
+    }
+
+    // Names were given newest first, so a new download of one name took the older song's file and its .lrc.
+    @Test
+    fun `a song keeps its name when a newer one of the same name arrives`() = runBlocking {
+        val older = opusSong
+        val newer = opusSong.copy(id = "a2")
+        val files = mapOf("a1" to fixture("tone.webm"), "a2" to fixture("tone_frag.m4a"))
+        val folder = Folder()
+        exporter(songs = listOf(older), files = files).export(folder) { _, _ -> }
+        exporter(songs = listOf(newer, older), files = files).export(folder) { _, _ -> }
+        assertTrue(text(folder.files.getValue("Sitara Ensemble - Saffron Morning.opus")).startsWith("OggS"))
+        assertTrue(folder.files.containsKey("Sitara Ensemble - Saffron Morning (2).m4a"))
+    }
+
+    @Test
+    fun `an lrc left under a song's name is removed when the song has no synced lyrics`() = runBlocking {
+        val folder = Folder(existing = setOf("Sitara Ensemble - Saffron Morning.lrc"))
+        exporter(songs = listOf(opusSong)).export(folder) { _, _ -> }
+        assertEquals(setOf("Sitara Ensemble - Saffron Morning.opus"), folder.files.keys)
     }
 
     @Test
