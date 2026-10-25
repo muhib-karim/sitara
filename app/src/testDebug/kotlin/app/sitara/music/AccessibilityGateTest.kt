@@ -37,8 +37,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * A gate on every main screen: each control TalkBack can press has a name, and a touch target of at least 48 × 48 dp
- * (Compose's minimum interactive size counts). Long lists are walked by scrolling them to the end.
+ * A gate on every main screen: each control TalkBack can press has a name, and is laid out at least 48 × 48 dp
+ * (Material's minimum interactive size counts). Long lists are walked by scrolling them to the end.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -101,13 +101,14 @@ class AccessibilityGateTest {
             .also { headings += all(compose.onRoot().fetchSemanticsNode()).count { node -> node.config.contains(SemanticsProperties.Heading) } }
             .mapNotNull { node ->
                 val name = node.label()
-                val bounds = node.touchBoundsInRoot
-                // The whole control, also where the screen's edge or a list cuts it (a carousel's next card, a row half
-                // scrolled away): its own size, or its touch target where Compose makes that larger.
-                val width = maxOf(bounds.width, node.size.width.toFloat())
-                val height = maxOf(bounds.height, node.size.height.toFloat())
+                // The whole control as laid out, also where the screen's edge or a list cuts it (a carousel's next card, a
+                // row half scrolled away): its own size, or its layout's where Material's minimum interactive size makes
+                // that larger (an icon button's 40 dp inside 48). Touch bounds are not used: Compose pads every one of
+                // them to 48 dp on screen and empties them off screen, so they can neither fail nor be trusted.
+                val width = maxOf(node.size.width, node.layoutInfo.width).toFloat()
+                val height = maxOf(node.size.height, node.layoutInfo.height).toFloat()
                 when {
-                    name == null -> "$screen: a control without a name at $bounds"
+                    name == null -> "$screen: a control without a name at ${node.boundsInRoot}"
                     width < minimum || height < minimum ->
                         "$screen: \"$name\" is ${with(compose.density) { width.toDp() }} × ${with(compose.density) { height.toDp() }}"
                     else -> null
