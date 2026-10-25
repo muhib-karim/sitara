@@ -1,3 +1,5 @@
+import json
+import os
 import unittest
 
 from perf_gate import check, frame_percentile_ms, janky_percent, total_time_ms
@@ -27,6 +29,23 @@ class PerfGateTest(unittest.TestCase):
             ["cold_start_ms: 3200 is over 3000", "frame_p90_ms: not measured"],
             check({"cold_start_ms": 3200, "frame_p90_ms": None}, limits),
         )
+
+
+class PerfGateLimitsTest(unittest.TestCase):
+    def test_missing_cold_starts_fail_the_gate(self):
+        limits = {"cold_start_ms": 2000, "frame_p90_ms": 200}
+        self.assertEqual(
+            ["cold_start_ms: only 1 of 5 cold starts measured"],
+            check({"cold_start_ms": 1300, "cold_starts": [1300], "frame_p90_ms": 150}, limits),
+        )
+        self.assertEqual([], check({"cold_start_ms": 1300, "cold_starts": [1300, 1290, 1310, 1320, 1280], "frame_p90_ms": 150}, limits))
+
+    def test_thresholds_file_stays_tight(self):
+        # Loosening a limit shows up in review as a change to this test, with its reason.
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "perf-thresholds.json"), encoding="utf-8") as f:
+            limits = json.load(f)
+        self.assertLessEqual(limits["cold_start_ms"], 2000)
+        self.assertLessEqual(limits["frame_p90_ms"], 200)
 
 
 if __name__ == "__main__":

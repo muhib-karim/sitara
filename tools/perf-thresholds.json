@@ -1,5 +1,5 @@
 {
-  "comment": "Device screens (API 34 emulator, software rendering) fails when a median goes past these. Cold start measured 1,549 ms (median of five) on 2026-10-23; every frame misses 16 ms there, so the scrolling gate is the 90th percentile frame time, set loose until measured runs tighten it. See docs/reports/REPORT_v100.md.",
-  "cold_start_ms": 3500,
-  "frame_p90_ms": 250
+  "comment": "Device screens (API 34 emulator, software rendering, shared GitHub runner) fails when a value passes these. Cold start is the median of five `am start -W` on the minified build compiled with its profile, and all five must be measured: medians 1549, 1323 and 1444 ms at 2a98ef4, 5f22deb and 7440774 (single starts 1284-1733). 2000 ms is 1.3x the worst median and 1.4x their mean, above the 17 % run-to-run spread, so noise passes and a regression of about 450 ms (a blocking read or eager init on the main thread) fails. Frame p90 is one gfxinfo histogram reading while Home scrolls; it was 150 ms in both measured runs. Above 100 ms gfxinfo reports in 50 ms buckets (150, 200, 250 ...), so 200 lets one bucket of noise through and fails at two. Home scrolls the live feed on CI's network, so if p90 flakes at 200, scroll Library (local fixtures) before loosening anything. Re-measure and lower again after five more green runs; never raise a limit to pass a run without a recorded cause. See docs/plan/PASS2_PLAN.md.",
+  "cold_start_ms": 2000,
+  "frame_p90_ms": 200
 }

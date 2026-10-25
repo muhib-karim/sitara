@@ -1,7 +1,7 @@
 """Performance gates for Device screens: cold start (am start -W) and the 90th percentile frame time while scrolling (dumpsys gfxinfo).
 
     perf_gate.py measure <package> <activity> <out.json>   runs on a connected emulator through adb
-    perf_gate.py check <out.json> <thresholds.json>        fails when a median passes its threshold
+    perf_gate.py check <out.json> <thresholds.json>        fails when a median passes its threshold, or a start was not measured
 """
 import json
 import re
@@ -68,6 +68,10 @@ def measure(package: str, activity: str, out: str) -> None:
 
 def check(result: dict, thresholds: dict) -> list[str]:
     problems = []
+    # A start with no TotalTime used to be dropped, so one good start of five passed as "the median of five".
+    starts = result.get("cold_starts")
+    if starts is not None and len(starts) < STARTS:
+        problems.append(f"cold_start_ms: only {len(starts)} of {STARTS} cold starts measured")
     for key in ("cold_start_ms", "frame_p90_ms"):
         value = result.get(key)
         if value is None:
