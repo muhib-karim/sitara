@@ -111,7 +111,8 @@ fun TrackRow(
         }
         trailing?.invoke()
         if (onMore != null && moreButton) {
-            IconButton(onClick = onMore) {
+            // 48 dp to press, the icon as drawn before.
+            IconButton(onClick = onMore, modifier = Modifier.size(48.dp)) {
                 Icon(SitaraIcons.More, stringResource(R.string.ds_more_options_for, track.title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
