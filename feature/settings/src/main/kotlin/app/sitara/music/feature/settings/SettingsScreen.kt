@@ -249,15 +249,15 @@ private fun LanguageRow() {
     val choices = listOf("" to stringResource(R.string.settings_language_system), "en" to "English", "bn" to "বাংলা")
     LinkRow(stringResource(R.string.settings_language), choices.firstOrNull { current.startsWith(it.first) && it.first.isNotEmpty() }?.second ?: choices[0].second) { picking = true }
     if (picking) {
-        SitaraSheet(onDismiss = { picking = false }) { close ->
+        SitaraSheet(onDismiss = { picking = false }) { _ ->
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 8.dp).selectableGroup()) {
                 choices.forEach { (tag, label) ->
                     Choice(label, selected = if (tag.isEmpty()) current.isEmpty() else current.startsWith(tag)) {
-                        close {
-                            current = tag
-                            // The system recreates the screens in the new language.
-                            manager?.applicationLocales = if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
-                        }
+                        // Closed before the language changes: the system recreates the screens at once, and a sheet
+                        // still sliding away would be saved as open and come back in the new language.
+                        picking = false
+                        current = tag
+                        manager?.applicationLocales = if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
                     }
                 }
             }
