@@ -22,7 +22,13 @@ internal object Journeys {
 
     fun await(device: UiDevice, screen: String) {
         val tag = if (screen == "player") "full-player" else "$screen-content"
-        assertTrue("Production $screen destination never appeared", device.wait(Until.hasObject(By.res(tag)), 15_000))
+        val appeared = device.wait(Until.hasObject(By.res(tag)), 15_000)
+        if (!appeared) {
+            evidence(device, "$screen-missing")
+            val directory = requireNotNull(InstrumentationRegistry.getInstrumentation().context.getExternalFilesDir(null))
+            File(directory, "$screen-missing-logcat.txt").writeText(device.executeShellCommand("logcat -d -v brief"))
+        }
+        assertTrue("Production $screen destination never appeared", appeared)
         device.waitForIdle()
     }
 

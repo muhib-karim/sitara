@@ -78,6 +78,7 @@ jobs:
             adb shell cmd package compile -f -m speed-profile app.sitara.music
             python3 tools/perf_gate.py measure app.sitara.music .MainActivity artifacts/performance/perf.json
             adb pull /sdcard/Android/data/app.sitara.music.benchmark/files/ artifacts/performance/scroll-evidence/ || true
+            adb logcat -d -v brief > artifacts/performance/measurement-logcat.txt || true
             python3 tools/perf_gate.py validate artifacts/performance/perf.json
       - name: Prove recorded app methods reach the normal obfuscated release profile
         if: inputs.mode == 'record'

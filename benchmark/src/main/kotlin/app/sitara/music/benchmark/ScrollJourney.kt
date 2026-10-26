@@ -3,6 +3,7 @@ package app.sitara.music.benchmark
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -15,7 +16,9 @@ class ScrollJourney {
         val device = UiDevice.getInstance(instrumentation)
         val screen = requireNotNull(InstrumentationRegistry.getArguments().getString("screen"))
         require(screen == "home" || screen == "library")
-        instrumentation.context.startActivity(Journeys.intent(screen))
+        // A self-instrumenting driver is backgrounded; launch as the shell like Macrobenchmark.
+        val launch = device.executeShellCommand("am start -W -n $PACKAGE/.BenchmarkActivity --es screen $screen -f 0x10008000")
+        assertTrue("Fixture activity did not launch: $launch", launch.lineSequence().any { it.trim() == "Status: ok" })
         Journeys.await(device, screen)
         device.executeShellCommand("dumpsys gfxinfo $PACKAGE reset")
         val events = Journeys.scroll(device, screen)

@@ -109,6 +109,7 @@ jobs:
             adb shell cmd package compile -f -m speed-profile app.sitara.music
             python3 tools/perf_gate.py measure app.sitara.music .MainActivity artifacts/device-screens/perf.json
             adb pull /sdcard/Android/data/app.sitara.music.benchmark/files/ artifacts/device-screens/scroll-evidence/ || true
+            adb logcat -d -v brief > artifacts/device-screens/measurement-logcat.txt || true
             python3 tools/perf_gate.py check artifacts/device-screens/perf.json tools/perf-thresholds.json
       - name: Upload device screenshots and hierarchy
         if: always()
