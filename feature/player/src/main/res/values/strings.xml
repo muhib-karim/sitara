@@ -100,6 +100,12 @@
     <string name="player_undo">Undo</string>
     <string name="player_now_playing">Now playing</string>
     <string name="player_save_as_playlist">Save as playlist</string>
+    <string name="player_shuffle_remaining">Shuffle remaining</string>
+    <string name="player_remove_duplicates">Remove duplicates</string>
+    <plurals name="player_removed_duplicates">
+        <item quantity="one">Removed %1$d duplicate</item>
+        <item quantity="other">Removed %1$d duplicates</item>
+    </plurals>
     <string name="player_queue_end">You\'re at the end of the queue</string>
     <string name="player_remove_from_queue">Remove from the queue</string>
     <string name="player_up_next_from_radio">Up next from radio</string>

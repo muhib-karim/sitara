@@ -684,6 +684,49 @@ class PlayerInteractionTest {
     }
 
     @Test
+    fun upNextShufflesOnlyTheRemainingSongs() {
+        val calls = mutableListOf<String>()
+        val upNext = SampleCatalog.tracks.drop(1).take(3)
+        render(expanded = true, page = 2, upNext = upNext, actions = object : PlayerActions by PlayerActions.None {
+            override fun shuffleUpNext() { calls += "shuffle" }
+        })
+        compose.onNodeWithText("Shuffle remaining").performClick()
+        assertEquals(listOf("shuffle"), calls)
+    }
+
+    @Test
+    fun upNextHidesShuffleUntilThereAreTwoSongsLeft() {
+        render(expanded = true, page = 2, upNext = SampleCatalog.tracks.take(1))
+        compose.onNodeWithText("Shuffle remaining").assertDoesNotExist()
+        compose.onNodeWithText("Save as playlist").assertIsDisplayed()
+    }
+
+    @Test
+    fun upNextRemovesRepeatedSongsWithUndo() {
+        val calls = mutableListOf<String>()
+        val upNext = listOf(SampleCatalog.tracks[1], SampleCatalog.tracks[2], SampleCatalog.tracks[1])
+        render(expanded = true, page = 2, upNext = upNext, actions = object : PlayerActions by PlayerActions.None {
+            override fun dedupeUpNext() { calls += "dedupe" }
+            override fun undoDedupeUpNext() { calls += "undo" }
+        })
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Remove duplicates").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Removed 1 duplicate").assertIsDisplayed()
+        compose.onNodeWithText("Undo").performClick()
+        compose.mainClock.autoAdvance = true
+        assertEquals(listOf("dedupe", "undo"), calls)
+    }
+
+    @Test
+    fun upNextHidesDuplicatesWhenEverySongIsDifferent() {
+        render(expanded = true, page = 2, upNext = SampleCatalog.tracks.drop(1).take(3))
+        compose.onNodeWithText("Remove duplicates").assertDoesNotExist()
+        compose.onNodeWithText("Shuffle remaining").assertIsDisplayed()
+    }
+
+    @Test
     fun radioSongsHaveTheirOwnSectionAndMoveOnlyAmongThemselves() {
         val calls = mutableListOf<String>()
         val upNext = SampleCatalog.tracks.drop(1).take(4)

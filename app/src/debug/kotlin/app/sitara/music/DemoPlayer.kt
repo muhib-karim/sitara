@@ -19,6 +19,7 @@ internal class DemoPlayer(private var original: List<Track>, lyrics: Lyrics) : P
     private var queue = original
     private var index = 0
     private var removed: Pair<Int, Track>? = null
+    private var dedupeUndo: Triple<List<Track>, Int, List<Track>>? = null
     var state by mutableStateOf(
         PlayerUiState(
             track = original.first(),
@@ -76,6 +77,29 @@ internal class DemoPlayer(private var original: List<Track>, lyrics: Lyrics) : P
         val (at, track) = removed ?: return
         removed = null
         editQueue { add((index + 1 + at).coerceAtMost(size), track) }
+    }
+    override fun shuffleUpNext() {
+        if (state.upNext.size < 2) return
+        val shuffled = state.upNext.shuffled()
+        queue = queue.take(index + 1) + shuffled
+        state = state.copy(upNext = shuffled, shuffled = true)
+    }
+    override fun dedupeUpNext() {
+        val seen = HashSet<String>()
+        val kept = state.upNext.filter { seen.add(it.id) }
+        if (kept.size == state.upNext.size) return
+        val after = queue.take(index + 1) + kept
+        dedupeUndo = Triple(queue, index, after)
+        queue = after
+        state = state.copy(upNext = kept)
+    }
+    override fun undoDedupeUpNext() {
+        val (before, beforeIndex, after) = dedupeUndo ?: return
+        dedupeUndo = null
+        if (queue != after) return
+        queue = before
+        index = beforeIndex
+        state = state.copy(track = before[beforeIndex], durationMs = before[beforeIndex].durationMs, upNext = before.drop(beforeIndex + 1))
     }
     // The demo's lyrics are built in, so they never fail.
     override fun retryLyrics() = Unit

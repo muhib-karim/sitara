@@ -640,4 +640,68 @@ class PlaybackEngineTest {
         advanceTimeBy(QUEUE_SAVE_INTERVAL_MS * 3 + 1)
         assertEquals(listOf(30_000L, 45_000L), listens.map { it.listenedMs })
     }
+
+    @Test
+    fun `shuffle remaining only reorders the songs still to come`() = runTest {
+        val engine = engine()
+        engine.play(five, 1)
+        port.positionMs = 9_000
+        val before = port.setQueueCalls
+
+        engine.shuffleUpNext(Random(7))
+
+        assertTrue(engine.state.value.queue.shuffled)
+        assertEquals(listOf("t1", "t2"), port.entries.take(2).map { it.track.id })
+        assertEquals(setOf("t3", "t4", "t5"), port.entries.drop(2).map { it.track.id }.toSet())
+        assertEquals("the playing entry does not reload", before, port.setQueueCalls)
+        assertEquals(1, port.reorderCalls)
+        assertEquals(9_000L, port.positionMs)
+        assertEquals(engine.state.value.queue.entries, port.entries)
+    }
+
+    @Test
+    fun `dedupe takes repeated songs out of the player and keeps the position`() = runTest {
+        val engine = engine()
+        engine.play(five + t(2) + t(4), 0)
+        port.positionMs = 12_345
+        engine.refresh()
+
+        assertEquals(2, engine.dedupeUpNext())
+        assertEquals(listOf("t1", "t2", "t3", "t4", "t5"), port.entries.map { it.track.id })
+        assertEquals(engine.state.value.queue.entries, port.entries)
+        assertEquals(0, port.index)
+        assertEquals(12_345L, port.positionMs)
+        assertTrue(port.playing)
+
+        assertEquals(0, engine.dedupeUpNext())
+    }
+
+    @Test
+    fun `undo after dedupe restores the exact order and position`() = runTest {
+        val engine = engine()
+        engine.play(five + t(3) + t(2), 0)
+        port.positionMs = 42_000
+        engine.refresh()
+        engine.dedupeUpNext()
+
+        assertTrue(engine.undoDedupeUpNext())
+        assertEquals(listOf("t1", "t2", "t3", "t4", "t5", "t3", "t2"), port.entries.map { it.track.id })
+        assertEquals(engine.state.value.queue.entries, port.entries)
+        assertEquals(42_000L, port.positionMs)
+        assertEquals(0, port.index)
+        assertTrue(port.playing)
+        assertFalse("a second undo changes nothing", engine.undoDedupeUpNext())
+    }
+
+    @Test
+    fun `undo after dedupe does nothing once the queue changed`() = runTest {
+        val engine = engine()
+        engine.play(five + t(2), 0)
+        engine.dedupeUpNext()
+        engine.removeUpNext(0)
+
+        assertFalse(engine.undoDedupeUpNext())
+        assertEquals(listOf("t1", "t3", "t4", "t5"), engine.state.value.queue.items.map { it.id })
+        assertEquals(engine.state.value.queue.entries, port.entries)
+    }
 }

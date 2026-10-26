@@ -100,6 +100,12 @@
     <string name="player_undo">ফিরিয়ে আনুন</string>
     <string name="player_now_playing">এখন বাজছে</string>
     <string name="player_save_as_playlist">প্লেলিস্ট হিসেবে সেভ করুন</string>
+    <string name="player_shuffle_remaining">বাকি গান শাফল করুন</string>
+    <string name="player_remove_duplicates">ডুপ্লিকেট সরান</string>
+    <plurals name="player_removed_duplicates">
+        <item quantity="one">%1$dটি ডুপ্লিকেট সরানো হয়েছে</item>
+        <item quantity="other">%1$dটি ডুপ্লিকেট সরানো হয়েছে</item>
+    </plurals>
     <string name="player_queue_end">তালিকার শেষে পৌঁছে গেছেন</string>
     <string name="player_remove_from_queue">তালিকা থেকে সরান</string>
     <string name="player_up_next_from_radio">রেডিও থেকে পরের গান</string>

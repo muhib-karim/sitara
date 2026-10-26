@@ -194,4 +194,79 @@ class QueueEngineTest {
         assertEquals(q.entries, back.entries)
         assertEquals(five.map { it.id }.toSet(), back.toggleShuffle().items.map { it.id }.toSet())
     }
+
+    @Test
+    fun `shuffle remaining keeps history and the current song in place`() {
+        val q = QueueState().setQueue(five, 2).shuffleUpNext(Random(7))
+        assertEquals(listOf("t1", "t2", "t3"), q.items.take(3).map { it.id })
+        assertEquals(five.drop(3).map { it.id }.toSet(), q.items.drop(3).map { it.id }.toSet())
+        assertTrue(q.shuffled)
+        assertEquals("unshuffling restores the order", five.map { it.id }, q.toggleShuffle().items.map { it.id })
+    }
+
+    @Test
+    fun `shuffle remaining with fewer than two upcoming songs changes nothing`() {
+        val last = QueueState().setQueue(five, 4)
+        assertEquals(last, last.shuffleUpNext(Random(1)))
+        val one = QueueState().setQueue(five, 3)
+        assertEquals(one, one.shuffleUpNext(Random(1)))
+        assertEquals(QueueState(), QueueState().shuffleUpNext(Random(1)))
+    }
+
+    @Test
+    fun `shuffle remaining keeps radio songs after yours`() {
+        val q = QueueState().setQueue(five, 0).add(t(8), fromRadio = true).add(t(9), fromRadio = true).add(t(7))
+        val shuffled = q.shuffleUpNext(Random(7))
+        assertEquals("t1", shuffled.current?.id)
+        assertEquals(setOf("t2", "t3", "t4", "t5", "t7"), shuffled.items.drop(1).take(5).map { it.id }.toSet())
+        assertEquals(setOf("t8", "t9"), shuffled.items.takeLast(2).map { it.id }.toSet())
+        assertEquals(2, shuffled.upNextFromRadio)
+    }
+
+    @Test
+    fun `dedupeKeepsCurrent and its first occurrence in Up next`() {
+        val q = QueueState().setQueue(listOf(t(1), t(2), t(2), t(3)), startIndex = 0)
+        val result = q.dedupeUpNext()
+        assertEquals(listOf("t1", "t2", "t3"), result.queue.items.map { it.id })
+        assertEquals(0, result.queue.currentIndex)
+        assertEquals(q.entries[1].uid, result.queue.entries[1].uid)
+        assertEquals(listOf(q.entries[2].uid), result.removed.map { it.uid })
+        assertEquals(1, result.removedCount)
+    }
+
+    @Test
+    fun `dedupeKeepsFirstOccurrence and removes the later copies`() {
+        val q = QueueState().setQueue(listOf(t(1), t(2), t(3), t(2), t(3), t(1)), startIndex = 0)
+        val result = q.dedupeUpNext()
+        assertEquals(listOf("t1", "t2", "t3", "t1"), result.queue.items.map { it.id })
+        assertEquals(listOf(q.entries[3].uid, q.entries[4].uid), result.removed.map { it.uid })
+        assertEquals(2, result.removedCount)
+    }
+
+    @Test
+    fun `dedupeIgnoresHistory and leaves a song queued again after it played`() {
+        val q = QueueState().setQueue(listOf(t(2), t(1), t(2), t(3)), startIndex = 1)
+        val result = q.dedupeUpNext()
+        assertTrue(result.removed.isEmpty())
+        assertEquals(listOf("t2", "t1", "t2", "t3"), result.queue.items.map { it.id })
+        assertEquals("the current song is not a duplicate of itself", 0, QueueState().setQueue(listOf(t(1), t(2), t(1)), 0).dedupeUpNext().removedCount)
+    }
+
+    @Test
+    fun `dedupe removes duplicates from the remembered order too`() {
+        val q = QueueState().setQueue(listOf(t(1), t(2), t(3), t(2)), 0).toggleShuffle(Random(7))
+        val result = q.dedupeUpNext()
+        assertEquals(1, result.removedCount)
+        val restored = result.queue.toggleShuffle()
+        assertEquals(listOf("t1", "t2", "t3"), restored.items.map { it.id })
+        assertFalse(restored.shuffled)
+    }
+
+    @Test
+    fun `dedupe with nothing repeated changes nothing`() {
+        val q = QueueState().setQueue(five, 0)
+        assertEquals(q, q.dedupeUpNext().queue)
+        assertEquals(0, q.dedupeUpNext().removedCount)
+        assertEquals(QueueState(), QueueState().dedupeUpNext().queue)
+    }
 }

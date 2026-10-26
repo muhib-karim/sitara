@@ -581,6 +581,12 @@ class ScreenshotTest {
     @Test fun upNext() = shot("up_next", dark = true, expanded = true, page = 2)
 
     // Two radio songs under their own heading, and the Undo offer after a removal; the frozen clock holds the snackbar up.
+    // A repeated song brings out both queue repairs: Shuffle remaining and Remove duplicates.
+    @Test fun upNextDuplicates() = shot(
+        "up_next_duplicates", dark = true, expanded = true, page = 2,
+        playerState = playing.copy(upNext = listOf(playing.upNext[0], playing.upNext[1], playing.upNext[0])),
+    )
+
     @Test fun upNextUndo() = shot("up_next_undo", dark = true, expanded = true, page = 2, playerState = playing.copy(upNext = playing.upNext.take(5), upNextFromRadio = 2)) {
         compose.mainClock.autoAdvance = false
         compose.onNodeWithContentDescription("Remove ${playing.upNext[1].title} from the queue").performClick()

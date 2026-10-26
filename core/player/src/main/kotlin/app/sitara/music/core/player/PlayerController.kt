@@ -88,6 +88,12 @@ class PlayerController(
 
     fun undoRemoveUpNext() = gate.run { it.undoRemoveUpNext() }
 
+    fun shuffleUpNext() = gate.run { it.shuffleUpNext() }
+
+    fun dedupeUpNext() = gate.run { it.dedupeUpNext() }
+
+    fun undoDedupeUpNext() = gate.run { it.undoDedupeUpNext() }
+
     fun togglePlay() = gate.run { it.togglePlay() }
 
     fun retry() = gate.run { it.retry() }

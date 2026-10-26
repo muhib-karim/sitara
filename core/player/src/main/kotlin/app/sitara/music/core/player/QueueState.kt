@@ -11,6 +11,11 @@ data class QueueEntry(
     val fromRadio: Boolean = false,
 )
 
+/** A queue with the repeated Up next songs taken out, and the entries that were removed (for Undo). */
+data class DedupeResult(val queue: QueueState, val removed: List<QueueEntry>) {
+    val removedCount: Int get() = removed.size
+}
+
 /**
  * Immutable play queue. Every operation returns a new state, which keeps the
  * engine trivially testable and safe to expose through a StateFlow.
@@ -88,6 +93,44 @@ data class QueueState(
         if (from < 0 || to < 0 || from >= upNext.size || to >= upNext.size) this else move(currentIndex + 1 + from, currentIndex + 1 + to)
 
     fun removeUpNext(index: Int): QueueState = if (index !in upNext.indices) this else remove(currentIndex + 1 + index)
+
+    /**
+     * Shuffles only the songs still to come: the current one, the ones already played and radio's songs (which stay
+     * behind the listener's) keep their places, and shuffle is turned on, remembering the order for turning it off.
+     */
+    fun shuffleUpNext(random: Random = Random.Default): QueueState {
+        if (currentIndex < 0) return this
+        val radio = upNextFromRadio
+        val ownStart = currentIndex + 1
+        val ownEnd = entries.size - radio
+        if (ownEnd - ownStart < 2 && radio < 2) return this
+        return copy(
+            entries = entries.take(ownStart) + entries.subList(ownStart, ownEnd).shuffled(random) + entries.takeLast(radio).shuffled(random),
+            shuffled = true,
+            originalOrder = if (shuffled) originalOrder else entries,
+        )
+    }
+
+    /**
+     * Takes repeated songs out of Up next: the current entry stays, and so does the first time each song is queued
+     * after it. History is never touched. The removed entries come back for one-step Undo.
+     */
+    fun dedupeUpNext(): DedupeResult {
+        if (currentIndex < 0) return DedupeResult(this, emptyList())
+        val seen = HashSet<String>()
+        val kept = ArrayList<QueueEntry>(entries.size)
+        val removed = ArrayList<QueueEntry>()
+        entries.forEachIndexed { i, entry ->
+            when {
+                i <= currentIndex -> kept += entry
+                seen.add(entry.track.id) -> kept += entry
+                else -> removed += entry
+            }
+        }
+        if (removed.isEmpty()) return DedupeResult(this, emptyList())
+        val gone = removed.mapTo(HashSet()) { it.uid }
+        return DedupeResult(copy(entries = kept, originalOrder = originalOrder.filterNot { it.uid in gone }), removed)
+    }
 
     /** Puts back an [entry] removed from Up next at [index], or as near as the queue now allows; once only. */
     fun reinsertUpNext(index: Int, entry: QueueEntry): QueueState {

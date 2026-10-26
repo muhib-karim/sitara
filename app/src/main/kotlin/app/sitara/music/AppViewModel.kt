@@ -571,6 +571,9 @@ class AppViewModel(private val app: SitaraApplication) :
     override fun moveUpNext(from: Int, to: Int) = player.moveUpNext(from, to)
     override fun removeUpNext(index: Int) = player.removeUpNext(index)
     override fun undoRemoveUpNext() = player.undoRemoveUpNext()
+    override fun shuffleUpNext() = player.shuffleUpNext()
+    override fun dedupeUpNext() = player.dedupeUpNext()
+    override fun undoDedupeUpNext() = player.undoDedupeUpNext()
 
     // With nothing queued both start playing at once, which needs no message.
     override fun playNext(track: Track) {

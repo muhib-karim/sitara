@@ -63,8 +63,12 @@ class PlaybackEngine(
     // The Up next entry removed last and where it was, for Undo; a new queue forgets it.
     private var removed: Pair<Int, QueueEntry>? = null
 
+    // The queue and position from before the last dedupe, and what it took out, for one-step Undo.
+    private var dedupeUndo: DedupeUndo? = null
+
     fun play(tracks: List<Track>, index: Int) {
         removed = null
+        dedupeUndo = null
         val next = queue.setQueue(tracks, index)
         publish(next)
         if (next.currentIndex >= 0) port.setQueue(next.entries, next.currentIndex, play = true)
@@ -74,6 +78,7 @@ class PlaybackEngine(
     fun shuffle(tracks: List<Track>, random: Random = Random.Default) {
         if (tracks.isEmpty()) return
         removed = null
+        dedupeUndo = null
         val next = queue.setQueue(tracks, random.nextInt(tracks.size)).toggleShuffle(random)
         publish(next)
         port.setQueue(next.entries, next.currentIndex, play = true)
@@ -134,10 +139,56 @@ class PlaybackEngine(
         port.insert(at, listOf(entry))
     }
 
+    /** Shuffles only the songs still to come; the current song and the ones already played stay where they are. */
+    fun shuffleUpNext(random: Random = Random.Default) {
+        val next = queue.shuffleUpNext(random)
+        if (next == queue) return
+        publish(next)
+        if (next.currentIndex >= 0) port.reorder(next.entries, next.currentIndex)
+    }
+
+    /**
+     * Drops repeated songs from Up next, returns how many went, and keeps the queue and the exact position for Undo.
+     * The whole playlist is handed over again so indices and the playing position stay exact.
+     */
+    fun dedupeUpNext(): Int {
+        val before = queue
+        val result = before.dedupeUpNext()
+        if (result.removed.isEmpty()) return 0
+        val position = port.positionMs
+        dedupeUndo = DedupeUndo(before, position, result.removed.mapTo(HashSet()) { it.uid })
+        removed = null
+        publish(result.queue)
+        port.setQueue(result.queue.entries, result.queue.currentIndex, play = port.isPlaying)
+        port.seekToItem(result.queue.currentIndex, position)
+        refresh()
+        return result.removedCount
+    }
+
+    /**
+     * Restores the queue and position as they were before [dedupeUpNext], once. It does nothing when the queue has
+     * changed since, so it can never bring back a song the listener removed or drop one they queued.
+     */
+    fun undoDedupeUpNext(): Boolean {
+        val undo = dedupeUndo ?: return false
+        dedupeUndo = null
+        val now = queue
+        if (now.currentEntry?.uid != undo.queue.currentEntry?.uid) return false
+        val kept = undo.queue.entries.map { it.uid }.filterNot { it in undo.removedUids }
+        if (now.entries.map { it.uid } != kept) return false
+        val playing = port.isPlaying
+        publish(undo.queue)
+        port.setQueue(undo.queue.entries, undo.queue.currentIndex, play = playing)
+        port.seekToItem(undo.queue.currentIndex, undo.positionMs)
+        refresh()
+        return true
+    }
+
     /** Puts back a queue saved before a restart, paused where it was; ignored once the listener has queued anything. */
     fun restore(saved: SavedQueue) {
         if (queue.currentEntry != null) return
         removed = null
+        dedupeUndo = null
         val restored = saved.toQueueState() ?: return
         publish(restored)
         port.setRepeatMode(restored.repeatMode)
@@ -319,3 +370,6 @@ class PlaybackEngine(
         const val RESTART_THRESHOLD_MS = 3_000L
     }
 }
+
+/** The queue and position before a dedupe, and the entries it took out, kept for one-step Undo. */
+private data class DedupeUndo(val queue: QueueState, val positionMs: Long, val removedUids: Set<Long>)

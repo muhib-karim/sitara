@@ -124,6 +124,15 @@ interface PlayerActions {
     /** Puts the Up next song removed last back where it was. */
     fun undoRemoveUpNext()
 
+    /** Shuffles only the songs still to come, leaving the current song and the ones already played in place. */
+    fun shuffleUpNext()
+
+    /** Takes repeated songs out of Up next, keeping the current song and history; [undoDedupeUpNext] puts them back. */
+    fun dedupeUpNext()
+
+    /** Puts back the songs the last [dedupeUpNext] took out, when the queue has not changed since. */
+    fun undoDedupeUpNext()
+
     /** Looks up the current song's lyrics again after a failure, or asks the sources that found none again. */
     fun retryLyrics()
 
@@ -170,6 +179,9 @@ interface PlayerActions {
         override fun moveUpNext(from: Int, to: Int) = Unit
         override fun removeUpNext(index: Int) = Unit
         override fun undoRemoveUpNext() = Unit
+        override fun shuffleUpNext() = Unit
+        override fun dedupeUpNext() = Unit
+        override fun undoDedupeUpNext() = Unit
         override fun retryLyrics() = Unit
         override fun chooseLyrics(providerId: String) = Unit
         override fun toggleTranslation() = Unit

@@ -68,6 +68,7 @@ internal fun UpNextPage(state: PlayerUiState, actions: PlayerActions, onNowPlayi
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val undo = stringResource(R.string.player_undo)
+    val duplicates = duplicateUpNextCount(state.upNext)
     // The queue keeps only the last removal, so a new one replaces the previous offer to undo.
     val remove = { index: Int, removed: Track ->
         actions.removeUpNext(index)
@@ -75,6 +76,17 @@ internal fun UpNextPage(state: PlayerUiState, actions: PlayerActions, onNowPlayi
             snackbar.currentSnackbarData?.dismiss()
             if (snackbar.showSnackbar(resources.getString(R.string.player_removed, removed.title), actionLabel = undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
                 actions.undoRemoveUpNext()
+            }
+        }
+        Unit
+    }
+    val dedupe = {
+        actions.dedupeUpNext()
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val message = resources.getQuantityString(R.plurals.player_removed_duplicates, duplicates, duplicates)
+            if (snackbar.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+                actions.undoDedupeUpNext()
             }
         }
         Unit
@@ -92,6 +104,8 @@ internal fun UpNextPage(state: PlayerUiState, actions: PlayerActions, onNowPlayi
         ) {
             // Radio starts from a catalogue song; a song on the phone has none to start from.
             if (state.track?.isLocal != true) RadioControl(state.radio, actions::startRadio)
+            if (state.upNext.size > 1) PillButton(stringResource(R.string.player_shuffle_remaining), actions::shuffleUpNext, primary = false)
+            if (duplicates > 0) PillButton(stringResource(R.string.player_remove_duplicates), dedupe, primary = false)
             if (state.upNext.isNotEmpty()) PillButton(stringResource(R.string.player_save_as_playlist), { onSaveQueue(listOf(track) + state.upNext) }, primary = false)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -185,4 +199,10 @@ private fun RadioControl(status: RadioStatus, onStart: () -> Unit, modifier: Mod
         RadioStatus.LOADING -> Text(stringResource(R.string.player_radio_loading), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyMedium, modifier = modifier)
         RadioStatus.UNAVAILABLE -> Text(stringResource(R.string.player_radio_unavailable), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyMedium, modifier = modifier)
     }
+}
+
+/** How many upcoming songs repeat one queued before them: exactly what Remove duplicates would take out. */
+internal fun duplicateUpNextCount(upNext: List<Track>): Int {
+    val seen = HashSet<String>()
+    return upNext.count { !seen.add(it.id) }
 }
