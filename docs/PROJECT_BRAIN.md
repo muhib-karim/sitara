@@ -7,6 +7,7 @@ Independent GPL-3.0 Android music player; Kotlin, Compose and Media3. Module map
 Original code and visual identity. References are technique studies only. No local Gradle, lint, builds, tests or screenshot recording. Push only via the owner's gated push script. No new runtime dependencies unless essential. Preserve CI screenshot comparison and recording workflows.
 
 ## Status
+Pass 3 (dsh DeepSeek V4.1 Flash) has started on top of the pass-2 candidate. Plan committed in `docs/plan/PLAN_v100_P3.md`: download cap and eviction, auto-download liked songs, song info, M3U8/CSV export, up-next shuffle/dedupe, lyric timing offset, launcher shortcuts, sleep fade. Implementation follows one plan item per round; version stays 1.0.0.
 Pass 2 repairs, reviewed screenshots, exact recorded profile and measured calibration are complete. Local unit/debug gate: 1,228 tests, zero failures/errors/skips; host gate: 43 tests; lint passed. Implementation revision 4b5e5ab passed CI 40260044091, Secret scan 40260044099 and Device screens 40260044122. Full-device automix: 100 ready samples, 0.0486-beat maximum error; minified widget: 501 ms; startup median: 1,459 ms; Home/Library p90: 150/200 ms. Candidate version 1.0.0 (23) and test-key signature verified. Final artifact review also fixed late system-ANR capture acceptance with four regressions. Final-main delivery uses the same exact-revision workflows; no tag or release.
 Goal: an original app with its own design and logo (not a reskin), shipped as a signed v0.1.0 release with real screenshots.
 - ui1 DONE (pushed): original "split-star / orbit" identity, Inter + saffron tokens, new launcher icon, artwork atmosphere, glass dock, listening stage, API 34 device-screens workflow.
@@ -172,3 +173,4 @@ Passes 2 and 3 (Codex, DeepSeek) review and extend the SITARA100 work; then the 
 2026-10-26 03:09Z Codex: full device gates and candidate inspection passed; fixed late ANR capture acceptance with 42 passing host tests, next exact-final-main workflows and Pass 3 handoff.
 
 2026-10-26 03:09Z Codex: repaired reviewer-identified stale XML reuse; all 43 host tests pass, committing final capture and delivery evidence before exact-main CI/device verification.
+2026-10-26 03:25Z dsh DeepSeek V4.1 Flash: pass 3 started after reading the pass-2 review, parity table and brain; studied eight candidate gaps and dropped sleep-fade designs that would fight crossfade, then committed an eight-item execution plan in docs/plan/PLAN_v100_P3.md with files, tests and screenshot impact per item; next build item 1, the download cap.
