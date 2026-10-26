@@ -1,0 +1,97 @@
+name: Recorded performance
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Record source-name profiles or collect a comparable calibration measurement
+        type: choice
+        options: [record, measure]
+        default: record
+        required: true
+
+permissions:
+  contents: read
+
+# Never cancel calibration runs; three distinct run IDs on one revision are required.
+concurrency:
+  group: recorded-performance-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "9.8.1"
+      - name: Check measurement and calibration logic
+        run: python3 -m unittest discover -s tools -p 'test_*.py'
+      - name: Assemble optimized target, descriptor-preserving recorder and test driver
+        run: |
+          if [ "${{ inputs.mode }}" = record ]; then
+            gradle :app:assembleBenchmark :app:assembleProfile :benchmark:assembleBenchmark --stacktrace
+          else
+            gradle :app:assembleBenchmark :benchmark:assembleBenchmark --stacktrace
+          fi
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Record or measure on API 34
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            mkdir -p artifacts/performance
+            if [ "${{ inputs.mode }}" = record ]; then adb install -r app/build/outputs/apk/profile/app-profile.apk; else adb install -r app/build/outputs/apk/benchmark/app-benchmark.apk; fi
+            adb install -r benchmark/build/outputs/apk/benchmark/benchmark-benchmark.apk
+            # Fresh app state and offline startup make calibration and regression runs comparable.
+            adb shell pm clear app.sitara.music
+            adb shell cmd connectivity airplane-mode enable
+            adb shell settings put system font_scale 1.0
+            if [ "${{ inputs.mode }}" = record ]; then adb shell am instrument -w -e class app.sitara.music.benchmark.RecordedProfile -e androidx.benchmark.suppressErrors EMULATOR app.sitara.music.benchmark/androidx.test.runner.AndroidJUnitRunner | tee artifacts/performance/profile-recording.txt; fi
+            if [ "${{ inputs.mode }}" = record ]; then grep -q "OK (1 test)" artifacts/performance/profile-recording.txt; fi
+            adb pull /sdcard/Android/media/app.sitara.music.benchmark/ artifacts/performance/recorded-profile/ || true
+            if [ "${{ inputs.mode }}" = record ]; then python3 -c "from pathlib import Path; assert any(p.stat().st_size for p in Path('artifacts/performance/recorded-profile').rglob('sitara-recorded-baseline-prof.txt')), 'Recorded profile missing or empty'"; fi
+            adb pull /sdcard/Android/data/app.sitara.music.benchmark/files/ artifacts/performance/profile-evidence/ || true
+            if [ "${{ inputs.mode }}" = record ]; then adb install -r app/build/outputs/apk/benchmark/app-benchmark.apk; fi
+            if [ "${{ inputs.mode }}" = record ]; then adb shell pm clear app.sitara.music; fi
+            adb shell cmd package compile --reset app.sitara.music
+            adb shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n app.sitara.music/androidx.profileinstaller.ProfileInstallReceiver
+            adb shell cmd package compile -f -m speed-profile app.sitara.music
+            python3 tools/perf_gate.py measure app.sitara.music .MainActivity artifacts/performance/perf.json
+            adb pull /sdcard/Android/data/app.sitara.music.benchmark/files/ artifacts/performance/scroll-evidence/ || true
+            python3 tools/perf_gate.py validate artifacts/performance/perf.json
+      - name: Prove recorded app methods reach the normal obfuscated release profile
+        if: inputs.mode == 'record'
+        run: |
+          python3 -c "from pathlib import Path; import shutil; profiles = list(Path('artifacts/performance/recorded-profile').rglob('sitara-recorded-baseline-prof.txt')); assert len(profiles) == 1; shutil.copyfile(profiles[0], 'app/src/main/baseline-prof.txt')"
+          gradle :app:dumpReleaseProfile --stacktrace
+          python3 tools/perf_gate.py profile app/src/main/baseline-prof.txt app/build/outputs/mapping/release/mapping.txt app/build/reports/profiles/release-runtime-prof.txt artifacts/performance/release-profile-coverage.json
+      - name: Upload recorded rules, raw timing and destination evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: sitara-recorded-performance-${{ github.run_id }}
+          path: |
+            artifacts/performance/
+            app/build/outputs/mapping/benchmark/
+            app/build/outputs/mapping/profile/
+            app/build/outputs/mapping/release/
+            app/build/reports/profiles/
+            app/build/intermediates/r8_art_profile/release/minifyReleaseWithR8/
+            benchmark/build/outputs/connected_android_test_additional_output/
+          if-no-files-found: error

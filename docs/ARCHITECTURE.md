@@ -477,3 +477,10 @@ flowchart LR
 | `screenshots.yml` | Manual | Records Roborazzi baselines on the CI runner image and uploads them as an artifact; a maintainer reviews and commits them |
 
 Signing keys never live in the repository. They are provided only as encrypted GitHub Actions secrets; without them the release workflow still produces an unsigned build and says so.
+
+## Pass 2 integrity boundaries
+
+- Room 12 identifies playlist occurrences by generated entry IDs. Add remains unique by song; append, import, queue saves and backup restore preserve ordered repeats. Removal uses the occurrence ID so queued UI actions cannot delete a different row after positions change. Backup format 2 retains repeats and accepts format 1; settings are a separate store, with an explicit partial-restore outcome after a failed settings write.
+- Export parses and tags into a temporary file before opening the selected destination. Cache-read and malformed-input failures are retained per song, while destination-write failures end the batch. Lyrics tags and sidecars use one selected source. Filenames reserve both Unicode byte space and collision suffixes.
+- Import finish reads its job and rows inside one Room transaction and does not rewrite completed imports. Repeat imports carry review choices by source occurrence; truncated Spotify source disclosure persists through completion.
+- The test-only benchmark driver records startup and UI journeys and independently observes Home and Library scroll events and frame counts. Its fixtures are absent from normal release APKs. Recorded profiles and calibrated thresholds enter the tree only from reviewed CI artifacts; see the pass report for exact evidence and emulator limitations.

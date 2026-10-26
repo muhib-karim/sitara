@@ -23,6 +23,7 @@ rootProject.name = "sitara"
 
 include(
     ":app",
+    ":benchmark",
     ":core:model",
     ":core:common",
     ":core:data",

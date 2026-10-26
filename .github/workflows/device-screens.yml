@@ -39,7 +39,7 @@ jobs:
           SIGNING_KEY_PASSWORD: android
         run: |
           export SITARA_KEYSTORE_PATH="$HOME/.android/debug.keystore"
-          gradle :app:assembleRelease :app:assembleDebugAndroidTest --stacktrace
+          gradle :app:assembleRelease :app:assembleDebugAndroidTest :app:assembleBenchmark :app:assembleProfile :app:dumpReleaseProfile :benchmark:assembleBenchmark --stacktrace
       # WorkManager (which runs the widget) needs this constructor; without it the widget never drew in 0.9.6.
       - name: R8 kept WorkManager's input merger constructor
         run: grep -A8 "^androidx.work.OverwritingInputMerger -> " app/build/outputs/mapping/release/mapping.txt | grep -q "<init>()"
@@ -83,15 +83,46 @@ jobs:
             adb logcat -d -v brief > artifacts/device-screens/widget-logcat.txt || true
             adb pull /sdcard/Android/data/app.sitara.music/files/widget-placed.png artifacts/device-screens/widget-placed.png || true
             grep -q "WIDGET DRAWN" artifacts/device-screens/widget-check.txt
-            # Performance gates on the minified build, compiled with its profile as an install would: cold start and Home scrolling.
-            adb shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n app.sitara.music/androidx.profileinstaller.ProfileInstallReceiver || true
-            adb shell cmd package compile -f -m speed-profile app.sitara.music || true
+            # The binary APK profile must retain recorded app methods, not just dependency profiles.
+            python3 tools/perf_gate.py profile app/src/main/baseline-prof.txt app/build/outputs/mapping/release/mapping.txt app/build/reports/profiles/release-runtime-prof.txt artifacts/device-screens/release-profile-coverage.json
+            # Preserve source descriptors when recording; measure the independently optimized APK below.
+            adb install -r app/build/outputs/apk/profile/app-profile.apk
+            adb install -r benchmark/build/outputs/apk/benchmark/benchmark-benchmark.apk
+            # Fresh app state and offline startup make calibration and regression runs comparable.
+            adb shell pm clear app.sitara.music
+            adb shell cmd connectivity airplane-mode enable
+            adb shell am instrument -w -e class app.sitara.music.benchmark.RecordedProfile -e androidx.benchmark.suppressErrors EMULATOR app.sitara.music.benchmark/androidx.test.runner.AndroidJUnitRunner | tee artifacts/device-screens/profile-recording.txt
+            grep -q "OK (1 test)" artifacts/device-screens/profile-recording.txt
+            adb pull /sdcard/Android/media/app.sitara.music.benchmark/ artifacts/device-screens/recorded-profile/ || true
+            python3 -c "from pathlib import Path; assert any(p.stat().st_size for p in Path('artifacts/device-screens/recorded-profile').rglob('sitara-recorded-baseline-prof.txt')), 'Recorded profile missing or empty'"
+            adb pull /sdcard/Android/data/app.sitara.music.benchmark/files/ artifacts/device-screens/profile-evidence/ || true
+            # Install the fully optimized/obfuscated target and reset to the same fresh timing state.
+            adb install -r app/build/outputs/apk/benchmark/app-benchmark.apk
+            adb shell pm clear app.sitara.music
+            # Restore install-time compilation from the committed profile before timing MainActivity.
+            adb shell cmd package compile --reset app.sitara.music
+            adb shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n app.sitara.music/androidx.profileinstaller.ProfileInstallReceiver
+            adb shell cmd package compile -f -m speed-profile app.sitara.music
             python3 tools/perf_gate.py measure app.sitara.music .MainActivity artifacts/device-screens/perf.json
+            adb pull /sdcard/Android/data/app.sitara.music.benchmark/files/ artifacts/device-screens/scroll-evidence/ || true
             python3 tools/perf_gate.py check artifacts/device-screens/perf.json tools/perf-thresholds.json
       - name: Upload device screenshots and hierarchy
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: sitara-device-screens
-          path: artifacts/device-screens/
+          path: |
+            artifacts/device-screens/
+            app/build/outputs/mapping/benchmark/
+            app/build/outputs/mapping/profile/
+            app/build/outputs/mapping/release/
+            app/build/reports/profiles/
+            app/build/intermediates/r8_art_profile/release/minifyReleaseWithR8/
+          if-no-files-found: error
+      - name: Upload test-key signed minified candidate APK
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: sitara-candidate-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
