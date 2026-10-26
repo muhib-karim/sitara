@@ -94,7 +94,7 @@ def measure(package: str, activity: str, out: str) -> None:
         passes = []
         for attempt in range(1, FRAME_ATTEMPTS + 1):
             # A test-only, minified fixture activity renders the production Home/Library components.
-            # UiScrollable observes Android TYPE_VIEW_SCROLLED events; attempted input alone is not evidence.
+            # Visible text anchors must move vertically inside the destination; attempted input alone is not evidence.
             output = adb("am", "instrument", "-w", "-e", "class", "app.sitara.music.benchmark.ScrollJourney", "-e", "screen", screen,
                          f"{package}.benchmark/androidx.test.runner.AndroidJUnitRunner")
             payload = scroll_payload(output) or {}
@@ -102,7 +102,7 @@ def measure(package: str, activity: str, out: str) -> None:
             count = total_frames(frames)
             enough = count is not None and count >= MIN_FRAMES
             measured = {
-                "screen": payload.get("screen"), "scroll_events": payload.get("scroll_events"),
+                "screen": payload.get("screen"), "scroll_movements": payload.get("scroll_movements"),
                 "frames": count, "frame_attempts": attempt,
                 "frame_p50_ms": frame_percentile_ms(frames, 50) if enough else None,
                 "frame_p90_ms": frame_percentile_ms(frames, 90) if enough else None,
@@ -184,7 +184,7 @@ def check(result: dict, thresholds: dict, *, require_calibration: bool = True) -
             problems.append(f"{screen}: destination not verified")
         if type(measured.get("frames")) is not int or measured["frames"] < MIN_FRAMES:
             problems.append(f"{screen}: insufficient frames")
-        if type(measured.get("scroll_events")) is not int or measured["scroll_events"] <= 0:
+        if type(measured.get("scroll_movements")) is not int or measured["scroll_movements"] <= 0:
             problems.append(f"{screen}: no scrolling observed")
         value = measured.get("frame_p90_ms")
         limit = thresholds[f"{screen}_frame_p90_ms"]

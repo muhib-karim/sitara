@@ -47,7 +47,7 @@ class PerfGateTest(unittest.TestCase):
     def valid_result():
         return {
             "cold_start_ms": 2500, "cold_starts": [2500] * 5, "environment": dict(ENVIRONMENT), "revision": "current-head",
-            "scrolls": {screen: {"screen": screen, "frame_p90_ms": 90, "frames": 120, "scroll_events": 12}
+            "scrolls": {screen: {"screen": screen, "frame_p90_ms": 90, "frames": 120, "scroll_movements": 12}
                         for screen in ("home", "library")},
         }
 
@@ -72,7 +72,7 @@ class PerfGateTest(unittest.TestCase):
 
     def test_rejects_wrong_screen_empty_scrolls_and_regressions(self):
         limits = calibrated_limits()
-        for field, value in (("screen", "error"), ("frames", 0), ("scroll_events", 0), ("frame_p90_ms", 200), ("frame_p90_ms", float("nan"))):
+        for field, value in (("screen", "error"), ("frames", 0), ("scroll_movements", 0), ("frame_p90_ms", 200), ("frame_p90_ms", float("nan"))):
             result = self.valid_result()
             result["scrolls"]["library"][field] = value
             self.assertTrue(check(result, limits), (field, value))
@@ -104,7 +104,7 @@ class PerfGateTest(unittest.TestCase):
 
 class RecordedJourneysTest(unittest.TestCase):
     def test_scroll_result_requires_instrumentation_completion_and_valid_payload(self):
-        payload = {"screen": "library", "scroll_events": 4, "gfxinfo": "Total frames rendered: 60\n90th percentile: 70ms"}
+        payload = {"screen": "library", "scroll_movements": 4, "gfxinfo": "Total frames rendered: 60\n90th percentile: 70ms"}
         output = "INSTRUMENTATION_STATUS: sitara_scroll=" + json.dumps(payload) + "\nOK (1 test)\n"
         self.assertEqual(payload, perf_gate.scroll_payload(output))
         for invalid in (output.replace("OK (1 test)", "FAILURES!!!"), "OK (1 test)", "INSTRUMENTATION_STATUS: sitara_scroll={}\nOK (1 test)"):
@@ -118,7 +118,7 @@ class RecordedJourneysTest(unittest.TestCase):
                 screen = args[args.index("screen") + 1]
                 counts[screen] += 1
                 frames = 0 if screen == "home" and counts[screen] < 3 else 50
-                payload = {"screen": screen, "scroll_events": 6, "gfxinfo": f"Total frames rendered: {frames}\n90th percentile: 80ms"}
+                payload = {"screen": screen, "scroll_movements": 6, "gfxinfo": f"Total frames rendered: {frames}\n90th percentile: 80ms"}
                 return "INSTRUMENTATION_STATUS: sitara_scroll=" + json.dumps(payload) + "\nOK (1 test)"
             return cold
         with tempfile.TemporaryDirectory() as directory, patch.object(perf_gate, "adb", side_effect=shell), patch.object(perf_gate.time, "sleep"), patch("builtins.print"):
@@ -212,7 +212,7 @@ class RecordedJourneysTest(unittest.TestCase):
 
     def test_checker_rejects_fractional_frame_and_scroll_counts(self):
         limits = calibrated_limits()
-        for key in ("frames", "scroll_events"):
+        for key in ("frames", "scroll_movements"):
             result = PerfGateTest.valid_result()
             result["scrolls"]["home"][key] = 20.5
             self.assertTrue(perf_gate.check(result, limits))

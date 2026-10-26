@@ -2,13 +2,12 @@ package app.sitara.music.benchmark
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.accessibility.AccessibilityEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import java.io.File
-import java.util.concurrent.TimeoutException
+import java.util.regex.Pattern
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
@@ -26,7 +25,7 @@ internal object Journeys {
         device.waitForIdle()
     }
 
-    /** Count actual vertical events from the destination, not UiScrollable's can-scroll-further flag. */
+    /** Compose suppresses scroll events for UI Automator; verify actual vertical movement of visible anchors. */
     fun scroll(device: UiDevice, screen: String): Int {
         await(device, screen)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -35,34 +34,31 @@ internal object Journeys {
         evidence(device, "$screen-before")
         repeat(12) { index ->
             val bounds = requireNotNull(device.findObject(By.res("$screen-content"))).visibleBounds
-            val upper = bounds.top + bounds.height() / 4
-            val lower = bounds.bottom - bounds.height() / 4
+            // A partial viewport preserves overlapping anchors while avoiding the floating dock.
+            val upper = bounds.top + bounds.height() * 35 / 100
+            val lower = bounds.top + bounds.height() * 65 / 100
             val forward = index % 2 == 0
-            try {
-                val event = instrumentation.uiAutomation.executeAndWaitForEvent(
-                    { device.swipe(bounds.centerX(), if (forward) lower else upper, bounds.centerX(), if (forward) upper else lower, 30) },
-                    { event ->
-                        event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
-                            event.packageName?.toString() == PACKAGE &&
-                            event.source?.viewIdResourceName == "$screen-content" &&
-                            (event.scrollDeltaY != 0 || (event.scrollY > 0 && event.maxScrollY > 0))
-                    },
-                    2_000,
-                )
-                samples.put(JSONObject().put("source", "$screen-content").put("y", event.scrollY).put("delta_y", event.scrollDeltaY).put("max_y", event.maxScrollY))
-                observed++
-                event.recycle()
-            } catch (_: TimeoutException) {
-                samples.put(JSONObject().put("unobserved", index))
-            }
+            val before = anchors(device, screen)
+            assertTrue("Gesture injection failed", device.swipe(bounds.centerX(), if (forward) lower else upper, bounds.centerX(), if (forward) upper else lower, 30))
             device.waitForIdle()
+            val after = anchors(device, screen)
+            val moved = ScrollEvidence.moved(before, after)
+            if (moved) observed++
+            samples.put(JSONObject().put("moved", moved).put("before", JSONObject(before)).put("after", JSONObject(after)))
+            if (index == 0) evidence(device, "$screen-scrolled")
         }
         evidence(device, screen)
-        val diagnostics = JSONObject().put("screen", screen).put("events", samples).toString()
+        val diagnostics = JSONObject().put("screen", screen).put("movements", samples).toString()
         File(requireNotNull(instrumentation.context.getExternalFilesDir(null)), "$screen-scroll.json").writeText(diagnostics)
         instrumentation.sendStatus(0, Bundle().apply { putString("sitara_scroll_debug", diagnostics) })
         return observed
     }
+
+    private fun anchors(device: UiDevice, screen: String): Map<String, List<Int>> =
+        requireNotNull(device.findObject(By.res("$screen-content"))).findObjects(By.text(Pattern.compile(".+")))
+            .mapNotNull { node -> node.visibleBounds.takeIf { it.height() > 0 }?.let { node.text.orEmpty() to it.centerY() } }
+            .filter { it.first.isNotBlank() }
+            .groupBy({ it.first }, { it.second })
 
     fun evidence(device: UiDevice, screen: String) {
         val directory = requireNotNull(InstrumentationRegistry.getInstrumentation().context.getExternalFilesDir(null))
@@ -71,7 +67,7 @@ internal object Journeys {
     }
 
     fun publish(screen: String, events: Int, gfxinfo: String) {
-        val payload = JSONObject().put("screen", screen).put("scroll_events", events).put("gfxinfo", gfxinfo)
+        val payload = JSONObject().put("screen", screen).put("scroll_movements", events).put("gfxinfo", gfxinfo)
         InstrumentationRegistry.getInstrumentation().sendStatus(0, Bundle().apply { putString("sitara_scroll", payload.toString()) })
     }
 }
