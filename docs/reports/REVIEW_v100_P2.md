@@ -59,8 +59,8 @@ References below identify baseline source or tests. “Met” means implementati
 - [x] c7 transition lifecycle, readiness, level matching, cache reuse and bounded cancellation.
 - [x] c8 preserved service/widget/outbox checks.
 - [x] c9 idempotent completion, persisted truncation, reopened jobs, routing and CSV tests.
-- [ ] c10 previews, QR lifecycle, labels/plurals, accessibility, back cancellation and recorded profiles/perf gates.
-- [ ] CI-recorded screenshot baselines reviewed; README/screenshots, CHANGELOG, PARITY, report and project handoff updated.
+- [x] c10 previews, QR lifecycle, labels/plurals, accessibility, back cancellation and recorded profiles/perf gates.
+- [x] CI-recorded screenshot baselines reviewed; README/screenshots, CHANGELOG, PARITY, report and project handoff updated.
 - [ ] Local build/unit tests, required secret/content scans, and exact-final-head CI/Secret scan/Device screens green; installable candidate artifact available.
 
 ## Verification record
@@ -68,3 +68,5 @@ References below identify baseline source or tests. “Met” means implementati
 Review-only checks: 21 Python tests passed; required gitleaks range scan passed. Baseline CI 40021938054, Secret scan 40021937896 and Device screens 40021937869 succeeded for the reviewed SHA. Implementation checks are recorded as work proceeds; these baseline runs do not certify pass 2.
 
 Pass 2 implementation verification (2026-10-26): full local unit suite 1,225 tests, zero failures/errors/skips, and debug assembly passed. Lint and 38 Python tests passed. Benchmark, descriptor-preserving profile and normal release builds passed, including strict binary profile decoding. Independent review findings on stable occurrence removal, automix preparation/rebuffering/tempo matching, profile descriptor portability/environment provenance and repeat-export stale sidecars were repaired with regressions. CI-recorded screenshots, profiles and measured calibration remain pending.
+
+Recorded-profile verification: run 40251883053 on `8e15209` passed source-name collection, complete timing validation and strict normal-release binary coverage. Imported all 2,782 rules unchanged after reviewing all journey captures. Screenshot and profile imports are complete; comparable calibration and exact-final-head delivery remain.

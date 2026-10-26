@@ -145,9 +145,8 @@ Each push ran CI, Secret scan and Device screens; screenshot baselines came from
 - **QR codes** scanned by a phone camera from the screen and from the shared image (zxing decodes them in tests).
 - **Bangla** reviewed by a native editor; TalkBack in Bangla; the per-app language picker on Android 13 to 16 phones.
 - **Predictive back** with a real gesture on Android 14+ (tests drive the dispatcher).
-- **Performance**: thresholds are set loose for the CI emulator's software rendering; a real low-end phone's start
-  time and jank are not measured; the baseline profile is rules for Sitara's own code, not a profile generated from a
-  recorded journey (a Macrobenchmark module is left for a later pass).
+- **Performance**: a real low-end phone's start time and jank are not measured. Pass 2 below replaces the
+  handwritten profile and loose emulator thresholds with recorded journeys and measured calibration.
 - Everything on the earlier reports' "Not verified" lists still stands (p1 to p10).
 
 ## Not supported (in PARITY.md)
@@ -177,6 +176,8 @@ Screenshot recording 40249356913 succeeded on `6582665`; ten changed/new images 
 
 The first two profile runs exposed an instrumentation assumption: Compose suppresses accessibility events for UI Automator. The driver now checks vertical displacement of uniquely labelled visible text inside each destination after physical gestures, rejecting stationary, ambiguous or unrelated content changes. It retains before/scrolled/after screenshots, hierarchies and per-gesture coordinate evidence; host regressions cover the verifier.
 
-CI 40251348395 passed on `b1d7cc4`, including unit tests, recorded screenshot comparison and debug assembly. Recording 40250923248 verified all 12 Home movements, then exposed a stale accessibility node during navigation; the recorder now resolves navigation selectors at action time and still requires each production destination. Portable profile recording, three-run performance calibration and final-head CI/Secret scan/Device screens remain pending. Intermediate Device screens runs reject uncalibrated limits; the gate remains enabled.
+CI 40251348395 passed on `b1d7cc4`, including unit tests, recorded screenshot comparison and debug assembly. Recording 40250923248 verified all 12 Home movements, then exposed a stale accessibility node during navigation; the recorder now resolves navigation selectors at action time and still requires each production destination. Recording 40251348007 then exposed transient node replacement while reading Library positions; complete snapshot reads now retry up to five times and never accept partial data. Three-run performance calibration and final-head CI/Secret scan/Device screens remain pending. Intermediate Device screens runs reject uncalibrated limits; the gate remains enabled.
 
 Earlier real-phone and live-service limitations still apply. CI fixtures and synthetic audio do not establish audible quality on real music, live provider reliability, native-language editorial review or real-phone performance.
+
+Recorded profile 40251883053 succeeded on `8e15209`. Its 2,782 exact source-name rules were imported unchanged after reviewing Home/Library before-and-after captures, Now Playing and Search. The independent optimized target verified 12 movements per list with 353 Home and 356 Library frames. The workflow rebuilt the normal obfuscated release with the recorded file and strictly decoded its packaged profile; `release-profile-coverage.json` proves recorded startup, Home and Library methods survived. These are offline API 34 emulator journeys, not phone measurements.

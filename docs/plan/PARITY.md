@@ -47,7 +47,7 @@ Last updated: 1.0.0 candidate (pass 2, on `main`; the owner tags). Every Phase C
 | Long-press previews of albums, playlists and artists | ? | ? | ? | ? | 1.0.0 (cover, first songs, Play, Shuffle, Save, Open, Share) |
 | Predictive back on the player | ? | ? | ? | ? | 1.0.0 (Android 14+ gesture; reduced motion only dims) |
 | Accessibility gate (TalkBack names, 48 dp targets, headings), 200 % text | ? | ? | ? | ? | 1.0.0 (checked on every main screen in CI; TalkBack journeys not yet walked on a phone) |
-| Baseline profile and performance gates | ? | ? | ? | ? | 1.0.0 (the APK's own profile; cold start and scrolling jank gated on the CI emulator) |
+| Baseline profile and performance gates | ? | ? | ? | ? | 1.0.0 (profile recorded from startup, Home, player, Library and Search journeys and verified in the obfuscated APK; five cold starts and separate Home/Library scrolling gates on the CI emulator) |
 | Dynamic, light, dark and black themes | Y | Y | Y | limited | v0.1.0; Appearance with pure black, six accents or the cover's, and a live preview in v0.9.4 |
 | Google account library sync | Y | Y | Y | Y | **Not supported**: it means signing in to a Google account inside an unofficial client and replaying the session; Sitara stays signed out. Backup and restore and playlist imports cover moving a library in |
 | Cast, listen together, Wear, Discord presence | Y | Y | ~ | ~ | **Not supported**: Cast needs Google's closed Cast SDK, which a GPL, store-free build does not ship; listen together needs a server Sitara does not run; Discord shows presence from phones only through a signed-in user token, against its terms. Wear: not built yet |
