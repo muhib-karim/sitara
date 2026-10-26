@@ -266,15 +266,15 @@ internal class Crossfader(
             main.seekTo(main.nextMediaItemIndex, plan.incomingStartMs)
             var baseSpeed = session.speed * plan.tailSpeed
             if (plan.tailSpeed != 1f) tail.playbackParameters = PlaybackParameters(baseSpeed, session.pitch)
-            fun tailGone() = tail.playbackState == Player.STATE_ENDED || tail.playbackState == Player.STATE_IDLE
+            fun tailUnavailable() = tail.playbackState != Player.STATE_READY || !tail.isPlaying
             suspend fun awaitIncoming(deadline: Long): Boolean {
                 while (main.playbackState != Player.STATE_READY || !main.isPlaying) {
-                    if (activeGeneration != generation || tailGone() || now() > deadline) return false
+                    if (activeGeneration != generation || tailUnavailable() || now() > deadline) return false
                     tail.volume = 1f
                     main.volume = 0f
                     delay(FRAME_MS)
                 }
-                return activeGeneration == generation && !tailGone() && now() <= deadline
+                return activeGeneration == generation && !tailUnavailable() && now() <= deadline
             }
             // Preparation belongs to neither gain envelope. Keep the outgoing source audible while
             // the incoming transport loads, bounded by the outgoing source's remaining playing time.
@@ -288,30 +288,43 @@ internal class Crossfader(
             var beatPlan: Transition? = null
             val alignBy = now() + ALIGN_TIMEOUT_MS
             var attempts = 0
+            var seekCompensationMs = 0L
             while (plan.onBeat && attempts++ < 3 && now() <= alignBy) {
                 val candidate = readyPlan(plan, outgoingEndMs) ?: break
                 // Seek to a bounded intro position that will reach the selected incoming downbeat
                 // at the new outgoing boundary, rather than skipping all muted preparation time.
-                val targetPosition = candidate.incomingStartMs + ((tail.currentPosition - candidate.fadeAtMs) / plan.tailSpeed).toLong()
+                val targetPosition = (candidate.incomingStartMs + ((tail.currentPosition - candidate.fadeAtMs) / plan.tailSpeed).toLong() + seekCompensationMs)
+                    .coerceIn(0, AutomixPlanner.MAX_INTRO_SKIP_MS)
                 if (abs(main.currentPosition - targetPosition) > POSITION_TOLERANCE_MS) {
                     expectedSeek = next to targetPosition
                     main.seekTo(main.currentMediaItemIndex, targetPosition)
                     if (!awaitIncoming(alignBy)) break
                 }
-                while (tail.currentPosition < candidate.fadeAtMs && now() <= alignBy && !tailGone() &&
+                while (tail.currentPosition < candidate.fadeAtMs && now() <= alignBy && !tailUnavailable() &&
                     main.playbackState == Player.STATE_READY && main.isPlaying
                 ) {
                     val untilBoundary = ((candidate.fadeAtMs - tail.currentPosition) / baseSpeed).toLong()
                     delay(minOf(FRAME_MS, untilBoundary.coerceAtLeast(1)))
                 }
                 val expectedPosition = candidate.incomingStartMs + ((tail.currentPosition - candidate.fadeAtMs) / plan.tailSpeed).toLong()
-                if (main.playbackState == Player.STATE_READY && main.isPlaying && !tailGone() &&
+                if (main.playbackState == Player.STATE_READY && main.isPlaying && !tailUnavailable() &&
                     abs(tail.currentPosition - candidate.fadeAtMs) <= POSITION_TOLERANCE_MS &&
                     abs(main.currentPosition - expectedPosition) <= POSITION_TOLERANCE_MS
                 ) {
                     beatPlan = candidate
                     break
                 }
+                if (main.playbackState == Player.STATE_READY && main.isPlaying && !tailUnavailable()) {
+                    // A seek can pause the incoming clock while the outgoing one advances. Carry the
+                    // measured residual error into the next seek instead of reproducing the same lag.
+                    seekCompensationMs = (seekCompensationMs + expectedPosition - main.currentPosition)
+                        .coerceIn(-AutomixPlanner.MAX_INTRO_SKIP_MS, AutomixPlanner.MAX_INTRO_SKIP_MS)
+                }
+            }
+            if (tailUnavailable()) {
+                fading = null
+                stop() // The ready incoming source must not remain attenuated after the outgoing stalls.
+                return@launch
             }
             phase = Phase.BLENDING
             onBlend(beatPlan)
@@ -344,7 +357,7 @@ internal class Crossfader(
                     }
                     tail.volume = 1f
                     main.volume = 0f
-                    if (tailGone() || now() > endBy) break
+                    if (tailUnavailable() || now() > endBy) break
                     delay(FRAME_MS)
                     continue
                 }
@@ -374,8 +387,7 @@ internal class Crossfader(
                         tail.playbackParameters = PlaybackParameters(speed, session.pitch)
                     }
                 }
-                val tailGone = tail.playbackState == Player.STATE_ENDED || tail.playbackState == Player.STATE_IDLE
-                if (incoming >= 1f || tailGone || now() > endBy) break
+                if (incoming >= 1f || tailUnavailable() || now() > endBy) break
                 delay(FRAME_MS)
             }
             fading = null

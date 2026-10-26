@@ -56,6 +56,7 @@ class CrossfaderTest {
     private var mainAnchorAt = 0L
     private var tailAnchorAt = 0L
     private var incomingDelayMs = 0L
+    private var alignmentSeekDelayMs = 0L
     private var mainReadyAt = 0L
     private var currentItem = a
     private var tailSpeed = 1f
@@ -93,7 +94,7 @@ class CrossfaderTest {
             val changed = currentItem != b
             currentItem = b
             position = secondArg()
-            mainReadyAt = scope.testScheduler.currentTime + if (changed) incomingDelayMs else 0
+            mainReadyAt = scope.testScheduler.currentTime + if (changed) incomingDelayMs else alignmentSeekDelayMs
             mainAnchorAt = mainReadyAt
             val info = Player.PositionInfo(null, 1, b, null, 1, position, position, -1, -1)
             crossfader.onPositionDiscontinuity(info, info, Player.DISCONTINUITY_REASON_SEEK)
@@ -332,6 +333,44 @@ class CrossfaderTest {
     private fun equalTempoBeats() {
         withBeats()
         beats["a"] = beats.getValue("a").copy(outro = beats.getValue("a").outro!!.copy(grid = BeatGrid(126.0, 210_321, 0.8f)))
+    }
+
+    @Test
+    fun `repeat seek buffering is compensated before a real advancing beat overlap`() {
+        equalTempoBeats()
+        advanceTransport = true
+        incomingDelayMs = 600
+        alignmentSeekDelayMs = 120
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        val errors = mutableListOf<Double>()
+        every { main.volume = capture(mainVolumes) } answers {
+            if (firstArg<Float>() > 0f && currentItem == b && blends.lastOrNull()?.onBeat == true) {
+                val outPhase = beats.getValue("a").outro!!.grid!!.beatPhase(tail.currentPosition.toDouble())
+                val inPhase = beats.getValue("b").intro!!.grid!!.beatPhase(main.currentPosition.toDouble())
+                val delta = kotlin.math.abs(outPhase - inPhase)
+                errors += minOf(delta, 1 - delta)
+            }
+        }
+        blendFor(8_000, plan.fadeAtMs)
+        assertTrue("delayed alignment seeks must still permit a measured beat overlap", errors.isNotEmpty())
+        assertTrue("audible phase error was ${errors.maxOrNull()} beats", errors.all { it < 0.06 })
+        assertTrue(blends.filterNotNull().first().incomingStartMs <= AutomixPlanner.MAX_INTRO_SKIP_MS)
+    }
+
+    @Test
+    fun `outgoing buffering at the boundary cannot publish a beat claim or retain attenuation`() {
+        equalTempoBeats()
+        advanceTransport = true
+        incomingDelayMs = 600
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        val nextBoundary = plan.fadeAtMs + beats.getValue("a").outro!!.grid!!.barMs.toLong()
+        every { tail.playbackState } answers { if (tail.currentPosition >= nextBoundary) Player.STATE_BUFFERING else Player.STATE_READY }
+        every { tail.isPlaying } answers { tail.currentPosition < nextBoundary }
+        blendFor(2_500, plan.fadeAtMs)
+        assertTrue("buffering outgoing transport must not advertise alignment", blends.none { it?.onBeat == true })
+        assertEquals(1f, mainVolumes.last(), 0f)
     }
 
     @Test

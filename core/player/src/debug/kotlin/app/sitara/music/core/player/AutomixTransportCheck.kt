@@ -38,7 +38,8 @@ suspend fun checkAutomixTransport(context: Context, uri: String, beats: SongBeat
         main.play()
         var samples = 0
         var maxError = 0.0
-        withTimeout(9_000) {
+        // Includes initial preparation, the production 10-second alignment bound and two seconds of samples.
+        withTimeout(20_000) {
             var ticks = 0
             while (samples < 100) {
                 if (ticks++ % 10 == 0) {
