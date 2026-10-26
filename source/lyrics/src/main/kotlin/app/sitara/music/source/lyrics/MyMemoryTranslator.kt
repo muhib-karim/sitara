@@ -7,6 +7,8 @@ import com.grack.nanojson.JsonParserException
 import java.io.IOException
 import java.net.ConnectException
 import java.net.UnknownHostException
+import java.text.BreakIterator
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -49,10 +51,11 @@ class MyMemoryTranslator(
     suspend fun translate(trackId: String, providerId: String, lines: List<String>, language: String): LyricsTranslation {
         cache.get(trackId, providerId, language)?.let { return it }
         val distinct = lines.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val pieces = distinct.associateWith(::translationParts)
         val translated = mutableMapOf<String, String>()
         var detected: String? = null
         var sameLanguage = 0
-        val chunks = chunked(distinct)
+        val chunks = chunked(pieces.values.flatten().map { it.text }.distinct())
         for (chunk in chunks) {
             val answer = ask(chunk.joinToString("\n"), language)
             if (answer == null) {
@@ -68,7 +71,18 @@ class MyMemoryTranslator(
             }
         }
         if (chunks.isNotEmpty() && sameLanguage == chunks.size) throw TranslationException(TranslationProblem.SAME_LANGUAGE, "The lyrics are already in $language")
-        val translation = LyricsTranslation(lines.map { translated[it.trim()].orEmpty() }, detected, language)
+        val translation = LyricsTranslation(
+            lines.map { line ->
+                val parts = pieces[line.trim()].orEmpty()
+                if (parts.none { it.text in translated }) {
+                    ""
+                } else {
+                    parts.joinToString("") { part ->
+                        (translated[part.text] ?: part.text) + part.after
+                    }
+                }
+            }, detected, language,
+        )
         cache.put(trackId, providerId, translation)
         return translation
     }
@@ -108,7 +122,6 @@ class MyMemoryTranslator(
 }
 
 /** [lines] in order, packed into groups whose newline-joined text stays within MyMemory's limit. */
-// shortcut: a single line over 500 bytes goes alone and MyMemory refuses it (a service problem); split such lines at word breaks if real lyrics have them.
 private fun chunked(lines: List<String>): List<List<String>> {
     val chunks = mutableListOf<MutableList<String>>()
     var bytes = 0
@@ -124,4 +137,34 @@ private fun chunked(lines: List<String>): List<List<String>> {
         }
     }
     return chunks
+}
+
+/** Keeps word separators so joining translated fragments restores exactly one original lyric line. */
+private data class TranslationPart(val text: String, val after: String)
+
+private fun translationParts(line: String): List<TranslationPart> {
+    val boundaries = BreakIterator.getCharacterInstance(Locale.ROOT).apply { setText(line) }
+    val parts = mutableListOf<TranslationPart>()
+    var start = 0
+    while (start < line.length) {
+        var end = start
+        var wordEnd = start
+        var bytes = 0
+        var next = boundaries.following(start)
+        while (next != BreakIterator.DONE) {
+            val size = line.substring(end, next).toByteArray(Charsets.UTF_8).size
+            if (bytes + size > MAX_QUERY_BYTES) break
+            bytes += size
+            end = next
+            if (line[end - 1].isWhitespace()) wordEnd = end
+            next = boundaries.next()
+        }
+        if (end == start) throw TranslationException(TranslationProblem.SERVICE, "A text cluster exceeds the translation limit")
+        if (end < line.length && wordEnd > start) end = wordEnd
+        val fragment = line.substring(start, end)
+        val text = fragment.trimEnd()
+        if (text.isNotEmpty()) parts += TranslationPart(text, fragment.substring(text.length))
+        start = end
+    }
+    return parts
 }

@@ -68,6 +68,16 @@ class MyMemoryTranslatorTest {
     }
 
     @Test
+    fun `one oversized multilingual line is split without losing text or line structure`() = runTest {
+        val line = "আলো 🌟 روشنی ".repeat(65).trim()
+        val translation = translator.translate("long", "lrclib", listOf(line, "", line), "en")
+        assertTrue(sent.size > 1)
+        assertTrue(sent.all { it.url.queryParameter("q")!!.toByteArray(Charsets.UTF_8).size <= 500 })
+        assertTrue(sent.none { it.url.queryParameter("q")!!.contains('\uFFFD') })
+        assertEquals(listOf(line, "", line), translation.lines)
+    }
+
+    @Test
     fun `lines MyMemory merged are asked for one by one`() = runTest {
         answer = { q -> 200 to reply(if ('\n' in q) "ONE LINE ONLY" else q.uppercase(), detected = "es") }
 

@@ -140,7 +140,7 @@ private fun sameArtist(credit: String, artist: String): Boolean {
     val wanted = artist.artistNames()
     if (wanted.isEmpty()) return true
     val found = credit.artistNames()
-    return found.any { name -> wanted.any { it == name || it.contains(name) || name.contains(it) } }
+    return found.any { name -> wanted.any { it == name } }
 }
 
 private fun String.artistNames(): List<String> = split(ARTIST_SEPARATORS).map { it.normalised() }.filter { it.isNotEmpty() }

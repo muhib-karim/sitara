@@ -119,6 +119,14 @@ class KugouLyricsProviderTest {
     }
 
     @Test
+    fun `an artist whose full name merely contains the requested name is rejected`() = runTest {
+        answers["/search"] = search(candidate("1", "Paper Lanterns", singer = "Air Supply"))
+        answers["/download"] = download(lrc)
+        assertNull(provider.lyrics(song.copy(artist = "Air")))
+        assertEquals(1, sent.size)
+    }
+
+    @Test
     fun `bracketed notes and a featured credit do not stop a match`() = runTest {
         answers["/search"] = search(candidate("1", "Paper Lanterns (Live)", singer = "Orchid Lane、Lumen Drift"))
         answers["/download"] = download("[00:01.00]Paper lanterns")
