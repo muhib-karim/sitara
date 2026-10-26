@@ -34,10 +34,14 @@ def adb(*args, binary=False):
     ).stdout
 
 
+def has_anr(root):
+    texts = [node.get("text", "").replace("\u2019", "'") for node in root.iter("node")]
+    return any("isn't responding" in text for text in texts)
+
+
 def anr_wait_button(root):
     """Centre of the "Wait" button when a system "isn't responding" dialog is showing, else None."""
-    texts = [node.get("text", "").replace("\u2019", "'") for node in root.iter("node")]
-    if not any("isn't responding" in text for text in texts):
+    if not has_anr(root):
         return None
     for node in root.iter("node"):
         if node.get("text") == "Wait":
@@ -46,12 +50,18 @@ def anr_wait_button(root):
     return None
 
 
+def fresh_hierarchy():
+    # DumpCommand may return normally without writing when the UI never becomes idle.
+    adb("shell", "rm", "-f", "/sdcard/sitara-window.xml")
+    adb("shell", "uiautomator", "dump", "/sdcard/sitara-window.xml")
+    return adb("shell", "cat", "/sdcard/sitara-window.xml")
+
+
 def wait_for_screen(screen, expected, timeout=30):
     deadline = time.monotonic() + timeout
     while True:
         try:
-            adb("shell", "uiautomator", "dump", "/sdcard/sitara-window.xml")
-            hierarchy = adb("shell", "cat", "/sdcard/sitara-window.xml")
+            hierarchy = fresh_hierarchy()
             root = ET.fromstring(hierarchy)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ET.ParseError):
             root = None
@@ -61,13 +71,13 @@ def wait_for_screen(screen, expected, timeout=30):
                 for node in root.iter("node")
                 for key in ("text", "content-desc")
             ]
-            # The ready marker proves data loaded; the destination label proves navigation.
-            if f"Device capture: {screen}" in labels and any(expected in label for label in labels):
-                return hierarchy
             # An overloaded emulator can ANR the launcher on top of the app; let it keep running.
             wait = anr_wait_button(root)
             if wait:
                 adb("shell", "input", "tap", str(wait[0]), str(wait[1]))
+            # Loaded app nodes may remain visible to accessibility behind the dialog.
+            elif not has_anr(root) and f"Device capture: {screen}" in labels and any(expected in label for label in labels):
+                return hierarchy
         if time.monotonic() >= deadline:
             raise RuntimeError(f"The {screen} screen did not become ready")
         time.sleep(0.5)
@@ -154,11 +164,29 @@ def launch_and_wait(screen, expected, dark, timeout):
 
 
 def save(name, hierarchy):
-    png = adb("exec-out", "screencap", "-p", binary=True)
-    if not png.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise RuntimeError("adb did not return a PNG")
-    (OUTPUT / f"{name}.png").write_bytes(png)
-    (OUTPUT / f"{name}.xml").write_text(hierarchy)
+    marker = next(node.get("content-desc") for node in ET.fromstring(hierarchy).iter("node")
+                  if node.get("content-desc", "").startswith("Device capture: "))
+    for _ in range(3):
+        png = adb("exec-out", "screencap", "-p", binary=True)
+        if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise RuntimeError("adb did not return a PNG")
+        # A system dialog may arrive after readiness. Validate after taking the image,
+        # discard obstructed captures, and retain the matching fresh hierarchy.
+        try:
+            current = fresh_hierarchy()
+            root = ET.fromstring(current)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ET.ParseError):
+            time.sleep(0.5)
+            continue
+        wait = anr_wait_button(root)
+        if wait:
+            adb("shell", "input", "tap", str(wait[0]), str(wait[1]))
+        elif not has_anr(root) and any(node.get("content-desc") == marker for node in root.iter("node")):
+            (OUTPUT / f"{name}.png").write_bytes(png)
+            (OUTPUT / f"{name}.xml").write_text(current)
+            return
+        time.sleep(0.5)
+    raise RuntimeError(f"Could not capture unobstructed {name}")
 
 
 def capture_bangla():

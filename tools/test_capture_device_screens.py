@@ -27,7 +27,7 @@ class CaptureReadinessTest(unittest.TestCase):
 
     def test_retries_a_transient_incomplete_hierarchy(self):
         xml = '<hierarchy><node content-desc="Device capture: library"/><node text="Night Drive"/></hierarchy>'
-        with patch.object(capture, "adb", side_effect=["", "incomplete", "", xml]), patch.object(capture.time, "sleep"):
+        with patch.object(capture, "adb", side_effect=["", "", "incomplete", "", "", xml]), patch.object(capture.time, "sleep"):
             self.assertEqual(xml, capture.wait_for_screen("library", "Night Drive"))
 
     def test_destination_without_fixture_marker_is_rejected(self):
@@ -72,6 +72,75 @@ ANR = (
 
 
 class AnrDialogTest(unittest.TestCase):
+    def test_loaded_app_behind_anr_is_not_accepted(self):
+        ready = '<hierarchy><node content-desc="Device capture: home"/><node text="Good evening"/></hierarchy>'
+        obstructed = ANR.replace('</hierarchy>', ready.removeprefix('<hierarchy>'))
+        dismissed = False
+
+        def adb(*args, **kwargs):
+            nonlocal dismissed
+            if args[:3] == ("shell", "input", "tap"):
+                dismissed = True
+            return ready if dismissed else obstructed
+
+        with patch.object(capture, "adb", side_effect=adb), patch.object(capture.time, "sleep"):
+            self.assertEqual(ready, capture.wait_for_screen("home", "Good evening"))
+        self.assertTrue(dismissed)
+
+    def test_anr_arriving_after_readiness_is_removed_before_publishing_capture(self):
+        ready = '<hierarchy><node content-desc="Device capture: home"/><node text="Good evening"/></hierarchy>'
+        pngs = iter([b"\x89PNG\r\n\x1a\nobstructed", b"\x89PNG\r\n\x1a\nclear"])
+        dismissed = False
+
+        def adb(*args, **kwargs):
+            nonlocal dismissed
+            if args[:2] == ("exec-out", "screencap"):
+                return next(pngs)
+            if args[:3] == ("shell", "input", "tap"):
+                dismissed = True
+            return ready if dismissed else ANR
+
+        with tempfile.TemporaryDirectory() as out, patch.object(capture, "OUTPUT", pathlib.Path(out)), \
+                patch.object(capture, "adb", side_effect=adb), patch.object(capture.time, "sleep"):
+            capture.save("home_dark", ready)
+            self.assertEqual(b"\x89PNG\r\n\x1a\nclear", (pathlib.Path(out) / "home_dark.png").read_bytes())
+            self.assertEqual(ready, (pathlib.Path(out) / "home_dark.xml").read_text())
+
+    def test_persistent_anr_never_publishes_an_obstructed_capture(self):
+        ready = '<hierarchy><node content-desc="Device capture: home"/><node text="Good evening"/></hierarchy>'
+
+        def adb(*args, **kwargs):
+            return b"\x89PNG\r\n\x1a\nobstructed" if kwargs.get("binary") else ANR
+
+        with tempfile.TemporaryDirectory() as out, patch.object(capture, "OUTPUT", pathlib.Path(out)), \
+                patch.object(capture, "adb", side_effect=adb), patch.object(capture.time, "sleep"):
+            with self.assertRaisesRegex(RuntimeError, "unobstructed"):
+                capture.save("home_dark", ready)
+            self.assertFalse((pathlib.Path(out) / "home_dark.png").exists())
+
+    def test_dump_that_returns_without_writing_cannot_reuse_old_ready_xml(self):
+        ready = '<hierarchy><node content-desc="Device capture: home"/><node text="Good evening"/></hierarchy>'
+        remote_xml = ready
+
+        def adb(*args, **kwargs):
+            nonlocal remote_xml
+            if kwargs.get("binary"):
+                return b"\x89PNG\r\n\x1a\nobstructed"
+            if args[:3] == ("shell", "rm", "-f"):
+                remote_xml = None
+            if args[:2] == ("shell", "cat"):
+                if remote_xml is None:
+                    raise subprocess.CalledProcessError(1, args)
+                return remote_xml
+            # AOSP dump can exit normally on timeout without replacing the XML.
+            return ""
+
+        with tempfile.TemporaryDirectory() as out, patch.object(capture, "OUTPUT", pathlib.Path(out)), \
+                patch.object(capture, "adb", side_effect=adb), patch.object(capture.time, "sleep"):
+            with self.assertRaisesRegex(RuntimeError, "unobstructed"):
+                capture.save("home_dark", ready)
+            self.assertFalse((pathlib.Path(out) / "home_dark.png").exists())
+
     def test_finds_the_wait_button_of_a_system_anr_dialog(self):
         self.assertEqual((540, 1345), capture.anr_wait_button(ET.fromstring(ANR)))
 

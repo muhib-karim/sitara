@@ -61,7 +61,7 @@ References below identify baseline source or tests. “Met” means implementati
 - [x] c9 idempotent completion, persisted truncation, reopened jobs, routing and CSV tests.
 - [x] c10 previews, QR lifecycle, labels/plurals, accessibility, back cancellation and recorded profiles/perf gates.
 - [x] CI-recorded screenshot baselines reviewed; README/screenshots, CHANGELOG, PARITY, report and project handoff updated.
-- [ ] Local build/unit tests, required secret/content scans, and exact-final-head CI/Secret scan/Device screens green; installable candidate artifact available.
+- [x] Local build/unit tests and required secret/content scans; reviewed implementation CI/Secret scan/Device screens green, with an inspected installable candidate. Every final-main update remains subject to the same exact-revision workflows.
 
 ## Verification record
 
@@ -74,3 +74,7 @@ Recorded-profile verification: run 40251883053 on `8e15209` passed source-name c
 Device-driven c7 correction: repeated seek buffering is reproduced by an advancing-clock regression and compensated with measured residual error. Independent review found outgoing buffering could pass the boundary check; a second RED regression now verifies no claim or retained attenuation. Full local suite now 1,227 tests, no failures/errors/skips, plus debug assembly; updated real-device verification remains mandatory.
 
 Variable-delay correction: real traces rejected the fixed-delay compensation. The new regression failed before the single-seek/bounded-steering fix; retries advance to later bars. All 32 crossfader tests and 1,228 total unit tests pass with zero failures/errors/skips, plus debug assembly, 39 host checks and lint. Device proof remains required.
+
+Focused device proof: 40260046351 on `4b5e5ab` passed both 126 BPM region checks and 100 ready transport samples with 0.0439-beat maximum phase error. The final scoped source review found no required remaining production changes; earlier bounded fallback remains permitted. Full device/candidate and exact-final-head delivery gates remain.
+
+Delivery evidence: CI 40260044091, Secret scan 40260044099 and Device screens 40260044122 passed on `4b5e5ab`; candidate identity/signature verified. Full-device automix 100 samples/0.0486 beats, widget 501 ms, profile coverage and calibrated performance all passed. Artifact review found one late Pixel Launcher ANR obscuring Home; capture publication now rechecks the hierarchy after each image, with four RED-to-GREEN regressions and 43 passing host tests. Final-main workflows revalidate this capture correction.

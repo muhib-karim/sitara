@@ -36,7 +36,7 @@ Last updated: 1.0.0 candidate (pass 2, on `main`; the owner tags). Every Phase C
 | Several lyric sources with a picker | Y | Y | ? | — | v0.9.9 (LRCLIB and YouTube Music); KuGou as a third, synced source in 1.0.0 (no key) |
 | Lyric translation | Y | Y | ~ | — | v0.9.9 (MyMemory, free daily limit; not yet checked on a phone) |
 | Lyric share cards | Y | — | — | — | v0.9.9 (three styles, 1080 × 1350 PNG) |
-| Beat-aware automix | ~ | — | — | — | 1.0.0 (tempo, beats and bar lines found on the phone and kept per song; blends start on a bar line over whole bars, tempo matched within 8 % and held on the beat, levels matched; plain crossfade without a clear beat; decoding checked on the CI emulator, not yet listened to on a phone) |
+| Beat-aware automix | ~ | — | — | — | 1.0.0 (tempo, beats and bar lines found on the phone and kept per song; blends start on a bar line over whole bars, tempo matched within 8 % and held on the beat, levels matched; plain crossfade without a clear beat; decoding and advancing-transport alignment checked on the CI emulator; bounded fallback when alignment cannot settle; not yet listened to on a phone) |
 | Widgets | Y | Y | Y | Y | v0.9.6 (one now-playing widget, 4 × 1 resizable to 4 × 2 with the heart and progress; not yet checked on a real launcher) |
 | Android Auto | Y | Y | ~ | Y | v0.9.6 (library, downloads offline, search and voice, Like and Shuffle; not yet checked in a car or the Desktop Head Unit) |
 | Last.fm / ListenBrainz | Y/Y | Y/— | Y/— | — | Y/Y, v0.9.8 (opt-in; now playing and scrobbles kept offline and sent once; Last.fm only in builds made with an API key; not yet tried against real accounts) |
