@@ -38,7 +38,7 @@ jobs:
             mkdir -p artifacts/automix
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am start -W -n app.sitara.music/.AutomixCheckActivity
-            sleep 20
+            for attempt in $(seq 1 45); do adb shell test -s /sdcard/Android/data/app.sitara.music/files/automix-check.txt && break; sleep 2; done
             adb pull /sdcard/Android/data/app.sitara.music/files/automix-check.txt artifacts/automix/automix-check.txt || true
             adb logcat -d -v brief > artifacts/automix/logcat.txt || true
             cat artifacts/automix/automix-check.txt || true
