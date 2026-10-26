@@ -472,9 +472,13 @@ private fun DownloadSettings(
         ) { onChange(settings.copy(downloadLikedSongs = it)) }
         if (settings.downloadLikedSongs) {
             Text(
-                text = if (likedIds.isEmpty()) stringResource(R.string.settings_download_liked_none) else pluralStringResource(
-                    R.plurals.settings_download_liked_count, likedIds.size, likedDownloaded, likedIds.size,
-                ),
+                text = if (likedIds.isEmpty()) {
+                    stringResource(R.string.settings_download_liked_none)
+                } else {
+                    pluralStringResource(
+                        R.plurals.settings_download_liked_count, likedIds.size, likedDownloaded, likedIds.size,
+                    )
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).testTag("download-liked-count"),
