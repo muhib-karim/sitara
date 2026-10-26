@@ -76,7 +76,7 @@ class AutomixPlannerTest {
         val plan = AutomixPlanner.plan(outgoing(bpm = 100.0), duration, incoming(bpm = 128.0), 6_000)
         assertEquals(1f, plan.tailSpeed)
         assertTrue(plan.windowMs <= AutomixPlanner.UNMATCHED_WINDOW_MS)
-        assertTrue(plan.onBeat)
+        assertFalse(plan.onBeat)
     }
 
     @Test
@@ -136,5 +136,27 @@ class AutomixPlannerTest {
         // 0.95 against 0.05 is 0.1 behind, not 0.9 ahead.
         assertTrue(beatSyncCorrection(0.95, 0.05) < 0)
         assertEquals(MAX_SYNC_CORRECTION, beatSyncCorrection(0.45, 0.0), 1e-9)
+    }
+    @Test
+    fun `eight bars are preferred to sixteen even at fast tempos`() {
+        val plan = AutomixPlanner.plan(outgoing(bpm = 250.0), duration, incoming(bpm = 250.0), 6_000)
+        assertEquals(8, plan.bars)
+        assertEquals(7_680, plan.windowMs)
+    }
+
+    @Test
+    fun `no supported whole bar length falls back instead of a short beat blend`() {
+        val plan = AutomixPlanner.plan(outgoing(bpm = 100.0), duration, incoming(bpm = 128.0), 6_000)
+        assertFalse(plan.onBeat)
+        assertEquals(6_000, plan.windowMs)
+    }
+
+    @Test
+    fun `incompatible tempos fall back even when four bars fit the short window`() {
+        val plan = AutomixPlanner.plan(outgoing(bpm = 140.0), duration, incoming(bpm = 100.0), 6_000)
+        assertFalse(plan.onBeat)
+        assertEquals(6_000, plan.windowMs)
+        assertEquals(0, plan.incomingStartMs)
+        assertEquals(1f, plan.tailSpeed)
     }
 }

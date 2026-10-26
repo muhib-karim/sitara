@@ -80,6 +80,8 @@ class PlaybackService : MediaLibraryService() {
     private val tailLeveller = LoudnessLeveller()
     internal val equaliser = Equaliser()
     internal val tailEqualiser = Equaliser()
+    private val soundProcessor = SoundAudioProcessor(leveller, equaliser)
+    private val tailSoundProcessor = SoundAudioProcessor(tailLeveller, tailEqualiser)
     private var equaliserChoice = EqualiserSettings()
     private var systemEqualiserAvailable = false
     private val systemEqualiser = SystemEqualiserSession { open, sessionId ->
@@ -113,7 +115,7 @@ class PlaybackService : MediaLibraryService() {
         val music = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSources)
-            .setRenderersFactory(SoundRenderersFactory(this, leveller, equaliser))
+            .setRenderersFactory(SoundRenderersFactory(this, soundProcessor))
             .setAudioAttributes(
                 music,
                 // handleAudioFocus
@@ -124,7 +126,7 @@ class PlaybackService : MediaLibraryService() {
         // Plays only the end of a song during a crossfade; the main player holds audio focus for both.
         tail = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSources)
-            .setRenderersFactory(SoundRenderersFactory(this, tailLeveller, tailEqualiser))
+            .setRenderersFactory(SoundRenderersFactory(this, tailSoundProcessor))
             .setAudioAttributes(
                 music,
                 // handleAudioFocus
@@ -143,6 +145,7 @@ class PlaybackService : MediaLibraryService() {
             player, tail, scope,
             trackOf = { item -> item.localConfiguration?.uri?.lastPathSegment?.let(port::track) },
             beatsOf = analyser::beatsOf,
+            processedMatchDb = { raw -> app.sitara.music.core.player.automix.residualMatchDb(raw, tailSoundProcessor.outputGainDb, soundProcessor.outputGainDb) },
             onBlend = { plan ->
                 val shown = plan?.let { p -> p.outgoingGrid?.let { out -> p.incomingGrid?.let { AutomixBlend(out.bpm.roundToInt(), it.bpm.roundToInt(), p.bars) } } }
                 PlaybackEngineRegistry.showBlend(shown)
@@ -268,12 +271,12 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** ExoPlayer's renderers with [leveller] and [equaliser] in the audio pipeline. */
-    private class SoundRenderersFactory(context: Context, private val leveller: LoudnessLeveller, private val equaliser: Equaliser) : DefaultRenderersFactory(context) {
+    private class SoundRenderersFactory(context: Context, private val processor: SoundAudioProcessor) : DefaultRenderersFactory(context) {
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink =
             DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-                .setAudioProcessors(arrayOf(SoundAudioProcessor(leveller, equaliser)))
+                .setAudioProcessors(arrayOf(processor))
                 .build()
     }
 

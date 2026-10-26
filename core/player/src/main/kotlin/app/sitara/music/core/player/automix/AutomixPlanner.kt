@@ -24,19 +24,19 @@ data class Transition(
     val bars: Int = 0,
     val outgoingGrid: BeatGrid? = null,
     val incomingGrid: BeatGrid? = null,
+    val rawMatchDb: Float = matchDb,
 )
 
 /**
  * Plans an automix transition. With a confident beat at the end of the outgoing song and the start of the incoming
- * one, the blend starts on an outgoing bar line, lasts whole bars (16, 8 or 4, whichever first fits between
+ * one, the blend starts on an outgoing bar line, lasts whole bars (8, 4 or 16, whichever first fits between
  * [MIN_WINDOW_MS] and [MAX_WINDOW_MS]), ends before the outgoing song falls silent, and the incoming song starts on
  * its first bar line (skipping at most [MAX_INTRO_SKIP_MS] of quiet intro). The outgoing song is time-stretched to the
- * incoming tempo when they are within [MAX_STRETCH] of each other (half or double time counts); further apart, the
- * blend is kept to [UNMATCHED_WINDOW_MS] or less so beats have no time to drift. Without confident beats on both
- * sides it is a plain crossfade over [fallbackWindowMs] at the end of the song.
+ * incoming tempo when they are within [MAX_STRETCH] of each other (half or double time counts). Incompatible
+ * tempos, or missing confident beats on either side, use a plain crossfade over [fallbackWindowMs].
  */
 object AutomixPlanner {
-    const val MIN_WINDOW_MS = 5_000L
+    const val MIN_WINDOW_MS = 6_000L
     const val MAX_WINDOW_MS = 16_000L
     const val UNMATCHED_WINDOW_MS = 8_000L
     const val MAX_INTRO_SKIP_MS = 8_000L
@@ -46,19 +46,21 @@ object AutomixPlanner {
     fun plan(outgoing: SongBeats?, outDurationMs: Long, incoming: SongBeats?, fallbackWindowMs: Long): Transition {
         val outro = outgoing?.outro
         val intro = incoming?.intro
-        val matchDb = if (outro != null && intro != null) (outro.loudnessDb - intro.loudnessDb).coerceIn(-MAX_MATCH_DB, MAX_MATCH_DB) else 0f
+        val rawMatchDb = if (outro != null && intro != null) outro.loudnessDb - intro.loudnessDb else 0f
+        val matchDb = rawMatchDb.coerceIn(-MAX_MATCH_DB, MAX_MATCH_DB)
         val fallback = Transition(
             fadeAtMs = (outDurationMs - fallbackWindowMs).coerceAtLeast(0), windowMs = fallbackWindowMs.coerceAtMost(outDurationMs),
-            incomingStartMs = 0, tailSpeed = 1f, matchDb = matchDb, onBeat = false,
+            incomingStartMs = 0, tailSpeed = 1f, matchDb = matchDb, onBeat = false, rawMatchDb = rawMatchDb,
         )
         val outGrid = outro?.grid?.takeIf { it.confidence >= BeatTracker.MIN_CONFIDENCE } ?: return fallback
         val inGrid = intro?.grid?.takeIf { it.confidence >= BeatTracker.MIN_CONFIDENCE } ?: return fallback
 
         val stretch = listOf(1.0, 2.0, 0.5).map { inGrid.bpm * it / outGrid.bpm }.minBy { abs(it - 1) }
         val matched = abs(stretch - 1) <= MAX_STRETCH
-        val longest = if (matched) MAX_WINDOW_MS else UNMATCHED_WINDOW_MS
-        val bars = listOf(16, 8, 4, 2, 1).firstOrNull { (it * outGrid.barMs).toLong() in MIN_WINDOW_MS..longest }
-            ?: listOf(16, 8, 4, 2, 1).first { (it * outGrid.barMs).toLong() <= longest }
+        if (!matched) return fallback
+        val longest = MAX_WINDOW_MS
+        val bars = listOf(8, 4, 16).firstOrNull { (it * outGrid.barMs).toLong() in MIN_WINDOW_MS..longest }
+            ?: return fallback
         val windowMs = (bars * outGrid.barMs).toLong()
         val end = minOf(outro.lastSoundMs, outDurationMs)
         val fadeAtMs = outGrid.downbeatAtOrBefore(end - windowMs)
@@ -69,7 +71,7 @@ object AutomixPlanner {
         val incomingStartMs = if (start > MAX_INTRO_SKIP_MS) 0 else start
         return Transition(
             fadeAtMs, windowMs, incomingStartMs, if (matched) stretch.toFloat() else 1f, matchDb, onBeat = true,
-            bars = bars, outgoingGrid = outGrid, incomingGrid = inGrid,
+            bars = bars, outgoingGrid = outGrid, incomingGrid = inGrid, rawMatchDb = rawMatchDb,
         )
     }
 
@@ -103,3 +105,7 @@ fun beatSyncCorrection(incomingPhase: Double, outgoingPhase: Double): Double {
 
 const val MAX_SYNC_CORRECTION = 0.03
 private const val SYNC_GAIN = 0.2
+
+/** Remaining level difference after each player's audio processing. */
+internal fun residualMatchDb(rawDifferenceDb: Float, outgoingGainDb: Float, incomingGainDb: Float): Float =
+    (rawDifferenceDb + outgoingGainDb - incomingGainDb).coerceIn(-AutomixPlanner.MAX_MATCH_DB, AutomixPlanner.MAX_MATCH_DB)

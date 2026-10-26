@@ -6,10 +6,15 @@ import app.sitara.music.core.model.RegionBeats
 import app.sitara.music.core.model.SongBeats
 import app.sitara.music.core.model.Track
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -145,5 +150,63 @@ class SongAnalyserTest {
 
         assertEquals(2, decoder.calls.size)
         assertNotNull(analyser.beatsOf("a")?.outro)
+    }
+    @Test
+    fun `persisted results reload after more than sixty four songs`() = runTest {
+        val store = Store()
+        val decoder = Decoder()
+        val analyser = analyser(store, decoder)
+        for (index in 0..64) {
+            val track = a.copy(id = "song-$index")
+            store.rows[track.id] = SongBeats(track.id, outro = RegionBeats(null, -12f, 0, 240_000))
+            analyser.follow(track, null)
+            advanceUntilIdle()
+        }
+        assertNull(analyser.beatsOf("song-0"))
+        analyser.follow(a.copy(id = "song-0"), null)
+        advanceUntilIdle()
+        assertNotNull(analyser.beatsOf("song-0")?.outro)
+        assertTrue(decoder.calls.isEmpty())
+    }
+
+    @Test
+    fun `disabling cancels in flight decoding and allows retry when enabled`() = runTest {
+        var cancelled = false
+        var started = 0
+        val decoder = RegionDecoder { _, _ ->
+            started++
+            try { awaitCancellation() } finally { cancelled = true }
+        }
+        val analyser = analyser(Store(), decoder)
+        analyser.follow(a, null)
+        runCurrent()
+        analyser.enabled = false
+        runCurrent()
+        assertTrue(cancelled)
+        analyser.enabled = true
+        analyser.follow(a, null)
+        runCurrent()
+        assertEquals(2, started)
+        analyser.enabled = false
+        runCurrent()
+    }
+
+    @Test
+    fun `disabled late decoder results are never persisted`() = runTest {
+        val finish = CompletableDeferred<Unit>()
+        val store = Store()
+        val decoder = RegionDecoder { _, _ ->
+            withContext(NonCancellable) { finish.await() }
+            val fixture = BeatFixture(124.0, seconds = 12.0)
+            Pcm(fixture.samples, fixture.sampleRate, 0)
+        }
+        val analyser = analyser(store, decoder)
+        analyser.follow(a, null)
+        runCurrent()
+        analyser.enabled = false
+        finish.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(store.rows.isEmpty())
+        assertNull(analyser.beatsOf("a"))
     }
 }

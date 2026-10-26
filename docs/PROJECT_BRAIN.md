@@ -7,7 +7,7 @@ Independent GPL-3.0 Android music player; Kotlin, Compose and Media3. Module map
 Original code and visual identity. References are technique studies only. No local Gradle, lint, builds, tests or screenshot recording. Push only via the owner's gated push script. No new runtime dependencies unless essential. Preserve CI screenshot comparison and recording workflows.
 
 ## Status
-Pass 2 full local gate passed: 1,225 unit tests, zero failures/errors/skips, and debug assembly. This includes 453 app, 275 player and 145 data tests, the final automix boundary assertion and stale repeat-export sidecar regressions. Benchmark/profile/release packaging and strict profile decoding passed; final benchmark filter reassembly is pending. No pass 2 push yet.
+Pass 2 full local gate passed: 1,225 unit tests, zero failures/errors/skips, and debug assembly. This includes 453 app, 275 player and 145 data tests, the final automix boundary assertion and stale repeat-export sidecar regressions. Benchmark/profile/release packaging and strict profile decoding passed; final benchmark filter reassembly is pending. Export, occurrence/import, lyrics, UI and automix fixes are committed; performance and CI delivery remain.
 Goal: an original app with its own design and logo (not a reskin), shipped as a signed v0.1.0 release with real screenshots.
 - ui1 DONE (pushed): original "split-star / orbit" identity, Inter + saffron tokens, new launcher icon, artwork atmosphere, glass dock, listening stage, API 34 device-screens workflow.
 - fix: player compile errors from ui1 fixed (BoxWithConstraints scope, Slider colours API); CI acceptance pending.
@@ -120,3 +120,5 @@ Passes 2 and 3 (Codex, DeepSeek) review and extend the SITARA100 work; then the 
 2026-10-26 00:23Z Codex: confirmed two repeat-export failures and fixed stale sidecar removal; starting the memory-capped whole-suite/debug-build gate.
 
 2026-10-26 00:25Z Codex: whole suite 1,225 tests and debug assembly passed; committing the stale-sidecar fix, automix and recorded-performance slices before CI capture.
+
+2026-10-26 00:25Z Codex: committed automix readiness, full-window fade, rebuffer fallback and cancellation fixes with 275 passing player tests; next performance commit and CI.

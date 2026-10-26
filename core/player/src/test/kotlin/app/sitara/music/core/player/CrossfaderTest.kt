@@ -52,18 +52,32 @@ class CrossfaderTest {
     private val target = slot<PlayerMessage.Target>()
     private var position = 0L
     private var tailPosition = 0L
+    private var advanceTransport = false
+    private var mainAnchorAt = 0L
+    private var tailAnchorAt = 0L
+    private var incomingDelayMs = 0L
+    private var mainReadyAt = 0L
+    private var currentItem = a
+    private var tailSpeed = 1f
     private lateinit var crossfader: Crossfader
 
     @Before
     fun setUp() {
         every { main.volume = capture(mainVolumes) } just runs
-        every { tail.playbackParameters = capture(tailParameters) } just runs
-        every { main.currentPosition } answers { position }
-        every { main.currentMediaItem } returns a
+        every { tail.playbackParameters = capture(tailParameters) } answers {
+            if (advanceTransport) {
+                tailPosition = tail.currentPosition
+                tailAnchorAt = scope.testScheduler.currentTime
+                tailSpeed = firstArg<PlaybackParameters>().speed
+            }
+        }
+        every { main.currentPosition } answers { position + if (advanceTransport) (scope.testScheduler.currentTime - mainAnchorAt).coerceAtLeast(0) else 0 }
+        every { main.currentMediaItem } answers { currentItem }
         every { main.duration } returns 240_000
         every { main.isPlaying } returns true
+        every { main.playbackState } answers { if (scope.testScheduler.currentTime >= mainReadyAt) Player.STATE_READY else Player.STATE_BUFFERING }
         every { main.nextMediaItemIndex } returns 1
-        every { main.currentMediaItemIndex } returns 0
+        every { main.currentMediaItemIndex } answers { if (currentItem == a) 0 else 1 }
         every { main.getMediaItemAt(1) } returns b
         every { main.repeatMode } returns Player.REPEAT_MODE_OFF
         every { main.pauseAtEndOfMediaItems } returns false
@@ -75,10 +89,21 @@ class CrossfaderTest {
         every { message.setDeleteAfterDelivery(any()) } returns message
         every { message.send() } returns message
         // The main player moves to the next song where it is asked to.
-        every { main.seekTo(1, any<Long>()) } answers { position = secondArg() }
+        every { main.seekTo(1, any<Long>()) } answers {
+            val changed = currentItem != b
+            currentItem = b
+            position = secondArg()
+            mainReadyAt = scope.testScheduler.currentTime + if (changed) incomingDelayMs else 0
+            mainAnchorAt = mainReadyAt
+            val info = Player.PositionInfo(null, 1, b, null, 1, position, position, -1, -1)
+            crossfader.onPositionDiscontinuity(info, info, Player.DISCONTINUITY_REASON_SEEK)
+            if (changed) crossfader.onMediaItemTransition(b, Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
+        }
         every { tail.playbackState } returns Player.STATE_READY
         every { tail.isPlaying } returns true
-        every { tail.currentPosition } answers { tailPosition }
+        every { tail.currentPosition } answers { tailPosition + if (advanceTransport) ((scope.testScheduler.currentTime - tailAnchorAt) * tailSpeed).toLong() else 0 }
+        every { tail.play() } answers { tailAnchorAt = scope.testScheduler.currentTime }
+        every { tail.seekTo(any<Long>()) } answers { tailPosition = firstArg(); tailAnchorAt = scope.testScheduler.currentTime }
         crossfader = Crossfader(
             main, tail, scope, trackOf = { tracks[it.mediaId] }, beatsOf = { beats[it] }, now = { scope.testScheduler.currentTime },
             onBlend = { blends += it },
@@ -90,7 +115,7 @@ class CrossfaderTest {
         beats["b"] = SongBeats("b", intro = RegionBeats(BeatGrid(126.0, 1_480, 0.8f), -12f, 1_450, 30_000))
     }
 
-    private val plan get() = AutomixPlanner.plan(beats["a"], 240_000, beats["b"], 0)
+    private val plan get() = AutomixPlanner.plan(beats["a"], 240_000, beats["b"], 6_000)
 
     /** Plays up to [atMs] with the watch running, so the tail is armed when it should be. */
     private fun playTo(atMs: Long) {
@@ -101,8 +126,10 @@ class CrossfaderTest {
 
     /** The fade point's message arrives and the blend runs for [ms] of virtual time. */
     private fun blendFor(ms: Long, fadeAtMs: Long) {
-        target.captured.handleMessage(0, null)
+        position = fadeAtMs
+        mainAnchorAt = scope.testScheduler.currentTime
         tailPosition = fadeAtMs
+        target.captured.handleMessage(0, null)
         scope.advanceTimeBy(ms)
         scope.runCurrent()
     }
@@ -228,5 +255,261 @@ class CrossfaderTest {
         crossfader.onTimelineChanged(mockk<Timeline>(relaxed = true), Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED)
         verify { tail.stop() }
         assertEquals(1f, mainVolumes.last())
+    }
+    @Test
+    fun `a same incoming item user seek cancels after the internal seek`() {
+        midBlend()
+        val incoming = Player.PositionInfo(null, 1, b, null, 1, 30_000, 30_000, -1, -1)
+        crossfader.onPositionDiscontinuity(incoming, incoming, Player.DISCONTINUITY_REASON_SEEK)
+        assertNothingLeftBehind()
+    }
+
+    @Test
+    fun `a queue edit during the blend cancels it`() {
+        midBlend()
+        crossfader.onTimelineChanged(mockk<Timeline>(relaxed = true), Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED)
+        assertNothingLeftBehind()
+    }
+
+    @Test
+    fun `a playback speed or pitch change cancels the blend`() {
+        midBlend()
+        crossfader.onPlaybackParametersChanged(PlaybackParameters(1.2f, 0.9f))
+        assertNothingLeftBehind()
+    }
+
+    @Test
+    fun `an incoming song still buffering leaves the outgoing source audible`() {
+        withBeats()
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        every { main.playbackState } returns Player.STATE_BUFFERING
+        val tailVolumes = mutableListOf<Float>()
+        every { tail.volume = capture(tailVolumes) } just runs
+        blendFor(2_000, plan.fadeAtMs)
+        tailPosition = plan.fadeAtMs + plan.windowMs / 2
+        scope.advanceTimeBy(100)
+        scope.runCurrent()
+        assertEquals(1f, tailVolumes.last())
+        assertEquals(0f, mainVolumes.last())
+    }
+
+    @Test
+    fun `equal tempos still correct phase drift`() {
+        withBeats()
+        beats["b"] = beats.getValue("b").copy(intro = beats.getValue("b").intro!!.copy(grid = BeatGrid(124.0, 1_480, 0.8f)))
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        blendFor(100, plan.fadeAtMs)
+        position = 1_528
+        tailPosition = plan.fadeAtMs
+        scope.advanceTimeBy(400)
+        scope.runCurrent()
+        assertTrue(tailParameters.last().speed > 1f)
+    }
+
+    @Test
+    fun `advancing transports align after incoming preparation before it becomes audible`() {
+        withBeats()
+        advanceTransport = true
+        incomingDelayMs = 600
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        val errors = mutableListOf<Double>()
+        every { main.volume = capture(mainVolumes) } answers {
+            if (firstArg<Float>() > 0f && currentItem == b && blends.lastOrNull()?.onBeat == true) {
+                val outPhase = beats.getValue("a").outro!!.grid!!.beatPhase(tail.currentPosition.toDouble())
+                val inPhase = beats.getValue("b").intro!!.grid!!.beatPhase(main.currentPosition.toDouble())
+                val difference = kotlin.math.abs(outPhase - inPhase)
+                errors += minOf(difference, 1 - difference)
+            }
+        }
+        blendFor(2_000, plan.fadeAtMs)
+        assertTrue("an audible beat blend occurred", errors.isNotEmpty())
+        assertTrue("first audible phase error was ${errors.first()} beats", errors.first() < 0.06)
+    }
+
+    private fun equalTempoBeats() {
+        withBeats()
+        beats["a"] = beats.getValue("a").copy(outro = beats.getValue("a").outro!!.copy(grid = BeatGrid(126.0, 210_321, 0.8f)))
+    }
+
+    @Test
+    fun `ready overlap begins with a fresh envelope and plays its advertised whole bars`() {
+        equalTempoBeats()
+        advanceTransport = true
+        incomingDelayMs = 600
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        val audible = mutableListOf<Triple<Long, Float, Long>>()
+        every { main.volume = capture(mainVolumes) } answers {
+            if (currentItem == b && firstArg<Float>() > 0f) audible += Triple(scope.testScheduler.currentTime, firstArg(), tail.currentPosition)
+        }
+        blendFor(20_000, plan.fadeAtMs)
+        val actual = blends.filterNotNull().first()
+        assertTrue("first incoming gain ${audible.first().second}", audible.first().second < 0.02f)
+        val outGrid = checkNotNull(actual.outgoingGrid)
+        val barOffset = (actual.fadeAtMs - outGrid.downbeatMs) % outGrid.barMs
+        assertTrue("fade begins on an outgoing downbeat", minOf(barOffset, outGrid.barMs - barOffset) < 2)
+        assertTrue("first audible frame follows that downbeat", kotlin.math.abs(audible.first().third - actual.fadeAtMs) <= 35)
+        assertTrue("advertised window still fits at actual fade start", actual.fadeAtMs + actual.windowMs <= 239_000)
+        assertTrue("full audible window", audible.first { it.second >= 1f }.first - audible.first().first >= actual.windowMs - 60)
+    }
+
+    @Test
+    fun `long incoming preparation starts softly without skipping ten seconds of its intro`() {
+        equalTempoBeats()
+        advanceTransport = true
+        incomingDelayMs = 10_000
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        val audible = mutableListOf<Pair<Float, Long>>()
+        every { main.volume = capture(mainVolumes) } answers {
+            if (currentItem == b && firstArg<Float>() > 0f) audible += firstArg<Float>() to main.currentPosition
+        }
+        blendFor(11_000, plan.fadeAtMs)
+        assertTrue("first incoming gain ${audible.first().first}", audible.first().first < 0.02f)
+        assertTrue("incoming intro remains within allowed skip", audible.first().second <= AutomixPlanner.MAX_INTRO_SKIP_MS)
+        blends.filterNotNull().forEach { assertTrue(it.fadeAtMs + it.windowMs <= 239_000) }
+    }
+
+    @Test
+    fun `preparation beyond the old fade window never advertises an expired beat blend`() {
+        equalTempoBeats()
+        advanceTransport = true
+        incomingDelayMs = plan.windowMs + 1_000
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        blendFor(incomingDelayMs + 500, plan.fadeAtMs)
+        assertTrue("expired planned bars cannot be advertised", blends.filterNotNull().isEmpty())
+    }
+
+    @Test
+    fun `plain crossfade does not charge preparation time to its envelope`() {
+        advanceTransport = true
+        incomingDelayMs = 1_500
+        crossfader.windowMs = 4_000
+        playTo(230_000)
+        val audible = mutableListOf<Float>()
+        every { main.volume = capture(mainVolumes) } answers {
+            if (currentItem == b && firstArg<Float>() > 0f) audible += firstArg<Float>()
+        }
+        blendFor(2_000, 236_000)
+        assertTrue("first incoming gain ${audible.first()}", audible.first() < 0.02f)
+    }
+
+    @Test
+    fun `a rebuffered incoming transport is aligned or loses its beat claim before becoming audible`() {
+        equalTempoBeats()
+        advanceTransport = true
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        blendFor(2_500, plan.fadeAtMs)
+        assertTrue(blends.last()!!.onBeat)
+        position = main.currentPosition
+        mainReadyAt = scope.testScheduler.currentTime + 200
+        mainAnchorAt = mainReadyAt
+        val resumed = mutableListOf<Pair<Float, Boolean>>()
+        every { main.volume = capture(mainVolumes) } answers {
+            if (firstArg<Float>() > 0f) {
+                val claim = blends.lastOrNull()
+                val difference = if (claim == null) 0.0 else kotlin.math.abs(claim.outgoingGrid!!.beatPhase(tail.currentPosition.toDouble()) - claim.incomingGrid!!.beatPhase(main.currentPosition.toDouble()))
+                resumed += firstArg<Float>() to (claim == null || minOf(difference, 1 - difference) < 0.06)
+            }
+        }
+        scope.advanceTimeBy(350)
+        scope.runCurrent()
+        assertTrue("resumed overlap occurred", resumed.isNotEmpty())
+        assertTrue("first resumed frame cannot claim a mismatched beat", resumed.first().second)
+        assertTrue("resumed envelope begins softly", resumed.first().first < 0.02f)
+    }
+
+    @Test
+    fun `incompatible tempos never claim phase locked transport`() {
+        withBeats()
+        beats["a"] = beats.getValue("a").copy(outro = beats.getValue("a").outro!!.copy(grid = BeatGrid(140.0, 210_321, 0.8f)))
+        beats["b"] = beats.getValue("b").copy(intro = beats.getValue("b").intro!!.copy(grid = BeatGrid(100.0, 1_480, 0.8f)))
+        advanceTransport = true
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        val claimedPhaseErrors = mutableListOf<Double>()
+        every { main.volume = capture(mainVolumes) } answers {
+            val claim = blends.lastOrNull()
+            if (currentItem == b && firstArg<Float>() > 0f && claim != null) {
+                val difference = kotlin.math.abs(claim.outgoingGrid!!.beatPhase(tail.currentPosition.toDouble()) - claim.incomingGrid!!.beatPhase(main.currentPosition.toDouble()))
+                claimedPhaseErrors += minOf(difference, 1 - difference)
+            }
+        }
+        blendFor(3_000, plan.fadeAtMs)
+        assertTrue("an advertised transport must stay phase aligned: ${claimedPhaseErrors.maxOrNull()}", claimedPhaseErrors.all { it < 0.06 })
+        assertTrue("incompatible beat phases must use ordinary crossfade", blends.filterNotNull().isEmpty())
+    }
+
+    @Test
+    fun `late transport message aligns the duplicate tail before handover`() {
+        withBeats()
+        advanceTransport = true
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        position = plan.fadeAtMs + 180
+        mainAnchorAt = scope.testScheduler.currentTime
+        tailPosition = plan.fadeAtMs
+        target.captured.handleMessage(0, null)
+        scope.advanceTimeBy(60)
+        scope.runCurrent()
+        assertTrue("duplicate source positions must agree during handover", kotlin.math.abs(main.currentPosition - tail.currentPosition) <= 30)
+    }
+
+    @Test
+    fun `even a seek to the same incoming position is user owned after internal callback`() {
+        midBlend()
+        val here = Player.PositionInfo(null, 1, b, null, 1, plan.incomingStartMs, plan.incomingStartMs, -1, -1)
+        crossfader.onPositionDiscontinuity(here, here, Player.DISCONTINUITY_REASON_SEEK)
+        assertNothingLeftBehind()
+    }
+
+    @Test
+    fun `release stops the watcher before releasing its player`() {
+        withBeats()
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        crossfader.release()
+        val volumes = mainVolumes.size
+        scope.advanceTimeBy(1_000)
+        scope.runCurrent()
+        assertEquals(volumes, mainVolumes.size)
+    }
+
+    @Test
+    fun `buffering during an audible blend restores its outgoing source`() {
+        midBlend()
+        val tailVolumes = mutableListOf<Float>()
+        every { tail.volume = capture(tailVolumes) } just runs
+        every { main.playbackState } returns Player.STATE_BUFFERING
+        scope.advanceTimeBy(100)
+        scope.runCurrent()
+        assertEquals(1f, tailVolumes.last())
+        assertEquals(0f, mainVolumes.last())
+    }
+
+    @Test
+    fun `a cancelled scheduled callback cannot restart a transition`() {
+        withBeats()
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        val stale = target.captured
+        crossfader.stop()
+        stale.handleMessage(0, null)
+        scope.advanceTimeBy(500)
+        scope.runCurrent()
+        verify(exactly = 0) { tail.play() }
+        verify(exactly = 0) { main.seekTo(any<Int>(), any<Long>()) }
+    }
+
+    @Test
+    fun `shuffle and repeat changes cancel a transition`() {
+        midBlend()
+        crossfader.onShuffleModeEnabledChanged(true)
+        assertNothingLeftBehind()
     }
 }

@@ -6,6 +6,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.Cache
@@ -15,8 +16,9 @@ import app.sitara.music.core.player.cachedDownloadSource
 import app.sitara.music.source.api.StreamResolver
 import java.nio.ByteOrder
 import kotlin.math.max
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runInterruptible
 
 /**
  * Decodes one side of a song with the platform's extractor and decoders: a song on the phone from its content URI, a
@@ -35,17 +37,17 @@ class MediaCodecRegionDecoder(
         val download = if (local == null) cachedDownloadSource(cache, track.id) else null
         if (local == null && download == null && !streamsAllowed()) throw AnalysisDeferredException()
         val url = if (local == null && download == null) streams.resolve(track).url else null
-        return withContext(Dispatchers.IO) {
+        return runInterruptible(Dispatchers.IO) {
             val extractor = MediaExtractor()
+            val source = download ?: url?.let { RemoteAnalysisSource(it, streamsAllowed) }
             try {
                 when {
                     local != null -> extractor.setDataSource(context, Uri.parse(local), null)
-                    download != null -> extractor.setDataSource(download)
-                    else -> extractor.setDataSource(url!!, emptyMap())
+                    else -> extractor.setDataSource(checkNotNull(source))
                 }
                 decodeSide(extractor, side, track.durationMs)
             } finally {
-                extractor.release()
+                try { extractor.release() } finally { source?.close() }
             }
         }
     }
@@ -69,16 +71,21 @@ fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Lo
     val codec = MediaCodec.createDecoderByType(mime)
     val mono = FloatList()
     var firstUs = -1L
+    val started = SystemClock.elapsedRealtime()
+    var lastProgress = started
     try {
         codec.configure(format, null, null, 0)
         codec.start()
         val info = MediaCodec.BufferInfo()
         var inputDone = false
-        var steps = 0
-        while (steps++ < MAX_STEPS) {
+        while (true) {
+            if (Thread.currentThread().isInterrupted) throw CancellationException("Audio analysis interrupted")
+            val now = SystemClock.elapsedRealtime()
+            if (now - started >= TOTAL_TIMEOUT_MS || now - lastProgress >= STALL_TIMEOUT_MS) return null
             if (!inputDone) {
                 val slot = codec.dequeueInputBuffer(TIMEOUT_US)
                 if (slot >= 0) {
+                    lastProgress = SystemClock.elapsedRealtime()
                     val buffer = codec.getInputBuffer(slot) ?: break
                     val size = extractor.readSampleData(buffer, 0)
                     if (size < 0 || extractor.sampleTime > endUs) {
@@ -93,27 +100,30 @@ fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Lo
             val out = codec.dequeueOutputBuffer(info, TIMEOUT_US)
             when {
                 out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> codec.outputFormat.let { f ->
+                    lastProgress = SystemClock.elapsedRealtime()
                     rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                     channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                     float = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
                 }
                 out >= 0 -> {
-                    val buffer = codec.getOutputBuffer(out)
-                    if (buffer != null && info.size > 0) {
-                        buffer.position(info.offset)
-                        buffer.limit(info.offset + info.size)
-                        buffer.order(ByteOrder.nativeOrder())
-                        val frames = info.size / ((if (float) 4 else 2) * channels)
-                        for (frame in 0 until frames) {
-                            val us = info.presentationTimeUs + frame * 1_000_000L / rate
-                            var sum = 0f
-                            for (c in 0 until channels) sum += if (float) buffer.float else buffer.short / 32_768f
-                            if (us < startUs || us >= endUs) continue
-                            if (firstUs < 0) firstUs = us
-                            mono.add(sum / channels)
+                    lastProgress = SystemClock.elapsedRealtime()
+                    try {
+                        val buffer = codec.getOutputBuffer(out)
+                        if (buffer != null && info.size > 0) {
+                            buffer.position(info.offset)
+                            buffer.limit(info.offset + info.size)
+                            buffer.order(ByteOrder.nativeOrder())
+                            val frames = info.size / ((if (float) 4 else 2) * channels)
+                            for (frame in 0 until frames) {
+                                val us = info.presentationTimeUs + frame * 1_000_000L / rate
+                                var sum = 0f
+                                for (c in 0 until channels) sum += if (float) buffer.float else buffer.short / 32_768f
+                                if (us < startUs || us >= endUs) continue
+                                if (firstUs < 0) firstUs = us
+                                mono.add(sum / channels)
+                            }
                         }
-                    }
-                    codec.releaseOutputBuffer(out, false)
+                    } finally { codec.releaseOutputBuffer(out, false) }
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
                 }
             }
@@ -141,5 +151,5 @@ private class FloatList {
 
 private const val TIMEOUT_US = 10_000L
 
-// Enough loop turns for any 30 s of audio; a codec that stops answering ends the decode instead of hanging.
-private const val MAX_STEPS = 200_000
+private const val STALL_TIMEOUT_MS = 3_000L
+private const val TOTAL_TIMEOUT_MS = 10_000L
