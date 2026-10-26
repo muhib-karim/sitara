@@ -1,6 +1,42 @@
 {
-  "comment": "Awaiting three valid comparable CI measurements at one revision. Run Recorded performance in measure mode three times, then perf_gate.py calibrate run1/perf.json run2/perf.json run3/perf.json tools/perf-thresholds.json. Device screens intentionally fails closed until calibrated.",
-  "cold_start_ms": null,
-  "home_frame_p90_ms": null,
-  "library_frame_p90_ms": null
+  "comment": "Three comparable CI runs; worst measurement plus 30 percent headroom, rounded up.",
+  "calibration": {
+    "run_ids": [
+      "40254420441",
+      "40254423993",
+      "40254899866"
+    ],
+    "revision": "600825c3f985c3bf4af3b013e3a000ffcde9a0ac",
+    "environment": {
+      "api": "34",
+      "device": "sdk_gphone64_x86_64",
+      "fingerprint": "google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys",
+      "abi": "x86_64",
+      "size": "Physical size: 1080x2400",
+      "density": "Physical density: 420",
+      "airplane_mode": "1",
+      "renderer": "Google (Google Inc.), Android Emulator OpenGL ES Translator (Google SwiftShader), OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)",
+      "variant": "benchmark-minified"
+    },
+    "samples": {
+      "cold_start_ms": [
+        1585,
+        1755,
+        1596
+      ],
+      "home_frame_p90_ms": [
+        150,
+        150,
+        150
+      ],
+      "library_frame_p90_ms": [
+        200,
+        200,
+        150
+      ]
+    }
+  },
+  "cold_start_ms": 2282,
+  "home_frame_p90_ms": 195,
+  "library_frame_p90_ms": 260
 }
