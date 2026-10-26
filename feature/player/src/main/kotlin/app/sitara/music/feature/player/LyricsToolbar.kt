@@ -240,8 +240,11 @@ private fun TimingSection(offsetMs: Long, onChange: (Long) -> Unit) {
 
 /** "+1.0 s" for lyrics held back, "-0.5 s" for brought forward, "0.0 s" at the song's own timing. */
 internal fun offsetLabel(offsetMs: Long): String =
-    if (offsetMs == 0L) String.format(Locale.getDefault(), "0.0 s")
-    else String.format(Locale.getDefault(), "%+.1f s", offsetMs / 1000.0)
+    if (offsetMs == 0L) {
+        String.format(Locale.getDefault(), "0.0 s")
+    } else {
+        String.format(Locale.getDefault(), "%+.1f s", offsetMs / 1000.0)
+    }
 
 @Composable
 private fun SourceRow(match: LyricsMatch, selected: Boolean, songMs: Long, onClick: () -> Unit) {
