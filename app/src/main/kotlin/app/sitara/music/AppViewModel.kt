@@ -197,6 +197,12 @@ class AppViewModel(private val app: SitaraApplication) :
 
     val downloads: StateFlow<List<SongDownload>> = app.songDownloads.songs
 
+    // Likes kept offline while Download liked songs is on: the same queue, and the same checks, as a manual download.
+    private val likedDownloads = LikedDownloads(object : LikedDownloadQueue {
+        override fun states(): Map<String, DownloadState> = downloads.value.associate { it.track.id to it.state }
+        override fun enqueue(tracks: List<Track>) = download(tracks)
+    })
+
     // A download finishing, or a new cap, is the moment the cap can be over; the song playing now is never evicted.
     // The size is part of the key so a finished download whose size arrives a moment later still triggers the cap.
     private val completedDownloads = downloads
@@ -316,6 +322,15 @@ class AppViewModel(private val app: SitaraApplication) :
                 readyCurrent,
             ) { _, cap, playing -> cap to playing }.collect { (cap, playing) ->
                 app.songDownloads.enforceCap(cap.bytes, playing)
+            }
+        }
+        // Turning Download liked songs on backfills every like in one pass; a later like comes through setLiked.
+        viewModelScope.launch {
+            combine(
+                settings.map { it.downloadLikedSongs }.distinctUntilChanged(),
+                app.library.likedSongs.tracks,
+            ) { on, liked -> on to liked }.collect { (on, liked) ->
+                if (on) likedDownloads.sync(liked) else likedDownloads.disable()
             }
         }
         viewModelScope.launch { search.collect { playSharedSongIfResolved(it) } }
@@ -564,7 +579,10 @@ class AppViewModel(private val app: SitaraApplication) :
         setLiked(track, track.id !in savedIds.value.tracks)
     }
 
-    override fun setLiked(track: Track, liked: Boolean) = app.writeLibrary { app.library.likedSongs.setLiked(track, liked) }
+    override fun setLiked(track: Track, liked: Boolean) {
+        app.writeLibrary { app.library.likedSongs.setLiked(track, liked) }
+        if (liked && settings.value.downloadLikedSongs) likedDownloads.like(track) else likedDownloads.unlike(track.id)
+    }
     override fun setSaved(album: Album, saved: Boolean) = app.writeLibrary { app.library.saved.setSaved(album, saved) }
     override fun setSaved(artist: Artist, saved: Boolean) = app.writeLibrary { app.library.saved.setSaved(artist, saved) }
     override fun renamePlaylist(id: Long, name: String) = app.writeLibrary { app.library.playlists.rename(id, name) }

@@ -104,6 +104,7 @@ fun SettingsScreen(
     onRemoveAllDownloads: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    likedIds: Set<String> = emptySet(),
     equaliserSummary: String = stringResource(R.string.settings_off),
     onOpenEqualiser: () -> Unit = {},
     onOpenStats: () -> Unit = {},
@@ -162,7 +163,7 @@ fun SettingsScreen(
             HistorySettings(settings, onChange, onOpenStats, onClearHistory, scrobblingSummary, onOpenScrobbling)
         }
         item(key = "downloads") {
-            DownloadSettings(settings, onChange, downloads, onRemoveAllDownloads, export, onExportDownloads)
+            DownloadSettings(settings, onChange, downloads, likedIds, onRemoveAllDownloads, export, onExportDownloads)
         }
     }
 }
@@ -441,6 +442,7 @@ private fun DownloadSettings(
     settings: SitaraSettings,
     onChange: (SitaraSettings) -> Unit,
     downloads: List<SongDownload>,
+    likedIds: Set<String>,
     onRemoveAll: () -> Unit,
     export: DownloadExport,
     onExport: () -> Unit,
@@ -450,6 +452,8 @@ private fun DownloadSettings(
     val songs = pluralStringResource(R.plurals.settings_songs, downloads.size, downloads.size)
     val cap = downloadCapLabel(settings.downloadCap)
     val used = formatBytes(downloads.sumOf { it.bytes })
+    val downloadedIds = downloads.filter { it.state == DownloadState.DOWNLOADED }.mapTo(HashSet()) { it.track.id }
+    val likedDownloaded = likedIds.count { it in downloadedIds }
     val storageSummary = when {
         downloads.isEmpty() -> stringResource(R.string.settings_nothing_downloaded)
         settings.downloadCap == DownloadCap.OFF -> stringResource(R.string.settings_storage_summary, songs, used)
@@ -458,6 +462,23 @@ private fun DownloadSettings(
     SettingsGroup(stringResource(R.string.settings_downloads)) {
         SwitchRow(stringResource(R.string.settings_wifi_only), stringResource(R.string.settings_wifi_only_description), settings.downloadOnWifiOnly) {
             onChange(settings.copy(downloadOnWifiOnly = it))
+        }
+        InsetDivider()
+        SwitchRow(
+            stringResource(R.string.settings_download_liked),
+            stringResource(R.string.settings_download_liked_description),
+            settings.downloadLikedSongs,
+            modifier = Modifier.testTag("download-liked"),
+        ) { onChange(settings.copy(downloadLikedSongs = it)) }
+        if (settings.downloadLikedSongs) {
+            Text(
+                text = if (likedIds.isEmpty()) stringResource(R.string.settings_download_liked_none) else pluralStringResource(
+                    R.plurals.settings_download_liked_count, likedIds.size, likedDownloaded, likedIds.size,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).testTag("download-liked-count"),
+            )
         }
         InsetDivider()
         Row(
@@ -603,9 +624,9 @@ internal fun LinkRow(title: String, value: String, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun SwitchRow(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, description: String, checked: Boolean, modifier: Modifier = Modifier, onCheckedChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange).padding(16.dp),
+        modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {

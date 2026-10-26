@@ -33,7 +33,7 @@
 
 ## What’s new in the third 1.0.0 pass
 
-Downloads can now stay within a storage cap you choose in Settings → Downloads: 2, 5, 10 or 25 GB. When finished downloads exceed it, Sitara removes the oldest first; the song playing now is kept, unfinished downloads are left alone, and choosing No cap deletes nothing. The sheet shows the space used, the cap and the song count before you pick. Pass 2's safer tagged exports, order-preserving playlist imports, stricter lyric matching and steadier automix remain; see the [Pass 2 report](docs/reports/REPORT_v100.md#pass-2) for verification and remaining phone checks.
+Downloads can now stay within a storage cap you choose in Settings → Downloads: 2, 5, 10 or 25 GB. When finished downloads exceed it, Sitara removes the oldest first; the song playing now is kept, unfinished downloads are left alone, and choosing No cap deletes nothing. The sheet shows the space used, the cap and the song count before you pick. Settings → Downloads also has Download liked songs, off by default: turning it on downloads every like that is missing, a later like downloads itself, and an unlike keeps the file. Pass 2's safer tagged exports, order-preserving playlist imports, stricter lyric matching and steadier automix remain; see the [Pass 2 report](docs/reports/REPORT_v100.md#pass-2) for verification and remaining phone checks.
 
 ## Screenshots
 

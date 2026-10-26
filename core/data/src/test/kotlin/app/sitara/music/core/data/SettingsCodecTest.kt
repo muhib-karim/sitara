@@ -19,7 +19,7 @@ class SettingsCodecTest {
     @Test
     fun `round trips every field`() {
         val s = SitaraSettings(
-            darkMode = DarkMode.DARK, pureBlack = true, dynamicColor = false, accent = AccentColor.TEAL, artworkColorsAcrossApp = true, surfaceTone = SurfaceTone.COOL, reducedMotion = true, crossfadeSeconds = 6, normalisation = false, targetLufs = -16f, downloadOnWifiOnly = false, downloadCap = DownloadCap.GB10, skipSilence = true, automix = true,
+            darkMode = DarkMode.DARK, pureBlack = true, dynamicColor = false, accent = AccentColor.TEAL, artworkColorsAcrossApp = true, surfaceTone = SurfaceTone.COOL, reducedMotion = true, crossfadeSeconds = 6, normalisation = false, targetLufs = -16f, downloadOnWifiOnly = false, downloadCap = DownloadCap.GB10, downloadLikedSongs = true, skipSilence = true, automix = true,
             equaliser = EqualiserSettings(enabled = true, bandsDb = listOf(-12, -7, 0, 1, 2, 3, 4, 5, 11, 12), preampDb = -5, useSystem = true),
             searchFilter = SearchFilter.PLAYLISTS, recentSearches = listOf("lo-fi beats", "Jazz, piano"),
             libraryLayout = LibraryLayout.LIST, librarySort = LibrarySort.MOST_PLAYED, pauseListeningHistory = true,
@@ -97,6 +97,14 @@ class SettingsCodecTest {
         assertEquals(true, SettingsCodec.decode(emptyMap()).downloadOnWifiOnly)
         assertEquals(true, SettingsCodec.decode(mapOf(SettingsCodec.WIFI_ONLY to "maybe")).downloadOnWifiOnly)
         assertEquals(false, SettingsCodec.decode(mapOf(SettingsCodec.WIFI_ONLY to "false")).downloadOnWifiOnly)
+    }
+
+    @Test
+    fun `liked songs download only when the listener turned it on, and a corrupt value reads as off`() {
+        assertEquals(false, SettingsCodec.decode(emptyMap()).downloadLikedSongs)
+        assertEquals(false, SettingsCodec.decode(mapOf(SettingsCodec.DOWNLOAD_LIKED to "yes")).downloadLikedSongs)
+        assertEquals(true, SettingsCodec.decode(mapOf(SettingsCodec.DOWNLOAD_LIKED to "true")).downloadLikedSongs)
+        assertEquals(true, SettingsCodec.decode(SettingsCodec.encode(SitaraSettings(downloadLikedSongs = true))).downloadLikedSongs)
     }
 
     @Test

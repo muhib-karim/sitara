@@ -90,6 +90,8 @@ data class SitaraSettings(
     val downloadOnWifiOnly: Boolean = true,
     /** The most storage downloads may use; when it is reached the oldest downloads go first. */
     val downloadCap: DownloadCap = DownloadCap.OFF,
+    /** A like also downloads the song for offline play. An unlike keeps the file. */
+    val downloadLikedSongs: Boolean = false,
     /** The player skips silent stretches (Media3 silence skipping in the audio chain). */
     val skipSilence: Boolean = false,
     /** Songs blend on the beat over whole bars, tempo and level matched, from beats found in each song's first and last half minute. */

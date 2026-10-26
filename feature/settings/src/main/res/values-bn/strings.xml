@@ -76,6 +76,13 @@
     </plurals>
     <string name="settings_wifi_only">শুধু Wi-Fi-তে ডাউনলোড</string>
     <string name="settings_wifi_only_description">মোবাইল ডেটা ব্যবহার না করে ডাউনলোড Wi-Fi-এর জন্য অপেক্ষা করে</string>
+    <string name="settings_download_liked">পছন্দের গান ডাউনলোড করুন</string>
+    <string name="settings_download_liked_description">নতুন পছন্দের গান স্বয়ংক্রিয়ভাবে ডাউনলোড হয়। পছন্দ সরালেও ফাইলটি থাকে।</string>
+    <string name="settings_download_liked_none">এখনও কোনো পছন্দের গান নেই</string>
+    <plurals name="settings_download_liked_count">
+        <item quantity="one">%2$dটি পছন্দের গানের মধ্যে %1$dটি ডাউনলোড করা হয়েছে</item>
+        <item quantity="other">%2$dটি পছন্দের গানের মধ্যে %1$dটি ডাউনলোড করা হয়েছে</item>
+    </plurals>
     <string name="settings_storage_used">ব্যবহৃত স্টোরেজ</string>
     <string name="settings_download_cap">ডাউনলোডের সীমা</string>
     <string name="settings_download_cap_value">সীমা: %1$s</string>

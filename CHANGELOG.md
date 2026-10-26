@@ -13,6 +13,7 @@ The rest of Phase C, and the first release candidate: every slice of the Phase C
 ### Pass 3
 
 - Downloads have a storage cap (Settings → Downloads → Storage used): 2, 5, 10 or 25 GB. Finished downloads over the cap are removed oldest first; the song playing now and unfinished or unknown-size downloads are never removed, and No cap deletes nothing. The sheet shows the space used, the cap and the song count, and remembers the choice.
+- Download liked songs (Settings → Downloads, off by default): turning it on downloads every liked song that is missing, a later like downloads itself without another tap, and an unlike keeps the file. The row counts how many likes are downloaded, songs on the phone are skipped, and songs already downloaded or waiting are not asked for twice.
 
 ### Pass 2 fixes
 

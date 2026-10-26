@@ -215,6 +215,7 @@ class ScreenshotTest {
         homeFeed: HomeFeed = home,
         savedIds: SavedIds = SavedIds(),
         downloads: List<SongDownload> = emptyList(),
+        likedSongs: Boolean = false,
         equaliser: EqualiserSettings = EqualiserSettings(),
         landing: SearchLanding = searchLanding,
         libraryLayout: LibraryLayout = LibraryLayout.GRID,
@@ -229,7 +230,7 @@ class ScreenshotTest {
         val settings = SitaraSettings(
             darkMode = if (dark) DarkMode.DARK else DarkMode.LIGHT, pureBlack = pureBlack, accent = accent, surfaceTone = tone, artworkColorsAcrossApp = artworkAcrossApp,
             // Robolectric has no wallpaper to take colours from; the shots show Sitara's own accents.
-            dynamicColor = false, reducedMotion = reduced, libraryLayout = libraryLayout,
+            dynamicColor = false, reducedMotion = reduced, libraryLayout = libraryLayout, downloadLikedSongs = likedSongs,
         )
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
@@ -762,6 +763,12 @@ class ScreenshotTest {
     @Test fun settingsDownloadsExported() = shot(
         "settings_downloads_exported", dark = true, settingsOpen = true, downloads = Fixtures.downloads,
         export = DownloadExport.Done(exported = 12, withLyrics = 9, untagged = 0, skipped = 1),
+    ) {
+        compose.onNodeWithTag("settings-content").performScrollToKey("downloads")
+    }
+    @Test fun settingsDownloadsLiked() = shot(
+        "settings_downloads_liked", dark = true, settingsOpen = true, downloads = Fixtures.downloads, likedSongs = true,
+        savedIds = SavedIds(tracks = Fixtures.downloads.map { it.track.id }.toSet()),
     ) {
         compose.onNodeWithTag("settings-content").performScrollToKey("downloads")
     }

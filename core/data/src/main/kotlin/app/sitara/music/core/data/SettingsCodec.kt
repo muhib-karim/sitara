@@ -31,6 +31,7 @@ object SettingsCodec {
     const val TARGET_LUFS = "target_lufs"
     const val WIFI_ONLY = "download_wifi_only"
     const val DOWNLOAD_CAP = "download_cap"
+    const val DOWNLOAD_LIKED = "download_liked_songs"
     const val SKIP_SILENCE = "skip_silence"
     const val AUTOMIX = "automix"
     const val EQ_ON = "equaliser_on"
@@ -59,6 +60,7 @@ object SettingsCodec {
         TARGET_LUFS to s.targetLufs.toString(),
         WIFI_ONLY to s.downloadOnWifiOnly.toString(),
         DOWNLOAD_CAP to s.downloadCap.name,
+        DOWNLOAD_LIKED to s.downloadLikedSongs.toString(),
         SKIP_SILENCE to s.skipSilence.toString(),
         AUTOMIX to s.automix.toString(),
         EQ_ON to s.equaliser.enabled.toString(),
@@ -94,6 +96,7 @@ object SettingsCodec {
             targetLufs = map[TARGET_LUFS]?.toFloatOrNull()?.takeIf { it in -30f..-5f } ?: d.targetLufs,
             downloadOnWifiOnly = map[WIFI_ONLY]?.toBooleanStrictOrNull() ?: d.downloadOnWifiOnly,
             downloadCap = map[DOWNLOAD_CAP]?.let { v -> DownloadCap.entries.firstOrNull { it.name == v } } ?: d.downloadCap,
+            downloadLikedSongs = map[DOWNLOAD_LIKED]?.toBooleanStrictOrNull() ?: d.downloadLikedSongs,
             skipSilence = map[SKIP_SILENCE]?.toBooleanStrictOrNull() ?: d.skipSilence,
             automix = map[AUTOMIX]?.toBooleanStrictOrNull() ?: d.automix,
             equaliser = EqualiserSettings(

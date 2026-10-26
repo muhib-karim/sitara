@@ -169,7 +169,7 @@ fun ScrobblingScreen(
         if (state.services.any { it.account != null }) {
             item(key = "pause") {
                 SettingsGroup(stringResource(R.string.settings_all_services)) {
-                    SwitchRow(stringResource(R.string.settings_pause_scrobbling), stringResource(R.string.settings_pause_scrobbling_description), state.paused, actions::setPaused)
+                    SwitchRow(stringResource(R.string.settings_pause_scrobbling), stringResource(R.string.settings_pause_scrobbling_description), state.paused, onCheckedChange = actions::setPaused)
                 }
             }
         }

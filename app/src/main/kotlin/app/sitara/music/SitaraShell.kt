@@ -482,6 +482,7 @@ fun SitaraShell(
                                     SettingsScreen(
                                         settings, onSettingsChange, downloads, onRemoveAllDownloads,
                                         onBack = { tab = Tab.HOME }, contentPadding = contentPadding,
+                                        likedIds = savedIds.tracks,
                                         equaliserSummary = equaliserSummary(player.equaliser, player.systemEqualiser),
                                         onOpenEqualiser = { equaliserOpen = true },
                                         onOpenStats = { open(DetailRoute.Stats) },

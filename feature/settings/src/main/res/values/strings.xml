@@ -76,6 +76,13 @@
     </plurals>
     <string name="settings_wifi_only">Download on Wi-Fi only</string>
     <string name="settings_wifi_only_description">Downloads wait for Wi-Fi instead of using mobile data</string>
+    <string name="settings_download_liked">Download liked songs</string>
+    <string name="settings_download_liked_description">New likes download automatically. An unlike keeps the file.</string>
+    <string name="settings_download_liked_none">No liked songs yet</string>
+    <plurals name="settings_download_liked_count">
+        <item quantity="one">Downloaded %1$d of %2$d liked song</item>
+        <item quantity="other">Downloaded %1$d of %2$d liked songs</item>
+    </plurals>
     <string name="settings_storage_used">Storage used</string>
     <string name="settings_download_cap">Download cap</string>
     <string name="settings_download_cap_value">Cap: %1$s</string>
