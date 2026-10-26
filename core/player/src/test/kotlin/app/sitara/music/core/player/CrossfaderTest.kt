@@ -57,6 +57,7 @@ class CrossfaderTest {
     private var tailAnchorAt = 0L
     private var incomingDelayMs = 0L
     private var alignmentSeekDelayMs = 0L
+    private val alignmentSeekDelays = mutableListOf<Long>()
     private var mainReadyAt = 0L
     private var currentItem = a
     private var tailSpeed = 1f
@@ -94,7 +95,13 @@ class CrossfaderTest {
             val changed = currentItem != b
             currentItem = b
             position = secondArg()
-            mainReadyAt = scope.testScheduler.currentTime + if (changed) incomingDelayMs else alignmentSeekDelayMs
+            mainReadyAt = scope.testScheduler.currentTime + if (changed) {
+                incomingDelayMs
+            } else if (alignmentSeekDelays.isNotEmpty()) {
+                alignmentSeekDelays.removeAt(0)
+            } else {
+                alignmentSeekDelayMs
+            }
             mainAnchorAt = mainReadyAt
             val info = Player.PositionInfo(null, 1, b, null, 1, position, position, -1, -1)
             crossfader.onPositionDiscontinuity(info, info, Player.DISCONTINUITY_REASON_SEEK)
@@ -356,6 +363,27 @@ class CrossfaderTest {
         assertTrue("delayed alignment seeks must still permit a measured beat overlap", errors.isNotEmpty())
         assertTrue("audible phase error was ${errors.maxOrNull()} beats", errors.all { it < 0.06 })
         assertTrue(blends.filterNotNull().first().incomingStartMs <= AutomixPlanner.MAX_INTRO_SKIP_MS)
+    }
+
+    @Test
+    fun `variable repeat seek preparation still aligns the advancing clocks`() {
+        equalTempoBeats()
+        advanceTransport = true
+        incomingDelayMs = 600
+        alignmentSeekDelays += listOf(160L, 260L, 120L)
+        crossfader.automix = true
+        playTo(plan.fadeAtMs - 5_000)
+        val errors = mutableListOf<Double>()
+        every { main.volume = capture(mainVolumes) } answers {
+            if (firstArg<Float>() > 0f && currentItem == b && blends.lastOrNull()?.onBeat == true) {
+                val delta = kotlin.math.abs(beats.getValue("a").outro!!.grid!!.beatPhase(tail.currentPosition.toDouble()) - beats.getValue("b").intro!!.grid!!.beatPhase(main.currentPosition.toDouble()))
+                errors += minOf(delta, 1 - delta)
+            }
+        }
+        blendFor(10_000, plan.fadeAtMs)
+        assertTrue("variable preparation must produce a measured beat overlap", errors.isNotEmpty())
+        assertTrue("audible phase error was ${errors.maxOrNull()}", errors.all { it < 0.06 })
+        assertTrue(blends.filterNotNull().all { it.incomingStartMs <= AutomixPlanner.MAX_INTRO_SKIP_MS })
     }
 
     @Test

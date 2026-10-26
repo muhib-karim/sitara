@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.PlayerMessage
 import app.sitara.music.core.model.SongBeats
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.player.automix.AutomixPlanner
+import app.sitara.music.core.player.automix.MAX_SYNC_CORRECTION
 import app.sitara.music.core.player.automix.Transition
 import app.sitara.music.core.player.automix.automixGains
 import app.sitara.music.core.player.automix.beatSyncCorrection
@@ -33,7 +34,7 @@ import kotlinx.coroutines.launch
  * such as a call ends a blend at once and puts [main] back at full volume. Main thread only.
  *
  * With [automix] on, each blend follows an [AutomixPlanner] plan from [beatsOf]: it starts on a bar line and lasts
- * whole bars, the next song starts on its first bar line, the outgoing song is stretched to the incoming tempo and
+ * whole bars, the next song joins on an intro bar line, the outgoing song is stretched to the incoming tempo and
  * nudged onto its beat while both play, and the louder side is brought down; without beats it is a plain crossfade of
  * [windowMs] (or [AUTOMIX_FALLBACK_MS] when crossfade is off).
  */
@@ -288,14 +289,15 @@ internal class Crossfader(
             var beatPlan: Transition? = null
             val alignBy = now() + ALIGN_TIMEOUT_MS
             var attempts = 0
-            var seekCompensationMs = 0L
+            var alignmentSpeed = baseSpeed
+            var rejectedBoundaryMs = 0L
             while (plan.onBeat && attempts++ < 3 && now() <= alignBy) {
-                val candidate = readyPlan(plan, outgoingEndMs) ?: break
+                val candidate = readyPlan(plan, outgoingEndMs, rejectedBoundaryMs) ?: break
                 // Seek to a bounded intro position that will reach the selected incoming downbeat
                 // at the new outgoing boundary, rather than skipping all muted preparation time.
-                val targetPosition = (candidate.incomingStartMs + ((tail.currentPosition - candidate.fadeAtMs) / plan.tailSpeed).toLong() + seekCompensationMs)
+                val targetPosition = (candidate.incomingStartMs + ((tail.currentPosition - candidate.fadeAtMs) / plan.tailSpeed).toLong())
                     .coerceIn(0, AutomixPlanner.MAX_INTRO_SKIP_MS)
-                if (abs(main.currentPosition - targetPosition) > POSITION_TOLERANCE_MS) {
+                if (attempts == 1 && abs(main.currentPosition - targetPosition) > POSITION_TOLERANCE_MS) {
                     expectedSeek = next to targetPosition
                     main.seekTo(main.currentMediaItemIndex, targetPosition)
                     if (!awaitIncoming(alignBy)) break
@@ -303,7 +305,21 @@ internal class Crossfader(
                 while (tail.currentPosition < candidate.fadeAtMs && now() <= alignBy && !tailUnavailable() &&
                     main.playbackState == Player.STATE_READY && main.isPlaying
                 ) {
-                    val untilBoundary = ((candidate.fadeAtMs - tail.currentPosition) / baseSpeed).toLong()
+                    // Seek latency is variable. Once ready, let the muted incoming clock advance
+                    // and steer the outgoing clock toward the same bar instead of seeking again.
+                    val outgoingLeft = (candidate.fadeAtMs - tail.currentPosition) / plan.tailSpeed
+                    val incomingLeft = candidate.incomingStartMs - main.currentPosition
+                    val correction = if (incomingLeft > 0) {
+                        (outgoingLeft / incomingLeft - 1).toDouble().coerceIn(-MAX_SYNC_CORRECTION, MAX_SYNC_CORRECTION)
+                    } else {
+                        MAX_SYNC_CORRECTION
+                    }
+                    val targetSpeed = baseSpeed * (1 + correction).toFloat()
+                    if (abs(targetSpeed - alignmentSpeed) > alignmentSpeed * 0.002f) {
+                        alignmentSpeed = targetSpeed
+                        tail.playbackParameters = PlaybackParameters(alignmentSpeed, session.pitch)
+                    }
+                    val untilBoundary = ((candidate.fadeAtMs - tail.currentPosition) / alignmentSpeed).toLong()
                     delay(minOf(FRAME_MS, untilBoundary.coerceAtLeast(1)))
                 }
                 val expectedPosition = candidate.incomingStartMs + ((tail.currentPosition - candidate.fadeAtMs) / plan.tailSpeed).toLong()
@@ -314,13 +330,9 @@ internal class Crossfader(
                     beatPlan = candidate
                     break
                 }
-                if (main.playbackState == Player.STATE_READY && main.isPlaying && !tailUnavailable()) {
-                    // A seek can pause the incoming clock while the outgoing one advances. Carry the
-                    // measured residual error into the next seek instead of reproducing the same lag.
-                    seekCompensationMs = (seekCompensationMs + expectedPosition - main.currentPosition)
-                        .coerceIn(-AutomixPlanner.MAX_INTRO_SKIP_MS, AutomixPlanner.MAX_INTRO_SKIP_MS)
-                }
+                rejectedBoundaryMs = candidate.fadeAtMs
             }
+            tail.playbackParameters = PlaybackParameters(baseSpeed, session.pitch)
             if (tailUnavailable()) {
                 fading = null
                 stop() // The ready incoming source must not remain attenuated after the outgoing stalls.
@@ -396,17 +408,19 @@ internal class Crossfader(
     }
 
     /** A full supported bar window that still fits after actual preparation, starting at a fresh downbeat. */
-    private fun readyPlan(plan: Transition, outgoingEndMs: Long): Transition? {
+    private fun readyPlan(plan: Transition, outgoingEndMs: Long, rejectedBoundaryMs: Long): Transition? {
         val outGrid = plan.outgoingGrid ?: return null
         val inGrid = plan.incomingGrid ?: return null
-        val fadeAtMs = outGrid.downbeatAtOrAfter(tail.currentPosition - POSITION_TOLERANCE_MS)
+        val fadeAtMs = outGrid.downbeatAtOrAfter(maxOf(tail.currentPosition - POSITION_TOLERANCE_MS, rejectedBoundaryMs + 1))
         val bars = listOf(8, 4, 16).firstOrNull {
             val window = (it * outGrid.barMs).toLong()
             window in AutomixPlanner.MIN_WINDOW_MS..AutomixPlanner.MAX_WINDOW_MS && fadeAtMs + window <= outgoingEndMs
         } ?: return null
         val untilBoundary = ((fadeAtMs - tail.currentPosition).coerceAtLeast(0) / plan.tailSpeed).toLong()
-        val incomingStart = inGrid.downbeatAtOrAfter(maxOf(plan.incomingStartMs, untilBoundary))
-        if (incomingStart > AutomixPlanner.MAX_INTRO_SKIP_MS) return null
+        val projectedIncoming = main.currentPosition + untilBoundary
+        val incomingStart = listOf(inGrid.downbeatAtOrBefore(projectedIncoming), inGrid.downbeatAtOrAfter(projectedIncoming))
+            .filter { it >= maxOf(plan.incomingStartMs, untilBoundary) && it <= AutomixPlanner.MAX_INTRO_SKIP_MS }
+            .minByOrNull { abs(it - projectedIncoming) } ?: return null
         return plan.copy(fadeAtMs = fadeAtMs, windowMs = (bars * outGrid.barMs).toLong(), incomingStartMs = incomingStart, bars = bars)
     }
 

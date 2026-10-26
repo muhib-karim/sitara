@@ -107,7 +107,7 @@ Planned, not built yet: *Sitara Sync* (end-to-end encrypted sync through storage
 | **Sound** | Normalise loudness (on by default): gentle levelling toward −14 LUFS, at most +6 dB, peaks kept under −1 dBFS | 🧪 |
 | | Gapless: the next song's stream is looked up while the current one plays, so songs join without inserted silence | 🧪 |
 | | Crossfade, Off or 1 to 12 s; songs from one album stay gapless | 🧪 |
-| | Automix: tempo, beats and bar lines found in each song's first and last half minute (kept on the phone); blends start on a bar line over 16, 8 or 4 whole bars, the next song starts on its first bar line, tempos within 8 % are matched and held on the beat, the louder song is brought down; Now Playing shows the tempos and bars | 🧪 |
+| | Automix: tempo, beats and bar lines found in each song's first and last half minute (kept on the phone); blends start on a bar line over 16, 8 or 4 whole bars, the next song joins on an intro bar line within eight seconds, tempos within 8 % are matched and held on the beat, the louder song is brought down; Now Playing shows the tempos and bars | 🧪 |
 | | Skip silence (off by default) | 🧪 |
 | | Equaliser: 10 bands (31 Hz to 16 kHz, ±12 dB) on faders that fill from 0 dB, preamp, ten presets and your own bands, applied while playing with a limiter against clipping; or the phone's own equaliser where it has one, never both | 🧪 |
 | | Volume for this song: −6 to +6 dB, kept with the song | 🧪 |
