@@ -50,6 +50,8 @@ Safer tagged exports explain skipped songs, and repeated songs stay in order thr
 
 <sub>Recorded by the Record screenshots workflow (Roborazzi on Robolectric) from hand-built fixtures shaped like a listener's library; release builds contain no sample data. The Bangla Library is a capture from the Device screens workflow on the API 34 emulator. Light versions and more screens live in docs/screenshots.</sub>
 
+Pass 2 captures also cover [preview actions at 200% text](docs/screenshots/preview_large_text_dark.png) and [sharing at 200% text](docs/screenshots/share_large_text_dark.png).
+
 </div>
 
 ## Why Sitara
