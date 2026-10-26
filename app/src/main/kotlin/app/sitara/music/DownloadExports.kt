@@ -15,8 +15,11 @@ import app.sitara.music.core.data.export.tagMp4
 import app.sitara.music.core.data.export.webmOpusToOgg
 import app.sitara.music.core.data.library.LyricsCacheRepository
 import app.sitara.music.core.model.DownloadExport
+import app.sitara.music.core.model.ExportFailure
 import app.sitara.music.core.model.ExportProblem
+import app.sitara.music.core.model.ExportSkipReason
 import app.sitara.music.core.model.Track
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
@@ -55,7 +58,7 @@ class DownloadExporter(
         var exported = 0
         var withLyrics = 0
         var untagged = 0
-        var skipped = 0
+        val failures = mutableListOf<ExportFailure>()
         withContext(Dispatchers.IO) { folder.names() }
         // Names taken in this export, without their extension and in any case: two songs of one name both keep their
         // file and their .lrc, also on card file systems that ignore case; a name from an earlier export is replaced.
@@ -65,62 +68,81 @@ class DownloadExporter(
             // A song too big for memory is skipped like one not fully downloaded, not the end of the export.
             val written = try {
                 exportOne(track, folder, taken)
+            } catch (e: ExportSkip) {
+                failures += ExportFailure(track.title, e.reason)
+                null
             } catch (e: OutOfMemoryError) {
+                failures += ExportFailure(track.title, ExportSkipReason.TOO_LARGE)
                 null
             }
-            if (written == null) {
-                skipped++
-            } else {
+            if (written != null) {
                 exported++
                 if (written.lyrics) withLyrics++
                 if (!written.tagged) untagged++
             }
         }
         progress(songs.size, songs.size)
-        return DownloadExport.Done(exported, withLyrics, untagged, skipped)
+        return DownloadExport.Done(exported, withLyrics, untagged, failures.size, failures)
     }
 
     private class Written(val lyrics: Boolean, val tagged: Boolean)
 
-    private suspend fun exportOne(track: Track, folder: ExportFolder, taken: MutableSet<String>): Written? {
-        val bytes = readWhole(track.id) ?: return null
-        val (extension, tagger) = when (sniffContainer(bytes.copyOf(16))) {
-            AudioContainer.WEBM -> if (withContext(Dispatchers.Default) { isOpusWebm(bytes) }) "opus" to webmOpusToOgg else "webm" to null
-            AudioContainer.MP4 -> "m4a" to mp4Tagger
-            AudioContainer.UNKNOWN -> return null
+    private suspend fun exportOne(track: Track, folder: ExportFolder, taken: MutableSet<String>): Written {
+        val bytes = try {
+            readWhole(track.id) ?: throw ExportSkip(ExportSkipReason.INCOMPLETE)
+        } catch (e: IOException) {
+            throw ExportSkip(ExportSkipReason.INCOMPLETE)
         }
-        val (synced, plain) = lyricsOf(track.id)
-        val tags = SongTags(track.title, track.artist, track.album, track.durationMs, cover(track), "image/jpeg", plain)
-        val name = generateSequence(1) { it + 1 }
-            .map { n -> exportFileName(track.artist, if (n == 1) track.title else "${track.title} ($n)", extension) }
-            .first { it.substringBeforeLast('.').lowercase() !in taken }
-        taken += name.substringBeforeLast('.').lowercase()
-        val tagged = withContext(Dispatchers.IO) {
-            val wroteTags = tagger != null && try {
-                folder.write(name) { out -> tagger(bytes, out, tags) }
-                true
+        val staged = withContext(Dispatchers.IO) { File.createTempFile("sitara-export-", ".audio") }
+        try {
+            val (synced, plain) = lyricsOf(track.id)
+            val tags = SongTags(track.title, track.artist, track.album, track.durationMs, cover(track), "image/jpeg", plain)
+            val extension: String
+            val tagged: Boolean
+            try {
+                val format = when (sniffContainer(bytes.copyOf(16))) {
+                    AudioContainer.WEBM -> if (withContext(Dispatchers.Default) { isOpusWebm(bytes) }) "opus" to webmOpusToOgg else "webm" to null
+                    AudioContainer.MP4 -> "m4a" to mp4Tagger
+                    AudioContainer.UNKNOWN -> throw ExportSkip(ExportSkipReason.UNSUPPORTED)
+                }
+                extension = format.first
+                tagged = format.second != null
+                // Parse and tag completely before opening a destination, so malformed input never damages an old export.
+                withContext(Dispatchers.IO) {
+                    staged.outputStream().buffered().use { out ->
+                        format.second?.invoke(bytes, out, tags) ?: out.write(bytes)
+                    }
+                }
             } catch (e: UnsupportedAudioException) {
-                false
+                throw ExportSkip(ExportSkipReason.DAMAGED)
             } catch (e: IndexOutOfBoundsException) {
-                // Data the parsers did not expect: the file is copied as it is (a second write replaces any part written).
-                false
+                throw ExportSkip(ExportSkipReason.DAMAGED)
             } catch (e: IllegalArgumentException) {
-                false
+                throw ExportSkip(ExportSkipReason.DAMAGED)
             }
-            if (!wroteTags) folder.write(name) { it.write(bytes) }
-            wroteTags
+            val name = generateSequence(1) { it + 1 }
+                .map { n -> exportFileName(track.artist, track.title, extension, n) }
+                .first { it.substringBeforeLast('.').lowercase() !in taken }
+            taken += name.substringBeforeLast('.').lowercase()
+            withContext(Dispatchers.IO) {
+                folder.write(name) { out -> staged.inputStream().use { it.copyTo(out) } }
+                if (synced != null) folder.write(sidecarName(name, "lrc")) { it.write(lrcFile(tags, synced).toByteArray()) }
+            }
+            return Written(lyrics = synced != null, tagged = tagged)
+        } finally {
+            withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { staged.delete() }
         }
-        if (synced != null) withContext(Dispatchers.IO) { folder.write(sidecarName(name, "lrc")) { it.write(lrcFile(tags, synced).toByteArray()) } }
-        return Written(lyrics = synced != null, tagged = tagged)
     }
 
     /** Synced lyrics for an .lrc file and plain text for the tag: the listener's chosen source first, then any that has them. */
     private suspend fun lyricsOf(trackId: String): Pair<String?, String?> {
         val chosen = lyrics.choice(trackId)
-        val rows = (listOfNotNull(chosen) + lyricSources).distinct().mapNotNull { lyrics.get(trackId, it) }
-        val synced = rows.firstNotNullOfOrNull { it.synced?.takeIf(String::isNotBlank) }
-        val plain = rows.firstNotNullOfOrNull { it.plain?.takeIf(String::isNotBlank) }
-        return synced to plain
+        val preferred = chosen?.let { lyrics.get(trackId, it) }
+        val rows = lyricSources.distinct().mapNotNull { lyrics.get(trackId, it) }
+        val row = preferred?.takeIf { !it.synced.isNullOrBlank() || !it.plain.isNullOrBlank() }
+            ?: rows.firstOrNull { !it.synced.isNullOrBlank() }
+            ?: rows.firstOrNull { !it.plain.isNullOrBlank() }
+        return row?.synced?.takeIf(String::isNotBlank) to row?.plain?.takeIf(String::isNotBlank)
     }
 }
 
@@ -177,3 +199,5 @@ class DocumentTreeFolder(private val resolver: ContentResolver, tree: Uri) : Exp
         } ?: throw IOException("Cannot write $name")
     }
 }
+
+private class ExportSkip(val reason: ExportSkipReason) : Exception()

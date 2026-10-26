@@ -32,9 +32,13 @@ sealed interface DownloadExport {
      * [exported] files written, [withLyrics] of them with an .lrc beside them, [untagged] copied as they were (a format
      * the exporter cannot tag), [skipped] not exported because their download is not whole.
      */
-    data class Done(val exported: Int, val withLyrics: Int, val untagged: Int, val skipped: Int) : DownloadExport
+    data class Done(val exported: Int, val withLyrics: Int, val untagged: Int, val skipped: Int, val failures: List<ExportFailure> = emptyList()) : DownloadExport
 
     data class Failed(val problem: ExportProblem) : DownloadExport
 }
 
 enum class ExportProblem { NOTHING_DOWNLOADED, FOLDER_UNWRITABLE }
+
+/** Per-song failures do not stop the remaining songs from exporting. */
+data class ExportFailure(val title: String, val reason: ExportSkipReason)
+enum class ExportSkipReason { INCOMPLETE, DAMAGED, UNSUPPORTED, TOO_LARGE }

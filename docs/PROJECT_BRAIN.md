@@ -7,7 +7,7 @@ Independent GPL-3.0 Android music player; Kotlin, Compose and Media3. Module map
 Original code and visual identity. References are technique studies only. No local Gradle, lint, builds, tests or screenshot recording. Push only via the owner's gated push script. No new runtime dependencies unless essential. Preserve CI screenshot comparison and recording workflows.
 
 ## Status
-Pass 2 implementation in progress. Review rebased as bb864a1 over upstream 1eb43d0, preserving branding and empty-frame performance fixes. Regression runs exposed data/player and 31 app/UI failures; export staging, typed failures, single-source lyrics, backup partial outcome, preview/QR/accessibility fixes now being verified. Automix completion is isolated; all Gradle uses one shared lock and capped memory. Fresh data/model/lyrics/Spotify suites pass (286 tests); lyrics matching and UTF-8 translation fixes are ready. Review found rapid playlist removal and automix timing edge cases; repairs pending. Repair order: docs/reports/REVIEW_v100_P2.md.
+Pass 2 repairs: 451 app and 145 data tests pass, including stable occurrence removal; model 50, lyrics 84 and Spotify 8 pass. Export metadata/artwork independently read by ffprobe and all three audio containers decoded by ffmpeg. Review fixes for automix pass the player suite; final boundary assertion and profile portability verification are completing. Debug assembly and final CI delivery remain pending. Review: docs/reports/REVIEW_v100_P2.md.
 Goal: an original app with its own design and logo (not a reskin), shipped as a signed v0.1.0 release with real screenshots.
 - ui1 DONE (pushed): original "split-star / orbit" identity, Inter + saffron tokens, new launcher icon, artwork atmosphere, glass dock, listening stage, API 34 device-screens workflow.
 - fix: player compile errors from ui1 fixed (BoxWithConstraints scope, Slider colours API); CI acceptance pending.
@@ -103,6 +103,10 @@ Passes 2 and 3 (Codex, DeepSeek) review and extend the SITARA100 work; then the 
 
 2026-10-25 23:53Z Codex: resumed the committed pass 2 plan and unfinished tree; next memory-capped regression run, export repairs and logical commits.
 
-2026-10-26 00:18Z Codex: completed app regression baseline, implemented export staging and finish fixes; next targeted verification, occurrence/import checks and recorded performance journeys.
+2026-10-26 00:00Z Codex: completed app regression baseline, implemented export staging and finish fixes; next targeted verification, occurrence/import checks and recorded performance journeys.
 
-2026-10-26 00:24Z Codex: verified 84 lyrics tests and committed exact artist matching plus bounded Unicode translation chunks; next stable occurrence removal, automix review fixes, app checks.
+2026-10-26 00:03Z Codex: verified 84 lyrics tests and committed exact artist matching plus bounded Unicode translation chunks; next stable occurrence removal, automix review fixes, app checks.
+
+2026-10-26 00:12Z Codex: confirmed 73 app regressions pass and reproduced stale-position removal; changed removal to stable occurrence IDs, next full app/data suites and debug assembly.
+
+2026-10-26 00:15Z Codex: verified export staging, typed failures, names and single-source lyrics in app/data suites plus independent decoding; committed export slice, next occurrence/import and finish commits.

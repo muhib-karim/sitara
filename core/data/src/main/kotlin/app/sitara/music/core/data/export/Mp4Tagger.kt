@@ -35,12 +35,14 @@ internal class Box(val type: String, val start: Int, val size: Int, val headerSi
 }
 
 internal fun boxes(file: ByteArray, from: Int, to: Int): List<Box> {
+    if (from < 0 || to > file.size || from > to) throw UnsupportedAudioException("Bad box bounds")
     val list = mutableListOf<Box>()
     var pos = from
     while (pos + 8 <= to) {
         var size = u32(file, pos)
         var header = 8
         if (size == 1L) {
+            if (to - pos < 16) throw UnsupportedAudioException("Truncated extended box header")
             size = u64(file, pos + 8)
             header = 16
         } else if (size == 0L) {
@@ -50,6 +52,7 @@ internal fun boxes(file: ByteArray, from: Int, to: Int): List<Box> {
         list += Box(String(file, pos + 4, 4, Charsets.ISO_8859_1), pos, size.toInt(), header)
         pos += size.toInt()
     }
+    if (pos != to) throw UnsupportedAudioException("Truncated box header")
     return list
 }
 

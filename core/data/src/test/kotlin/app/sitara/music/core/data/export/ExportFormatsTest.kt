@@ -11,9 +11,8 @@ import org.junit.Test
 class ExportFormatsTest {
     private fun fixture(name: String) = checkNotNull(javaClass.getResourceAsStream("/export/$name")).readBytes()
 
-    // A real 1 × 1 PNG header is enough for the picture block's size fields.
-    private val png = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10) +
-        byteArrayOf(0, 0, 0, 13) + "IHDR".toByteArray() + byteArrayOf(0, 0, 0, 2, 0, 0, 0, 3) + ByteArray(40) { 7 }
+    // A complete original 2 × 3 PNG, also decoded by the independent ffprobe check.
+    private val png = fixture("cover.png")
 
     private val tags = SongTags(
         title = "Saffron Morning",
@@ -155,6 +154,32 @@ class ExportFormatsTest {
         val long = exportFileName("A".repeat(100), "B".repeat(100), "opus")
         assertTrue(long.length <= 125)
         assertTrue(long.endsWith(".opus"))
+    }
+
+    @Test
+    fun `collision suffix survives a full length unicode stem`() {
+        val first = exportFileName("আলো".repeat(80), "Morning", "opus")
+        val second = exportFileName("আলো".repeat(80), "Morning", "opus", occurrence = 2)
+        assertTrue(first != second)
+        assertTrue(second.endsWith(" (2).opus"))
+        assertTrue(second.toByteArray(Charsets.UTF_8).size <= 240)
+    }
+
+    @Test
+    fun `unicode file names fit a portable filesystem byte limit`() {
+        val name = exportFileName("আলো".repeat(80), "সকাল", "opus")
+        assertTrue(name.toByteArray(Charsets.UTF_8).size <= 240)
+        assertTrue(!name.contains('\uFFFD'))
+    }
+
+    @Test(expected = UnsupportedAudioException::class)
+    fun `a truncated known size webm element is rejected`() {
+        webmOpusToOgg(fixture("tone.webm").dropLast(50).toByteArray(), ByteArrayOutputStream(), tags)
+    }
+
+    @Test(expected = UnsupportedAudioException::class)
+    fun `incomplete trailing mp4 box header is rejected`() {
+        tagMp4(fixture("tone.m4a") + byteArrayOf(0, 0, 0), tags)
     }
 
     @Test

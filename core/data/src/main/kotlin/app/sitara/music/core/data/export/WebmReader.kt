@@ -150,12 +150,14 @@ internal object WebmReader {
     /** The element at [pos], or null at [limit] or where the bytes stop making sense. */
     private fun element(bytes: ByteArray, pos: Int, limit: Int): Element? {
         if (pos >= limit) return null
-        val id = idAt(bytes, pos) ?: return null
+        val id = idAt(bytes, pos) ?: throw UnsupportedAudioException("Bad element id")
         val sizeAt = pos + id.second
-        val size = vint(bytes, sizeAt) ?: return null
+        val size = vint(bytes, sizeAt) ?: throw UnsupportedAudioException("Bad element size")
         val dataStart = sizeAt + size.second
         val unknown = size.first == (1L shl (7 * size.second)) - 1
-        val dataEnd = if (unknown) unknownEnd(bytes, dataStart, limit, id.first) else (dataStart + size.first).coerceAtMost(limit.toLong()).toInt()
+        if (dataStart > limit || (!unknown && size.first > limit.toLong() - dataStart)) throw UnsupportedAudioException("Truncated element")
+        if (unknown && id.first != SEGMENT && id.first != CLUSTER) throw UnsupportedAudioException("Unknown leaf size")
+        val dataEnd = if (unknown) unknownEnd(bytes, dataStart, limit, id.first) else (dataStart + size.first).toInt()
         return Element(id.first, dataStart, dataEnd)
     }
 

@@ -4,7 +4,9 @@ import app.sitara.music.core.data.library.LyricsCacheRepository
 import app.sitara.music.core.model.Artwork
 import app.sitara.music.core.model.CachedLyrics
 import app.sitara.music.core.model.DownloadExport
+import app.sitara.music.core.model.ExportFailure
 import app.sitara.music.core.model.ExportProblem
+import app.sitara.music.core.model.ExportSkipReason
 import app.sitara.music.core.model.LyricsTranslation
 import app.sitara.music.core.model.Track
 import java.io.ByteArrayOutputStream
@@ -17,7 +19,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -83,7 +84,7 @@ class DownloadExporterTest {
     fun `a song not wholly downloaded is skipped, never written short`() = runBlocking {
         val folder = Folder()
         val done = exporter(songs = listOf(opusSong, partSong)).export(folder) { _, _ -> }
-        assertEquals(DownloadExport.Done(exported = 1, withLyrics = 0, untagged = 0, skipped = 1), done)
+        assertEquals(DownloadExport.Done(exported = 1, withLyrics = 0, untagged = 0, skipped = 1, failures = listOf(ExportFailure(partSong.title, ExportSkipReason.INCOMPLETE))), done)
         assertFalse(folder.files.keys.any { it.contains("Half There") })
     }
 
@@ -127,18 +128,19 @@ class DownloadExporterTest {
         val vorbis = webm.copyOf().also { "A_VORB".toByteArray().copyInto(it, at) }
         val folder = Folder()
         val done = exporter(files = mapOf("a1" to vorbis, "b2" to "ID3 not ours".toByteArray())).export(folder) { _, _ -> }
-        assertEquals(DownloadExport.Done(exported = 1, withLyrics = 0, untagged = 1, skipped = 1), done)
+        assertEquals(DownloadExport.Done(exported = 1, withLyrics = 0, untagged = 1, skipped = 1, failures = listOf(ExportFailure(aacSong.title, ExportSkipReason.UNSUPPORTED))), done)
         assertEquals(setOf("Sitara Ensemble - Saffron Morning.webm"), folder.files.keys)
     }
 
     @Test
-    fun `a file the parsers choke on is copied untagged and the export goes on`() = runBlocking {
+    fun `a malformed file is skipped and the export goes on`() = runBlocking {
         // An MP4 whose moov claims more bytes than the file has: the box walk refuses it.
         val broken = fixture("tone_frag.m4a").copyOf(4_000)
         val folder = Folder()
         val done = exporter(files = mapOf("a1" to fixture("tone.webm"), "b2" to broken)).export(folder) { _, _ -> }
-        assertEquals(DownloadExport.Done(exported = 2, withLyrics = 0, untagged = 1, skipped = 0), done)
-        assertArrayEquals(broken, folder.files.getValue("Sitara Ensemble - Second Light.m4a"))
+        assertEquals(1, (done as DownloadExport.Done).skipped)
+        assertEquals(1, done.exported)
+        assertFalse(folder.files.containsKey("Sitara Ensemble - Second Light.m4a"))
     }
 
     @Test
@@ -163,6 +165,46 @@ class DownloadExporterTest {
             ),
             folder.files.keys,
         )
+    }
+
+    @Test
+    fun `an evicted download is skipped and the following song still exports`() = runBlocking {
+        val folder = Folder()
+        val exporter = DownloadExporter(
+            { listOf(opusSong, aacSong) },
+            { id -> if (id == opusSong.id) throw IOException("cache span gone") else fixture("tone_frag.m4a") },
+            Lyrics(emptyMap()), emptyList(), { null },
+        )
+        val done = exporter.export(folder) { _, _ -> } as DownloadExport.Done
+        assertEquals(1, done.exported)
+        assertEquals(1, done.skipped)
+        assertEquals(setOf("Sitara Ensemble - Second Light.m4a"), folder.files.keys)
+    }
+
+    @Test
+    fun `a selected plain source is never paired with another sources synced lyrics`() = runBlocking {
+        val lyrics = Lyrics(
+            mapOf(
+                ("a1" to "lrclib") to CachedLyrics("[00:01.00]Different version", "Different version", 0, null),
+                ("a1" to "youtube-music") to CachedLyrics(null, "Chosen words", 0, null),
+            ), chosen = mapOf("a1" to "youtube-music"),
+        )
+        val folder = Folder()
+        val done = exporter(songs = listOf(opusSong), lyrics = lyrics).export(folder) { _, _ -> } as DownloadExport.Done
+        assertEquals(0, done.withLyrics)
+        assertEquals(1, folder.files.size)
+        assertTrue(text(folder.files.values.single()).contains("LYRICS=Chosen words"))
+    }
+
+    @Test
+    fun `invalid opus private data never writes webm under an opus extension`() = runBlocking {
+        val broken = fixture("tone.webm")
+        val at = text(broken).indexOf("OpusHead")
+        "BadHeader".toByteArray().copyInto(broken, at)
+        val folder = Folder()
+        val done = exporter(songs = listOf(opusSong), files = mapOf(opusSong.id to broken)).export(folder) { _, _ -> } as DownloadExport.Done
+        assertEquals(1, done.skipped)
+        assertTrue(folder.files.isEmpty())
     }
 
     @Test
