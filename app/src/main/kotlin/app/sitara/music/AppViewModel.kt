@@ -319,7 +319,10 @@ class AppViewModel(private val app: SitaraApplication) :
         .stateIn(viewModelScope, SharingStarted.Eagerly, TranslationState.Off)
 
     val playerState: StateFlow<PlayerUiState> = combine(nowPlaying, settings, trimDb, app.streamFormats, translation) { ui, s, trim, formats, translated ->
-        ui.copy(equaliser = s.equaliser, systemEqualiser = systemEqualiser, trimDb = trim, stream = ui.track?.let { formats[it.id] }, translation = translated)
+        ui.copy(
+            equaliser = s.equaliser, systemEqualiser = systemEqualiser, trimDb = trim, stream = ui.track?.let { formats[it.id] },
+            translation = translated, lyricsOffsetMs = s.lyricsOffsetMs,
+        )
     }.combine(PlaybackEngineRegistry.blend) { ui, blend -> ui.copy(blend = blend) }.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerUiState())
 
     init {
@@ -460,6 +463,11 @@ class AppViewModel(private val app: SitaraApplication) :
 
     override fun setTranslationLanguage(language: String) {
         viewModelScope.launch { app.settings.update { it.copy(translationLanguage = language) } }
+    }
+
+    override fun setLyricsOffset(offsetMs: Long) {
+        val clamped = offsetMs.coerceIn(-SitaraSettings.MAX_LYRICS_OFFSET_MS, SitaraSettings.MAX_LYRICS_OFFSET_MS)
+        viewModelScope.launch { app.settings.update { it.copy(lyricsOffsetMs = clamped) } }
     }
 
     override fun startRadio() {

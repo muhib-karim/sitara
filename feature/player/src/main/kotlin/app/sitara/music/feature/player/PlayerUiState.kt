@@ -45,6 +45,8 @@ data class PlayerUiState(
     val stream: StreamFormat? = null,
     /** The automix blend playing now, if any. */
     val blend: AutomixBlend? = null,
+    /** How far lyrics move against the song, within ±5,000 ms; positive holds them back. */
+    val lyricsOffsetMs: Long = 0L,
 )
 
 /** The current song's lyrics, looked up when it starts. */
@@ -148,6 +150,9 @@ interface PlayerActions {
     /** Translates into [language] (an ISO 639-1 code) from now on. */
     fun setTranslationLanguage(language: String)
 
+    /** Shifts lyrics against the song, within ±5,000 ms; positive holds them back. Kept across restarts. */
+    fun setLyricsOffset(offsetMs: Long)
+
     fun setEqualiser(equaliser: EqualiserSettings)
 
     /** Opens the device's own equaliser on Sitara's audio session. */
@@ -187,6 +192,7 @@ interface PlayerActions {
         override fun toggleTranslation() = Unit
         override fun retryTranslation() = Unit
         override fun setTranslationLanguage(language: String) = Unit
+        override fun setLyricsOffset(offsetMs: Long) = Unit
         override fun setEqualiser(equaliser: EqualiserSettings) = Unit
         override fun openSystemEqualiser() = Unit
         override fun setTrimDb(db: Int) = Unit

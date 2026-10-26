@@ -7,6 +7,7 @@ import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.Lyrics
 import app.sitara.music.core.model.PlaybackTuning
 import app.sitara.music.core.model.RepeatMode
+import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.Track
 import app.sitara.music.feature.player.LyricsState
 import app.sitara.music.feature.player.PlayerActions
@@ -106,6 +107,10 @@ internal class DemoPlayer(private var original: List<Track>, lyrics: Lyrics) : P
     override fun chooseLyrics(providerId: String) = Unit
     override fun toggleTranslation() = Unit
     override fun retryTranslation() = Unit
+    override fun setLyricsOffset(offsetMs: Long) {
+        val limit = SitaraSettings.MAX_LYRICS_OFFSET_MS
+        state = state.copy(lyricsOffsetMs = offsetMs.coerceIn(-limit, limit))
+    }
     override fun setTranslationLanguage(language: String) = Unit
     override fun setEqualiser(equaliser: EqualiserSettings) { state = state.copy(equaliser = equaliser) }
 

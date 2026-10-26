@@ -76,6 +76,10 @@
     <string name="player_source_synced">উৎস: %1$s, সময়-মেলানো</string>
     <string name="player_source_plain">উৎস: %1$s, সাধারণ</string>
     <string name="player_source_unknown">অজানা</string>
+    <string name="player_lyrics_timing">টাইমিং</string>
+    <string name="player_lyrics_timing_hint">গানের সাপেক্ষে কথার সময় সরান।</string>
+    <string name="player_lyrics_offset_earlier">−০.৫ সেকেন্ড</string>
+    <string name="player_lyrics_offset_later">+০.৫ সেকেন্ড</string>
     <string name="player_lyrics_source">গানের কথার উৎস</string>
     <string name="player_source_has_none">%1$s-এ এই গানের কথা নেই</string>
     <string name="player_synced">সময়-মেলানো</string>

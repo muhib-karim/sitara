@@ -252,12 +252,15 @@ private fun LyricsPanel(state: PlayerUiState, actions: PlayerActions, onMore: ()
     var sharing by remember(state.lyrics) { mutableStateOf(false) }
     val startSharing = {
         val found = state.lyrics as? LyricsState.Found
-        if (found != null) LyricsCursor.activeLineIndex(found.lyrics, state.positionMs).coerceAtLeast(0).let { selection = it..it }
+        if (found != null) {
+            val active = LyricsCursor.activeLineIndex(found.lyrics, LyricsCursor.offsetPosition(state.positionMs, state.lyricsOffsetMs))
+            selection = active.coerceAtLeast(0)..active.coerceAtLeast(0)
+        }
     }
     val lyrics: @Composable (Modifier) -> Unit = { modifier ->
         LyricsPage(
             state.lyrics, state.lyricsSources, state.positionMs, SitaraColors.StageContent, actions::seekTo, actions::retryLyrics, modifier, state.translatedLines,
-            selection, { selection = it }, { sharing = true },
+            selection, { selection = it }, { sharing = true }, state.lyricsOffsetMs,
         )
     }
     val found = state.lyrics as? LyricsState.Found

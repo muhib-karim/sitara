@@ -110,6 +110,8 @@ data class SitaraSettings(
     val mobileQuality: AudioQuality = AudioQuality.AUTO,
     /** The language lyrics are translated into (a language tag such as "bn"), or null for the app's language. */
     val translationLanguage: String? = null,
+    /** How far lyrics move against the song, within ±[MAX_LYRICS_OFFSET_MS]: positive holds them back. */
+    val lyricsOffsetMs: Long = 0L,
 ) {
     init {
         require(crossfadeSeconds in 0..MAX_CROSSFADE_SECONDS) { "crossfade out of range: $crossfadeSeconds" }
@@ -118,6 +120,7 @@ data class SitaraSettings(
     companion object {
         const val MAX_CROSSFADE_SECONDS = 12
         const val DEFAULT_TARGET_LUFS = -14f
+        const val MAX_LYRICS_OFFSET_MS = 5_000L
     }
 }
 

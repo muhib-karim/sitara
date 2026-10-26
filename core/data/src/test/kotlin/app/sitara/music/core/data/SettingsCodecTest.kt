@@ -23,7 +23,7 @@ class SettingsCodecTest {
             equaliser = EqualiserSettings(enabled = true, bandsDb = listOf(-12, -7, 0, 1, 2, 3, 4, 5, 11, 12), preampDb = -5, useSystem = true),
             searchFilter = SearchFilter.PLAYLISTS, recentSearches = listOf("lo-fi beats", "Jazz, piano"),
             libraryLayout = LibraryLayout.LIST, librarySort = LibrarySort.MOST_PLAYED, pauseListeningHistory = true,
-            wifiQuality = AudioQuality.NORMAL, mobileQuality = AudioQuality.DATA_SAVER, translationLanguage = "ur",
+            wifiQuality = AudioQuality.NORMAL, mobileQuality = AudioQuality.DATA_SAVER, translationLanguage = "ur", lyricsOffsetMs = -2_500,
         )
         assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
     }
@@ -44,6 +44,16 @@ class SettingsCodecTest {
         assertEquals(null, SettingsCodec.decode(SettingsCodec.encode(SitaraSettings())).translationLanguage)
         assertEquals(null, SettingsCodec.decode(mapOf(SettingsCodec.TRANSLATION_LANGUAGE to " ")).translationLanguage)
         assertEquals(null, SettingsCodec.decode(mapOf(SettingsCodec.TRANSLATION_LANGUAGE to "not a language!")).translationLanguage)
+    }
+
+    @Test
+    fun `the lyrics offset is kept within five seconds, and a corrupt value reads as no offset`() {
+        assertEquals(-2_500, SettingsCodec.decode(SettingsCodec.encode(SitaraSettings(lyricsOffsetMs = -2_500))).lyricsOffsetMs)
+        assertEquals(1_000, SettingsCodec.decode(mapOf(SettingsCodec.LYRICS_OFFSET to "1000")).lyricsOffsetMs)
+        assertEquals(SitaraSettings.MAX_LYRICS_OFFSET_MS, SettingsCodec.decode(mapOf(SettingsCodec.LYRICS_OFFSET to "999999")).lyricsOffsetMs)
+        assertEquals(-SitaraSettings.MAX_LYRICS_OFFSET_MS, SettingsCodec.decode(mapOf(SettingsCodec.LYRICS_OFFSET to "-999999")).lyricsOffsetMs)
+        assertEquals(0, SettingsCodec.decode(mapOf(SettingsCodec.LYRICS_OFFSET to "soon")).lyricsOffsetMs)
+        assertEquals(0, SettingsCodec.decode(emptyMap()).lyricsOffsetMs)
     }
 
     @Test

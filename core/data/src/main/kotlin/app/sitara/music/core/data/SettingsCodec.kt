@@ -46,6 +46,7 @@ object SettingsCodec {
     const val WIFI_QUALITY = "wifi_quality"
     const val MOBILE_QUALITY = "mobile_quality"
     const val TRANSLATION_LANGUAGE = "translation_language"
+    const val LYRICS_OFFSET = "lyrics_offset_ms"
 
     fun encode(s: SitaraSettings): Map<String, String> = mapOf(
         DARK to s.darkMode.name,
@@ -77,6 +78,7 @@ object SettingsCodec {
         MOBILE_QUALITY to s.mobileQuality.name,
         // Empty for the app's language: the store keeps strings only.
         TRANSLATION_LANGUAGE to s.translationLanguage.orEmpty(),
+        LYRICS_OFFSET to s.lyricsOffsetMs.toString(),
     )
 
     fun decode(map: Map<String, String>): SitaraSettings {
@@ -113,6 +115,9 @@ object SettingsCodec {
             wifiQuality = map[WIFI_QUALITY]?.let { v -> AudioQuality.entries.firstOrNull { it.name == v } } ?: d.wifiQuality,
             mobileQuality = map[MOBILE_QUALITY]?.let { v -> AudioQuality.entries.firstOrNull { it.name == v } } ?: d.mobileQuality,
             translationLanguage = map[TRANSLATION_LANGUAGE]?.takeIf { LANGUAGE_TAG.matches(it) } ?: d.translationLanguage,
+            lyricsOffsetMs = map[LYRICS_OFFSET]?.toLongOrNull()
+                ?.coerceIn(-SitaraSettings.MAX_LYRICS_OFFSET_MS, SitaraSettings.MAX_LYRICS_OFFSET_MS)
+                ?: d.lyricsOffsetMs,
         )
     }
 

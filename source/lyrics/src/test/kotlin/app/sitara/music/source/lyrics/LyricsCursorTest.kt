@@ -51,6 +51,47 @@ class LyricsCursorTest {
     }
 
     @Test
+    fun `a positive offset activates the previous line at a boundary`() {
+        assertEquals(1, LyricsCursor.activeLineIndex(lyrics.lines, 3_000))
+        assertEquals(1, LyricsCursor.activeLineIndex(lyrics.lines, LyricsCursor.offsetPosition(3_000, 0)))
+        assertEquals(0, LyricsCursor.activeLineIndex(lyrics.lines, LyricsCursor.offsetPosition(3_000, 500)))
+        assertEquals(1, LyricsCursor.activeLineIndex(lyrics.lines, LyricsCursor.offsetPosition(6_000, 500)))
+    }
+
+    @Test
+    fun `a negative offset activates the next line at a boundary`() {
+        assertEquals(-1, LyricsCursor.activeLineIndex(lyrics.lines, 500))
+        assertEquals(0, LyricsCursor.activeLineIndex(lyrics.lines, LyricsCursor.offsetPosition(500, -500)))
+        assertEquals(1, LyricsCursor.activeLineIndex(lyrics.lines, 3_000))
+        assertEquals(2, LyricsCursor.activeLineIndex(lyrics.lines, LyricsCursor.offsetPosition(3_000, -3_000)))
+    }
+
+    @Test
+    fun `the offset never moves the song before its start`() {
+        assertEquals(0, LyricsCursor.offsetPosition(200, 5_000))
+        assertEquals(0, LyricsCursor.seekPosition(1_000, -5_000))
+    }
+
+    @Test
+    fun `a tapped line seeks to the inverse of its offset`() {
+        assertEquals(3_500, LyricsCursor.seekPosition(3_000, 500))
+        assertEquals(2_500, LyricsCursor.seekPosition(3_000, -500))
+        for (offset in listOf(-500L, 0L, 500L)) {
+            val seek = LyricsCursor.seekPosition(3_000, offset)
+            assertEquals(3_000, LyricsCursor.offsetPosition(seek, offset), "offset $offset round trips")
+        }
+    }
+
+    @Test
+    fun `karaoke and word lookups share the lyric offset`() {
+        val line = lyrics.lines[0]
+        assertEquals(0.5f, LyricsCursor.wordProgress(line.words[0], 1_000, -500))
+        assertEquals(1, LyricsCursor.activeWordIndex(line, 1_750, -500))
+        val karaoke = LrcParser.parse("[00:01.00]Oh <00:01.50>Hel<00:02.00>lo <00:02.50>world\n[00:04.00]Next").lines.first()
+        assertEquals(KaraokeSweep(sungEnd = 3, activeStart = 3, activeEnd = 6, activeProgress = 0.5f), LyricsCursor.sweep(karaoke, 1_250, -500))
+    }
+
+    @Test
     fun `karaoke sweep reports character offsets for sung and active spans`() {
         val line = LrcParser.parse("[00:01.00]Oh <00:01.50>Hel<00:02.00>lo <00:02.50>world\n[00:04.00]Next").lines.first()
         assertEquals(KaraokeSweep(sungEnd = 0, activeStart = 0, activeEnd = 0, activeProgress = 0f), LyricsCursor.sweep(line, 500))

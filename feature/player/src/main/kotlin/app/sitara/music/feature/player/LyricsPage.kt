@@ -80,6 +80,7 @@ fun LyricsPage(
     selection: IntRange? = null,
     onSelectionChange: (IntRange?) -> Unit = {},
     onShare: () -> Unit = {},
+    offsetMs: Long = 0L,
 ) {
     when (state) {
         LyricsState.Loading -> LyricsMessage(stringResource(R.string.player_lyrics_loading), contentColor, modifier)
@@ -92,7 +93,7 @@ fun LyricsPage(
         is LyricsState.Found -> Box(modifier.fillMaxSize()) {
             val picking = LinePicking(selection, onSelectionChange)
             if (state.lyrics.synced) {
-                SyncedLyrics(state.lyrics, translation, positionMs, contentColor, onSeek, picking)
+                SyncedLyrics(state.lyrics, translation, positionMs, contentColor, onSeek, picking, offsetMs)
             } else {
                 PlainLyrics(state.lyrics, translation, contentColor, picking)
             }
@@ -197,8 +198,17 @@ private fun PlainLyrics(lyrics: Lyrics, translation: List<String>?, contentColor
 }
 
 @Composable
-private fun SyncedLyrics(lyrics: Lyrics, translation: List<String>?, positionMs: Long, contentColor: Color, onSeek: (Long) -> Unit, picking: LinePicking) {
-    val active = LyricsCursor.activeLineIndex(lyrics, positionMs)
+private fun SyncedLyrics(
+    lyrics: Lyrics,
+    translation: List<String>?,
+    positionMs: Long,
+    contentColor: Color,
+    onSeek: (Long) -> Unit,
+    picking: LinePicking,
+    offsetMs: Long,
+) {
+    // The highlight and a tapped line's seek share this one offset.
+    val active = LyricsCursor.activeLineIndex(lyrics, LyricsCursor.offsetPosition(positionMs, offsetMs))
     val listState = rememberLazyListState()
     val reduced = LocalReducedMotion.current
     val pickLabel = stringResource(R.string.player_pick_for_card)
@@ -235,7 +245,7 @@ private fun SyncedLyrics(lyrics: Lyrics, translation: List<String>?, positionMs:
                     Modifier
                         .fillMaxWidth()
                         .combinedClickable(role = Role.Button, onLongClickLabel = pickLabel, onLongClick = { picking.longPress(i) }) {
-                            if (!picking.tap(i)) onSeek(line.startMs)
+                            if (!picking.tap(i)) onSeek(LyricsCursor.seekPosition(line.startMs, offsetMs))
                         }
                         .semantics { selected = i == active }
                         .padding(horizontal = 28.dp, vertical = 10.dp)

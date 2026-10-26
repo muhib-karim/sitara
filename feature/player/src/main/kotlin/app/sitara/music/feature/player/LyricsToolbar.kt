@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,6 +44,7 @@ import app.sitara.music.core.designsystem.SitaraIcons
 import app.sitara.music.core.designsystem.SitaraSheet
 import app.sitara.music.core.designsystem.SitaraSpacing
 import app.sitara.music.core.model.Lyrics
+import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.source.lyrics.LyricsMatch
 import app.sitara.music.source.lyrics.TranslationProblem
 import java.util.Locale
@@ -175,12 +178,16 @@ private fun sourceLabel(lyrics: Lyrics): String {
 
 @Composable
 private fun LyricsSourceSheet(state: PlayerUiState, actions: PlayerActions, onDismiss: () -> Unit) {
-    SitaraSheet(onDismiss) { close -> LyricsSourceList(state) { id -> close { actions.chooseLyrics(id) } } }
+    SitaraSheet(onDismiss) { close -> LyricsSourceList(state, actions::setLyricsOffset) { id -> close { actions.chooseLyrics(id) } } }
 }
 
-/** Every source's lyrics for the song, how they are timed, how many lines and how their length compares, with their first lines; the content of the source sheet. */
+/** Every source's lyrics for the song, how they are timed, how many lines and how their length compares, with their first lines; the content of the source sheet. Synced lyrics also get a timing offset. */
 @Composable
-fun LyricsSourceList(state: PlayerUiState, onChoose: (providerId: String) -> Unit) {
+fun LyricsSourceList(
+    state: PlayerUiState,
+    onOffsetChange: (offsetMs: Long) -> Unit = {},
+    onChoose: (providerId: String) -> Unit,
+) {
     val found = state.lyrics as? LyricsState.Found ?: return
     val songMs = state.track?.durationMs ?: 0
     val missing = state.lyricsSources.filter { name -> found.matches.none { it.lyrics.source == name } }
@@ -190,6 +197,7 @@ fun LyricsSourceList(state: PlayerUiState, onChoose: (providerId: String) -> Uni
             modifier = Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp),
         )
         found.matches.forEach { match -> SourceRow(match, selected = match.lyrics == found.lyrics, songMs) { onChoose(match.providerId) } }
+        if (found.lyrics.synced) TimingSection(state.lyricsOffsetMs, onOffsetChange)
         missing.forEach { name ->
             Text(
                 stringResource(R.string.player_source_has_none, name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -198,6 +206,42 @@ fun LyricsSourceList(state: PlayerUiState, onChoose: (providerId: String) -> Uni
         }
     }
 }
+
+/** Nudges synced lyrics against the song in half seconds, with the current shift shown; plain lyrics have no timing to shift. */
+@Composable
+private fun TimingSection(offsetMs: Long, onChange: (Long) -> Unit) {
+    val limit = SitaraSettings.MAX_LYRICS_OFFSET_MS
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.player_lyrics_timing), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                stringResource(R.string.player_lyrics_timing_hint), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(offsetLabel(offsetMs), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("lyrics_offset_value"))
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = SitaraSpacing.Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PillButton(
+            stringResource(R.string.player_lyrics_offset_earlier), { onChange((offsetMs - 500).coerceIn(-limit, limit)) },
+            Modifier.testTag("lyrics_offset_earlier"), primary = false,
+        )
+        PillButton(
+            stringResource(R.string.player_lyrics_offset_later), { onChange((offsetMs + 500).coerceIn(-limit, limit)) },
+            Modifier.testTag("lyrics_offset_later"), primary = false,
+        )
+        PillButton(stringResource(R.string.player_reset), { onChange(0) }, Modifier.testTag("lyrics_offset_reset"), primary = false)
+    }
+    Spacer(Modifier.height(8.dp))
+}
+
+/** "+1.0 s" for lyrics held back, "-0.5 s" for brought forward, "0.0 s" at the song's own timing. */
+internal fun offsetLabel(offsetMs: Long): String =
+    if (offsetMs == 0L) String.format(Locale.getDefault(), "0.0 s")
+    else String.format(Locale.getDefault(), "%+.1f s", offsetMs / 1000.0)
 
 @Composable
 private fun SourceRow(match: LyricsMatch, selected: Boolean, songMs: Long, onClick: () -> Unit) {

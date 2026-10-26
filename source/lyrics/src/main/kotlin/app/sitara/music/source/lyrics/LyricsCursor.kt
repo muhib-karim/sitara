@@ -17,6 +17,18 @@ data class KaraokeSweep(
 
 /** Position lookups used by the lyrics screen on every frame, so they stay O(log n). */
 object LyricsCursor {
+    /**
+     * The playback time the lyrics should follow: [positionMs] moved by [offsetMs] and never before the song's start.
+     * A positive offset holds the lyrics back (they were arriving early); a negative one brings them forward.
+     */
+    fun offsetPosition(positionMs: Long, offsetMs: Long): Long = (positionMs - offsetMs).coerceAtLeast(0)
+
+    /**
+     * Where to seek so the line starting at [startMs] becomes active under [offsetMs]: the inverse of
+     * [offsetPosition], so a tapped line is sung from its first word even with a timing offset.
+     */
+    fun seekPosition(startMs: Long, offsetMs: Long): Long = (startMs + offsetMs).coerceAtLeast(0)
+
     /** Index of the last line that has started at [positionMs], or -1 before the first line. */
     fun activeLineIndex(lines: List<LyricsLine>, positionMs: Long): Int {
         var lo = 0
@@ -36,6 +48,15 @@ object LyricsCursor {
 
     /** Like the list overload, but unsynced lyrics have no timing, so no line is ever active. */
     fun activeLineIndex(lyrics: Lyrics, positionMs: Long): Int = if (lyrics.synced) activeLineIndex(lyrics.lines, positionMs) else -1
+
+    /** [sweep] at a playback position moved by the listener's lyrics offset. */
+    fun sweep(line: LyricsLine, positionMs: Long, offsetMs: Long): KaraokeSweep = sweep(line, offsetPosition(positionMs, offsetMs))
+
+    /** [activeWordIndex] at a playback position moved by the listener's lyrics offset. */
+    fun activeWordIndex(line: LyricsLine, positionMs: Long, offsetMs: Long): Int = activeWordIndex(line, offsetPosition(positionMs, offsetMs))
+
+    /** [wordProgress] at a playback position moved by the listener's lyrics offset. */
+    fun wordProgress(word: LyricsWord, positionMs: Long, offsetMs: Long): Float = wordProgress(word, offsetPosition(positionMs, offsetMs))
 
     /** Where the karaoke fill is inside a word-synced line; word texts concatenate to the line text. */
     fun sweep(line: LyricsLine, positionMs: Long): KaraokeSweep {

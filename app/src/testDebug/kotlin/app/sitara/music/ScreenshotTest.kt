@@ -381,6 +381,7 @@ class ScreenshotTest {
 
     @Test fun lyricsSourceSheet() = sheet("lyrics_sources") { LyricsSourceList(playing.copy(lyrics = bothSources)) {} }
     @Test fun lyricsSourceSheetOneSource() = sheet("lyrics_sources_one") { LyricsSourceList(playing.copy(lyrics = LyricsState.Found(lrclib, listOf(LyricsMatch("lrclib", lrclib))))) {} }
+    @Test fun lyricsOffset() = sheet("lyrics_offset") { LyricsSourceList(playing.copy(lyrics = bothSources, lyricsOffsetMs = 1_000), onOffsetChange = {}) {} }
     @Test fun lyricsTranslatedDark() = shot("lyrics_translated", dark = true, expanded = true, page = 1, playerState = playing.copy(translation = TranslationState.Translated(spanish)))
     @Test fun lyricsTranslatedLight() = shot("lyrics_translated", dark = false, expanded = true, page = 1, playerState = playing.copy(translation = TranslationState.Translated(spanish)))
     @Test fun lyricsTranslatedPlain() = shot(

@@ -76,6 +76,10 @@
     <string name="player_source_synced">Source: %1$s, synced</string>
     <string name="player_source_plain">Source: %1$s, plain</string>
     <string name="player_source_unknown">unknown</string>
+    <string name="player_lyrics_timing">Timing</string>
+    <string name="player_lyrics_timing_hint">Shift the lyrics against the song.</string>
+    <string name="player_lyrics_offset_earlier">−0.5 s</string>
+    <string name="player_lyrics_offset_later">+0.5 s</string>
     <string name="player_lyrics_source">Lyrics source</string>
     <string name="player_source_has_none">%1$s has no lyrics for this song</string>
     <string name="player_synced">Synced</string>
