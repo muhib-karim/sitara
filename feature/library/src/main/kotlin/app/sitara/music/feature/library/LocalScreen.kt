@@ -179,8 +179,8 @@ fun LocalScreen(
                 } else {
                     collection(
                         groups, grid, null, key = { "local-${kind.name}-${it.key}" },
-                        tile = { group, tile -> ArtworkTile(group.title, group.subtitle, group.artwork, { onGroup(kind, group) }, tile, round = kind == LocalKind.ARTISTS) },
-                        row = { group -> CollectionRow(group.title, group.subtitle, group.artwork, { onGroup(kind, group) }, Modifier.libraryRow()) },
+                        tile = { group, tile -> ArtworkTile(group.displayTitle(), group.displaySubtitle(), group.artwork, { onGroup(kind, group) }, tile, round = kind == LocalKind.ARTISTS) },
+                        row = { group -> CollectionRow(group.displayTitle(), group.displaySubtitle(), group.artwork, { onGroup(kind, group) }, Modifier.libraryRow()) },
                     )
                 }
             }
@@ -200,7 +200,7 @@ fun LocalGroupScreen(
     contentPadding: PaddingValues,
 ) {
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("local-group"), contentPadding = contentPadding) {
-        item(key = "header") { PageHeader(group?.title ?: stringResource(R.string.library_on_this_phone), onBack, group?.subtitle) }
+        item(key = "header") { PageHeader(group?.displayTitle() ?: stringResource(R.string.library_on_this_phone), onBack, group?.displaySubtitle()) }
         if (group == null) {
             item(key = "gone") { LibraryMessage(stringResource(R.string.library_local_gone)) }
             return@LazyColumn
@@ -338,3 +338,12 @@ private fun LocalKind.orderTitle(): String = stringResource(
         LocalKind.FOLDERS -> R.string.library_order_folders_by
     },
 )
+
+@Composable
+private fun LocalGroup.displayTitle(): String = if (kind == LocalGroup.Kind.FOLDER && key == "Phone storage") stringResource(R.string.library_phone_storage) else title
+
+@Composable
+private fun LocalGroup.displaySubtitle(): String = when (kind) {
+    LocalGroup.Kind.ARTIST, LocalGroup.Kind.FOLDER -> songCount(songs.size)
+    LocalGroup.Kind.ALBUM -> if (songs.map { it.artist.lowercase() }.distinct().size > 1) stringResource(R.string.library_various_artists) else subtitle
+}

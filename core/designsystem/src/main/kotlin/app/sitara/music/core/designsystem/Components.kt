@@ -22,8 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -98,7 +100,10 @@ fun TrackRow(
     Row(
         modifier
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClickLabel = onMore?.let { moreOptions }, onLongClick = onMore)
-            .semantics(mergeDescendants = true) { contentDescription = rowDescription }
+            .semantics(mergeDescendants = true) {
+                contentDescription = rowDescription
+                if (onMore != null) customActions = listOf(CustomAccessibilityAction(moreOptions) { onMore(); true })
+            }
             .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start,

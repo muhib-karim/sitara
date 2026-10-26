@@ -233,4 +233,7 @@
     <string name="library_share_top_artist_summary">Top artist: %1$s</string>
     <string name="library_share_top_songs_summary">Top songs: %1$s</string>
     <string name="library_share_song_entry">%1$d, %2$s by %3$s</string>
+    <string name="library_preview_gone">This collection is no longer available.</string>
+    <string name="library_phone_storage">Phone storage</string>
+    <string name="library_various_artists">Various artists</string>
 </resources>

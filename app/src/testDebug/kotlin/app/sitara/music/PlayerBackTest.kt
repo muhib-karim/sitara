@@ -80,6 +80,25 @@ class PlayerBackTest {
         compose.onNodeWithTag("full-player").assertIsDisplayed()
     }
 
+    @Test fun cancellingReturnsThroughIntermediateSizesBeforeRestoringTheStage() {
+        render()
+        val full = stageWidth()
+        compose.runOnUiThread {
+            back.dispatchOnBackStarted(event(0f))
+            back.dispatchOnBackProgressed(event(1f))
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { back.dispatchOnBackCancelled() }
+        compose.mainClock.advanceTimeByFrame()
+        assertTrue("cancel must animate from the held size", stageWidth() < full - 1f)
+        compose.mainClock.advanceTimeBy(64)
+        assertTrue("cancel moves toward full size", stageWidth() > full * 0.9f)
+        compose.mainClock.advanceTimeBy(1500)
+        assertEquals(full, stageWidth(), 0.5f)
+        compose.mainClock.autoAdvance = true
+    }
+
     @Test fun lettingGoCollapsesToTheMiniPlayer() {
         render()
         compose.runOnUiThread {

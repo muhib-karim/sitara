@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,9 +56,11 @@ fun CollectionPreviewSheet(
     onOpen: () -> Unit,
     onRetry: () -> Unit,
     onShare: (() -> Unit)?,
+    saved: Boolean = false,
+    onSave: (() -> Unit)? = null,
 ) {
     val songs = state.songs()
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp).testTag("collection-preview")) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp).testTag("collection-preview")) {
         Row(Modifier.fillMaxWidth().padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             val round = preview.kind == CollectionPreview.Kind.ARTIST
             ArtworkImage(preview.artwork, Modifier.size(72.dp), cornerRadius = if (round) 36.dp else SitaraRadius.Cover)
@@ -77,10 +81,12 @@ fun CollectionPreviewSheet(
                 PillButton(stringResource(R.string.library_play), { onPlay(songs, 0) })
                 PillButton(stringResource(R.string.library_shuffle), { onShuffle(songs) }, primary = false)
             }
+            if (onSave != null) PillButton(stringResource(if (saved) R.string.library_saved else R.string.library_save), onSave, primary = false)
             PillButton(stringResource(R.string.library_open), onOpen, primary = false)
             if (onShare != null) PillButton(stringResource(R.string.library_share), onShare, primary = false)
         }
         when {
+            state == DetailState.Gone -> Text(stringResource(R.string.library_preview_gone), modifier = Modifier.padding(SitaraSpacing.Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant)
             state == DetailState.Failed -> Column(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.library_preview_failed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PillButton(stringResource(R.string.library_try_again), onRetry, primary = false)

@@ -2,7 +2,9 @@ package app.sitara.music
 
 import android.content.Intent
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -35,7 +37,10 @@ import org.robolectric.annotation.Config
 class ExportInteractionTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun render(export: DownloadExport = DownloadExport.Idle, downloads: List<SongDownload> = Fixtures.downloads) {
+    private val result = mutableStateOf<DownloadExport>(DownloadExport.Idle)
+
+    private fun render(export: DownloadExport = DownloadExport.Idle, downloads: List<SongDownload> = Fixtures.downloads, settingsOpen: Boolean = true) {
+        result.value = export
         compose.setContent {
             SitaraShell(
                 settings = SitaraSettings(darkMode = DarkMode.DARK, reducedMotion = true),
@@ -53,9 +58,9 @@ class ExportInteractionTest {
                 onPlay = { _, _ -> },
                 onShuffle = {},
                 onSettingsChange = {},
-                initialSettingsOpen = true,
+                initialSettingsOpen = settingsOpen,
                 downloads = downloads,
-                export = export,
+                export = result.value,
             )
         }
     }
@@ -83,5 +88,10 @@ class ExportInteractionTest {
         render(downloads = emptyList())
         shows("Export to a folder")
         compose.onNodeWithText("Export").assertDoesNotExist()
+    }
+    @Test fun exportCompletionAnnouncesTheResultAfterLeavingSettings() {
+        render(DownloadExport.Working(0, 1), settingsOpen = false)
+        compose.runOnIdle { result.value = DownloadExport.Done(exported = 1, withLyrics = 0, untagged = 0, skipped = 0) }
+        compose.onNodeWithText("Exported 1 song").assertIsDisplayed()
     }
 }

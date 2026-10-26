@@ -6,6 +6,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -74,6 +76,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 
 /** One dock, one artwork element: expansion carries the cover into the listening stage. */
 @Composable
@@ -104,13 +107,22 @@ fun PlayerSheet(
     // Predictive back: while the gesture is held the stage shrinks and drops toward the dock; letting go collapses it,
     // cancelling springs it back. With reduced motion it only dims.
     var backProgress by remember { mutableFloatStateOf(0f) }
+    val backScope = rememberCoroutineScope()
+    var returning by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     PredictiveBackHandler(enabled = open) { events ->
+        returning?.cancel()
         try {
             events.collect { backProgress = it.progress }
             // Kept as it is while the stage animates out, so it leaves from where the gesture left it.
             expanded = false
         } catch (e: CancellationException) {
-            backProgress = 0f
+            if (reduced) {
+                backProgress = 0f
+            } else {
+                returning = backScope.launch {
+                    Animatable(backProgress).animateTo(0f, SitaraMotion.smooth()) { backProgress = value }
+                }
+            }
             throw e
         }
     }

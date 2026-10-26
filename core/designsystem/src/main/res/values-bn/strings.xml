@@ -90,4 +90,8 @@
     <string name="ds_label_eq_electronic">ইলেকট্রনিক</string>
     <string name="ds_label_eq_acoustic">অ্যাকুস্টিক</string>
     <string name="ds_label_eq_late_night">গভীর রাত</string>
+    <string name="ds_export_incomplete">%1$s: ডাউনলোড অসম্পূর্ণ বা আর পাওয়া যাচ্ছে না</string>
+    <string name="ds_export_damaged">%1$s: অডিও ফাইলটি ক্ষতিগ্রস্ত</string>
+    <string name="ds_export_unsupported">%1$s: অডিও ফরম্যাট সমর্থিত নয়</string>
+    <string name="ds_export_too_large">%1$s: ফাইলটি এক্সপোর্ট করার জন্য অতিরিক্ত বড়</string>
 </resources>

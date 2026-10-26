@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.sitara.music.core.model.DownloadExport
+import app.sitara.music.core.model.ExportFailure
 import app.sitara.music.core.model.ExportProblem
+import app.sitara.music.core.model.ExportSkipReason
 
 /** What an export of downloads has done, as one line; null before the first export. */
 @Composable
@@ -26,3 +28,14 @@ fun exportSummary(export: DownloadExport): String? = when (export) {
         ExportProblem.FOLDER_UNWRITABLE -> stringResource(R.string.ds_export_folder_unwritable)
     }
 }
+
+@Composable
+fun exportFailure(failure: ExportFailure): String = stringResource(
+    when (failure.reason) {
+        ExportSkipReason.INCOMPLETE -> R.string.ds_export_incomplete
+        ExportSkipReason.DAMAGED -> R.string.ds_export_damaged
+        ExportSkipReason.UNSUPPORTED -> R.string.ds_export_unsupported
+        ExportSkipReason.TOO_LARGE -> R.string.ds_export_too_large
+    },
+    failure.title,
+)

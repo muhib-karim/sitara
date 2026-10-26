@@ -5,16 +5,30 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import app.sitara.music.core.designsystem.ShareSheetContent
+import app.sitara.music.core.designsystem.SitaraTheme
+import app.sitara.music.core.designsystem.preview
 import app.sitara.music.core.model.DarkMode
 import app.sitara.music.core.model.SearchFilter
+import app.sitara.music.core.model.SearchResults
 import app.sitara.music.core.model.SitaraSettings
+import app.sitara.music.core.model.shareTarget
+import app.sitara.music.feature.library.CollectionPreviewSheet
 import app.sitara.music.feature.library.DetailState
 import app.sitara.music.feature.library.LibraryState
+import app.sitara.music.feature.library.SongActions
 import app.sitara.music.feature.player.LyricsState
 import app.sitara.music.feature.player.PlayerActions
 import app.sitara.music.feature.player.PlayerUiState
@@ -47,7 +61,7 @@ class AccessibilityGateTest {
         lyrics = LyricsState.Found(runBlocking { source.lyrics(track)!! }), lyricsSources = listOf("LRCLIB"),
     )
 
-    private fun render(tab: Tab = Tab.HOME, route: DetailRoute? = null, settingsOpen: Boolean = false, expanded: Boolean = false, page: Int = 0, details: DetailPages? = null) {
+    private fun render(tab: Tab = Tab.HOME, route: DetailRoute? = null, settingsOpen: Boolean = false, expanded: Boolean = false, page: Int = 0, details: DetailPages? = null, search: SearchState = SearchState.Idle) {
         compose.setContent {
             SitaraShell(
                 settings = SitaraSettings(darkMode = DarkMode.DARK, reducedMotion = true, dynamicColor = false),
@@ -55,7 +69,7 @@ class AccessibilityGateTest {
                 library = LibraryState.Ready(sampleSavedLibrary(library)),
                 query = "",
                 searchFilter = SearchFilter.SONGS,
-                search = SearchState.Idle,
+                search = search,
                 player = playing,
                 actions = PlayerActions.None,
                 details = details ?: SampleDetailPages(source),
@@ -88,18 +102,27 @@ class AccessibilityGateTest {
     /** Problems among the controls on screen now: unnamed ones, and ones whose touch target is under 48 dp. */
     private fun problems(screen: String): Set<String> {
         val minimum = with(compose.density) { 47.5.dp.toPx() }
-        return compose.onRoot().fetchSemanticsNode().let { root -> all(root) }
-            .filter { it.config.contains(SemanticsActions.OnClick) && !it.config.contains(SemanticsProperties.Disabled) }
+        val roots = compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+        headings += roots.sumOf { root -> all(root).count { it.config.contains(SemanticsProperties.Heading) } }
+        return roots.flatMap { root -> all(root).map { root to it } }
+            .filter { (_, node) -> node.config.contains(SemanticsActions.OnClick) && !node.config.contains(SemanticsProperties.Disabled) }
             .also { checked += it.size }
-            .also { headings += all(compose.onRoot().fetchSemanticsNode()).count { node -> node.config.contains(SemanticsProperties.Heading) } }
-            .mapNotNull { node ->
+            .mapNotNull { (root, node) ->
                 val name = node.label()
                 val bounds = node.touchBoundsInRoot
-                // Controls cut by the screen's edge (a carousel's next card) are measured where they are whole.
-                val clipped = bounds.left <= 0f || bounds.top <= 0f
+                // Lazy lists retain precomposed offscreen nodes; they have no visible or touch bounds.
+                if (bounds.width == 0f && bounds.height == 0f) return@mapNotNull null
+                // A truly clipped card may be smaller in view than its full layout. Touching an edge alone is
+                // never an exemption: a 24 dp button at (0, 0) still fails.
+                val position = node.positionInRoot
+                val viewport = root.size
+                val clippedX = position.x < 0f || position.x + node.size.width > viewport.width
+                val clippedY = position.y < 0f || position.y + node.size.height > viewport.height
+                val width = if (clippedX) maxOf(bounds.width, node.size.width.toFloat()) else bounds.width
+                val height = if (clippedY) maxOf(bounds.height, node.size.height.toFloat()) else bounds.height
                 when {
                     name == null -> "$screen: a control without a name at $bounds"
-                    !clipped && (bounds.width < minimum || bounds.height < minimum) ->
+                    (width < minimum || height < minimum) ->
                         "$screen: \"$name\" is ${with(compose.density) { bounds.width.toDp() }} × ${with(compose.density) { bounds.height.toDp() }}"
                     else -> null
                 }
@@ -182,4 +205,39 @@ class AccessibilityGateTest {
     @Test fun scrobblingPage() = page(DetailRoute.Scrobbling)
 
     @Test fun onThisPhonePage() = page(DetailRoute.OnThisPhone)
+    @Test fun populatedSearch() {
+        render(Tab.SEARCH, search = SearchState.Loaded("lanterns", SearchResults("lanterns", Fixtures.album.tracks, emptyList(), emptyList()), filter = SearchFilter.SONGS))
+        assertNone(walk("Search results"))
+    }
+
+    @Test fun languageMenu() {
+        render(settingsOpen = true)
+        compose.onNodeWithTag("settings-content").performScrollToNode(hasText("Language"))
+        compose.onNodeWithText("Language").performSemanticsAction(SemanticsActions.OnClick)
+        assertNone(problems("Language menu"))
+    }
+
+    private fun sheet(content: @androidx.compose.runtime.Composable () -> Unit) {
+        compose.setContent { SitaraTheme(SitaraSettings(reducedMotion = true)) { content() } }
+    }
+
+    @Test fun songMenu() {
+        sheet { SongActions(Fixtures.album.tracks.first(), false, null, {}, {}, {}, {}, {}, {}) }
+        assertNone(walk("Song menu"))
+    }
+
+    @Test fun shareSheet() {
+        sheet { ShareSheetContent(Fixtures.album.shareTarget()!!, {}, {}) }
+        assertNone(walk("Share"))
+    }
+
+    @Test fun previewSheet() {
+        sheet { CollectionPreviewSheet(Fixtures.album.preview(), DetailState.AlbumReady(Fixtures.album), { _, _ -> }, {}, {}, {}, {}) }
+        assertNone(walk("Preview"))
+    }
+
+    @Test fun previewError() {
+        sheet { CollectionPreviewSheet(Fixtures.album.preview(), DetailState.Failed, { _, _ -> }, {}, {}, {}, {}) }
+        assertNone(walk("Preview error"))
+    }
 }

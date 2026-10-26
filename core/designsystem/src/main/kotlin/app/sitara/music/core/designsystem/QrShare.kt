@@ -12,6 +12,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -21,8 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,16 +69,17 @@ fun QrCodeImage(text: String, modifier: Modifier = Modifier) {
 }
 
 /** Share: the link as text, its QR code to scan from the screen, or the code as an image. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShareSheetContent(target: ShareTarget, onSendLink: () -> Unit, onShareImage: () -> Unit) {
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ArtworkImage(target.artwork, Modifier.size(48.dp), cornerRadius = SitaraRadius.Cover)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(target.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (target.subtitle.isNotBlank()) {
-                    Text(target.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(target.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (target.artist || target.subtitle.isNotBlank()) {
+                    Text(if (target.artist) stringResource(R.string.ds_artist) else target.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -81,7 +87,7 @@ fun ShareSheetContent(target: ShareTarget, onSendLink: () -> Unit, onShareImage:
         SelectionContainer {
             Text(target.link, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Row(Modifier.padding(top = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(Modifier.padding(top = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton(stringResource(R.string.ds_send_link), onSendLink)
             PillButton(stringResource(R.string.ds_share_qr_image), onShareImage, primary = false)
         }
@@ -96,7 +102,7 @@ fun shareText(context: Context, text: String, title: String) {
 
 /** A 1080 × 1280 card with [target]'s QR code and name, offered to the share sheet as a PNG. */
 suspend fun shareQrCard(context: Context, target: ShareTarget) {
-    shareImage(context, qrCard(target), "sitara-qr.png", context.getString(R.string.ds_share_qr_code))
+    shareImage(context, qrCard(if (target.artist) target.copy(subtitle = context.getString(R.string.ds_artist)) else target), "sitara-qr.png", context.getString(R.string.ds_share_qr_code))
 }
 
 /** The shared card: white, the code with its quiet zone, then the title and subtitle under it. */

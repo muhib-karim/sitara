@@ -1,7 +1,7 @@
 package app.sitara.music.core.model
 
 /** Something that can be shared as a link and a QR code: what it is called and where it opens. */
-data class ShareTarget(val title: String, val subtitle: String, val link: String, val artwork: Artwork)
+data class ShareTarget(val title: String, val subtitle: String, val link: String, val artwork: Artwork, val artist: Boolean = false)
 
 private const val MUSIC = "https://music.youtube.com"
 
@@ -13,7 +13,7 @@ fun Album.shareTarget(): ShareTarget? = if (tracks.isNotEmpty() && tracks.all { 
 
 fun Playlist.shareTarget(): ShareTarget = playlistTarget(id, title, curator, artwork)
 
-fun Artist.shareTarget(): ShareTarget = ShareTarget(name, "Artist", "$MUSIC/channel/$id", artwork)
+fun Artist.shareTarget(): ShareTarget = ShareTarget(name, "", "$MUSIC/channel/$id", artwork, artist = true)
 
 // YouTube Music's browse ids put "VL" before a playlist id.
 private fun playlistTarget(id: String, title: String, subtitle: String, artwork: Artwork) =
@@ -22,6 +22,6 @@ private fun playlistTarget(id: String, title: String, subtitle: String, artwork:
 /** What a preview shares: the catalogue page's link; the listener's own playlists have none. */
 fun CollectionPreview.shareTarget(): ShareTarget? = when (kind) {
     CollectionPreview.Kind.ALBUM, CollectionPreview.Kind.PLAYLIST -> playlistTarget(id, title, subtitle, artwork)
-    CollectionPreview.Kind.ARTIST -> ShareTarget(title, subtitle, "$MUSIC/channel/$id", artwork)
+    CollectionPreview.Kind.ARTIST -> ShareTarget(title, subtitle, "$MUSIC/channel/$id", artwork, artist = true)
     CollectionPreview.Kind.OWN_PLAYLIST -> null
 }

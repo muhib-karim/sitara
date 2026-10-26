@@ -15,7 +15,7 @@ class TranslationsTest {
     private val root = File("..").canonicalFile
     private val modules = listOf("app", "core/designsystem", "core/player", "feature/home", "feature/library", "feature/player", "feature/search", "feature/settings")
 
-    private class Entry(val args: List<String>, val quantities: Set<String>)
+    private class Entry(val branches: Map<String, List<String>>)
 
     private fun read(file: File): Map<String, Entry> {
         val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
@@ -23,15 +23,16 @@ class TranslationsTest {
         val strings = doc.getElementsByTagName("string")
         for (i in 0 until strings.length) {
             val e = strings.item(i) as Element
-            entries[e.getAttribute("name")] = Entry(args(e.textContent), emptySet())
+            entries[e.getAttribute("name")] = Entry(mapOf("string" to args(e.textContent)))
         }
         val plurals = doc.getElementsByTagName("plurals")
         for (i in 0 until plurals.length) {
             val e = plurals.item(i) as Element
             val items = e.getElementsByTagName("item")
-            val quantities = (0 until items.length).map { (items.item(it) as Element).getAttribute("quantity") }.toSet()
-            val other = (0 until items.length).map { items.item(it) as Element }.first { it.getAttribute("quantity") == "other" }
-            entries[e.getAttribute("name")] = Entry(args(other.textContent), quantities)
+            entries[e.getAttribute("name")] = Entry((0 until items.length).associate {
+                val item = items.item(it) as Element
+                item.getAttribute("quantity") to args(item.textContent)
+            })
         }
         return entries
     }
@@ -47,8 +48,12 @@ class TranslationsTest {
             assertEquals("$module: keys", english.keys.sorted(), bangla.keys.sorted())
             for ((key, entry) in english) {
                 val translated = bangla.getValue(key)
-                assertEquals("$module $key: format arguments", entry.args, translated.args)
-                if (entry.quantities.isNotEmpty()) assertTrue("$module $key: plural needs other", "other" in translated.quantities)
+                assertTrue("$module $key: missing branches", translated.branches.keys.containsAll(entry.branches.keys))
+                for ((quantity, arguments) in translated.branches) {
+                    val expected = entry.branches[quantity] ?: entry.branches["other"]
+                    assertEquals("$module $key $quantity: format arguments", expected, arguments)
+                }
+                if ("string" !in entry.branches) assertTrue("$module $key: plural needs other", "other" in translated.branches)
             }
             total += english.size
         }

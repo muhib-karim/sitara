@@ -662,10 +662,12 @@ class ScreenshotTest {
     @Test fun addToPlaylistSheet() = sheet("add_to_playlist") { AddToPlaylist(Fixtures.playlist.tracks.first(), sampleSavedLibrary(library).playlists, {}, {}) }
 
     // Sheets open in a dialog window; their content is captured on the sheet's own surface colour.
-    private fun sheet(name: String, content: @Composable () -> Unit) {
+    private fun sheet(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
         compose.setContent {
             SitaraTheme(SitaraSettings(dynamicColor = false, reducedMotion = true), dark = true) {
-                Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) { content() }
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                    Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) { content() }
+                }
             }
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/${name}_dark.png")
@@ -677,6 +679,40 @@ class ScreenshotTest {
 
     @Test fun shareSheet() = sheet("share_sheet") {
         ShareSheetContent(Fixtures.album.shareTarget()!!, onSendLink = {}, onShareImage = {})
+    }
+
+    @Config(qualifiers = "w320dp-h640dp-xxhdpi")
+    @Test fun collectionPreviewNarrowLargeText() = sheet("collection_preview_narrow_large_text", fontScale = 2f) {
+        CollectionPreviewSheet(Fixtures.album.preview(), DetailState.AlbumReady(Fixtures.album), { _, _ -> }, {}, {}, {}, onShare = {})
+    }
+
+    @Config(qualifiers = "w320dp-h640dp-xxhdpi")
+    @Test fun shareSheetNarrowLargeText() = sheet("share_sheet_narrow_large_text", fontScale = 2f) {
+        ShareSheetContent(Fixtures.album.shareTarget()!!, {}, {})
+    }
+
+    @Config(qualifiers = "bn-w320dp-h640dp-xxhdpi")
+    @Test fun collectionPreviewBanglaLargeText() = sheet("collection_preview_bn_large_text", fontScale = 2f) {
+        CollectionPreviewSheet(Fixtures.album.preview(), DetailState.Failed, { _, _ -> }, {}, {}, {}, onShare = {})
+    }
+
+    @Config(qualifiers = "bn-w320dp-h640dp-xxhdpi")
+    @Test fun shareSheetBanglaLargeText() = sheet("share_sheet_bn_large_text", fontScale = 2f) {
+        ShareSheetContent(Fixtures.album.shareTarget()!!, {}, {})
+    }
+
+    @Config(qualifiers = "ar-rEG-w320dp-h640dp-xxhdpi")
+    @Test fun collectionPreviewRtl() = sheet("collection_preview_rtl") {
+        CollectionPreviewSheet(Fixtures.album.preview(), DetailState.AlbumReady(Fixtures.album), { _, _ -> }, {}, {}, {}, onShare = {})
+    }
+
+    @Config(qualifiers = "ar-rEG-w320dp-h640dp-xxhdpi")
+    @Test fun shareSheetRtl() = sheet("share_sheet_rtl") {
+        ShareSheetContent(Fixtures.album.shareTarget()!!, {}, {})
+    }
+
+    @Test fun collectionPreviewUnavailable() = sheet("collection_preview_unavailable") {
+        CollectionPreviewSheet(Fixtures.album.preview(), DetailState.Gone, { _, _ -> }, {}, {}, {}, onShare = {})
     }
 
     @Test fun searchIdleDark() = shot("search_idle", dark = true, tab = Tab.SEARCH)

@@ -49,7 +49,10 @@ data class LocalGroup(
     val songs: List<Track>,
     /** When its newest song was added. */
     val addedAt: Long,
-)
+    val kind: Kind = Kind.ALBUM,
+) {
+    enum class Kind { ALBUM, ARTIST, FOLDER }
+}
 
 /** Albums by name whatever the case, songs in track order (unnumbered ones after, by title), named by their artist or "Various artists". */
 fun List<LocalSong>.albums(): List<LocalGroup> = grouped({ it.track.album.lowercase() }, { it.track.album }) { songs ->
@@ -57,11 +60,11 @@ fun List<LocalSong>.albums(): List<LocalGroup> = grouped({ it.track.album.lowerc
 }
 
 /** Artists by name whatever the case, with how many songs each has. */
-fun List<LocalSong>.artists(): List<LocalGroup> = grouped({ it.track.artist.lowercase() }, { it.track.artist }) { songCount(it.size) }
+fun List<LocalSong>.artists(): List<LocalGroup> = grouped({ it.track.artist.lowercase() }, { it.track.artist }, LocalGroup.Kind.ARTIST) { songCount(it.size) }
 
 /** The folders the files sit in ("Music/Orbit"), named by the last one; files at the top of the storage are in "Phone storage". */
 fun List<LocalSong>.folders(): List<LocalGroup> =
-    grouped({ it.path.substringBeforeLast('/', "").ifEmpty { TOP_FOLDER } }, { it.path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { TOP_FOLDER } }) {
+    grouped({ it.path.substringBeforeLast('/', "").ifEmpty { TOP_FOLDER } }, { it.path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { TOP_FOLDER } }, LocalGroup.Kind.FOLDER) {
         songCount(it.size)
     }
 
@@ -70,12 +73,12 @@ private const val TOP_FOLDER = "Phone storage"
 private fun songCount(count: Int) = if (count == 1) "1 song" else "$count songs"
 
 // Groups keep the title their first song gives them and come newest first.
-private fun List<LocalSong>.grouped(key: (LocalSong) -> String, title: (LocalSong) -> String, subtitle: (List<LocalSong>) -> String): List<LocalGroup> =
+private fun List<LocalSong>.grouped(key: (LocalSong) -> String, title: (LocalSong) -> String, kind: LocalGroup.Kind = LocalGroup.Kind.ALBUM, subtitle: (List<LocalSong>) -> String): List<LocalGroup> =
     groupBy(key).map { (key, members) ->
         val songs = members.sortedWith(compareBy<LocalSong>({ it.trackNumber ?: Int.MAX_VALUE }, { it.track.title.lowercase() }))
         LocalGroup(
             key, title(members.first()), subtitle(songs),
             songs.firstOrNull { it.track.artwork.imageUrl != null }?.track?.artwork ?: songs.first().track.artwork,
-            songs.map { it.track }, members.maxOf { it.addedAt },
+            songs.map { it.track }, members.maxOf { it.addedAt }, kind,
         )
     }.sortedByDescending { it.addedAt }

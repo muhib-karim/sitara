@@ -90,4 +90,8 @@
     <string name="ds_label_eq_electronic">Electronic</string>
     <string name="ds_label_eq_acoustic">Acoustic</string>
     <string name="ds_label_eq_late_night">Late night</string>
+    <string name="ds_export_incomplete">%1$s: download is incomplete or no longer available</string>
+    <string name="ds_export_damaged">%1$s: audio file is damaged</string>
+    <string name="ds_export_unsupported">%1$s: audio format is not supported</string>
+    <string name="ds_export_too_large">%1$s: file is too large to export</string>
 </resources>

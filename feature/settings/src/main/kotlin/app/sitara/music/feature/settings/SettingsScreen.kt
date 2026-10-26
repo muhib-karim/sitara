@@ -81,6 +81,7 @@ import app.sitara.music.core.designsystem.SitaraSheet
 import app.sitara.music.core.designsystem.SitaraSpacing
 import app.sitara.music.core.designsystem.accentTone
 import app.sitara.music.core.designsystem.displayName
+import app.sitara.music.core.designsystem.exportFailure
 import app.sitara.music.core.designsystem.exportSummary
 import app.sitara.music.core.designsystem.sitaraColorScheme
 import app.sitara.music.core.designsystem.surfaceTint
@@ -476,6 +477,11 @@ private fun DownloadSettings(
                 )
             }
             if (downloads.any { it.state == DownloadState.DOWNLOADED } && export !is DownloadExport.Working) PillButton(stringResource(R.string.settings_export), onExport, primary = false)
+        }
+        if (export is DownloadExport.Done && export.failures.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                export.failures.forEach { Text(exportFailure(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
         }
         if (downloads.isNotEmpty() && confirming) {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

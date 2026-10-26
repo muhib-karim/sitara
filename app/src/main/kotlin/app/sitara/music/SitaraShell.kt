@@ -1,6 +1,7 @@
 package app.sitara.music
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -32,6 +33,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -72,6 +75,7 @@ import app.sitara.music.core.designsystem.SitaraIcons
 import app.sitara.music.core.designsystem.SitaraSheet
 import app.sitara.music.core.designsystem.SitaraSpacing
 import app.sitara.music.core.designsystem.SitaraTheme
+import app.sitara.music.core.designsystem.exportSummary
 import app.sitara.music.core.designsystem.shareQrCard
 import app.sitara.music.core.designsystem.shareText
 import app.sitara.music.core.model.Album
@@ -97,6 +101,7 @@ import app.sitara.music.feature.home.MoodScreen
 import app.sitara.music.feature.library.AddToPlaylist
 import app.sitara.music.feature.library.CollectionPreviewSheet
 import app.sitara.music.feature.library.DetailScreen
+import app.sitara.music.feature.library.DetailState
 import app.sitara.music.feature.library.ImportActions
 import app.sitara.music.feature.library.ImportScreen
 import app.sitara.music.feature.library.ImportState
@@ -132,6 +137,7 @@ import app.sitara.music.feature.settings.SignInStep
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -249,6 +255,7 @@ fun SitaraShell(
     export: DownloadExport = DownloadExport.Idle,
     /** Exports downloads to the folder (a tree URI) the listener picked. */
     onExportDownloads: (String) -> Unit = {},
+    shareQrImage: suspend (Context, ShareTarget) -> Unit = ::shareQrCard,
 ) {
     var tab by rememberSaveable { mutableStateOf(if (initialSettingsOpen) Tab.SETTINGS else initialTab) }
     var detailStack by rememberSaveable(stateSaver = DetailStackSaver) { mutableStateOf(listOfNotNull(initialDetail)) }
@@ -270,6 +277,18 @@ fun SitaraShell(
             }
         }
     }
+    val shellScope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val exportMessage = exportSummary(export)
+    var wasExporting by remember { mutableStateOf(false) }
+    LaunchedEffect(export) {
+        if (export is DownloadExport.Working) wasExporting = true
+        if (wasExporting && (export is DownloadExport.Done || export is DownloadExport.Failed)) {
+            wasExporting = false
+            exportMessage?.let { snackbar.showSnackbar(it) }
+        }
+    }
+    val imageFailure = stringResource(R.string.app_share_image_failed)
     var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
     var previewing by remember { mutableStateOf<CollectionPreview?>(null) }
     val openMenu: (Track) -> Unit = { menuTrack = it }
@@ -513,6 +532,7 @@ fun SitaraShell(
                         )
                     }
                 }
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = dockHeight + navBottom + SitaraSpacing.DockBottom))
                 previewing?.let { preview ->
                     val route = preview.route()
                     val state by remember(details, route) { details.state(route) }.collectAsState()
@@ -524,18 +544,38 @@ fun SitaraShell(
                             onOpen = { close { open(route) } },
                             onRetry = { details.retry(route) },
                             onShare = preview.shareTarget()?.let { target -> { close { shareTarget = target } } },
+                            saved = when (val ready = state) {
+                                is DetailState.AlbumReady -> ready.album.id in savedIds.albums
+                                is DetailState.ArtistReady -> ready.page.artist.id in savedIds.artists
+                                else -> false
+                            },
+                            onSave = when (val ready = state) {
+                                is DetailState.AlbumReady -> ({ libraryActions.setSaved(ready.album, ready.album.id !in savedIds.albums) })
+                                is DetailState.ArtistReady -> ({ libraryActions.setSaved(ready.page.artist, ready.page.artist.id !in savedIds.artists) })
+                                is DetailState.PlaylistReady -> ({ close { libraryActions.createPlaylist(ready.playlist.title, ready.playlist.tracks) } })
+                                else -> null
+                            },
                         )
                     }
                 }
                 shareTarget?.let { target ->
                     val context = LocalContext.current
-                    val scope = rememberCoroutineScope()
                     val shareLinkTitle = stringResource(R.string.app_share_link)
                     SitaraSheet(onDismiss = { shareTarget = null }) { close ->
                         ShareSheetContent(
                             target,
                             onSendLink = { close { shareText(context, "${target.title}: ${target.link}", shareLinkTitle) } },
-                            onShareImage = { close { scope.launch { shareQrCard(context, target) } } },
+                            onShareImage = { close {
+                                shellScope.launch {
+                                    try {
+                                        shareQrImage(context, target)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        snackbar.showSnackbar(imageFailure)
+                                    }
+                                }
+                            } },
                         )
                     }
                 }

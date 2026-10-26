@@ -45,4 +45,5 @@
     <string name="app_widget_try_again">আবার চেষ্টা করুন</string>
     <string name="app_widget_pause">বিরতি</string>
     <string name="app_widget_play">বাজান</string>
+    <string name="app_share_image_failed">ছবিটি শেয়ার করা যায়নি। আবার চেষ্টা করুন।</string>
 </resources>
