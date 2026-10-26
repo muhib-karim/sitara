@@ -40,6 +40,8 @@ jobs:
           else
             gradle :app:assembleBenchmark :benchmark:assembleBenchmark --stacktrace
           fi
+      - name: Stop build daemons before starting the emulator
+        run: gradle --stop
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -63,6 +65,8 @@ jobs:
             adb shell cmd connectivity airplane-mode enable
             adb shell settings put system font_scale 1.0
             if [ "${{ inputs.mode }}" = record ]; then adb shell am instrument -w -e class app.sitara.music.benchmark.RecordedProfile -e androidx.benchmark.suppressErrors EMULATOR app.sitara.music.benchmark/androidx.test.runner.AndroidJUnitRunner | tee artifacts/performance/profile-recording.txt; fi
+            adb pull /sdcard/Android/data/app.sitara.music.benchmark/files/ artifacts/performance/profile-evidence/ || true
+            adb logcat -d -v brief > artifacts/performance/profile-logcat.txt || true
             if [ "${{ inputs.mode }}" = record ]; then grep -q "OK (1 test)" artifacts/performance/profile-recording.txt; fi
             adb pull /sdcard/Android/media/app.sitara.music.benchmark/ artifacts/performance/recorded-profile/ || true
             if [ "${{ inputs.mode }}" = record ]; then python3 -c "from pathlib import Path; assert any(p.stat().st_size for p in Path('artifacts/performance/recorded-profile').rglob('sitara-recorded-baseline-prof.txt')), 'Recorded profile missing or empty'"; fi

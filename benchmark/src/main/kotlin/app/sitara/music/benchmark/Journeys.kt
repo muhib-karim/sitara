@@ -2,13 +2,14 @@ package app.sitara.music.benchmark
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.accessibility.AccessibilityEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.UiScrollable
-import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
 import java.io.File
+import java.util.concurrent.TimeoutException
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 
@@ -25,18 +26,41 @@ internal object Journeys {
         device.waitForIdle()
     }
 
-    /** UiScrollable reports success after observing Android scroll accessibility events. */
+    /** Count actual vertical events from the destination, not UiScrollable's can-scroll-further flag. */
     fun scroll(device: UiDevice, screen: String): Int {
         await(device, screen)
-        val list = UiScrollable(UiSelector().resourceId("$screen-content")).setAsVerticalList()
-        list.setSwipeDeadZonePercentage(0.2)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val samples = JSONArray()
         var observed = 0
-        repeat(6) {
-            if (list.scrollForward(30)) observed++
-            device.waitForIdle()
-            if (list.scrollBackward(30)) observed++
+        evidence(device, "$screen-before")
+        repeat(12) { index ->
+            val bounds = requireNotNull(device.findObject(By.res("$screen-content"))).visibleBounds
+            val upper = bounds.top + bounds.height() / 4
+            val lower = bounds.bottom - bounds.height() / 4
+            val forward = index % 2 == 0
+            try {
+                val event = instrumentation.uiAutomation.executeAndWaitForEvent(
+                    { device.swipe(bounds.centerX(), if (forward) lower else upper, bounds.centerX(), if (forward) upper else lower, 30) },
+                    { event ->
+                        event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+                            event.packageName?.toString() == PACKAGE &&
+                            event.source?.viewIdResourceName == "$screen-content" &&
+                            (event.scrollDeltaY != 0 || (event.scrollY > 0 && event.maxScrollY > 0))
+                    },
+                    2_000,
+                )
+                samples.put(JSONObject().put("source", "$screen-content").put("y", event.scrollY).put("delta_y", event.scrollDeltaY).put("max_y", event.maxScrollY))
+                observed++
+                event.recycle()
+            } catch (_: TimeoutException) {
+                samples.put(JSONObject().put("unobserved", index))
+            }
             device.waitForIdle()
         }
+        evidence(device, screen)
+        val diagnostics = JSONObject().put("screen", screen).put("events", samples).toString()
+        File(requireNotNull(instrumentation.context.getExternalFilesDir(null)), "$screen-scroll.json").writeText(diagnostics)
+        instrumentation.sendStatus(0, Bundle().apply { putString("sitara_scroll_debug", diagnostics) })
         return observed
     }
 
