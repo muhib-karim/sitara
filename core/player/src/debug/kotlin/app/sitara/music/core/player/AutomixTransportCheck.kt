@@ -1,7 +1,9 @@
 package app.sitara.music.core.player
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import app.sitara.music.core.model.Artwork
@@ -18,6 +20,17 @@ import kotlinx.coroutines.withTimeout
 suspend fun checkAutomixTransport(context: Context, uri: String, beats: SongBeats, diagnostic: (String) -> Unit = {}): String = coroutineScope {
     val main = ExoPlayer.Builder(context).build()
     val tail = ExoPlayer.Builder(context).build()
+    val startedAt = SystemClock.elapsedRealtime()
+    fun event(value: String) = diagnostic("AUTOMIX EVENT t=${SystemClock.elapsedRealtime() - startedAt} main=${main.currentPosition} tail=${tail.currentPosition} $value")
+    main.addListener(object : Player.Listener {
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) =
+            event("seek=$reason from=${oldPosition.positionMs} to=${newPosition.positionMs}")
+        override fun onIsPlayingChanged(isPlaying: Boolean) = event("mainPlaying=$isPlaying")
+    })
+    tail.addListener(object : Player.Listener {
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) = event("tailSpeed=${playbackParameters.speed}")
+        override fun onIsPlayingChanged(isPlaying: Boolean) = event("tailPlaying=$isPlaying")
+    })
     val outgoing = Track("check-out", "Outgoing", "Fixture", "First", 34_000, Artwork(listOf(0)))
     val incoming = outgoing.copy(id = "check-in", album = "Second")
     val items = listOf(outgoing, incoming).map { MediaItem.Builder().setMediaId(it.id).setUri(uri).build() }
@@ -40,11 +53,10 @@ suspend fun checkAutomixTransport(context: Context, uri: String, beats: SongBeat
         var maxError = 0.0
         // Includes initial preparation, the production 10-second alignment bound and two seconds of samples.
         withTimeout(20_000) {
-            var ticks = 0
             while (samples < 100) {
-                if (ticks++ % 10 == 0) {
+                if (active == null || samples % 10 == 0) {
                     diagnostic(
-                        "AUTOMIX TRACE samples=$samples main=${main.currentMediaItem?.mediaId},${main.currentPosition},${main.playbackState},${main.isPlaying},${main.volume},${main.playerError?.errorCodeName}" +
+                        "AUTOMIX TRACE t=${SystemClock.elapsedRealtime() - startedAt} samples=$samples main=${main.currentMediaItem?.mediaId},${main.currentPosition},${main.playbackState},${main.isPlaying},${main.volume},${main.playerError?.errorCodeName}" +
                             " tail=${tail.currentPosition},${tail.playbackState},${tail.isPlaying},${tail.volume},${tail.playerError?.errorCodeName}",
                     )
                 }
