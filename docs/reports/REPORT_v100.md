@@ -154,3 +154,25 @@ Each push ran CI, Secret scan and Device screens; screenshot baselines came from
 
 Google account library sync (signing in to a Google account inside an unofficial client), Cast (Google's closed Cast
 SDK), listen together (needs a server), Discord presence (a signed-in user token). Wear is not built yet.
+
+
+## Pass 2
+
+The committed [requirement review](REVIEW_v100_P2.md) identified gaps in export integrity, playlist occurrences, translation limits, automix transport timing, resumable imports, accessibility and recorded performance evidence. Version remains 1.0.0 (23); no tag or release is authorized.
+
+Implemented repairs:
+
+- Export staging validates complete containers before touching destination files, retains typed per-song skip reasons, bounds Unicode filenames with collision suffixes, selects one lyrics source for tags and sidecars, and removes stale matching sidecars on repeat exports without synced lyrics. Destination errors remain distinct from cache eviction. Settings lists skipped songs and the shell announces completion.
+- Room 12 gives playlist occurrences stable IDs. Append, imports, queue saves and backup format 2 preserve repeated songs; format 1 remains readable. Library restoration followed by a settings-write failure reports the partial outcome accurately.
+- KuGou matches a credited artist exactly after normalization. MyMemory requests stay within 500 UTF-8 bytes, with long lines reconstructed after translation.
+- Import completion reads progress and identity inside one transaction, ignores late review mutations, and retains ordered source-occurrence decisions when repeating an import. A real on-disk reopen test covers pending rows, candidates, choices and Spotify truncation. Spotify playlist/album VIEW links use a separate validated host/path filter.
+- Preview Save, unavailable states, scrollable large-text actions, QR writer lifetime/errors, song menu accessibility and album headings, localized local groups/artist sharing, plural-branch validation, and cancelled-back animation complete the reviewed UI gaps.
+
+- Automix chooses a fresh supported whole-bar window after both transports are ready, restarts a plain envelope after buffering, and refuses beat claims for incompatible tempos. All user seeks and queue/settings changes cancel the active generation. Processing-aware residual gains include normalization, trim and equalizer/limiter effects; analysis reuse survives memory eviction, with cancellation and bounded remote/codec reads.
+- A descriptor-preserving, non-debuggable profile recorder exercises real startup and production Home, player, Library and Search UI. Timings use a separate fully optimized/obfuscated benchmark target. Official AGP profile tooling decodes the normal release APK and verifies representative startup/Home/Library methods survived packaging. Performance gates require five cold starts and separately observed Home/Library scroll events and frame counts, with environment provenance matching calibration.
+
+Local verification: the full suite passed **1,225 tests in 125 suites**, with zero failures, errors or skips; debug assembly passed. This includes app 453, data 145, player 275, model 50, lyrics 84 and Spotify 8. Lint and all 38 Python tests passed. Benchmark, profile-recorder and normal release builds passed; official profile tooling decoded the packaged release profile with strict DEX checks. Independent metadata reading and decoding checked Opus, conventional MP4 and fragmented MP4 export fixtures. Review-driven regressions cover stable-ID rapid removal, preparation-time fade advancement, rebuffer phase loss, incompatible tempos, profile descriptor portability/environment provenance, and stale sidecars on repeat exports.
+
+Delivery verification is pending: CI-recorded screenshot/profile artifacts, three-run performance calibration and exact-head CI/Secret scan/Device screens. Intermediate CI runs intentionally reject stale screenshots and uncalibrated limits; those gates remain enabled.
+
+Earlier real-phone and live-service limitations still apply. CI fixtures and synthetic audio do not establish audible quality on real music, live provider reliability, native-language editorial review or real-phone performance.

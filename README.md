@@ -31,6 +31,10 @@
 > and the whole app in English and Bangla. Releases are on the
 > [Releases](https://github.com/muhib-karim/sitara/releases) page; the owner tags them after a check on a phone.
 
+## What’s new in the second 1.0.0 pass
+
+Safer tagged exports explain skipped songs, and repeated songs stay in order through playlist imports, queue saves and backups. Spotify imports retain their partial-list notice after completion. Previews include Save, QR image sharing survives closing its sheet, and share/preview controls remain reachable with large text. Lyrics matching and long-line translation are stricter. Automix starts each audible fade after preparation and falls back cleanly after buffering or incompatible tempos. Recorded startup and scrolling journeys support the performance gates. See the [Pass 2 report](docs/reports/REPORT_v100.md#pass-2) for verification and remaining phone checks.
+
 ## Screenshots
 
 <div align="center">
@@ -42,7 +46,7 @@
 
 | Automix | Share | Preview | Palette | বাংলা | Right to left |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/automix_dark.png" alt="Now Playing during an automix blend, the readout saying Automix, 124 to 128 BPM, 8 bars" width="160"> | <img src="docs/screenshots/share_dark.png" alt="The share sheet with an album's QR code, its link, Send link and Share QR image" width="160"> | <img src="docs/screenshots/preview_dark.png" alt="A long-press preview of an album: cover, name, Play, Shuffle, Open, Share and its first songs" width="160"> | <img src="docs/screenshots/palette_indigo_ink_dark.png" alt="Home in the Indigo ink palette, violet accent on ink-tinted surfaces" width="160"> | <img src="docs/screenshots/library_bn_device.png" alt="The Library in Bangla on the API 34 emulator" width="160"> | <img src="docs/screenshots/album_rtl_dark.png" alt="An album page mirrored for a right-to-left language" width="160"> |
+| <img src="docs/screenshots/automix_dark.png" alt="Now Playing during an automix blend, the readout saying Automix, 124 to 128 BPM, 8 bars" width="160"> | <img src="docs/screenshots/share_dark.png" alt="The share sheet with an album's QR code, its link, Send link and Share QR image" width="160"> | <img src="docs/screenshots/preview_dark.png" alt="A long-press preview of an album: cover, name, Play, Shuffle, Save, Open, Share and its first songs" width="160"> | <img src="docs/screenshots/palette_indigo_ink_dark.png" alt="Home in the Indigo ink palette, violet accent on ink-tinted surfaces" width="160"> | <img src="docs/screenshots/library_bn_device.png" alt="The Library in Bangla on the API 34 emulator" width="160"> | <img src="docs/screenshots/album_rtl_dark.png" alt="An album page mirrored for a right-to-left language" width="160"> |
 
 <sub>Recorded by the Record screenshots workflow (Roborazzi on Robolectric) from hand-built fixtures shaped like a listener's library; release builds contain no sample data. The Bangla Library is a capture from the Device screens workflow on the API 34 emulator. Light versions and more screens live in docs/screenshots.</sub>
 
@@ -114,7 +118,7 @@ Planned, not built yet: *Sitara Sync* (end-to-end encrypted sync through storage
 | **Settings** | Appearance with a live preview: System / Light / Dark, Pure black, wallpaper colours (Android 12+, on by default), seven palettes (an accent with matching surfaces), six accents or From artwork, artwork colours across the app; reduced motion | ✅ |
 | | Language: the whole app in English and Bangla; on Android 13+ pick the phone's language, English or বাংলা in Appearance or the system's per-app setting; right-to-left layouts mirror | ✅ |
 | **Sharing** | Share a song, album, playlist or artist: a QR code to scan from the screen (Sitara's own encoder), Send link, or a QR card image | ✅ |
-| | Long-press an album, playlist or artist for a preview: cover, first songs, Play, Shuffle, Open, Share | 🧪 |
+| | Long-press an album, playlist or artist for a preview: cover, first songs, Play, Shuffle, Save, Open, Share | 🧪 |
 | **Access** | Every main screen checked in CI for named controls, 48 dp targets and headings; screenshots at 200 % text, in Bangla and right to left; predictive back on Now Playing | ✅ |
 | **Source** | Live YouTube Music search (songs, albums, artists, playlists) with loading, empty, error and retry states (NewPipeExtractor) | 🧪 |
 | | Playback: audio-only stream (opus or m4a) at the quality set for Wi-Fi or mobile data (Auto, High, Normal, Data saver); codec and bitrate shown in Now Playing | 🧪 |

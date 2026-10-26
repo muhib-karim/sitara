@@ -10,6 +10,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 The rest of Phase C, and the first release candidate: every slice of the Phase C plan is in.
 
+### Pass 2 fixes
+
+- Exports validate and stage audio before replacing files, keep going after a download disappears, and explain each skipped song. Long Unicode names retain collision suffixes; lyrics come from one selected source. Completion is announced after leaving Settings.
+- Playlists, imports, queue saves and backups preserve repeated songs in order. Backup format 2 reads format 1; a settings failure after library restoration is reported separately.
+- KuGou requires a matching credited artist. Translation splits oversized Unicode lines into bounded requests while keeping their line structure.
+- Automix waits for ready transports and a fresh whole-bar fade, clears beat alignment after buffering, and uses a plain fade for incompatible tempos. Seeking, queue changes and disabling analysis cancel stale work; loudness matching includes the active audio processing.
+- Startup and separate Home/Library scroll gates require complete measurements. Profiles are recorded through real UI journeys and checked in the normal minified release; thresholds are calibrated from three comparable CI runs.
+- Repeated import completion is transactional; review choices survive database reopening and repeated source rows. Completed Spotify imports retain the partial-list notice, and playlist/album links can open Import directly.
+- Previews offer Save and explain unavailable collections. QR image sharing survives sheet dismissal and reports errors. Share and preview actions remain reachable at 200% text; song menus expose an accessibility action and album information. Local collection labels use the selected language, and a cancelled back gesture springs back.
+
 ### Added
 
 - Settings → Downloads → Export to a folder (also Export on Library's Downloads): downloaded songs copied to a folder you pick as files any music app or computer can play, Opus as `.opus` and AAC as `.m4a`, tagged with title, artist, album, the cover and plain lyrics, with a `.lrc` file beside each song that has synced lyrics. Exporting again replaces the files; a song not fully downloaded is skipped and counted.
@@ -26,7 +36,7 @@ The rest of Phase C, and the first release candidate: every slice of the Phase C
 
 - Every screen's text comes from string resources; section and page titles are headings for TalkBack.
 - The app carries a baseline profile, so its own code is compiled ahead of time on install.
-- The database is at version 11 (a new table for automix's beat analyses, and a column noting an import Spotify showed only part of); existing data is kept.
+- The database is at version 12 (automix analyses, partial-import disclosure, and stable playlist occurrence identities); existing data is kept.
 
 ### Tests and checks
 
