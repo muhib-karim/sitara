@@ -52,7 +52,7 @@ interface SavedCollectionsRepository {
     suspend fun setSaved(artist: Artist, saved: Boolean)
 }
 
-/** The listener's own playlists. A song appears at most once in a playlist. */
+/** The listener's own playlists, including repeated song occurrences. */
 interface PlaylistRepository {
     /** Most recently changed first. */
     val all: Flow<List<PlaylistSummary>>
@@ -73,7 +73,11 @@ interface PlaylistRepository {
     /** Moves the entry at [from] to [to]; out-of-range positions change nothing. */
     suspend fun move(id: Long, from: Int, to: Int)
 
-    suspend fun remove(id: Long, trackId: String)
+    /** Appends every occurrence in order, including repeated songs from a queue or import. */
+    suspend fun append(id: Long, tracks: List<Track>)
+
+    /** Removes only [entryId]; a stale or repeated request changes nothing. */
+    suspend fun removeEntry(id: Long, entryId: Long)
 
     /** Whether any playlist holds the song. */
     suspend fun inAnyPlaylist(trackId: String): Boolean

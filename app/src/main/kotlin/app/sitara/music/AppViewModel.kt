@@ -547,7 +547,7 @@ class AppViewModel(private val app: SitaraApplication) :
     override fun renamePlaylist(id: Long, name: String) = app.writeLibrary { app.library.playlists.rename(id, name) }
     override fun deletePlaylist(id: Long) = app.writeLibrary { app.library.playlists.delete(id) }
     override fun movePlaylistEntry(id: Long, from: Int, to: Int) = app.writeLibrary { app.library.playlists.move(id, from, to) }
-    override fun removePlaylistEntry(id: Long, trackId: String) = app.writeLibrary { app.library.playlists.remove(id, trackId) }
+    override fun removePlaylistEntry(id: Long, entryId: Long) = app.writeLibrary { app.library.playlists.removeEntry(id, entryId) }
 
     override fun download(tracks: List<Track>) {
         // Straight from the download manager: the saved ids wait for the library store before they say anything.
@@ -615,8 +615,8 @@ class AppViewModel(private val app: SitaraApplication) :
 
     override fun createPlaylist(name: String, tracks: List<Track>) = app.writeLibrary {
         val id = app.library.playlists.create(name)
-        // A song queued twice goes in once: a playlist holds each song once.
-        val added = tracks.count { app.library.playlists.add(id, it) }
+        app.library.playlists.append(id, tracks)
+        val added = tracks.size
         if (added > 0) toast(if (tracks.size == 1) app.getString(R.string.app_added_to_playlist, name) else app.resources.getQuantityString(R.plurals.app_saved_songs_to_playlist, added, added, name))
     }
 

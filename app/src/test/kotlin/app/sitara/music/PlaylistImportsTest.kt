@@ -161,6 +161,20 @@ class PlaylistImportsTest {
     }
 
     @Test
+    fun `repeated finish and cancel taps cannot interrupt completion or create another playlist`() {
+        imports.importFile("content://picked/favourites")
+        val running = await { imports.state.first { (it as? ImportState.Running)?.job?.review?.isNotEmpty() == true } as ImportState.Running }
+        imports.choose(running.job.review.single().position, other)
+        await { imports.state.first { (it as? ImportState.Running)?.job?.matched == 1 } }
+        imports.finish()
+        imports.finish()
+        imports.cancel()
+        val done = next<ImportState.Done>()
+        assertEquals(listOf(other), await { store.playlists.playlist(done.result.playlistId).first()!!.tracks })
+        assertEquals(1, await { store.playlists.all.first().size })
+    }
+
+    @Test
     fun `cancel stops the search under way and forgets the import`() {
         catalogue.gate = CompletableDeferred()
         imports.importFile("content://picked/favourites")

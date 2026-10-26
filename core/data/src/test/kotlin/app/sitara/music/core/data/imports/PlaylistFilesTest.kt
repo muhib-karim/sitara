@@ -6,6 +6,17 @@ import org.junit.Test
 
 class PlaylistFilesTest {
     @Test
+    fun `Exportify quoted headers retain metadata and repeated ordered rows`() {
+        val text = checkNotNull(javaClass.getResource("/imports/exportify.csv")).readText()
+        val tracks = parsePlaylistFile("exportify.csv", text)
+        assertEquals(listOf(
+            SourceSong("After the Rain, Again", "Orchid Lane", "Paper Lanterns", 201234),
+            SourceSong("A \"Quiet\" Room", "River;Moon", "Blue Hour", 180000),
+            SourceSong("After the Rain, Again", "Orchid Lane", "Paper Lanterns", 201234),
+        ), tracks)
+    }
+
+    @Test
     fun `an extended M3U gives each entry its artist, title and duration, skipping comments`() {
         val text = "﻿#EXTM3U\r\n#PLAYLIST:Road trip\r\n#EXTINF:354,Queen - Bohemian Rhapsody\r\nC:\\Music\\Queen\\Bohemian Rhapsody.mp3\r\n" +
             "# a note\r\n\r\n#EXTINF:-1,Intro\r\n/sdcard/Music/intro.flac\r\n"

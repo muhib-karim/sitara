@@ -9,6 +9,8 @@ import androidx.room.Update
 import app.sitara.music.core.data.library.PlaylistEntity
 import app.sitara.music.core.data.library.PlaylistEntryEntity
 import app.sitara.music.core.data.library.TrackColumns
+import app.sitara.music.core.model.ImportResult
+import app.sitara.music.core.model.MatchState
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -95,18 +97,31 @@ abstract class ImportDao {
         insertCandidates(candidates)
     }
 
-    /**
-     * Gives the job's playlist exactly [tracks], making the playlist when it does not exist (any more), marks the job
-     * finished and forgets older imports of the same source. Returns the playlist's id.
-     */
+    /** Reads progress and playlist identity inside the write transaction; repeated finishes never replace a playlist. */
     @Transaction
-    open suspend fun finish(job: ImportJobEntity, tracks: List<TrackColumns>, at: Long): Long {
-        val playlistId = job.playlistId?.takeIf { playlistExists(it) } ?: insert(PlaylistEntity(name = job.name, createdAt = at, updatedAt = at))
+    open suspend fun finish(id: Long, at: Long): ImportResult {
+        val current = checkNotNull(job(id)) { "No import $id" }
+        val rows = rows(id)
+        check(rows.none { it.state == MatchState.PENDING.name }) { "Import $id is still looking songs up" }
+        val tracks = rows.filter { it.state == MatchState.MATCHED.name }.mapNotNull { it.match }
+        val existing = current.playlistId?.takeIf { playlistExists(it) }
+        if (current.finished) {
+            return ImportResult(checkNotNull(current.playlistId), current.name, tracks.size, true, current.truncated && current.sourceKey.startsWith(SPOTIFY_KEY_PREFIX))
+        }
+        val playlistId = existing ?: insert(PlaylistEntity(name = current.name, createdAt = at, updatedAt = at))
         clearEntries(playlistId)
         insertEntries(tracks.mapIndexed { position, track -> PlaylistEntryEntity(playlistId, position, track, at) })
         touch(playlistId, at)
-        markFinished(job.id, playlistId)
-        deleteOthers(job.sourceKey, job.id)
-        return playlistId
+        markFinished(id, playlistId)
+        deleteOthers(current.sourceKey, id)
+        return ImportResult(playlistId, current.name, tracks.size, existing != null, current.truncated && current.sourceKey.startsWith(SPOTIFY_KEY_PREFIX))
+    }
+
+    /** Review actions cannot mutate a completed import, including an action racing completion. */
+    @Transaction
+    open suspend fun choose(id: Long, position: Int, track: TrackColumns?) {
+        if (job(id)?.finished != false) return
+        val row = row(id, position) ?: return
+        update(row.copy(state = if (track == null) MatchState.SKIPPED.name else MatchState.MATCHED.name, match = track ?: row.match))
     }
 }

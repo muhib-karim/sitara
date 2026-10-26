@@ -95,7 +95,7 @@ class LyricsStoreTest {
         }
 
         // Room runs the 6 -> 7 and 7 -> 8 migrations and checks the result against the current schema as it opens.
-        val store = RoomLyricsCache(Room.databaseBuilder(context, SitaraDatabase::class.java, name).allowMainThreadQueries().build().also(opened::add).lyricsCache())
+        val store = RoomLyricsCache(Room.databaseBuilder(context, SitaraDatabase::class.java, name).addMigrations(SitaraDatabase.MIGRATION_11_12).allowMainThreadQueries().build().also(opened::add).lyricsCache())
 
         assertEquals(CachedLyrics("[00:01.00]Paper lanterns", "Paper lanterns", 10), store.get("a", "lrclib"))
         assertNull(store.get("a", "youtube-music"))

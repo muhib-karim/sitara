@@ -13,6 +13,9 @@ import app.sitara.music.core.model.SourceSongList
 import app.sitara.music.core.model.SpotifyLink
 import app.sitara.music.core.model.Track
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -125,7 +128,7 @@ class PlaylistImporterTest {
     }
 
     @Test
-    fun `a catalogue playlist imports its songs as they are, once each, under its own name`() = runTest {
+    fun `a catalogue playlist imports its song occurrences as they are, under its own name`() = runTest {
         catalogue.playlists["PL1"] = Playlist("PL1", "Road trip", "", Artwork(listOf(0)), listOf(rhapsody, elephant, rhapsody))
         val id = importer.open(ImportSource.CataloguePlaylist("PL1"))
         importer.match(id)
@@ -137,11 +140,36 @@ class PlaylistImporterTest {
         assertTrue(catalogue.searches.isEmpty())
 
         val result = importer.finish(id)
-        assertEquals(2, result.added)
+        assertEquals(3, result.added)
         assertFalse(result.updated)
         val playlist = playlists.playlist(result.playlistId).first()!!
         assertEquals("Road trip", playlist.name)
-        assertEquals(listOf(rhapsody, elephant), playlist.tracks)
+        assertEquals(listOf(rhapsody, elephant, rhapsody), playlist.tracks)
+    }
+
+    @Test
+    fun `finishing the same stale job twice creates only one playlist`() = runTest {
+        catalogue.playlists["PL1"] = Playlist("PL1", "Road trip", "", Artwork(listOf(0)), listOf(rhapsody))
+        val id = importer.open(ImportSource.CataloguePlaylist("PL1"))
+        val stale = db.imports().job(id)!!
+        val first = db.imports().finish(stale.id, 1_000)
+        playlists.add(first.playlistId, cale)
+        val second = db.imports().finish(stale.id, 2_000)
+        assertEquals(first.playlistId, second.playlistId)
+        assertEquals(listOf(rhapsody, cale), playlists.playlist(first.playlistId).first()!!.tracks)
+        assertEquals(1, playlists.all.first().size)
+    }
+
+    @Test
+    fun `concurrent completion keeps one ordered playlist and ignores late review changes`() = runTest {
+        catalogue.playlists["PL1"] = Playlist("PL1", "Road trip", "", Artwork(listOf(0)), listOf(rhapsody, elephant, rhapsody))
+        val id = importer.open(ImportSource.CataloguePlaylist("PL1"))
+        val results = List(8) { async(Dispatchers.Default) { importer.finish(id) } }.awaitAll()
+        assertEquals(1, results.map { it.playlistId }.toSet().size)
+        assertEquals(1, playlists.all.first().size)
+        importer.skip(id, 0)
+        assertEquals(listOf(rhapsody, elephant, rhapsody), playlists.playlist(results.first().playlistId).first()!!.tracks)
+        assertEquals(3, importer.job(id).first()!!.matched)
     }
 
     @Test
@@ -234,6 +262,21 @@ class PlaylistImporterTest {
         assertEquals(playlistId, result.playlistId)
         assertEquals(listOf(rhapsody, cale, elephant), playlists.playlist(playlistId).first()!!.tracks)
         assertEquals(1, playlists.all.first().size)
+    }
+
+    @Test
+    fun `repeat import keeps each repeated source rows own review decision`() = runTest {
+        answer()
+        val source = ImportSource.PlaylistFile("Repeated.csv", "title,artist\nHallelujah,Leonard Cohen\nHallelujah,Leonard Cohen\n")
+        val first = importer.open(source)
+        importer.match(first)
+        importer.choose(first, 0, buckley)
+        importer.choose(first, 1, cale)
+        val playlistId = importer.finish(first).playlistId
+        val second = importer.open(source)
+        importer.match(second)
+        importer.finish(second)
+        assertEquals(listOf(buckley, cale), playlists.playlist(playlistId).first()!!.tracks)
     }
 
     @Test

@@ -105,4 +105,6 @@ data class UserPlaylist(
     val id: Long,
     val name: String,
     val tracks: List<Track>,
+    /** Stable occurrence identities; positional defaults serve static fixtures and unsaved lists. */
+    val entryIds: List<Long> = tracks.indices.map { it.toLong() },
 )

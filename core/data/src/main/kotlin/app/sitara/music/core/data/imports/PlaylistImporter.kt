@@ -57,7 +57,7 @@ class ImportFailedException(val problem: ImportProblem, cause: Throwable? = null
 /**
  * Turns a playlist link or file into a playlist in the library. Every step is kept in the database as it happens:
  * [open] reads the source once, [match] looks up one song at a time and keeps each answer, so an import cut short
- * (cancelled, offline, the app closed) goes on where it stopped and never adds a song twice.
+ * (cancelled, offline, the app closed) goes on where it stopped, preserving each ordered source occurrence.
  */
 class PlaylistImporter(
     private val dao: ImportDao,
@@ -100,8 +100,11 @@ class PlaylistImporter(
         val (name, rows, truncated) = read(source)
         if (rows.isEmpty()) throw ImportFailedException(ImportProblem.NOTHING_TO_IMPORT)
         val previous = earlier.firstOrNull { it.finished }
-        val decided = previous?.let { dao.rows(it.id) }.orEmpty().filter { it.state in DECIDED }.associateBy { it.source() }
-        val carried = rows.map { row -> decided[row.source()]?.let { row.copy(state = it.state, match = it.match) } ?: row }
+        val previousRows = previous?.let { dao.rows(it.id) }.orEmpty().groupBy { it.source() }.mapValues { (_, entries) -> ArrayDeque(entries) }
+        val carried = rows.map { row ->
+            val earlierRow = previousRows[row.source()]?.removeFirstOrNull()
+            earlierRow?.takeIf { it.state in DECIDED }?.let { row.copy(state = it.state, match = it.match) } ?: row
+        }
         return dao.create(ImportJobEntity(sourceKey = source.key, name = name, playlistId = previous?.playlistId?.takeIf { dao.playlistExists(it) }, finished = false, createdAt = clock(), truncated = truncated), carried)
     }
 
@@ -115,26 +118,13 @@ class PlaylistImporter(
     }
 
     /** The listener takes [track] for the row at [position]. */
-    suspend fun choose(id: Long, position: Int, track: Track) {
-        val row = dao.row(id, position) ?: return
-        dao.update(row.copy(state = MatchState.MATCHED.name, match = track.toColumns()))
-    }
+    suspend fun choose(id: Long, position: Int, track: Track) = dao.choose(id, position, track.toColumns())
 
     /** The listener leaves the row at [position] out. */
-    suspend fun skip(id: Long, position: Int) {
-        val row = dao.row(id, position) ?: return
-        dao.update(row.copy(state = MatchState.SKIPPED.name))
-    }
+    suspend fun skip(id: Long, position: Int) = dao.choose(id, position, null)
 
-    /** Puts the matched songs, in source order and once each, into the job's playlist; rows still uncertain are left out. */
-    suspend fun finish(id: Long): ImportResult {
-        val job = checkNotNull(dao.job(id)) { "No import $id" }
-        val rows = dao.rows(id)
-        check(rows.none { it.state == MatchState.PENDING.name }) { "Import $id is still looking songs up" }
-        val tracks = rows.filter { it.state == MatchState.MATCHED.name }.mapNotNull { it.match }.distinctBy { it.id }
-        val updates = job.playlistId?.let { dao.playlistExists(it) } == true
-        return ImportResult(dao.finish(job, tracks, clock()), job.name, tracks.size, updates)
-    }
+    /** Puts matched occurrences into the playlist in source order, once per source row. */
+    suspend fun finish(id: Long): ImportResult = dao.finish(id, clock())
 
     suspend fun discard(id: Long) = dao.delete(id)
 

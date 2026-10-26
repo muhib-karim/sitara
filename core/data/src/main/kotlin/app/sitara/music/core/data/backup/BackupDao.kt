@@ -122,7 +122,7 @@ abstract class BackupDao {
         // Playlists get new ids in the backup's order, so newest first still holds.
         snapshot.playlists.forEach { (playlist, entries) ->
             val id = insertPlaylist(playlist.copy(id = 0))
-            insertPlaylistEntries(entries.mapIndexed { position, entry -> entry.copy(playlistId = id, position = position) })
+            insertPlaylistEntries(entries.mapIndexed { position, entry -> entry.copy(playlistId = id, position = position, entryId = 0) })
         }
         insertHistory(snapshot.history.map { it.copy(id = 0) })
         insertGains(snapshot.gains)

@@ -129,26 +129,37 @@ abstract class PlaylistDao {
     @Query("SELECT track_id FROM playlist_entries WHERE playlist_id = :id ORDER BY position")
     abstract suspend fun trackIds(id: Long): List<String>
 
-    /** Returns the new row id, or -1 when the song is already in the playlist. */
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    @Query("SELECT entry_id FROM playlist_entries WHERE playlist_id = :id ORDER BY position")
+    abstract suspend fun entryIds(id: Long): List<Long>
+
+    @Insert
     abstract suspend fun insert(entry: PlaylistEntryEntity): Long
 
-    @Query("DELETE FROM playlist_entries WHERE playlist_id = :id AND track_id = :trackId")
-    abstract suspend fun deleteEntry(id: Long, trackId: String)
+    @Query("DELETE FROM playlist_entries WHERE playlist_id = :id AND entry_id = :entryId")
+    abstract suspend fun deleteEntry(id: Long, entryId: Long)
 
-    @Query("UPDATE playlist_entries SET position = :position WHERE playlist_id = :id AND track_id = :trackId")
-    abstract suspend fun setPosition(id: Long, trackId: String, position: Int)
+    @Query("UPDATE playlist_entries SET position = :position WHERE playlist_id = :id AND entry_id = :entryId")
+    abstract suspend fun setPosition(id: Long, entryId: Long, position: Int)
 
     @Transaction
     open suspend fun add(id: Long, track: TrackColumns, at: Long): Boolean {
-        val added = insert(PlaylistEntryEntity(id, trackIds(id).size, track, at)) != -1L
-        if (added) touch(id, at)
-        return added
+        val tracks = trackIds(id)
+        if (track.id in tracks) return false
+        insert(PlaylistEntryEntity(id, tracks.size, track, at))
+        touch(id, at)
+        return true
+    }
+
+    @Transaction
+    open suspend fun append(id: Long, tracks: List<TrackColumns>, at: Long) {
+        val start = entryIds(id).size
+        tracks.forEachIndexed { index, track -> insert(PlaylistEntryEntity(id, start + index, track, at)) }
+        if (tracks.isNotEmpty()) touch(id, at)
     }
 
     @Transaction
     open suspend fun move(id: Long, from: Int, to: Int, at: Long) {
-        val order = trackIds(id).toMutableList()
+        val order = entryIds(id).toMutableList()
         if (from !in order.indices || to !in order.indices || from == to) return
         order.add(to, order.removeAt(from))
         renumber(id, order)
@@ -156,13 +167,15 @@ abstract class PlaylistDao {
     }
 
     @Transaction
-    open suspend fun remove(id: Long, trackId: String, at: Long) {
-        deleteEntry(id, trackId)
-        renumber(id, trackIds(id))
+    open suspend fun removeEntry(id: Long, entryId: Long, at: Long) {
+        val order = entryIds(id).toMutableList()
+        if (!order.remove(entryId)) return
+        deleteEntry(id, entryId)
+        renumber(id, order)
         touch(id, at)
     }
 
-    private suspend fun renumber(id: Long, order: List<String>) = order.forEachIndexed { position, trackId -> setPosition(id, trackId, position) }
+    private suspend fun renumber(id: Long, order: List<Long>) = order.forEachIndexed { position, entryId -> setPosition(id, entryId, position) }
 }
 
 @Dao

@@ -83,6 +83,18 @@ class ImportInteractionTest {
         compose.onAllNodesWithText(text)[0].performSemanticsAction(SemanticsActions.OnClick)
     }
 
+    @Test fun finishedPartialSpotifyImportStillExplainsHowToImportTheRest() {
+        render(ImportState.Done(ImportResult(1, "Partial playlist", 100, false, mayHaveMore = true), 0))
+        content.performScrollToNode(hasText("Spotify shows only the first 100 songs of a playlist without an account. For the rest, export the playlist as a CSV file and import it too."))
+    }
+
+    @Test fun finishingHidesCompletionAndReviewActionsUntilTheTransactionReturns() {
+        render(ImportState.Running(Fixtures.importReview, finishing = true))
+        compose.onNodeWithText("Finish import").assertDoesNotExist()
+        compose.onNodeWithText("Cancel import").assertDoesNotExist()
+        compose.onNodeWithText("Use this").assertDoesNotExist()
+    }
+
     @Test fun libraryOpensImportPlaylist() {
         render(ImportState.Start(), initialDetail = null)
         compose.onNodeWithTag("library-content").performScrollToNode(hasText("Import playlist"))

@@ -46,6 +46,8 @@ class PlaylistImports(
 
         data class Running(val id: Long, val problem: ImportProblem? = null) : Phase
 
+        data class Finishing(val id: Long) : Phase
+
         data class Done(val result: ImportResult, val leftOut: Int) : Phase
     }
 
@@ -59,13 +61,14 @@ class PlaylistImports(
             is Phase.Start -> combine(link, importer.unfinished) { text, unfinished -> ImportState.Start(text, unfinished, phase.problem) }
             Phase.Reading -> flowOf(ImportState.Reading)
             is Phase.Running -> importer.job(phase.id).filterNotNull().map { ImportState.Running(it, phase.problem) }
+            is Phase.Finishing -> importer.job(phase.id).filterNotNull().map { ImportState.Running(it, finishing = true) }
             is Phase.Done -> flowOf(ImportState.Done(phase.result, phase.leftOut))
         }
     }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), ImportState.Start())
 
     /** Puts a shared link in the field, unless an import is under way. */
     fun prefill(text: String) {
-        if (phase.value is Phase.Reading || phase.value is Phase.Running) return
+        if (phase.value is Phase.Reading || phase.value is Phase.Running || phase.value is Phase.Finishing) return
         link.value = text
         phase.value = Phase.Start()
     }
@@ -94,6 +97,7 @@ class PlaylistImports(
     }
 
     override fun cancel() {
+        if (phase.value is Phase.Finishing) return
         val id = (phase.value as? Phase.Running)?.id ?: (state.value as? ImportState.Start)?.unfinished?.id
         val running = work
         scope.launch {
@@ -108,7 +112,14 @@ class PlaylistImports(
 
     override fun skip(position: Int) = onJob { importer.skip(it, position) }
 
-    override fun finish() = onJob { id -> phase.value = done(id, importer.job(id).first() ?: return@onJob) }
+    override fun finish() {
+        val running = phase.value as? Phase.Running ?: return
+        val job = (state.value as? ImportState.Running)?.job ?: return
+        if (job.pending > 0 || job.matched == 0) return
+        // Set the gate before launching: a second tap cannot enqueue another completion or review action.
+        if (!phase.compareAndSet(running, Phase.Finishing(running.id))) return
+        work = scope.launch { phase.value = done(running.id, job) }
+    }
 
     override fun close() {
         link.value = ""
@@ -137,7 +148,10 @@ class PlaylistImports(
                 return@launch
             }
             val job = importer.job(id).first() ?: return@launch
-            if (job.review.isEmpty() && job.matched > 0) phase.value = done(id, job)
+            if (job.review.isEmpty() && job.matched > 0) {
+                phase.value = Phase.Finishing(id)
+                phase.value = done(id, job)
+            }
         }
     }
 

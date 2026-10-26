@@ -74,7 +74,6 @@ data class PlaylistEntity(
 /** One song in a playlist; [position] runs 0 until the playlist's size with no gaps. */
 @Entity(
     tableName = "playlist_entries",
-    primaryKeys = ["playlist_id", "track_id"],
     foreignKeys = [ForeignKey(entity = PlaylistEntity::class, parentColumns = ["id"], childColumns = ["playlist_id"], onDelete = ForeignKey.CASCADE)],
     indices = [Index("playlist_id", "position")],
 )
@@ -83,6 +82,7 @@ data class PlaylistEntryEntity(
     val position: Int,
     @Embedded(prefix = "track_") val track: TrackColumns,
     @ColumnInfo(name = "added_at") val addedAt: Long,
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "entry_id") val entryId: Long = 0,
 )
 
 /** A library row for a playlist: its name and size. */

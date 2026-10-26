@@ -104,6 +104,25 @@ class LibraryBackupsTest {
     }
 
     @Test
+    fun `restore preserves repeated playlist occurrences in source order`() = runTest {
+        val playlists = RoomPlaylists(source.playlists(), clock)
+        val id = playlists.create("Repeated")
+        playlists.add(id, song(1))
+        playlists.add(id, song(2))
+        val json = JSONObject(LibraryBackups(source.backup()).export(emptyMap(), "1.0.0").text)
+        val songs = json.getJSONArray("playlists").getJSONObject(0).getJSONArray("songs")
+        songs.put(JSONObject(songs.getJSONObject(0).toString()).put("addedAt", 2_000))
+        for (version in listOf(1, 2)) {
+            LibraryBackups(target.backup()).restore(json.put("schemaVersion", version).toString())
+            val restored = RoomPlaylists(target.playlists())
+            assertEquals(listOf(song(1), song(2), song(1)), restored.playlist(restored.all.first().single().id).first()!!.tracks)
+            val exported = JSONObject(LibraryBackups(target.backup()).export(emptyMap(), "1.0.0").text)
+            assertEquals(2, exported.getInt("schemaVersion"))
+            assertEquals(2_000L, exported.getJSONArray("playlists").getJSONObject(0).getJSONArray("songs").getJSONObject(2).getLong("addedAt"))
+        }
+    }
+
+    @Test
     fun `a backup names its format, schema version and the app that wrote it`() = runTest {
         val json = JSONObject(LibraryBackups(source.backup(), clock = { 7L }).export(emptyMap(), appVersion = "0.10.0").text)
         assertEquals("sitara-backup", json.getString("format"))
@@ -185,7 +204,7 @@ class LibraryBackupsTest {
     }
 
     @Test
-    fun `a song listed twice in a playlist comes back once, as the library keeps it`() = runTest {
+    fun `a song listed twice in a backup returns as two ordered occurrences`() = runTest {
         val json = JSONObject(LibraryBackups(source.backup()).export(emptyMap(), appVersion = "0.10.0").text)
         val entry = JSONObject().put("track", JSONObject().put("id", "id1").put("title", "Song 1").put("artist", "A").put("album", "B").put("durationMs", 1).put("artworkColors", org.json.JSONArray().put(1)).put("explicit", false)).put("addedAt", 3)
         json.put("playlists", org.json.JSONArray().put(JSONObject().put("name", "Twice").put("createdAt", 1).put("updatedAt", 2).put("songs", org.json.JSONArray().put(entry).put(entry))))
@@ -193,6 +212,6 @@ class LibraryBackupsTest {
         LibraryBackups(target.backup()).restore(json.toString())
 
         val restored = RoomPlaylists(target.playlists()).all.first().single()
-        assertEquals(1, restored.songCount)
+        assertEquals(2, restored.songCount)
     }
 }

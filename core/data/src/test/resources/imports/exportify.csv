@@ -1,0 +1,4 @@
+"Track URI","Track Name","Artist Name(s)","Album Name","Duration (ms)","Explicit","Added By","Added At"
+"spotify:track:fixture1","After the Rain, Again","Orchid Lane","Paper Lanterns","201234","false","fixture","2026-01-01T00:00:00Z"
+"spotify:track:fixture2","A ""Quiet"" Room","River;Moon","Blue Hour","180000","false","fixture","2026-01-01T00:00:01Z"
+"spotify:track:fixture1","After the Rain, Again","Orchid Lane","Paper Lanterns","201234","false","fixture","2026-01-01T00:00:02Z"

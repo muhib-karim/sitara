@@ -7,7 +7,7 @@ Independent GPL-3.0 Android music player; Kotlin, Compose and Media3. Module map
 Original code and visual identity. References are technique studies only. No local Gradle, lint, builds, tests or screenshot recording. Push only via the owner's gated push script. No new runtime dependencies unless essential. Preserve CI screenshot comparison and recording workflows.
 
 ## Status
-Pass 2 repairs: 451 app and 145 data tests pass, including stable occurrence removal; model 50, lyrics 84 and Spotify 8 pass. Export metadata/artwork independently read by ffprobe and all three audio containers decoded by ffmpeg. Review fixes for automix pass the player suite; final boundary assertion and profile portability verification are completing. Debug assembly and final CI delivery remain pending. Review: docs/reports/REVIEW_v100_P2.md.
+Pass 2 repairs: 451 app and 145 data tests pass, including stable occurrence removal; model 50, lyrics 84 and Spotify 8 pass. Export metadata/artwork independently read by ffprobe and all three audio containers decoded by ffmpeg. Review fixes for automix pass the player suite; final boundary assertion and profile portability verification are completing. Debug assembly passed; final player boundary and profile checks, commits and exact-head CI delivery remain pending. Review: docs/reports/REVIEW_v100_P2.md.
 Goal: an original app with its own design and logo (not a reskin), shipped as a signed v0.1.0 release with real screenshots.
 - ui1 DONE (pushed): original "split-star / orbit" identity, Inter + saffron tokens, new launcher icon, artwork atmosphere, glass dock, listening stage, API 34 device-screens workflow.
 - fix: player compile errors from ui1 fixed (BoxWithConstraints scope, Slider colours API); CI acceptance pending.
@@ -110,3 +110,5 @@ Passes 2 and 3 (Codex, DeepSeek) review and extend the SITARA100 work; then the 
 2026-10-26 00:12Z Codex: confirmed 73 app regressions pass and reproduced stale-position removal; changed removal to stable occurrence IDs, next full app/data suites and debug assembly.
 
 2026-10-26 00:15Z Codex: verified export staging, typed failures, names and single-source lyrics in app/data suites plus independent decoding; committed export slice, next occurrence/import and finish commits.
+
+2026-10-26 00:16Z Codex: app 451/data 145 tests and debug assembly passed; stable-ID removal review approved, committed occurrences, backup and resumable import fixes; next UI, automix and performance commits.

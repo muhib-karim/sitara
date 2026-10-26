@@ -115,7 +115,7 @@ fun DetailScreen(
     var dialog by rememberSaveable { mutableStateOf(PlaylistDialog.NONE) }
     val reorder = rememberReorderState()
     // A dropped song shows in its new place at once; the store's next emission resets this to the saved order.
-    var entries by remember(state) { mutableStateOf((state as? DetailState.UserPlaylistReady)?.playlist?.tracks.orEmpty()) }
+    var entries by remember(state) { mutableStateOf((state as? DetailState.UserPlaylistReady)?.playlist?.let { it.entryIds.zip(it.tracks) }.orEmpty()) }
     if (state is DetailState.UserPlaylistReady) {
         val playlist = state.playlist
         when (dialog) {
@@ -213,29 +213,30 @@ fun DetailScreen(
                 val playlist = state.playlist
                 item(key = "header") {
                     DetailHeader(
-                        entries.firstOrNull()?.artwork ?: EmptyCollectionArtwork, playlist.name, stringResource(R.string.library_your_playlist), "", null,
-                        entries, settings, onBack, onPlay, onShuffle,
+                        entries.firstOrNull()?.second?.artwork ?: EmptyCollectionArtwork, playlist.name, stringResource(R.string.library_your_playlist), "", null,
+                        entries.map { it.second }, settings, onBack, onPlay, onShuffle,
                     ) {
                         PillButton(stringResource(R.string.library_rename), { dialog = PlaylistDialog.RENAME }, primary = false)
                         PillButton(stringResource(R.string.library_delete), { dialog = PlaylistDialog.DELETE }, primary = false)
-                        DownloadAllButton(entries, saved.downloads, library)
+                        DownloadAllButton(entries.map { it.second }, saved.downloads, library)
                     }
                 }
                 if (entries.isEmpty()) {
                     item(key = "empty") { EmptyMessage(stringResource(R.string.library_user_playlist_empty)) }
                 } else {
-                    songsHeading(entries)
+                    songsHeading(entries.map { it.second })
                     val move = { from: Int, to: Int ->
                         entries = entries.toMutableList().apply { add(to, removeAt(from)) }
                         library.movePlaylistEntry(playlist.id, from, to)
                     }
-                    itemsIndexed(entries, key = { _, track -> "track-${track.id}" }) { index, track ->
+                    itemsIndexed(entries, key = { _, entry -> "entry-${entry.first}" }) { index, entry ->
+                        val track = entry.second
                         TrackRow(
-                            track, { onPlay(entries, index) }, Modifier.reorderableRow(reorder, index, entries.size, move),
+                            track, { onPlay(entries.map { it.second }, index) }, Modifier.reorderableRow(reorder, index, entries.size, move),
                             onMore = { onTrackMenu(track) },
                         ) {
                             if (saved.downloads[track.id] == DownloadState.DOWNLOADED) DownloadedBadge()
-                            IconButton(onClick = { library.removePlaylistEntry(playlist.id, track.id) }) {
+                            IconButton(onClick = { library.removePlaylistEntry(playlist.id, entry.first) }) {
                                 Icon(SitaraIcons.Close, stringResource(R.string.library_remove_from_playlist, track.title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Icon(
@@ -298,7 +299,7 @@ private fun LazyListScope.songsHeading(tracks: List<Track>) {
 }
 
 private fun LazyListScope.trackRows(tracks: List<Track>, downloads: Map<String, DownloadState>, onPlay: (List<Track>, Int) -> Unit, onTrackMenu: (Track) -> Unit) {
-    itemsIndexed(tracks, key = { _, track -> "track-${track.id}" }) { index, track ->
+    itemsIndexed(tracks, key = { index, track -> "track-${track.id}-$index" }) { index, track ->
         TrackRow(track, { onPlay(tracks, index) }, onMore = { onTrackMenu(track) }) {
             if (downloads[track.id] == DownloadState.DOWNLOADED) DownloadedBadge()
             if (track.durationMs > 0) {

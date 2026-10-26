@@ -75,4 +75,4 @@ enum class ImportProblem {
 }
 
 /** A finished import: the playlist it made or updated with [added] songs. */
-data class ImportResult(val playlistId: Long, val name: String, val added: Int, val updated: Boolean)
+data class ImportResult(val playlistId: Long, val name: String, val added: Int, val updated: Boolean, val mayHaveMore: Boolean = false)

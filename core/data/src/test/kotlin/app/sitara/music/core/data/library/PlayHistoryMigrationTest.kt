@@ -40,7 +40,7 @@ class PlayHistoryMigrationTest {
         }
 
         // Room runs the 3 -> 4 migration and checks the result against the version 4 schema as it opens.
-        val opened = Room.databaseBuilder(context, SitaraDatabase::class.java, name).allowMainThreadQueries().build().also { db = it }
+        val opened = Room.databaseBuilder(context, SitaraDatabase::class.java, name).addMigrations(SitaraDatabase.MIGRATION_11_12).allowMainThreadQueries().build().also { db = it }
         val history = RoomPlayHistory(opened.playHistory())
 
         assertEquals(listOf("a", "b"), history.recent(10).first().map { it.id })

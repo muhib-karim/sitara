@@ -100,7 +100,7 @@ class LibraryBackups(private val dao: BackupDao, private val clock: () -> Long =
         const val FORMAT = "sitara-backup"
 
         /** Bumped when the document changes shape; a restore migrates older versions and refuses newer ones. */
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 2
     }
 }
 
@@ -143,7 +143,7 @@ private fun JSONObject.track(): TrackColumns = obj("track").run {
     )
 }
 
-// The library keeps a song once per list (liked, each playlist) and one trim and source per song; repeats in an edited file are dropped.
+// Likes, trims and choices remain unique by song. Playlists preserve every ordered occurrence.
 private fun JSONObject.toSnapshot() = BackupSnapshot(
     liked = list("liked").map { LikedSongEntity(it.track(), it.long("likedAt")) }.distinctBy { it.track.id },
     albums = list("savedAlbums").map {
@@ -151,7 +151,7 @@ private fun JSONObject.toSnapshot() = BackupSnapshot(
     }.distinctBy { it.id },
     artists = list("savedArtists").map { SavedArtistEntity(it.name("id"), it.name("name"), it.colors("artworkColors"), it.textOrNull("artworkUrl"), it.long("savedAt")) }.distinctBy { it.id },
     playlists = list("playlists").map { playlist ->
-        val songs = playlist.list("songs").map { PlaylistEntryEntity(0, 0, it.track(), it.long("addedAt")) }.distinctBy { it.track.id }
+        val songs = playlist.list("songs").map { PlaylistEntryEntity(0, 0, it.track(), it.long("addedAt")) }
         PlaylistEntity(name = playlist.name("name"), createdAt = playlist.long("createdAt"), updatedAt = playlist.long("updatedAt")) to songs
     },
     history = list("history").map { PlayEntity(track = it.track(), playedAt = it.long("playedAt"), listenedMs = it.longOrNull("listenedMs")) },

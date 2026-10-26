@@ -28,7 +28,7 @@ interface LibraryActions {
 
     fun movePlaylistEntry(id: Long, from: Int, to: Int)
 
-    fun removePlaylistEntry(id: Long, trackId: String)
+    fun removePlaylistEntry(id: Long, entryId: Long)
 
     /** Downloads the songs in [tracks] that are not downloaded or on their way. */
     fun download(tracks: List<Track>)
@@ -50,7 +50,7 @@ interface LibraryActions {
         override fun renamePlaylist(id: Long, name: String) = Unit
         override fun deletePlaylist(id: Long) = Unit
         override fun movePlaylistEntry(id: Long, from: Int, to: Int) = Unit
-        override fun removePlaylistEntry(id: Long, trackId: String) = Unit
+        override fun removePlaylistEntry(id: Long, entryId: Long) = Unit
         override fun download(tracks: List<Track>) = Unit
         override fun removeDownload(trackId: String) = Unit
         override fun setLibraryLayout(layout: LibraryLayout) = Unit

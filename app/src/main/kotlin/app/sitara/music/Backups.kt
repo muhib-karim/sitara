@@ -54,8 +54,14 @@ class Backups(
                 },
             )
         }
-        // shortcut: the settings store is not part of Room's transaction; a failure here leaves the library restored and the settings as they were.
-        settings.update { SettingsCodec.decode(restored.settings) }
+        // Room has already committed; report that honestly if the separate settings store cannot be written.
+        try {
+            settings.update { SettingsCodec.decode(restored.settings) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return@job BackupStatus.LibraryRestoredSettingsFailed
+        }
         restored.summary.run { BackupStatus.Restored(likedSongs, playlists, plays) }
     }
 

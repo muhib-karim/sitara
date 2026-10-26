@@ -69,7 +69,7 @@ class SongBeatsStoreTest {
                     "VALUES (1, 'kept', 'Kept song', 'Artist', 'Album', 200000, '1,2', NULL, 0, NULL)",
             )
         }
-        val db = Room.databaseBuilder(context, SitaraDatabase::class.java, name).allowMainThreadQueries().build().also(opened::add)
+        val db = Room.databaseBuilder(context, SitaraDatabase::class.java, name).addMigrations(SitaraDatabase.MIGRATION_11_12).allowMainThreadQueries().build().also(opened::add)
         assertEquals(listOf("Kept song"), RoomLikedSongs(db.likedSongs()).tracks.first().map { it.title })
         SongBeatsRepository(db.songBeats()).put(SongBeats("kept", intro = intro), version = 1)
         assertEquals(intro, SongBeatsRepository(db.songBeats()).get("kept", 1)?.intro)
@@ -82,7 +82,7 @@ class SongBeatsStoreTest {
         createDatabaseAt(10, context.getDatabasePath(name)) { db ->
             db.execSQL("INSERT INTO import_jobs (id, source_key, name, playlist_id, finished, created_at) VALUES (1, 'spotify:playlist:x', 'Old', NULL, 0, 5)")
         }
-        val db = Room.databaseBuilder(context, SitaraDatabase::class.java, name).allowMainThreadQueries().build().also(opened::add)
+        val db = Room.databaseBuilder(context, SitaraDatabase::class.java, name).addMigrations(SitaraDatabase.MIGRATION_11_12).allowMainThreadQueries().build().also(opened::add)
         val job = db.imports().job(1)!!
         assertEquals("Old", job.name)
         assertEquals(false, job.truncated)

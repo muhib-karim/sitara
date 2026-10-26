@@ -187,4 +187,5 @@
     <string name="settings_backup_unwritable">ব্যাকআপটি সেখানে সেভ করা যায়নি। অন্য জায়গা চেষ্টা করুন।</string>
     <string name="settings_language">ভাষা</string>
     <string name="settings_language_system">ফোনের ভাষা</string>
+    <string name="settings_backup_settings_failed">লাইব্রেরি রিস্টোর হয়েছে, কিন্তু সেটিংস সেভ করা যায়নি। আপনার লাইব্রেরি বদলেছে; সেটিংস প্রয়োগ করতে আবার রিস্টোর করুন।</string>
 </resources>

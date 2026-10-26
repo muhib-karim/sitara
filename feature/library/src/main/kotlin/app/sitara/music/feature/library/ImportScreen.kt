@@ -75,7 +75,7 @@ sealed interface ImportState {
     data object Reading : ImportState
 
     /** Looking songs up (while [ImportJob.pending] > 0), then reviewing the uncertain ones; [problem] stopped the lookups. */
-    data class Running(val job: ImportJob, val problem: ImportProblem? = null) : ImportState
+    data class Running(val job: ImportJob, val problem: ImportProblem? = null, val finishing: Boolean = false) : ImportState
 
     /** Finished: the playlist made or updated, and how many songs of the source were left out. */
     data class Done(val result: ImportResult, val leftOut: Int) : ImportState
@@ -252,6 +252,7 @@ private fun LazyListScope.running(state: ImportState.Running, actions: ImportAct
                 )
             }
             when {
+                state.finishing -> LinearProgressIndicator(Modifier.fillMaxWidth())
                 state.problem != null -> {
                     ProblemText(wording(state.problem))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -282,7 +283,7 @@ private fun LazyListScope.running(state: ImportState.Running, actions: ImportAct
             }
         }
     }
-    if (job.pending == 0 && job.review.isNotEmpty()) {
+    if (!state.finishing && job.pending == 0 && job.review.isNotEmpty()) {
         item(key = "review-heading") {
             SectionHeader(
                 stringResource(R.string.library_import_check_matches), Modifier.padding(top = 8.dp),
@@ -403,6 +404,12 @@ private fun DoneCard(state: ImportState.Done, onOpenPlaylist: (Long) -> Unit, on
             if (state.leftOut > 0) stringResource(R.string.library_import_left_out, songCount(result.added), state.leftOut) else songCount(result.added),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (result.mayHaveMore) {
+            Text(
+                stringResource(R.string.library_import_spotify_more),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PillButton(stringResource(R.string.library_import_open_playlist), { onOpenPlaylist(result.playlistId) })
             PillButton(stringResource(R.string.library_import_another), onImportAnother, primary = false)

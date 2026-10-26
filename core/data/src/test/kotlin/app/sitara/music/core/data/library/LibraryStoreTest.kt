@@ -176,6 +176,40 @@ class LibraryStoreTest {
     }
 
     @Test
+    fun `playlist occurrence rows keep repeated tracks and reorder only the selected occurrence`() = runTest {
+        val playlists = RoomPlaylists(db.playlists(), clock)
+        val id = playlists.create("Repeated")
+        playlists.append(id, listOf(song(1), song(2), song(1)))
+        assertFalse(playlists.add(id, song(1)))
+        val originalIds = playlists.playlist(id).first()!!.entryIds
+        assertEquals(3, originalIds.toSet().size)
+        assertEquals(listOf(song(1), song(2), song(1)), playlists.playlist(id).first()!!.tracks)
+        playlists.move(id, from = 2, to = 1)
+        assertEquals(listOf(song(1), song(1), song(2)), playlists.playlist(id).first()!!.tracks)
+        assertEquals(listOf(originalIds[0], originalIds[2], originalIds[1]), playlists.playlist(id).first()!!.entryIds)
+        playlists.removeEntry(id, playlists.playlist(id).first()!!.entryIds[1])
+        playlists.removeEntry(id, Long.MAX_VALUE)
+        assertEquals(listOf(song(1), song(2)), playlists.playlist(id).first()!!.tracks)
+        assertEquals(listOf(originalIds[0], originalIds[1]), playlists.playlist(id).first()!!.entryIds)
+        assertEquals(listOf(0, 1), db.playlists().entries(id).first().map { it.position })
+    }
+
+    @Test
+    fun `removal identities from one snapshot stay correct after earlier removals`() = runTest {
+        val playlists = RoomPlaylists(db.playlists(), clock)
+        val id = playlists.create("Snapshot")
+        playlists.append(id, listOf(song(1), song(2), song(1)))
+        val snapshot = playlists.playlist(id).first()!!
+        playlists.removeEntry(id, snapshot.entryIds[0])
+        playlists.removeEntry(id, snapshot.entryIds[0]) // A second tap on the same still-visible row.
+        playlists.removeEntry(id, snapshot.entryIds[1])
+        val remaining = playlists.playlist(id).first()!!
+        assertEquals(listOf(song(1)), remaining.tracks)
+        assertEquals(listOf(snapshot.entryIds[2]), remaining.entryIds)
+        assertEquals(listOf(0), db.playlists().entries(id).first().map { it.position })
+    }
+
+    @Test
     fun `a song is in a playlist while any playlist holds it`() = runTest {
         val playlists = RoomPlaylists(db.playlists(), clock)
         val id = playlists.create("Night drive")
@@ -197,7 +231,7 @@ class LibraryStoreTest {
         playlists.move(id, from = 0, to = 2)
         assertEquals(listOf(2, 3, 1, 4).map(::song), playlists.playlist(id).first()!!.tracks)
 
-        playlists.remove(id, "id3")
+        playlists.removeEntry(id, playlists.playlist(id).first()!!.entryIds[1])
         playlists.add(id, song(5))
         assertEquals(listOf(2, 1, 4, 5).map(::song), playlists.playlist(id).first()!!.tracks)
 

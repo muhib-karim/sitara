@@ -43,6 +43,8 @@ sealed interface BackupStatus {
 
     data class Restored(val likedSongs: Int, val playlists: Int, val plays: Int) : BackupStatus
 
+    data object LibraryRestoredSettingsFailed : BackupStatus
+
     data class Failed(val failure: BackupFailure) : BackupStatus
 }
 
@@ -130,6 +132,7 @@ private fun StatusCard(status: BackupStatus) {
                 ),
                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurface,
             )
+            BackupStatus.LibraryRestoredSettingsFailed -> Text(stringResource(R.string.settings_backup_settings_failed), style = MaterialTheme.typography.bodyMedium, color = colors.error)
             is BackupStatus.Failed -> Text(wording(status.failure), style = MaterialTheme.typography.bodyMedium, color = colors.error)
         }
     }

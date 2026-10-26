@@ -700,9 +700,9 @@ class PlayerInteractionTest {
     }
 
     @Test
-    fun savingTheQueueCreatesAPlaylistInPlayOrder() {
+    fun savingTheQueueCreatesAPlaylistInPlayOrderIncludingRepeatedSongs() {
         var saved: Pair<String, List<Track>>? = null
-        val upNext = SampleCatalog.tracks.drop(1).take(3)
+        val upNext = listOf(SampleCatalog.tracks[1], SampleCatalog.tracks.first())
         render(expanded = true, page = 2, upNext = upNext, libraryActions = object : LibraryActions by LibraryActions.None {
             override fun createPlaylist(name: String, tracks: List<Track>) { saved = name to tracks }
         })

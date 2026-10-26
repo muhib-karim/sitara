@@ -24,6 +24,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -340,6 +341,32 @@ class BrowseInteractionTest {
         assertEquals(listOf(false), saves)
     }
 
+    @Test fun repeatedPlaylistRowsPlayTheChosenOccurrenceAndRemoveOnlyThatOccurrence() {
+        val first = library.playlists.first().tracks.first()
+        val second = library.playlists.first().tracks.last()
+        val tracks = listOf(first, second, first)
+        var played = -1
+        val removals = mutableListOf<String>()
+        val detail = MutableStateFlow<DetailState>(DetailState.UserPlaylistReady(app.sitara.music.core.model.UserPlaylist(1, "Repeated", tracks, listOf(11, 22, 33))))
+        render(
+            initialDetail = DetailRoute.UserPlaylist(1),
+            details = object : DetailPages by SampleDetailPages(source) {
+                override fun state(route: DetailRoute) = detail
+            },
+            onPlay = { queue, index -> assertEquals(tracks, queue); played = index },
+            libraryActions = object : LibraryActions by LibraryActions.None {
+                override fun removePlaylistEntry(id: Long, entryId: Long) { removals += entryId.toString() }
+            },
+        )
+        compose.onNodeWithTag("detail-content").performScrollToIndex(4)
+        compose.onAllNodesWithContentDescription("${first.title} by ${first.artist}").onLast().performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(2, played)
+        compose.onAllNodesWithContentDescription("Remove ${first.title} from this playlist").onLast().performSemanticsAction(SemanticsActions.OnClick)
+        // Both callbacks must keep their original occurrence identity before Room emits a new list.
+        compose.onNodeWithContentDescription("Remove ${second.title} from this playlist").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("33", "22"), removals)
+    }
+
     @Test fun ownPlaylistReordersRemovesRenamesAndDeletes() {
         val calls = mutableListOf<String>()
         val (first, second) = library.playlists.first().tracks
@@ -347,7 +374,7 @@ class BrowseInteractionTest {
             initialDetail = DetailRoute.UserPlaylist(1),
             libraryActions = object : LibraryActions by LibraryActions.None {
                 override fun movePlaylistEntry(id: Long, from: Int, to: Int) { calls += "move $id $from $to" }
-                override fun removePlaylistEntry(id: Long, trackId: String) { calls += "remove $id $trackId" }
+                override fun removePlaylistEntry(id: Long, entryId: Long) { calls += "remove $id $entryId" }
                 override fun renamePlaylist(id: Long, name: String) { calls += "rename $id $name" }
                 override fun deletePlaylist(id: Long) { calls += "delete $id" }
             },
@@ -360,7 +387,7 @@ class BrowseInteractionTest {
         compose.onNodeWithText("Delete").performClick()
         compose.onNodeWithText("Delete playlist").performClick()
 
-        assertEquals(listOf("move 1 0 1", "remove 1 ${second.id}", "rename 1 Evening", "delete 1"), calls)
+        assertEquals(listOf("move 1 0 1", "remove 1 1", "rename 1 Evening", "delete 1"), calls)
         compose.onNodeWithTag("home-content").assertExists()
     }
 

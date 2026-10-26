@@ -54,7 +54,7 @@ class SongGainStoreTest {
         createVersion2(context.getDatabasePath(name))
 
         // Room runs the 2 -> 3 migration and checks the result against the version 3 schema as it opens.
-        val db = Room.databaseBuilder(context, SitaraDatabase::class.java, name).allowMainThreadQueries().build().also(opened::add)
+        val db = Room.databaseBuilder(context, SitaraDatabase::class.java, name).addMigrations(SitaraDatabase.MIGRATION_11_12).allowMainThreadQueries().build().also(opened::add)
 
         val liked = RoomLikedSongs(db.likedSongs()).tracks.first()
         assertEquals(listOf("Kept song"), liked.map { it.title })

@@ -73,7 +73,7 @@ class RoomPlaylists(private val dao: PlaylistDao, private val clock: () -> Long 
     }
 
     override fun playlist(id: Long): Flow<UserPlaylist?> = combine(dao.playlist(id), dao.entries(id)) { playlist, entries ->
-        playlist?.let { UserPlaylist(it.id, it.name, entries.map { entry -> entry.track.toTrack() }) }
+        playlist?.let { UserPlaylist(it.id, it.name, entries.map { entry -> entry.track.toTrack() }, entries.map { entry -> entry.entryId }) }
     }
 
     override suspend fun create(name: String): Long {
@@ -89,7 +89,9 @@ class RoomPlaylists(private val dao: PlaylistDao, private val clock: () -> Long 
 
     override suspend fun move(id: Long, from: Int, to: Int) = dao.move(id, from, to, clock())
 
-    override suspend fun remove(id: Long, trackId: String) = dao.remove(id, trackId, clock())
+    override suspend fun append(id: Long, tracks: List<Track>) = dao.append(id, tracks.map { it.toColumns() }, clock())
+
+    override suspend fun removeEntry(id: Long, entryId: Long) = dao.removeEntry(id, entryId, clock())
 
     override suspend fun inAnyPlaylist(trackId: String) = dao.inAnyPlaylist(trackId)
 
