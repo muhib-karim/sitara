@@ -42,6 +42,8 @@ class DownloadExporterTest {
             writes++
             files[name] = ByteArrayOutputStream().also(content).toByteArray()
         }
+
+        override fun remove(name: String) { files.remove(name) }
     }
 
     private class Lyrics(private val rows: Map<Pair<String, String>, CachedLyrics>, private val chosen: Map<String, String> = emptyMap()) : LyricsCacheRepository {
@@ -194,6 +196,31 @@ class DownloadExporterTest {
         assertEquals(0, done.withLyrics)
         assertEquals(1, folder.files.size)
         assertTrue(text(folder.files.values.single()).contains("LYRICS=Chosen words"))
+    }
+
+    @Test
+    fun `reexport with a plain source removes the older sources synced sidecar`() = runBlocking {
+        val rows = mapOf(
+            ("a1" to "lrclib") to CachedLyrics("[00:01.00]Old version", "Old version", 0, null),
+            ("a1" to "youtube-music") to CachedLyrics(null, "Chosen words", 0, null),
+        )
+        val folder = Folder()
+        exporter(songs = listOf(opusSong), lyrics = Lyrics(rows)).export(folder) { _, _ -> }
+        assertTrue(folder.files.containsKey("Sitara Ensemble - Saffron Morning.lrc"))
+        val done = exporter(songs = listOf(opusSong), lyrics = Lyrics(rows, mapOf("a1" to "youtube-music")))
+            .export(folder) { _, _ -> } as DownloadExport.Done
+        assertEquals(0, done.withLyrics)
+        assertEquals(setOf("Sitara Ensemble - Saffron Morning.opus"), folder.files.keys)
+        assertTrue(text(folder.files.values.single()).contains("LYRICS=Chosen words"))
+    }
+
+    @Test
+    fun `reexport without cached lyrics removes only its own stale sidecar`() = runBlocking {
+        val folder = Folder(existing = setOf("unrelated.lrc"))
+        val old = Lyrics(mapOf(("a1" to "lrclib") to CachedLyrics("[00:01.00]Old version", "Old version", 0, null)))
+        exporter(songs = listOf(opusSong), lyrics = old).export(folder) { _, _ -> }
+        exporter(songs = listOf(opusSong)).export(folder) { _, _ -> }
+        assertEquals(setOf("unrelated.lrc", "Sitara Ensemble - Saffron Morning.opus"), folder.files.keys)
     }
 
     @Test

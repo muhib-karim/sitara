@@ -36,6 +36,9 @@ interface ExportFolder {
 
     /** Writes the file [name] through [content], replacing it if it is there. */
     fun write(name: String, content: (OutputStream) -> Unit)
+
+    /** Removes an obsolete sidecar if present; failure must be reported like a write failure. */
+    fun remove(name: String)
 }
 
 private val webmOpusToOgg: (ByteArray, OutputStream, SongTags) -> Unit = { bytes, out, tags -> webmOpusToOgg(bytes, out, tags) }
@@ -126,7 +129,12 @@ class DownloadExporter(
             taken += name.substringBeforeLast('.').lowercase()
             withContext(Dispatchers.IO) {
                 folder.write(name) { out -> staged.inputStream().use { it.copyTo(out) } }
-                if (synced != null) folder.write(sidecarName(name, "lrc")) { it.write(lrcFile(tags, synced).toByteArray()) }
+                val sidecar = sidecarName(name, "lrc")
+                if (synced != null) {
+                    folder.write(sidecar) { it.write(lrcFile(tags, synced).toByteArray()) }
+                } else {
+                    folder.remove(sidecar)
+                }
             }
             return Written(lyrics = synced != null, tagged = tagged)
         } finally {
@@ -197,6 +205,12 @@ class DocumentTreeFolder(private val resolver: ContentResolver, tree: Uri) : Exp
             content(buffered)
             buffered.flush()
         } ?: throw IOException("Cannot write $name")
+    }
+
+    override fun remove(name: String) {
+        val uri = known[name] ?: return
+        if (!DocumentsContract.deleteDocument(resolver, uri)) throw IOException("Cannot remove $name")
+        known.remove(name)
     }
 }
 
