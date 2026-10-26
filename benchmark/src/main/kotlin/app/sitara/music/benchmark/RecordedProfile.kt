@@ -2,8 +2,7 @@ package app.sitara.music.benchmark
 
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Until
+import androidx.test.uiautomator.UiSelector
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,15 +34,16 @@ class RecordedProfile {
         startActivityAndWait(Journeys.intent("home"))
         assertTrue("No Home scrolling observed", Journeys.scroll(device, "home") > 0)
         Journeys.evidence(device, "home")
-        requireNotNull(device.wait(Until.findObject(By.desc("Open player")), 5_000)).click()
+        // Resolve at click time: Compose may replace a node after a By lookup returns.
+        device.findObject(UiSelector().description("Open player")).click()
         Journeys.await(device, "player")
         Journeys.evidence(device, "player")
         device.pressBack()
         Journeys.await(device, "home")
-        requireNotNull(device.wait(Until.findObject(By.text("Library")), 5_000)).click()
+        device.findObject(UiSelector().text("Library")).click()
         assertTrue("No Library scrolling observed", Journeys.scroll(device, "library") > 0)
         Journeys.evidence(device, "library")
-        requireNotNull(device.wait(Until.findObject(By.text("Search")), 5_000)).click()
+        device.findObject(UiSelector().text("Search")).click()
         Journeys.await(device, "search")
         Journeys.evidence(device, "search")
     }
