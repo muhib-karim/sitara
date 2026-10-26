@@ -232,7 +232,7 @@ class AccessibilityGateTest {
     }
 
     @Test fun previewSheet() {
-        sheet { CollectionPreviewSheet(Fixtures.album.preview(), DetailState.AlbumReady(Fixtures.album), { _, _ -> }, {}, {}, {}, {}) }
+        sheet { CollectionPreviewSheet(Fixtures.album.preview(), DetailState.AlbumReady(Fixtures.album), { _, _ -> }, {}, {}, {}, {}, onSave = {}) }
         assertNone(walk("Preview"))
     }
 

@@ -173,6 +173,8 @@ Implemented repairs:
 
 Local verification: the full suite passed **1,225 tests in 125 suites**, with zero failures, errors or skips; debug assembly passed. This includes app 453, data 145, player 275, model 50, lyrics 84 and Spotify 8. Lint and all 38 Python tests passed. Benchmark, profile-recorder and normal release builds passed; official profile tooling decoded the packaged release profile with strict DEX checks. Independent metadata reading and decoding checked Opus, conventional MP4 and fragmented MP4 export fixtures. Review-driven regressions cover stable-ID rapid removal, preparation-time fade advancement, rebuffer phase loss, incompatible tempos, profile descriptor portability/environment provenance, and stale sidecars on repeat exports.
 
+Screenshot recording 40249356913 succeeded on `6582665`; ten changed/new images were reviewed, covering song album details, unavailable previews, large text, Bangla and RTL. Inspection found that preview fixtures omitted the new Save action; the ordinary/large-text/RTL fixtures and accessibility gate now include it (194 screenshot and 19 accessibility tests passed locally). A follow-up CI recording is pending.
+
 Delivery verification is pending: CI-recorded screenshot/profile artifacts, three-run performance calibration and exact-head CI/Secret scan/Device screens. Intermediate CI runs intentionally reject stale screenshots and uncalibrated limits; those gates remain enabled.
 
 Earlier real-phone and live-service limitations still apply. CI fixtures and synthetic audio do not establish audible quality on real music, live provider reliability, native-language editorial review or real-phone performance.

@@ -674,7 +674,7 @@ class ScreenshotTest {
     }
 
     @Test fun collectionPreview() = sheet("collection_preview") {
-        CollectionPreviewSheet(Fixtures.album.preview(), DetailState.AlbumReady(Fixtures.album), { _, _ -> }, {}, {}, {}, onShare = {})
+        CollectionPreviewSheet(Fixtures.album.preview(), DetailState.AlbumReady(Fixtures.album), { _, _ -> }, {}, {}, {}, onShare = {}, onSave = {})
     }
 
     @Test fun shareSheet() = sheet("share_sheet") {
@@ -683,7 +683,7 @@ class ScreenshotTest {
 
     @Config(qualifiers = "w320dp-h640dp-xxhdpi")
     @Test fun collectionPreviewNarrowLargeText() = sheet("collection_preview_narrow_large_text", fontScale = 2f) {
-        CollectionPreviewSheet(Fixtures.album.preview(), DetailState.AlbumReady(Fixtures.album), { _, _ -> }, {}, {}, {}, onShare = {})
+        CollectionPreviewSheet(Fixtures.album.preview(), DetailState.AlbumReady(Fixtures.album), { _, _ -> }, {}, {}, {}, onShare = {}, onSave = {})
     }
 
     @Config(qualifiers = "w320dp-h640dp-xxhdpi")
@@ -703,7 +703,7 @@ class ScreenshotTest {
 
     @Config(qualifiers = "ar-rEG-w320dp-h640dp-xxhdpi")
     @Test fun collectionPreviewRtl() = sheet("collection_preview_rtl") {
-        CollectionPreviewSheet(Fixtures.album.preview(), DetailState.AlbumReady(Fixtures.album), { _, _ -> }, {}, {}, {}, onShare = {})
+        CollectionPreviewSheet(Fixtures.album.preview(), DetailState.AlbumReady(Fixtures.album), { _, _ -> }, {}, {}, {}, onShare = {}, onSave = {})
     }
 
     @Config(qualifiers = "ar-rEG-w320dp-h640dp-xxhdpi")
