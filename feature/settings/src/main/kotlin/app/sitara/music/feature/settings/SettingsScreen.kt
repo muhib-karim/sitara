@@ -88,6 +88,7 @@ import app.sitara.music.core.designsystem.surfaceTint
 import app.sitara.music.core.model.AccentColor
 import app.sitara.music.core.model.AudioQuality
 import app.sitara.music.core.model.DarkMode
+import app.sitara.music.core.model.DownloadCap
 import app.sitara.music.core.model.DownloadExport
 import app.sitara.music.core.model.DownloadState
 import app.sitara.music.core.model.Palette
@@ -445,22 +446,30 @@ private fun DownloadSettings(
     onExport: () -> Unit,
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
+    var pickingCap by rememberSaveable { mutableStateOf(false) }
     val songs = pluralStringResource(R.plurals.settings_songs, downloads.size, downloads.size)
+    val cap = downloadCapLabel(settings.downloadCap)
+    val used = formatBytes(downloads.sumOf { it.bytes })
+    val storageSummary = when {
+        downloads.isEmpty() -> stringResource(R.string.settings_nothing_downloaded)
+        settings.downloadCap == DownloadCap.OFF -> stringResource(R.string.settings_storage_summary, songs, used)
+        else -> stringResource(R.string.settings_download_cap_summary, used, cap, songs)
+    }
     SettingsGroup(stringResource(R.string.settings_downloads)) {
         SwitchRow(stringResource(R.string.settings_wifi_only), stringResource(R.string.settings_wifi_only_description), settings.downloadOnWifiOnly) {
             onChange(settings.copy(downloadOnWifiOnly = it))
         }
         InsetDivider()
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { pickingCap = true }.padding(16.dp).testTag("download-storage"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(stringResource(R.string.settings_storage_used), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(storageSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    if (downloads.isEmpty()) {
-                        stringResource(R.string.settings_nothing_downloaded)
-                    } else {
-                        stringResource(R.string.settings_storage_summary, songs, formatBytes(downloads.sumOf { it.bytes }))
-                    },
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    stringResource(R.string.settings_download_cap_value, cap),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
                 )
             }
             if (downloads.isNotEmpty() && !confirming) PillButton(stringResource(R.string.settings_remove_all), { confirming = true }, primary = false)
@@ -496,7 +505,60 @@ private fun DownloadSettings(
             }
         }
     }
+    if (pickingCap) {
+        SitaraSheet({ pickingCap = false }) { close ->
+            DownloadCapSheet(downloads.sumOf { it.bytes }, downloads.size, settings.downloadCap) { picked ->
+                close { onChange(settings.copy(downloadCap = picked)) }
+            }
+        }
+    }
 }
+
+/** The cap choices; a cap only evicts finished downloads, and never the song that is playing now. */
+@Composable
+fun DownloadCapSheet(
+    usedBytes: Long,
+    songs: Int,
+    selected: DownloadCap,
+    onSelect: (DownloadCap) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+        Text(stringResource(R.string.settings_download_cap), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            if (selected == DownloadCap.OFF) {
+                stringResource(R.string.settings_storage_summary, pluralStringResource(R.plurals.settings_songs, songs, songs), formatBytes(usedBytes))
+            } else {
+                stringResource(
+                    R.string.settings_download_cap_summary, formatBytes(usedBytes), downloadCapLabel(selected),
+                    pluralStringResource(R.plurals.settings_songs, songs, songs),
+                )
+            },
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp).testTag("download-cap-used"),
+        )
+        Text(
+            stringResource(R.string.settings_download_cap_description),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp).testTag("download-cap-description"),
+        )
+        Column(Modifier.selectableGroup()) {
+            DownloadCap.entries.forEachIndexed { index, cap ->
+                if (index > 0) InsetDivider()
+                Choice(downloadCapLabel(cap), cap == selected) { onSelect(cap) }
+            }
+        }
+        Text(
+            stringResource(R.string.settings_download_cap_keep_playing),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp).testTag("download-cap-keep"),
+        )
+    }
+}
+
+@Composable
+internal fun downloadCapLabel(cap: DownloadCap): String = cap.bytes?.let { bytes ->
+    stringResource(R.string.settings_download_cap_gb, (bytes / 1_000_000_000L).toInt())
+} ?: stringResource(R.string.settings_download_cap_off)
 
 @Composable
 private fun CrossfadeRow(seconds: Int, onChange: (Int) -> Unit) {

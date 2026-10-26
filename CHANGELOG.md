@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 The rest of Phase C, and the first release candidate: every slice of the Phase C plan is in.
 
+### Pass 3
+
+- Downloads have a storage cap (Settings → Downloads → Storage used): 2, 5, 10 or 25 GB. Finished downloads over the cap are removed oldest first; the song playing now and unfinished or unknown-size downloads are never removed, and No cap deletes nothing. The sheet shows the space used, the cap and the song count, and remembers the choice.
+
 ### Pass 2 fixes
 
 - Exports validate and stage audio before replacing files, keep going after a download disappears, and explain each skipped song. Long Unicode names retain collision suffixes; lyrics come from one selected source. Completion is announced after leaving Settings.

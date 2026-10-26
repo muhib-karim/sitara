@@ -3,6 +3,7 @@ package app.sitara.music.core.data
 import app.sitara.music.core.model.AccentColor
 import app.sitara.music.core.model.AudioQuality
 import app.sitara.music.core.model.DarkMode
+import app.sitara.music.core.model.DownloadCap
 import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.LibraryLayout
 import app.sitara.music.core.model.LibrarySort
@@ -29,6 +30,7 @@ object SettingsCodec {
     const val NORMALISE = "normalisation"
     const val TARGET_LUFS = "target_lufs"
     const val WIFI_ONLY = "download_wifi_only"
+    const val DOWNLOAD_CAP = "download_cap"
     const val SKIP_SILENCE = "skip_silence"
     const val AUTOMIX = "automix"
     const val EQ_ON = "equaliser_on"
@@ -56,6 +58,7 @@ object SettingsCodec {
         NORMALISE to s.normalisation.toString(),
         TARGET_LUFS to s.targetLufs.toString(),
         WIFI_ONLY to s.downloadOnWifiOnly.toString(),
+        DOWNLOAD_CAP to s.downloadCap.name,
         SKIP_SILENCE to s.skipSilence.toString(),
         AUTOMIX to s.automix.toString(),
         EQ_ON to s.equaliser.enabled.toString(),
@@ -90,6 +93,7 @@ object SettingsCodec {
             normalisation = map[NORMALISE]?.toBooleanStrictOrNull() ?: d.normalisation,
             targetLufs = map[TARGET_LUFS]?.toFloatOrNull()?.takeIf { it in -30f..-5f } ?: d.targetLufs,
             downloadOnWifiOnly = map[WIFI_ONLY]?.toBooleanStrictOrNull() ?: d.downloadOnWifiOnly,
+            downloadCap = map[DOWNLOAD_CAP]?.let { v -> DownloadCap.entries.firstOrNull { it.name == v } } ?: d.downloadCap,
             skipSilence = map[SKIP_SILENCE]?.toBooleanStrictOrNull() ?: d.skipSilence,
             automix = map[AUTOMIX]?.toBooleanStrictOrNull() ?: d.automix,
             equaliser = EqualiserSettings(

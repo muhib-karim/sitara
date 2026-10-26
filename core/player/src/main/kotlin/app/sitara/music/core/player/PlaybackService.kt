@@ -165,6 +165,7 @@ class PlaybackService : MediaLibraryService() {
         PlaybackEngineRegistry.attach(engine)
         scope.launch {
             restoreSavedQueue(engine)
+            engine.markQueueRestored()
             keepSaving(engine, dependencies::saveQueue)
         }
         scope.launch {

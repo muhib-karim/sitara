@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Requirements
 import app.sitara.music.core.model.SongDownload
 import app.sitara.music.core.model.Track
+import app.sitara.music.core.model.evictionPlan
 import app.sitara.music.source.api.StreamResolver
 import java.io.File
 import java.util.concurrent.Executor
@@ -98,6 +99,17 @@ class SongDownloads(
 
     fun removeAll() = DownloadService.sendRemoveAllDownloads(context, SitaraDownloadService::class.java, false)
 
+    /**
+     * Removes finished downloads oldest first until [capBytes] is met, never touching [protectedTrackId] (the song
+     * playing now) or a download whose size is unknown. UI is refreshed at once; the service deletes the files.
+     */
+    suspend fun enforceCap(capBytes: Long?, protectedTrackId: String?) {
+        val plan = evictionPlan(_songs.value, capBytes, protectedTrackId)
+        if (plan.isNoop) return
+        plan.removeIds.forEach(::remove)
+        update(downloads - plan.removeIds.toSet())
+    }
+
     /** Songs downloaded in full, newest first, read from the download index so they are right before [songs] has loaded. */
     suspend fun downloaded(): List<Track> = withContext(Dispatchers.IO) {
         manager.downloadIndex.getDownloads(Download.STATE_COMPLETED).use { cursor ->
@@ -144,7 +156,10 @@ class SongDownloads(
         val notMet = manager.notMetRequirements
         _songs.value = downloads.values.filter { it.state != Download.STATE_REMOVING }.sortedByDescending { it.startTimeMs }.mapNotNull { download ->
             DownloadedTrack.decode(download.request.data)?.let { track ->
-                SongDownload(track, downloadState(download.state, notMet), downloadPercent(download.percentDownloaded), download.bytesDownloaded)
+                SongDownload(
+                    track, downloadState(download.state, notMet), downloadPercent(download.percentDownloaded),
+                    download.bytesDownloaded, download.startTimeMs,
+                )
             }
         }
     }

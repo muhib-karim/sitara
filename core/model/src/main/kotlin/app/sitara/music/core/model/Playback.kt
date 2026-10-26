@@ -61,6 +61,15 @@ data class StreamFormat(val codec: String?, val bitrateKbps: Int) {
     val label: String? get() = codec?.takeIf { bitrateKbps > 0 }?.let { "$it · $bitrateKbps kbps" }
 }
 
+/** A ceiling on downloaded audio. [bytes] is null when there is no cap; sizes are decimal gigabytes, as storage is sold. */
+enum class DownloadCap(val bytes: Long?) {
+    OFF(null),
+    GB2(2_000_000_000L),
+    GB5(5_000_000_000L),
+    GB10(10_000_000_000L),
+    GB25(25_000_000_000L),
+}
+
 /** User preferences. Defaults are the values a fresh install starts with. */
 data class SitaraSettings(
     val darkMode: DarkMode = DarkMode.SYSTEM,
@@ -79,6 +88,8 @@ data class SitaraSettings(
     val targetLufs: Float = DEFAULT_TARGET_LUFS,
     /** Downloads wait for an unmetered network (Wi-Fi) instead of using mobile data. */
     val downloadOnWifiOnly: Boolean = true,
+    /** The most storage downloads may use; when it is reached the oldest downloads go first. */
+    val downloadCap: DownloadCap = DownloadCap.OFF,
     /** The player skips silent stretches (Media3 silence skipping in the audio chain). */
     val skipSilence: Boolean = false,
     /** Songs blend on the beat over whole bars, tempo and level matched, from beats found in each song's first and last half minute. */

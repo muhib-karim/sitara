@@ -10,13 +10,50 @@ enum class DownloadState {
     FAILED,
 }
 
-/** A song kept, or on its way to being kept, on the device for offline play. [percent] is null until the size is known. */
+/**
+ * A song kept, or on its way to being kept, on the device for offline play. [percent] is null until the size is known.
+ * [startTimeMs] is Media3's download start time, the age order a storage cap evicts in.
+ */
 data class SongDownload(
     val track: Track,
     val state: DownloadState,
     val percent: Int?,
     val bytes: Long,
+    val startTimeMs: Long = 0,
 )
+
+/** What a cap wants removed: [usedBytes] is the space whole, known-size downloads take now. */
+data class DownloadBudget(
+    val usedBytes: Long,
+    val remove: List<SongDownload>,
+) {
+    val removeIds: List<String> get() = remove.map { it.track.id }
+    val removeBytes: Long get() = remove.sumOf { it.bytes }
+    val isNoop: Boolean get() = remove.isEmpty()
+}
+
+/**
+ * The downloads to remove to bring [downloads] under [capBytes], oldest first. Incomplete and unknown-size
+ * downloads are never chosen, and neither is [protectedTrackId] (the song playing now). A null, zero or negative cap
+ * means no cap. Nothing is removed when the downloads already fit.
+ */
+fun evictionPlan(downloads: List<SongDownload>, capBytes: Long?, protectedTrackId: String? = null): DownloadBudget {
+    val complete = downloads.filter { it.state == DownloadState.DOWNLOADED && it.bytes > 0 }
+    val used = complete.sumOf { it.bytes }
+    if (capBytes == null || capBytes <= 0 || used <= capBytes) return DownloadBudget(used, emptyList())
+
+    val oldestFirst = complete.sortedWith(compareBy<SongDownload>({ it.startTimeMs }, { it.track.id }))
+    var remaining = used
+    val remove = buildList {
+        for (download in oldestFirst) {
+            if (remaining <= capBytes) break
+            if (download.track.id == protectedTrackId) continue
+            add(download)
+            remaining -= download.bytes
+        }
+    }
+    return DownloadBudget(used, remove)
+}
 
 /** The songs in this list that are neither downloaded nor on their way (a failed one is tried again), each once; songs on the phone are already there. */
 fun List<Track>.toDownload(states: Map<String, DownloadState>): List<Track> =

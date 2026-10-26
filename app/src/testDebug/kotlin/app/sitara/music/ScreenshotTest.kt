@@ -35,6 +35,7 @@ import app.sitara.music.core.model.AccentColor
 import app.sitara.music.core.model.Artwork
 import app.sitara.music.core.model.AutomixBlend
 import app.sitara.music.core.model.DarkMode
+import app.sitara.music.core.model.DownloadCap
 import app.sitara.music.core.model.DownloadExport
 import app.sitara.music.core.model.DownloadState
 import app.sitara.music.core.model.EqualiserPreset
@@ -99,6 +100,7 @@ import app.sitara.music.feature.search.SearchLanding
 import app.sitara.music.feature.search.SearchState
 import app.sitara.music.feature.settings.BackupFailure
 import app.sitara.music.feature.settings.BackupStatus
+import app.sitara.music.feature.settings.DownloadCapSheet
 import app.sitara.music.feature.settings.ScrobbleServiceState
 import app.sitara.music.feature.settings.ScrobblingState
 import app.sitara.music.feature.settings.SignInProblem
@@ -753,6 +755,10 @@ class ScreenshotTest {
     @Test fun settingsDownloads() = shot("settings_downloads", dark = true, settingsOpen = true, downloads = Fixtures.downloads) {
         compose.onNodeWithTag("settings-content").performScrollToKey("downloads")
     }
+    @Test fun downloadCap() = sheet("download_cap") {
+        DownloadCapSheet(usedBytes = 7_900_000, songs = 4, selected = DownloadCap.GB2, onSelect = {})
+    }
+
     @Test fun settingsDownloadsExported() = shot(
         "settings_downloads_exported", dark = true, settingsOpen = true, downloads = Fixtures.downloads,
         export = DownloadExport.Done(exported = 12, withLyrics = 9, untagged = 0, skipped = 1),

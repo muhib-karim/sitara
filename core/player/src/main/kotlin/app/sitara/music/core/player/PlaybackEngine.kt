@@ -21,6 +21,8 @@ data class PlaybackSnapshot(
     val tuning: PlaybackTuning = PlaybackTuning(),
     /** The entry the player last stopped on with an error; cleared once it plays or is retried. */
     val failedUid: Long? = null,
+    /** The service has read the saved queue (or found none), so [queue] is no longer just its empty startup value. */
+    val queueRestored: Boolean = false,
 ) {
     /** The current song could not be played; the player waits for Retry or Skip. */
     val failed: Boolean get() = failedUid != null && failedUid == queue.currentEntry?.uid
@@ -143,6 +145,9 @@ class PlaybackEngine(
         port.seekToItem(restored.currentIndex, saved.positionMs)
         refresh()
     }
+
+    /** Tells observers the saved queue has been read, even when there was none. */
+    fun markQueueRestored() = _state.update { it.copy(queueRestored = true) }
 
     /** The queue to keep for after a restart, at the player's position; null when nothing is queued. */
     fun savedQueue(): SavedQueue? = queue.toSaved(port.positionMs)

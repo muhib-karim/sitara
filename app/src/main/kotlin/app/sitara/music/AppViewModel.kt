@@ -14,6 +14,7 @@ import app.sitara.music.core.data.local.hasMusicPermission
 import app.sitara.music.core.data.local.keepFolder
 import app.sitara.music.core.model.Album
 import app.sitara.music.core.model.Artist
+import app.sitara.music.core.model.DownloadState
 import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.LibraryLayout
 import app.sitara.music.core.model.LibrarySort
@@ -196,6 +197,19 @@ class AppViewModel(private val app: SitaraApplication) :
 
     val downloads: StateFlow<List<SongDownload>> = app.songDownloads.songs
 
+    // A download finishing, or a new cap, is the moment the cap can be over; the song playing now is never evicted.
+    // The size is part of the key so a finished download whose size arrives a moment later still triggers the cap.
+    private val completedDownloads = downloads
+        .map { list -> list.filter { it.state == DownloadState.DOWNLOADED }.map { it.track.id to it.bytes }.sortedBy { it.first } }
+        .distinctUntilChanged()
+
+    // The restored queue is the first moment the current song is known; before it, an empty queue only means "not read yet".
+    private val readyCurrent = player.state
+        .map { it.queueRestored to it.queue.current?.id }
+        .filter { it.first }
+        .map { it.second }
+        .distinctUntilChanged()
+
     private val musicAccess = MutableStateFlow(app.hasMusicPermission())
     private val scanning = MutableStateFlow(false)
 
@@ -295,6 +309,15 @@ class AppViewModel(private val app: SitaraApplication) :
 
     init {
         player.connect()
+        viewModelScope.launch {
+            combine(
+                completedDownloads,
+                settings.map { it.downloadCap }.distinctUntilChanged(),
+                readyCurrent,
+            ) { _, cap, playing -> cap to playing }.collect { (cap, playing) ->
+                app.songDownloads.enforceCap(cap.bytes, playing)
+            }
+        }
         viewModelScope.launch { search.collect { playSharedSongIfResolved(it) } }
         val queue = player.state.map { it.queue }
         viewModelScope.launch { queue.distinctUntilChangedBy { it.currentEntry?.uid }.collect { radio.value = RadioStatus.READY } }

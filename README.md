@@ -31,9 +31,9 @@
 > and the whole app in English and Bangla. Releases are on the
 > [Releases](https://github.com/muhib-karim/sitara/releases) page; the owner tags them after a check on a phone.
 
-## What’s new in the second 1.0.0 pass
+## What’s new in the third 1.0.0 pass
 
-Safer tagged exports explain skipped songs, and repeated songs stay in order through playlist imports, queue saves and backups. Spotify imports retain their partial-list notice after completion. Previews include Save, QR image sharing survives closing its sheet, and share/preview controls remain reachable with large text. Lyrics matching and long-line translation are stricter. Automix starts each audible fade after preparation and falls back cleanly after buffering or incompatible tempos. Recorded startup and scrolling journeys support the performance gates. See the [Pass 2 report](docs/reports/REPORT_v100.md#pass-2) for verification and remaining phone checks.
+Downloads can now stay within a storage cap you choose in Settings → Downloads: 2, 5, 10 or 25 GB. When finished downloads exceed it, Sitara removes the oldest first; the song playing now is kept, unfinished downloads are left alone, and choosing No cap deletes nothing. The sheet shows the space used, the cap and the song count before you pick. Pass 2's safer tagged exports, order-preserving playlist imports, stricter lyric matching and steadier automix remain; see the [Pass 2 report](docs/reports/REPORT_v100.md#pass-2) for verification and remaining phone checks.
 
 ## Screenshots
 

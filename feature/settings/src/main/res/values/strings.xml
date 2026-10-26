@@ -77,6 +77,13 @@
     <string name="settings_wifi_only">Download on Wi-Fi only</string>
     <string name="settings_wifi_only_description">Downloads wait for Wi-Fi instead of using mobile data</string>
     <string name="settings_storage_used">Storage used</string>
+    <string name="settings_download_cap">Download cap</string>
+    <string name="settings_download_cap_value">Cap: %1$s</string>
+    <string name="settings_download_cap_summary">Used %1$s of %2$s · %3$s</string>
+    <string name="settings_download_cap_off">No cap</string>
+    <string name="settings_download_cap_gb">%1$d GB</string>
+    <string name="settings_download_cap_description">When the cap is reached, the oldest downloads are removed first.</string>
+    <string name="settings_download_cap_keep_playing">The song playing now stays downloaded.</string>
     <string name="settings_nothing_downloaded">Nothing downloaded</string>
     <string name="settings_storage_summary">%1$s · %2$s</string>
     <string name="settings_remove_all">Remove all</string>

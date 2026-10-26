@@ -3,6 +3,7 @@ package app.sitara.music.core.data
 import app.sitara.music.core.model.AccentColor
 import app.sitara.music.core.model.AudioQuality
 import app.sitara.music.core.model.DarkMode
+import app.sitara.music.core.model.DownloadCap
 import app.sitara.music.core.model.EqualiserPreset
 import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.LibraryLayout
@@ -18,13 +19,23 @@ class SettingsCodecTest {
     @Test
     fun `round trips every field`() {
         val s = SitaraSettings(
-            darkMode = DarkMode.DARK, pureBlack = true, dynamicColor = false, accent = AccentColor.TEAL, artworkColorsAcrossApp = true, surfaceTone = SurfaceTone.COOL, reducedMotion = true, crossfadeSeconds = 6, normalisation = false, targetLufs = -16f, downloadOnWifiOnly = false, skipSilence = true, automix = true,
+            darkMode = DarkMode.DARK, pureBlack = true, dynamicColor = false, accent = AccentColor.TEAL, artworkColorsAcrossApp = true, surfaceTone = SurfaceTone.COOL, reducedMotion = true, crossfadeSeconds = 6, normalisation = false, targetLufs = -16f, downloadOnWifiOnly = false, downloadCap = DownloadCap.GB10, skipSilence = true, automix = true,
             equaliser = EqualiserSettings(enabled = true, bandsDb = listOf(-12, -7, 0, 1, 2, 3, 4, 5, 11, 12), preampDb = -5, useSystem = true),
             searchFilter = SearchFilter.PLAYLISTS, recentSearches = listOf("lo-fi beats", "Jazz, piano"),
             libraryLayout = LibraryLayout.LIST, librarySort = LibrarySort.MOST_PLAYED, pauseListeningHistory = true,
             wifiQuality = AudioQuality.NORMAL, mobileQuality = AudioQuality.DATA_SAVER, translationLanguage = "ur",
         )
         assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
+    }
+
+    @Test
+    fun `every download cap round trips, and an unknown one falls back to no cap`() {
+        DownloadCap.entries.forEach { cap ->
+            assertEquals(cap, SettingsCodec.decode(SettingsCodec.encode(SitaraSettings(downloadCap = cap))).downloadCap)
+        }
+        assertEquals(DownloadCap.OFF, SettingsCodec.decode(mapOf(SettingsCodec.DOWNLOAD_CAP to "")).downloadCap)
+        assertEquals(DownloadCap.OFF, SettingsCodec.decode(mapOf(SettingsCodec.DOWNLOAD_CAP to "TERABYTE")).downloadCap)
+        assertEquals(DownloadCap.OFF, SettingsCodec.decode(mapOf(SettingsCodec.DOWNLOAD_CAP to "gb2")).downloadCap)
     }
 
     @Test

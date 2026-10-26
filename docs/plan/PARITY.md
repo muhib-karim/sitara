@@ -2,7 +2,7 @@
 
 How Sitara compares with the four apps it is measured against, updated with every release. Competitor columns come from their public documentation and release notes; **Y** = has it, **~** = partial or depends on version or setup, **—** = not offered, **?** = not documented. A Sitara entry says the release that shipped it, or the Phase C slice planned for it ([PHASE_C_PLAN.md](PHASE_C_PLAN.md)).
 
-Last updated: 1.0.0 candidate (pass 2, on `main`; the owner tags). Every Phase C slice is in; rows that permitted access cannot reach say **not supported**.
+Last updated: 1.0.0 candidate (pass 3 in progress, on `main`; the owner tags). Every Phase C slice is in; rows that permitted access cannot reach say **not supported**.
 
 | Capability | BitChord | Metrolist | Meld | ReVanced | Sitara |
 |---|:---:|:---:|:---:|:---:|---|
@@ -17,7 +17,7 @@ Last updated: 1.0.0 candidate (pass 2, on `main`; the owner tags). Every Phase C
 | Likes, playlists and history on the device | Y | Y | Y | Y | v0.4.0; plays counted after 30 s heard, kept with the time listened, Pause and Clear history in v0.9.5 |
 | Listening stats (top songs, artists, time listened) and a share card | ? | Y | ? | ? | v0.9.5 (week, month, year, all time; on the phone only) |
 | Queue reorder, play next, remove | Y | Y | Y | Y | v0.4.0; Undo, swipe to remove, haptic reorder, Save as playlist and radio's own section in v0.9.4 |
-| Offline downloads | Y | Y | Y | ~ | v0.6.0 (no storage cap yet) |
+| Offline downloads | Y | Y | Y | ~ | v0.6.0; storage cap with oldest-first eviction, a kept current song and no deletion when off in 1.0.0 |
 | Synced lyrics | Y | Y | Y | Y | v0.5.0 (LRCLIB); YouTube Music's plain lyrics as a second source in v0.9.9 |
 | Loudness normalisation | — | Y | Y | — | v0.6.0 |
 | Crossfade | Y | Y | Y | — | v0.6.0 |

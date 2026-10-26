@@ -77,6 +77,13 @@
     <string name="settings_wifi_only">শুধু Wi-Fi-তে ডাউনলোড</string>
     <string name="settings_wifi_only_description">মোবাইল ডেটা ব্যবহার না করে ডাউনলোড Wi-Fi-এর জন্য অপেক্ষা করে</string>
     <string name="settings_storage_used">ব্যবহৃত স্টোরেজ</string>
+    <string name="settings_download_cap">ডাউনলোডের সীমা</string>
+    <string name="settings_download_cap_value">সীমা: %1$s</string>
+    <string name="settings_download_cap_summary">ব্যবহৃত %1$s, সর্বোচ্চ %2$s · %3$s</string>
+    <string name="settings_download_cap_off">কোনো সীমা নেই</string>
+    <string name="settings_download_cap_gb">%1$d জিবি</string>
+    <string name="settings_download_cap_description">সীমায় পৌঁছালে সবচেয়ে পুরোনো ডাউনলোড আগে সরানো হয়।</string>
+    <string name="settings_download_cap_keep_playing">এখন যে গানটি বাজছে সেটি ডাউনলোড করা থাকবে।</string>
     <string name="settings_nothing_downloaded">কিছুই ডাউনলোড করা নেই</string>
     <string name="settings_storage_summary">%1$s · %2$s</string>
     <string name="settings_remove_all">সব সরান</string>
