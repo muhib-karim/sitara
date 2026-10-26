@@ -10,6 +10,7 @@ Last updated: 1.0.0 candidate (pass 3 in progress, on `main`; the owner tags). E
 | Library as a grid or list, with orders and filters | ? | ? | ? | ? | v0.9.3 (orders by plays come from the history kept on the phone) |
 | Play from a pasted YouTube / YouTube Music link | ? | ? | ? | ? | v0.2.0 |
 | Artist, album and playlist pages | Y | Y | Y | Y | v0.3.0 |
+| Song info (album, source, format, size, plays, last played) | ? | ? | ? | ? | 1.0.0 (one sheet from the song menu: service or "On this phone", the format last seen for the stream, downloaded size only when the file is complete, plays and last played from the on-phone history; unknown facts are omitted) |
 | Radio and autoplay | Y | Y | Y | Y | v0.3.0 |
 | Ad-free listening | Y | Y | Y | Y | v0.2.0 |
 | Background playback and system media controls | Y | Y | Y | Y | v0.5.0 |

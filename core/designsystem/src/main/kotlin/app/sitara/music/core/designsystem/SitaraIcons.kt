@@ -199,6 +199,13 @@ object SitaraIcons {
         moveTo(15f, 20f); lineTo(15f, 10f)
         moveTo(20f, 20f); lineTo(20f, 15f)
     }
+    val Info = icon("info", filled = false) {
+        moveTo(21f, 12f)
+        arcTo(9f, 9f, 0f, true, true, 3f, 12f)
+        arcTo(9f, 9f, 0f, true, true, 21f, 12f)
+        moveTo(12f, 11f); lineTo(12f, 16.5f)
+        moveTo(12f, 7.5f); lineTo(12f, 7.6f)
+    }
     val Share = icon("share", filled = false) {
         moveTo(12f, 15f); lineTo(12f, 3.5f)
         moveTo(7.5f, 8f); lineTo(12f, 3.5f); lineTo(16.5f, 8f)

@@ -6,6 +6,7 @@
     <string name="library_play_all">Play all</string>
     <string name="library_shuffle">Shuffle</string>
     <string name="library_share">Share</string>
+    <string name="library_song_info">Song info</string>
     <string name="library_open">Open</string>
     <string name="library_try_again">Try again</string>
     <string name="library_cancel">Cancel</string>
@@ -223,6 +224,17 @@
     <string name="library_stats_nothing_year">Nothing played this year yet</string>
     <string name="library_stats_empty_body">A play counts after 30 seconds, or half of a short song. Keep listening and your top songs, artists and hours appear here.</string>
     <string name="library_stats_loading">Loading your stats</string>
+
+    <!-- Song info sheet -->
+    <string name="library_info_album">Album</string>
+    <string name="library_info_source">Source</string>
+    <string name="library_info_format">Format</string>
+    <string name="library_info_size">Size</string>
+    <string name="library_info_plays">Plays</string>
+    <string name="library_info_last_played">Last played</string>
+    <string name="library_info_not_played">Not played yet</string>
+    <string name="library_info_on_this_phone">On this phone</string>
+    <string name="library_info_youtube_music">YouTube Music</string>
 
     <!-- Stats share card -->
     <string name="library_share_image">Share image</string>

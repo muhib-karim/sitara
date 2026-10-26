@@ -79,7 +79,9 @@ import app.sitara.music.feature.library.LocalLibraryState
 import app.sitara.music.feature.library.SavedIds
 import app.sitara.music.feature.library.SavedLibrary
 import app.sitara.music.feature.library.SongActions
+import app.sitara.music.feature.library.trackFacts
 import app.sitara.music.feature.library.StatsShareCard
+import app.sitara.music.feature.library.TrackInfoSheet
 import app.sitara.music.feature.library.StatsState
 import app.sitara.music.feature.player.EqualiserPanel
 import app.sitara.music.feature.player.LyricCardStyle
@@ -608,6 +610,9 @@ class ScreenshotTest {
     )
     @Test fun songActionsDownloaded() = sheet("song_actions_downloaded") {
         SongActions(Fixtures.playlist.tracks.first(), liked = false, download = DownloadState.DOWNLOADED, {}, {}, {}, {}, {}, {})
+    }
+    @Test fun songInfoSheet() = sheet("song_info") {
+        TrackInfoSheet(trackFacts(Fixtures.playlist.tracks.first(), "YouTube Music", StreamFormat("opus", 160), 6_200_000, "9 plays", "Nov 14, 2023"))
     }
 
     @Test fun libraryDownloads() = shot("library_downloads", dark = true, tab = Tab.LIBRARY, downloads = Fixtures.downloads) {

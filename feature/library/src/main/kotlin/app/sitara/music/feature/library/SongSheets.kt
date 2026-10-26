@@ -46,7 +46,7 @@ import app.sitara.music.core.model.PlaylistSummary
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.model.isLocal
 
-/** What can be done with one song: like it, queue it, put it in a playlist, download it ([download] is where its download stands) or share it. */
+/** What can be done with one song: like it, queue it, put it in a playlist, download it ([download] is where its download stands), share it or see its info. */
 @Composable
 fun SongActions(
     track: Track,
@@ -59,6 +59,7 @@ fun SongActions(
     onDownload: () -> Unit,
     onRemoveDownload: () -> Unit,
     onShare: () -> Unit = {},
+    onInfo: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp).testTag("song-actions")) {
         SheetTrackHeading(track)
@@ -75,6 +76,7 @@ fun SongActions(
             }
             SheetAction(SitaraIcons.Share, stringResource(R.string.library_share), onShare)
         }
+        SheetAction(SitaraIcons.Info, stringResource(R.string.library_song_info), onInfo, Modifier.testTag("song-info"))
     }
 }
 
@@ -118,9 +120,9 @@ private fun SheetTrackHeading(track: Track) {
 }
 
 @Composable
-private fun SheetAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun SheetAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = SitaraSpacing.Gutter),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = SitaraSpacing.Gutter),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {

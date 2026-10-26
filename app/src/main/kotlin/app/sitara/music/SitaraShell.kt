@@ -82,8 +82,10 @@ import app.sitara.music.core.model.Album
 import app.sitara.music.core.model.Artist
 import app.sitara.music.core.model.CollectionPreview
 import app.sitara.music.core.model.DownloadExport
+import app.sitara.music.core.model.DownloadState
 import app.sitara.music.core.model.LibrarySort
 import app.sitara.music.core.model.LocalFolder
+import app.sitara.music.core.model.PlayCount
 import app.sitara.music.core.model.PlaylistSummary
 import app.sitara.music.core.model.SearchFilter
 import app.sitara.music.core.model.ShareTarget
@@ -91,7 +93,9 @@ import app.sitara.music.core.model.ShelfLink
 import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.SongDownload
 import app.sitara.music.core.model.StatsRange
+import app.sitara.music.core.model.StreamFormat
 import app.sitara.music.core.model.Track
+import app.sitara.music.core.model.isLocal
 import app.sitara.music.core.model.matching
 import app.sitara.music.core.model.shareTarget
 import app.sitara.music.feature.home.HomeActions
@@ -116,7 +120,12 @@ import app.sitara.music.feature.library.PlaylistNameSheet
 import app.sitara.music.feature.library.SavedIds
 import app.sitara.music.feature.library.SongActions
 import app.sitara.music.feature.library.StatsScreen
+import app.sitara.music.feature.library.TrackInfoSheet
 import app.sitara.music.feature.library.groups
+import app.sitara.music.feature.library.lastPlayedLabel
+import app.sitara.music.feature.library.playsLabel
+import app.sitara.music.feature.library.songSourceLabel
+import app.sitara.music.feature.library.trackFacts
 import app.sitara.music.feature.player.EqualiserScreen
 import app.sitara.music.feature.player.PlayerActions
 import app.sitara.music.feature.player.PlayerSheet
@@ -162,6 +171,8 @@ fun SitaraRoot(vm: AppViewModel, systemReducedMotion: Boolean) {
     val search by vm.search.collectAsState()
     val searchLanding by vm.searchLanding.collectAsState()
     val downloads by vm.downloads.collectAsState()
+    val playCounts by vm.playCounts.collectAsState()
+    val formats by vm.formats.collectAsState()
     val imports by vm.imports.state.collectAsState()
     val scrobbling by vm.scrobbling.state.collectAsState()
     val local by vm.local.collectAsState()
@@ -190,6 +201,8 @@ fun SitaraRoot(vm: AppViewModel, systemReducedMotion: Boolean) {
         tabRequests = vm.requestedTabs,
         playerRequests = vm.requestedPlayer,
         downloads = downloads,
+        playCounts = playCounts,
+        formats = formats,
         onRemoveAllDownloads = vm::removeAllDownloads,
         onClearHistory = vm::clearListeningHistory,
         searchLanding = searchLanding,
@@ -239,6 +252,8 @@ fun SitaraShell(
     libraryActions: LibraryActions = LibraryActions.None,
     homeActions: HomeActions = HomeActions.None,
     downloads: List<SongDownload> = emptyList(),
+    playCounts: List<PlayCount> = emptyList(),
+    formats: Map<String, StreamFormat> = emptyMap(),
     onRemoveAllDownloads: () -> Unit = {},
     onClearHistory: () -> Unit = {},
     searchLanding: SearchLanding = SearchLanding(),
@@ -261,6 +276,7 @@ fun SitaraShell(
     var detailStack by rememberSaveable(stateSaver = DetailStackSaver) { mutableStateOf(listOfNotNull(initialDetail)) }
     val browseState = rememberSaveableStateHolder()
     var menuTrack by remember { mutableStateOf<Track?>(null) }
+    var infoTrack by remember { mutableStateOf<Track?>(null) }
     var playlistTrack by remember { mutableStateOf<Track?>(null) }
     var queueToSave by remember { mutableStateOf<List<Track>?>(null) }
     var equaliserOpen by rememberSaveable { mutableStateOf(false) }
@@ -530,7 +546,18 @@ fun SitaraShell(
                             onDownload = { close { libraryActions.download(listOf(track)) } },
                             onRemoveDownload = { close { libraryActions.removeDownload(track.id) } },
                             onShare = { close { shareTarget = track.shareTarget() } },
+                            onInfo = { close { infoTrack = track } },
                         )
+                    }
+                }
+                infoTrack?.let { track ->
+                    SitaraSheet(onDismiss = { infoTrack = null }) { _ ->
+                        val count = playCounts.firstOrNull { it.trackId == track.id }
+                        val size = if (track.isLocal) null else downloads.firstOrNull { it.track.id == track.id && it.state == DownloadState.DOWNLOADED }?.bytes
+                        val source = songSourceLabel(track.isLocal)
+                        val plays = count?.plays?.takeIf { it > 0 }?.let { playsLabel(it) }
+                        val lastPlayed = count?.lastPlayedAt?.takeIf { it > 0 }?.let { lastPlayedLabel(it) }
+                        TrackInfoSheet(trackFacts(track, source, formats[track.id], size, plays, lastPlayed))
                     }
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = dockHeight + navBottom + SitaraSpacing.DockBottom))

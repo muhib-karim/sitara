@@ -14,6 +14,7 @@ The rest of Phase C, and the first release candidate: every slice of the Phase C
 
 - Downloads have a storage cap (Settings → Downloads → Storage used): 2, 5, 10 or 25 GB. Finished downloads over the cap are removed oldest first; the song playing now and unfinished or unknown-size downloads are never removed, and No cap deletes nothing. The sheet shows the space used, the cap and the song count, and remembers the choice.
 - Download liked songs (Settings → Downloads, off by default): turning it on downloads every liked song that is missing, a later like downloads itself without another tap, and an unlike keeps the file. The row counts how many likes are downloaded, songs on the phone are skipped, and songs already downloaded or waiting are not asked for twice.
+- Song info (any song's menu → Song info): album, source (YouTube Music or On this phone), the stream format Sitara last saw, the downloaded file's size, and how often and when you last played the song. Facts Sitara does not know are left out instead of shown as blank or zero, a song never played says so, and the sheet closes with Back. The song menu scrolls on short screens so the new row is always reachable.
 
 ### Pass 2 fixes
 

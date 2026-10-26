@@ -6,6 +6,7 @@
     <string name="library_play_all">সব চালান</string>
     <string name="library_shuffle">এলোমেলো</string>
     <string name="library_share">শেয়ার</string>
+    <string name="library_song_info">গানের তথ্য</string>
     <string name="library_open">খুলুন</string>
     <string name="library_try_again">আবার চেষ্টা করুন</string>
     <string name="library_cancel">বাতিল</string>
@@ -223,6 +224,17 @@
     <string name="library_stats_nothing_year">এই বছরে এখনো কিছু শোনা হয়নি</string>
     <string name="library_stats_empty_body">৩০ সেকেন্ড, বা ছোট গানের অর্ধেক শোনার পর একবার শোনা গোনা হয়। শুনতে থাকুন, আপনার সেরা গান, শিল্পী আর সময় এখানে দেখাবে।</string>
     <string name="library_stats_loading">আপনার পরিসংখ্যান লোড হচ্ছে</string>
+
+    <!-- Song info sheet -->
+    <string name="library_info_album">অ্যালবাম</string>
+    <string name="library_info_source">উৎস</string>
+    <string name="library_info_format">ফরম্যাট</string>
+    <string name="library_info_size">আকার</string>
+    <string name="library_info_plays">শোনা</string>
+    <string name="library_info_last_played">শেষবার শোনা</string>
+    <string name="library_info_not_played">এখনো শোনা হয়নি</string>
+    <string name="library_info_on_this_phone">এই ফোনে</string>
+    <string name="library_info_youtube_music">YouTube Music</string>
 
     <!-- Stats share card -->
     <string name="library_share_image">ছবি শেয়ার করুন</string>

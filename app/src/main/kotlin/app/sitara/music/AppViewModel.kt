@@ -20,11 +20,13 @@ import app.sitara.music.core.model.LibraryLayout
 import app.sitara.music.core.model.LibrarySort
 import app.sitara.music.core.model.ListeningStats
 import app.sitara.music.core.model.LocalFolder
+import app.sitara.music.core.model.PlayCount
 import app.sitara.music.core.model.PlaylistSummary
 import app.sitara.music.core.model.SearchFilter
 import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.SongDownload
 import app.sitara.music.core.model.StatsRange
+import app.sitara.music.core.model.StreamFormat
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.model.isLocal
 import app.sitara.music.core.model.toDownload
@@ -196,6 +198,13 @@ class AppViewModel(private val app: SitaraApplication) :
         .stateIn(viewModelScope, SharingStarted.Eagerly, LyricsState.NotFound)
 
     val downloads: StateFlow<List<SongDownload>> = app.songDownloads.songs
+
+    /** Every song's play history, for the song info sheet. */
+    val playCounts: StateFlow<List<PlayCount>> = app.library.history.counts.catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The stream each song was last played from; a song is absent until its stream is known. */
+    val formats: StateFlow<Map<String, StreamFormat>> get() = app.streamFormats
 
     // Likes kept offline while Download liked songs is on: the same queue, and the same checks, as a manual download.
     private val likedDownloads = LikedDownloads(object : LikedDownloadQueue {
