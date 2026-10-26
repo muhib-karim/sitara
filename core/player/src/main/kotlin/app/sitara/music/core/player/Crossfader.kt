@@ -49,9 +49,16 @@ internal class Crossfader(
     /** The blend being played, or null; for the player screen. */
     private val onBlend: (Transition?) -> Unit = {},
     private val processedMatchDb: (Float) -> Float = { it.coerceIn(-AutomixPlanner.MAX_MATCH_DB, AutomixPlanner.MAX_MATCH_DB) },
+    /** Shared with the playback port; every envelope is multiplied by its sleep fade. */
+    private val sleepGain: SleepGain = SleepGain(),
+    /** Production passes the port's gain so exactly one object writes the main player's volume. */
+    sharedMainGain: PlayerGain? = null,
     /** Called just before the tail loads, so it can match the main player's loudness. */
     private val onTailPrepare: () -> Unit,
 ) : Player.Listener {
+    private val mainGain = sharedMainGain ?: PlayerGain(sleepGain) { main.volume = it }
+    private val tailGain = PlayerGain(sleepGain) { tail.volume = it }
+
     var windowMs = 0L
         set(value) {
             if (field == value) return
@@ -154,7 +161,7 @@ internal class Crossfader(
         tail.clearMediaItems()
         // A stretched tail goes back to the session's speed, so nothing of a blend outlives it.
         tail.playbackParameters = main.playbackParameters
-        main.volume = 1f
+        mainGain.setEnvelope(1f)
         if (wasActive) onBlend(null)
     }
 
@@ -185,7 +192,7 @@ internal class Crossfader(
         onTailPrepare()
         tail.playbackParameters = main.playbackParameters
         tail.setMediaItem(item, plan.fadeAtMs)
-        tail.volume = 0f
+        tailGain.setEnvelope(0f)
         tail.prepare()
         val scheduledGeneration = generation
         startMessage = main.createMessage { _, _ ->
@@ -255,8 +262,8 @@ internal class Crossfader(
             val handOverStart = now()
             while (true) {
                 val share = ((now() - handOverStart).toFloat() / HAND_OVER_MS).coerceIn(0f, 1f)
-                tail.volume = share
-                main.volume = 1f - share
+                tailGain.setEnvelope(share)
+                mainGain.setEnvelope(1f - share)
                 if (share >= 1f) break
                 delay(FRAME_MS)
             }
@@ -271,8 +278,8 @@ internal class Crossfader(
             suspend fun awaitIncoming(deadline: Long): Boolean {
                 while (main.playbackState != Player.STATE_READY || !main.isPlaying) {
                     if (activeGeneration != generation || tailUnavailable() || now() > deadline) return false
-                    tail.volume = 1f
-                    main.volume = 0f
+                    tailGain.setEnvelope(1f)
+                    mainGain.setEnvelope(0f)
                     delay(FRAME_MS)
                 }
                 return activeGeneration == generation && !tailUnavailable() && now() <= deadline
@@ -367,8 +374,8 @@ internal class Crossfader(
                         speed = baseSpeed
                         tail.playbackParameters = session
                     }
-                    tail.volume = 1f
-                    main.volume = 0f
+                    tailGain.setEnvelope(1f)
+                    mainGain.setEnvelope(0f)
                     if (tailUnavailable() || now() > endBy) break
                     delay(FRAME_MS)
                     continue
@@ -384,8 +391,8 @@ internal class Crossfader(
                 }
                 val progress = ((tail.currentPosition - fadeStart).toFloat() / fadeWindow).coerceIn(0f, 1f)
                 val (out, incoming) = if (automix) automixGains(progress, processedMatchDb(plan.rawMatchDb)) else Crossfade.gains(progress)
-                tail.volume = out
-                main.volume = incoming
+                tailGain.setEnvelope(out)
+                mainGain.setEnvelope(incoming)
                 val outGrid = beatPlan?.outgoingGrid
                 val inGrid = beatPlan?.incomingGrid
                 if (outGrid != null && inGrid != null && now() - lastSync >= SYNC_INTERVAL_MS) {

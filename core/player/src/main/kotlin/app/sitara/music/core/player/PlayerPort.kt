@@ -45,4 +45,7 @@ interface PlayerPort {
 
     /** Speed and pitch; they apply to every item until changed. */
     fun setTuning(tuning: PlaybackTuning)
+
+    /** The sleep timer's fade (1 = full volume). Fakes may leave this as a no-op. */
+    fun setSleepGain(gain: Float) {}
 }

@@ -402,6 +402,45 @@ class PlaybackEngineTest {
     }
 
     @Test
+    fun `the sleep timer fades the player before pausing and unmutes after`() = runTest {
+        val engine = engine()
+        engine.play(five, 0)
+        engine.startSleepTimer(minutes = 1)
+
+        advanceTimeBy(52_000)
+        runCurrent()
+        assertEquals("full volume until the last eight seconds", 1f, port.sleepGains.last(), 0f)
+        advanceTimeBy(4_000)
+        runCurrent()
+        assertEquals("halfway through the fade", 0.5f, port.sleepGains.last(), 0.01f)
+        advanceTimeBy(4_000)
+        runCurrent()
+
+        assertFalse(port.playing)
+        assertEquals(1, port.pauseCalls)
+        assertEquals(0f, port.sleepGains[port.sleepGains.lastIndex - 1])
+        assertEquals("the next play is audible", 1f, port.sleepGains.last(), 0f)
+    }
+
+    @Test
+    fun `cancelling a sleep fade restores full volume without pausing`() = runTest {
+        val engine = engine()
+        engine.play(five, 0)
+        engine.startSleepTimer(minutes = 1)
+        advanceTimeBy(55_000)
+        runCurrent()
+        assertTrue(port.sleepGains.last() < 1f)
+
+        engine.cancelSleepTimer()
+        advanceTimeBy(10_000)
+        runCurrent()
+
+        assertTrue(port.playing)
+        assertEquals(0, port.pauseCalls)
+        assertEquals(1f, port.sleepGains.last(), 0f)
+    }
+
+    @Test
     fun `an extended sleep timer pauses later`() = runTest {
         val engine = engine()
         engine.play(five, 0)

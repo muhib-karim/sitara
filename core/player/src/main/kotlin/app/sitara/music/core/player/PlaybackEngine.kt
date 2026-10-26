@@ -50,7 +50,11 @@ class PlaybackEngine(
     private val _state = MutableStateFlow(PlaybackSnapshot())
     val state: StateFlow<PlaybackSnapshot> = _state.asStateFlow()
 
-    private val sleepTimer = SleepTimer(scope, timeSource) { port.pause() }
+    private val sleepTimer = SleepTimer(scope, timeSource, onExpire = {
+        port.pause()
+        // The timer has faded to silence; unmute for the next play, after the pause has taken effect.
+        port.setSleepGain(1f)
+    }, onFade = port::setSleepGain)
     val sleepTimerState: StateFlow<SleepTimerState> = sleepTimer.state
 
     private val queue: QueueState get() = _state.value.queue

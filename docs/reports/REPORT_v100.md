@@ -193,3 +193,36 @@ Delivery verification on `4b5e5abe7077e50c24b09090034f5114d5026212`: [CI 4026004
 The workflow's `sitara-candidate-apk` artifact is a minified, test-key-signed APK for `app.sitara.music`, version **1.0.0 (23)**, min SDK 26 and target SDK 36. Android's signature verifier accepts its v2 signature. SHA-256: `d819d1454508148dc3088c0ceab137e8d5cef941b465a10a9b454f86444fd481`. This is an installable review candidate, not an owner-key release; no tag or release was created.
 
 Final artifact inspection rejected one Home image because a Pixel Launcher ANR dialog appeared after its earlier readiness snapshot. The other inspected player, Bangla Library, local-audio, Settings and minified-widget captures were unobstructed. The capture script now prioritizes ANR dismissal over ready nodes behind a dialog, removes the prior XML before every dump, re-reads the hierarchy after taking each image, rejects failed or stale dumps, and publishes only an unobstructed image of the expected destination, with bounded retries. Four regressions failed before these corrections; all **43 host tests** now pass. The rejected Home image was not copied into the README. Final-main CI, Secret scan and Device screens must all pass after this capture correction and evidence commit; their runs identify the final delivered revision.
+
+## Pass 3
+
+DeepSeek V4.1 Flash took the pass-2 candidate through seven of the eight items in
+[PLAN_v100_P3.md](../plan/PLAN_v100_P3.md). Version remains 1.0.0 (23); no tag or release was created.
+
+- Download storage cap (`9d88df3`): a pure oldest-first eviction decision in `core/model`, a 2/5/10/25 GB cap in
+  `SettingsCodec`, service-backed deletion that keeps the current song and unfinished downloads, enforcement after the
+  restored queue is ready, and a Settings sheet with used space, cap and song count.
+- Download liked songs (`cd4a06b`): opt-in, round-tripped and off by default; `LikedDownloads` backfills missing likes,
+  follows later likes, skips local and already-downloaded songs, remembers failures and never deletes on unlike.
+- Song info (`37d1550`): a pure `trackFacts` model words album, source, last stream format, downloaded bytes and play
+  history instead of showing blanks, behind an accessible song-menu row.
+- Up-next shuffle and dedupe (`38c0cca`): the current song and history stay fixed, listener and radio tails shuffle
+  separately, dedupe keeps the first copy, and a guarded one-step Undo restores order and position only while the queue
+  is unchanged.
+- Lyric timing offset (`3799307`, CI brace fix `79b7b9b`): a global ±5 s offset saved as `lyrics_offset_ms`, applied to
+  the sung line, line taps and karaoke sweeps, with −0.5 s, +0.5 s and Reset in the Timing row for synced lyrics only.
+- Launcher shortcuts (`9d2984d`): Search, Liked songs and Now Playing with explicit intents and EN/BN labels, pure
+  action mapping, conflated routing that closes Now Playing and replaces open details, and manifest/icon/XML tests.
+- Sleep fade (this commit): a shared `SleepGain` and per-player `PlayerGain` multiply the last eight seconds of fade by
+  any crossfade, so one writer owns each player's volume. `SleepTimer` ticks at 50 ms only inside the fade while the
+  public `Counting` state still changes once a second; starting, extending, cancelling and end-of-track restore 1,
+  expiry fades to 0, pauses once and unmutes, and the engine and service share the same gain. Tests cover the curve,
+  monotonicity, 50 ms granularity, state cadence, gain composition and clamping, pause/unmute order, Media3 volume
+  writes and both sides of a crossfader blend.
+
+Playlist export to M3U8/CSV (item 4) is the one planned item not shipped in this pass: it adds a new Export pill,
+format sheet and screenshot baselines that require a Record run, and this round is not allowed to push or record.
+
+The required `./gradlew --no-daemon --max-workers=2 assembleDebug testDebugUnitTest` gate passed. All module unit-test
+results on disk total **1,318 tests with zero failures, errors or skips**. Item 8 changes no phone screen, so no screenshot
+baseline changed; existing baselines were not re-recorded. Device checks remain for the owner.

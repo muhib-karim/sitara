@@ -11,6 +11,8 @@ class FakePlayerPort : PlayerPort {
     var repeat: RepeatMode = RepeatMode.OFF
     var pauseAtEnd: Boolean = false
     var applied: PlaybackTuning = PlaybackTuning()
+    val sleepGains = mutableListOf<Float>()
+    var pauseCalls = 0
     var setQueueCalls = 0
     var reorderCalls = 0
     override var positionMs: Long = 0
@@ -66,6 +68,7 @@ class FakePlayerPort : PlayerPort {
     }
 
     override fun pause() {
+        pauseCalls++
         playing = false
     }
 
@@ -79,5 +82,9 @@ class FakePlayerPort : PlayerPort {
 
     override fun setTuning(tuning: PlaybackTuning) {
         applied = tuning
+    }
+
+    override fun setSleepGain(gain: Float) {
+        sleepGains += gain
     }
 }

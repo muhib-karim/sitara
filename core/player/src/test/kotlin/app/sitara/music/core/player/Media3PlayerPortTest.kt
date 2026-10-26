@@ -86,6 +86,18 @@ class Media3PlayerPortTest {
     }
 
     @Test
+    fun `the sleep fade is written to the player's volume and clamped`() {
+        port.setSleepGain(0.25f)
+        verify { player.volume = 0.25f }
+
+        port.setSleepGain(4f)
+        verify { player.volume = 1f }
+
+        port.setSleepGain(-1f)
+        verify { player.volume = 0f }
+    }
+
+    @Test
     fun `items carry the title, artist and cover the notification and lock screen show`() {
         val cover = QueueEntry(7, Track("t7", "Song 7", "Artist 7", "Album 7", 1_000, Artwork(listOf(0), "https://i.example.org/cover.jpg")))
 

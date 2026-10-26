@@ -560,6 +560,32 @@ class CrossfaderTest {
     }
 
     @Test
+    fun `a sleep fade scales both sides of a blend and cancelling keeps the fade`() {
+        val sleep = SleepGain()
+        crossfader = Crossfader(
+            main, tail, scope,
+            trackOf = { tracks[it.mediaId] }, beatsOf = { beats[it] }, now = { scope.testScheduler.currentTime },
+            sleepGain = sleep,
+        ) {}
+        val tailVolumes = mutableListOf<Float>()
+        every { tail.volume = capture(tailVolumes) } just runs
+        midBlend()
+        val mainBefore = mainVolumes.last()
+        val tailBefore = tailVolumes.last()
+        assertTrue("both songs are audible mid-blend", mainBefore > 0f && tailBefore > 0f)
+
+        sleep.set(0.5f)
+
+        assertEquals("the outgoing side is halved", mainBefore / 2f, mainVolumes.last(), 0.01f)
+        assertEquals("the incoming side is halved", tailBefore / 2f, tailVolumes.last(), 0.01f)
+        crossfader.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        assertEquals("cancelling restores the sleep-adjusted volume, not full volume", 0.5f, mainVolumes.last(), 0.01f)
+        verify { tail.stop() }
+        sleep.reset()
+        assertEquals(1f, mainVolumes.last(), 0f)
+    }
+
+    @Test
     fun `a cancelled scheduled callback cannot restart a transition`() {
         withBeats()
         crossfader.automix = true

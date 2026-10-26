@@ -28,7 +28,7 @@ Last updated: 1.0.0 candidate (pass 3 in progress, on `main`; the owner tags). E
 | Gapless playback | Y | ~ | ~ | ? | v0.8.0 (next stream looked up ahead; not yet checked on a phone) |
 | Speed and independent pitch | Y/— | Y/Y | Y/Y | ? | v0.8.0 (0.5× to 2×, ±6 semitones) |
 | Skip silence | Y | Y | Y | — | v0.8.0 |
-| Sleep timer with custom time | Y | Y | Y | Y | v0.8.0 (any minutes up to 3 h, extend, end of song; presets since v0.1.0) |
+| Sleep timer with custom time | Y | Y | Y | Y | v0.8.0 (any minutes up to 3 h, extend, end of song; presets since v0.1.0); 1.0.0 (the last 8 s fade to silence before one pause, also through a crossfade) |
 | Equaliser (built-in or system) | Y | Y | Y | system | v0.9.0 (10 bands, presets, preamp, limiter; or the phone's own equaliser) |
 | Per-song volume trim | ? | ? | ? | — | v0.9.0 (±6 dB, kept with the song) |
 | Local audio files | Y | — | — | ~ | v0.10.0 (the phone's music through MediaStore and picked folders through the system folder picker; songs, albums, artists and folders; in Search with a badge; indexed on the CI emulator, not yet on a phone with a real collection) |

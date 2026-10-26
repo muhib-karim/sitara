@@ -146,6 +146,8 @@ class PlaybackService : MediaLibraryService() {
             trackOf = { item -> item.localConfiguration?.uri?.lastPathSegment?.let(port::track) },
             beatsOf = analyser::beatsOf,
             processedMatchDb = { raw -> app.sitara.music.core.player.automix.residualMatchDb(raw, tailSoundProcessor.outputGainDb, soundProcessor.outputGainDb) },
+            sleepGain = port.sleepGain,
+            sharedMainGain = port.gain,
             onBlend = { plan ->
                 val shown = plan?.let { p -> p.outgoingGrid?.let { out -> p.incomingGrid?.let { AutomixBlend(out.bpm.roundToInt(), it.bpm.roundToInt(), p.bars) } } }
                 PlaybackEngineRegistry.showBlend(shown)

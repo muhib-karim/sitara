@@ -20,6 +20,10 @@ import app.sitara.music.core.model.Track
  */
 @OptIn(UnstableApi::class)
 class Media3PlayerPort(private val player: ExoPlayer) : PlayerPort {
+    /** Shared with the [Crossfader] so a sleep fade and a blend multiply instead of overwriting each other. */
+    internal val sleepGain = SleepGain()
+    internal val gain = PlayerGain(sleepGain) { player.volume = it }
+
     @Volatile
     private var tracks: Map<String, Track> = emptyMap()
 
@@ -82,6 +86,10 @@ class Media3PlayerPort(private val player: ExoPlayer) : PlayerPort {
 
     override fun setTuning(tuning: PlaybackTuning) {
         player.playbackParameters = PlaybackParameters(tuning.speed, tuning.pitch)
+    }
+
+    override fun setSleepGain(gain: Float) {
+        sleepGain.set(gain)
     }
 
     private fun remember(entries: List<QueueEntry>) {
