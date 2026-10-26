@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import java.io.File
@@ -33,7 +34,7 @@ internal object Journeys {
         var observed = 0
         evidence(device, "$screen-before")
         repeat(12) { index ->
-            val bounds = requireNotNull(device.findObject(By.res("$screen-content"))).visibleBounds
+            val bounds = snapshot(device) { requireNotNull(device.findObject(By.res("$screen-content"))).visibleBounds }
             // A partial viewport preserves overlapping anchors while avoiding the floating dock.
             val upper = bounds.top + bounds.height() * 35 / 100
             val lower = bounds.top + bounds.height() * 65 / 100
@@ -54,11 +55,24 @@ internal object Journeys {
         return observed
     }
 
-    private fun anchors(device: UiDevice, screen: String): Map<String, List<Int>> =
+    private fun anchors(device: UiDevice, screen: String): Map<String, List<Int>> = snapshot(device) {
         requireNotNull(device.findObject(By.res("$screen-content"))).findObjects(By.text(Pattern.compile(".+")))
             .mapNotNull { node -> node.visibleBounds.takeIf { it.height() > 0 }?.let { node.text.orEmpty() to it.centerY() } }
             .filter { it.first.isNotBlank() }
             .groupBy({ it.first }, { it.second })
+    }
+
+    /** Retry the entire read so replaced nodes cannot turn duplicate labels into unique anchors. */
+    private fun <T> snapshot(device: UiDevice, read: () -> T): T {
+        repeat(4) {
+            try {
+                return read()
+            } catch (_: StaleObjectException) {
+                device.waitForIdle()
+            }
+        }
+        return read() // A persistently unstable destination fails the journey.
+    }
 
     fun evidence(device: UiDevice, screen: String) {
         val directory = requireNotNull(InstrumentationRegistry.getInstrumentation().context.getExternalFilesDir(null))

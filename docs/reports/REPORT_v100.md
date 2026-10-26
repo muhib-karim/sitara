@@ -177,6 +177,6 @@ Screenshot recording 40249356913 succeeded on `6582665`; ten changed/new images 
 
 The first two profile runs exposed an instrumentation assumption: Compose suppresses accessibility events for UI Automator. The driver now checks vertical displacement of uniquely labelled visible text inside each destination after physical gestures, rejecting stationary, ambiguous or unrelated content changes. It retains before/scrolled/after screenshots, hierarchies and per-gesture coordinate evidence; host regressions cover the verifier.
 
-Delivery verification is pending: CI-recorded screenshot/profile artifacts, three-run performance calibration and exact-head CI/Secret scan/Device screens. Intermediate CI runs intentionally reject stale screenshots and uncalibrated limits; those gates remain enabled.
+CI 40251348395 passed on `b1d7cc4`, including unit tests, recorded screenshot comparison and debug assembly. Recording 40250923248 verified all 12 Home movements, then exposed a stale accessibility node during navigation; the recorder now resolves navigation selectors at action time and still requires each production destination. Portable profile recording, three-run performance calibration and final-head CI/Secret scan/Device screens remain pending. Intermediate Device screens runs reject uncalibrated limits; the gate remains enabled.
 
 Earlier real-phone and live-service limitations still apply. CI fixtures and synthetic audio do not establish audible quality on real music, live provider reliability, native-language editorial review or real-phone performance.
