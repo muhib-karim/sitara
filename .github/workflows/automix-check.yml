@@ -1,0 +1,50 @@
+name: Automix device check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "9.8.1"
+      - name: Assemble debug check
+        run: |
+          gradle :app:assembleDebug --stacktrace
+          gradle --stop
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check real decoder and advancing transports
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            mkdir -p artifacts/automix
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n app.sitara.music/.AutomixCheckActivity
+            sleep 20
+            adb pull /sdcard/Android/data/app.sitara.music/files/automix-check.txt artifacts/automix/automix-check.txt || true
+            adb logcat -d -v brief > artifacts/automix/logcat.txt || true
+            cat artifacts/automix/automix-check.txt || true
+            python3 tools/check_automix.py artifacts/automix/automix-check.txt
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: sitara-automix-check
+          path: artifacts/automix/

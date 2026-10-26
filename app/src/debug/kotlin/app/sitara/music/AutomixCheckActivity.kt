@@ -56,7 +56,7 @@ class AutomixCheckActivity : Activity() {
                 "AUTOMIX CHECK $side " + result.getOrElse { "FAILED ${it.message}" }
             } }.toMutableList()
             lines += try {
-                checkAutomixTransport(this@AutomixCheckActivity, "asset:///automix-check.ogg", beats)
+                checkAutomixTransport(this@AutomixCheckActivity, "asset:///automix-check.ogg", beats) { lines += it }
             } catch (error: Exception) {
                 "AUTOMIX TRANSPORT FAILED ${error.javaClass.simpleName}"
             }

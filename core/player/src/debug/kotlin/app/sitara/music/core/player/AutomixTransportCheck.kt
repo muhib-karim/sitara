@@ -15,7 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 
 /** Debug device gate: samples the production crossfader with real, advancing ExoPlayer transports. Main thread. */
-suspend fun checkAutomixTransport(context: Context, uri: String, beats: SongBeats): String = coroutineScope {
+suspend fun checkAutomixTransport(context: Context, uri: String, beats: SongBeats, diagnostic: (String) -> Unit = {}): String = coroutineScope {
     val main = ExoPlayer.Builder(context).build()
     val tail = ExoPlayer.Builder(context).build()
     val outgoing = Track("check-out", "Outgoing", "Fixture", "First", 34_000, Artwork(listOf(0)))
@@ -26,19 +26,27 @@ suspend fun checkAutomixTransport(context: Context, uri: String, beats: SongBeat
         main, tail, this,
         trackOf = { if (it.mediaId == outgoing.id) outgoing else incoming },
         beatsOf = { beats.copy(trackId = it) },
-        onBlend = { active = it },
+        onBlend = { active = it; diagnostic("AUTOMIX TRACE blend=$it") },
     ) {}
     try {
         fader.automix = true
         val plan = AutomixPlanner.plan(beats, 34_000, beats, 6_000)
         check(plan.onBeat) { "fixture has no beat transition" }
+        diagnostic("AUTOMIX TRACE plan=$plan")
         main.setMediaItems(items, 0, plan.fadeAtMs - 1_000)
         main.prepare()
         main.play()
         var samples = 0
         var maxError = 0.0
         withTimeout(9_000) {
+            var ticks = 0
             while (samples < 100) {
+                if (ticks++ % 10 == 0) {
+                    diagnostic(
+                        "AUTOMIX TRACE samples=$samples main=${main.currentMediaItem?.mediaId},${main.currentPosition},${main.playbackState},${main.isPlaying},${main.volume},${main.playerError?.errorCodeName}" +
+                            " tail=${tail.currentPosition},${tail.playbackState},${tail.isPlaying},${tail.volume},${tail.playerError?.errorCodeName}",
+                    )
+                }
                 // Readiness is observed independently of a published beat claim or isPlaying filter.
                 if (main.currentMediaItem?.mediaId == incoming.id && main.volume > 0.001f) {
                     check(main.playbackState == Player.STATE_READY && main.isPlaying) { "incoming audible before ready" }
