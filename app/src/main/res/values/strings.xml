@@ -3,6 +3,14 @@
     <string name="widget_name">Now playing</string>
     <string name="widget_description">The song that plays, with play, pause and skip. Two rows tall, it adds the heart and a progress line.</string>
 
+    <!-- Launcher shortcuts, shown when the Sitara icon is long-pressed -->
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search Sitara</string>
+    <string name="shortcut_liked_short">Liked songs</string>
+    <string name="shortcut_liked_long">Open liked songs</string>
+    <string name="shortcut_now_playing_short">Now playing</string>
+    <string name="shortcut_now_playing_long">Open Now Playing</string>
+
     <!-- Tabs of the floating dock -->
     <string name="app_tab_home">Home</string>
     <string name="app_tab_search">Search</string>

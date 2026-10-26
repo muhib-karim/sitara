@@ -4,6 +4,14 @@
     <string name="widget_name">এখন বাজছে</string>
     <string name="widget_description">যে গানটি বাজছে, সাথে বাজানো, বিরতি আর স্কিপ। দুই সারি উঁচু করলে পছন্দের হার্ট আর অগ্রগতির রেখাও দেখায়।</string>
 
+    <!-- Launcher shortcuts, shown when the Sitara icon is long-pressed -->
+    <string name="shortcut_search_short">খুঁজুন</string>
+    <string name="shortcut_search_long">সিতারায় খুঁজুন</string>
+    <string name="shortcut_liked_short">পছন্দের গান</string>
+    <string name="shortcut_liked_long">পছন্দের গান খুলুন</string>
+    <string name="shortcut_now_playing_short">এখন বাজছে</string>
+    <string name="shortcut_now_playing_long">এখন বাজছে খুলুন</string>
+
     <string name="app_tab_home">হোম</string>
     <string name="app_tab_search">খুঁজুন</string>
     <string name="app_tab_library">লাইব্রেরি</string>

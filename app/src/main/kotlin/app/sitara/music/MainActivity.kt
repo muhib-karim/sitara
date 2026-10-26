@@ -34,6 +34,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open(intent: Intent) {
+        // A launcher shortcut carries exactly one of our actions; a plain icon tap carries ACTION_MAIN and
+        // falls through to the widget and share handling below.
+        shortcutTarget(intent.action)?.let { target ->
+            vm.openShortcut(target)
+            return
+        }
         if (intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false)) vm.openPlayer()
         val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
         val playlistLink = sharedPlaylistLink(intent.action, intent.dataString, text)

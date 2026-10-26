@@ -113,6 +113,7 @@ class AppViewModel(private val app: SitaraApplication) :
     private val searchRetries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val tabRequests = Channel<Tab>(Channel.CONFLATED)
     private val playerRequests = Channel<Unit>(Channel.CONFLATED)
+    private val detailRequests = Channel<DetailRoute>(Channel.CONFLATED)
     private var pendingShare: SharedRequest? = null
 
     /** Tabs the shell should switch to, buffered until the UI collects them. */
@@ -120,6 +121,9 @@ class AppViewModel(private val app: SitaraApplication) :
 
     /** Requests to open Now Playing (from the home-screen widget), buffered until the UI collects them. */
     val requestedPlayer: Flow<Unit> = playerRequests.receiveAsFlow()
+
+    /** Detail pages a launcher shortcut asks for (Liked songs), buffered until the UI collects them. */
+    val requestedDetail: Flow<DetailRoute> = detailRequests.receiveAsFlow()
 
     /** Import playlist: runs here, so an import goes on while the listener browses. */
     private val spotifyReader by lazy { spotifyEmbedReader() }
@@ -493,6 +497,15 @@ class AppViewModel(private val app: SitaraApplication) :
 
     fun openPlayer() {
         playerRequests.trySend(Unit)
+    }
+
+    /** A launcher shortcut landed: buffer where it should go until the shell collects it. */
+    fun openShortcut(target: ShortcutTarget) {
+        when (target) {
+            ShortcutTarget.SEARCH -> tabRequests.trySend(Tab.SEARCH)
+            ShortcutTarget.LIKED_SONGS -> detailRequests.trySend(DetailRoute.LikedSongs)
+            ShortcutTarget.NOW_PLAYING -> playerRequests.trySend(Unit)
+        }
     }
 
     /** Opens Import playlist with a shared playlist [link] in its field. */

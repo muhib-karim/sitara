@@ -148,6 +148,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
@@ -210,6 +211,7 @@ fun SitaraRoot(vm: AppViewModel, systemReducedMotion: Boolean) {
         imports = imports,
         importActions = vm.imports,
         importRequests = vm.requestedImport,
+        detailRequests = vm.requestedDetail,
         scrobbling = scrobbling,
         scrobblingActions = vm.scrobbling,
         local = local,
@@ -247,6 +249,7 @@ fun SitaraShell(
     greetingText: String = greeting(),
     tabRequests: Flow<Tab> = emptyFlow(),
     playerRequests: Flow<Unit> = emptyFlow(),
+    detailRequests: Flow<DetailRoute> = emptyFlow(),
     savedIds: SavedIds = SavedIds(),
     playlists: List<PlaylistSummary> = emptyList(),
     libraryActions: LibraryActions = LibraryActions.None,
@@ -310,11 +313,16 @@ fun SitaraShell(
     val openMenu: (Track) -> Unit = { menuTrack = it }
     val open: (DetailRoute) -> Unit = { detailStack = detailStack + it }
     val closeDetails: () -> Unit = { detailStack = emptyList() }
+    // External navigation (a launcher shortcut, a shared link) should not land under an open Now Playing.
+    val closePlayer = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     LaunchedEffect(tabRequests) {
-        tabRequests.collect { closeDetails(); tab = it }
+        tabRequests.collect { closePlayer.tryEmit(Unit); closeDetails(); tab = it }
+    }
+    LaunchedEffect(detailRequests) {
+        detailRequests.collect { closePlayer.tryEmit(Unit); tab = Tab.LIBRARY; detailStack = listOf(it) }
     }
     LaunchedEffect(importRequests) {
-        importRequests.collect { tab = Tab.LIBRARY; detailStack = listOf(DetailRoute.Import) }
+        importRequests.collect { closePlayer.tryEmit(Unit); tab = Tab.LIBRARY; detailStack = listOf(DetailRoute.Import) }
     }
     // The system file picker: no storage permission, and the app reads only the file the listener picks.
     val pickPlaylistFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { importActions.importFile(it.toString()) } }
@@ -523,6 +531,7 @@ fun SitaraShell(
                     bottomReserved = navBottom + SitaraSpacing.DockBottom,
                     initiallyExpanded = playerExpanded,
                     expandRequests = playerRequests,
+                    collapseRequests = closePlayer,
                     initialPage = playerPage,
                     haze = haze,
                     folded = dockFolded,

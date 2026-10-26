@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Launcher shortcuts (long-press the Sitara icon). Each intent is explicit and carries one of the
+  actions mapped by shortcutTarget(); a plain tap on the icon is still Intent.ACTION_MAIN.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/shortcut_search"
+        android:shortcutId="search"
+        android:shortcutLongLabel="@string/shortcut_search_long"
+        android:shortcutShortLabel="@string/shortcut_search_short">
+        <intent
+            android:action="app.sitara.music.action.SEARCH"
+            android:targetClass="app.sitara.music.MainActivity"
+            android:targetPackage="app.sitara.music" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/widget_heart_filled"
+        android:shortcutId="liked_songs"
+        android:shortcutLongLabel="@string/shortcut_liked_long"
+        android:shortcutShortLabel="@string/shortcut_liked_short">
+        <intent
+            android:action="app.sitara.music.action.LIKED"
+            android:targetClass="app.sitara.music.MainActivity"
+            android:targetPackage="app.sitara.music" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/widget_play"
+        android:shortcutId="now_playing"
+        android:shortcutLongLabel="@string/shortcut_now_playing_long"
+        android:shortcutShortLabel="@string/shortcut_now_playing_short">
+        <intent
+            android:action="app.sitara.music.action.NOW_PLAYING"
+            android:targetClass="app.sitara.music.MainActivity"
+            android:targetPackage="app.sitara.music" />
+    </shortcut>
+</shortcuts>

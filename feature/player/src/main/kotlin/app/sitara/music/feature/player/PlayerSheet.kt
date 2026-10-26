@@ -88,6 +88,8 @@ fun PlayerSheet(
     initiallyExpanded: Boolean = false,
     /** Each one opens Now Playing (the home-screen widget asks this way). */
     expandRequests: Flow<Unit> = emptyFlow(),
+    /** Each one closes Now Playing, so a launcher shortcut or a shared link is not hidden under it. */
+    collapseRequests: Flow<Unit> = emptyFlow(),
     initialPage: Int = 0,
     haze: dev.chrisbanes.haze.HazeState? = null,
     folded: Boolean = false,
@@ -129,6 +131,7 @@ fun PlayerSheet(
     // Opened again, the stage starts whole.
     LaunchedEffect(open) { if (open) backProgress = 0f }
     LaunchedEffect(expandRequests) { expandRequests.collect { expanded = true } }
+    LaunchedEffect(collapseRequests) { collapseRequests.collect { expanded = false } }
     SharedTransitionLayout(modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = open,
