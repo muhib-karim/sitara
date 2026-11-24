@@ -46,5 +46,6 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
+          retention-days: 7
           name: sitara-automix-check
           path: artifacts/automix/

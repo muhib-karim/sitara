@@ -72,6 +72,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
+          retention-days: 7
           name: sitara-room-schema
           path: core/data/schemas
           if-no-files-found: ignore
@@ -89,6 +90,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v5
         with:
+          retention-days: 7
           name: sitara-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
@@ -96,6 +98,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
+          retention-days: 7
           name: sitara-screenshots
           path: app/build/outputs/roborazzi/
           if-no-files-found: ignore
@@ -103,6 +106,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v5
         with:
+          retention-days: 7
           name: test-reports
           path: "**/build/reports/tests/"
           if-no-files-found: ignore
