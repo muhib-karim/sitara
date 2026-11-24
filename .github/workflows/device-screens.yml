@@ -116,6 +116,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
+          retention-days: 7
           name: sitara-device-screens
           path: |
             artifacts/device-screens/
@@ -129,6 +130,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
+          retention-days: 7
           name: sitara-candidate-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error

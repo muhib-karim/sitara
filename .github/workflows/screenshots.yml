@@ -28,6 +28,7 @@ jobs:
       - name: Upload baselines
         uses: actions/upload-artifact@v5
         with:
+          retention-days: 7
           name: sitara-screenshot-baselines
           path: app/src/test/screenshots/*.png
           if-no-files-found: error
