@@ -1,7 +1,20 @@
 <div align="center">
 
-<img src=".github/assets/banner.png" alt="Sitara: Your music, beautifully." width="100%">
+<img src="docs/assets/brand/banner.png" alt="Sitara: Your music, beautifully." width="100%">
 
+
+
+<!-- vet-brand-kit:start -->
+<p align="center">
+  <img src="docs/assets/brand/logo.svg" alt="Sitara logo" width="60" height="60">
+</p>
+
+<p align="center">
+  <a href="https://muhib-karim.github.io/sitara/"><img src="docs/assets/brand/btn-site.svg" alt="Live Showcase"></a>
+  <a href="#install"><img src="docs/assets/brand/btn-quickstart.svg" alt="Build"></a>
+  <a href="#features"><img src="docs/assets/brand/btn-features.svg" alt="Features"></a>
+</p>
+<!-- vet-brand-kit:end -->
 <br>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/muhib-karim/sitara/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/muhib-karim/sitara/actions/workflows/ci.yml)
@@ -30,6 +43,13 @@
 > imports from YouTube, Spotify and files, scrobbling, Android Auto, a home-screen widget, backups, palettes, QR sharing,
 > and the whole app in English and Bangla. Releases are on the
 > [Releases](https://github.com/muhib-karim/sitara/releases) page; the owner tags them after a check on a phone.
+
+
+<!-- vet-poster:start -->
+<p align="center">
+  <img src="docs/assets/brand/poster.png" alt="Sitara architecture overview" width="100%">
+</p>
+<!-- vet-poster:end -->
 
 ## What’s new in the third 1.0.0 pass
 
@@ -129,7 +149,7 @@ Planned, not built yet: *Sitara Sync* (end-to-end encrypted sync through storage
 | | Artist, album and playlist pages with Play all and Shuffle | 🧪 |
 | | Radio: Start radio from Up next, and a queue about to run out continues with related songs | 🧪 |
 | **Later** | Resolver health checks, Wear OS remote, more translations | Not started |
-| **Not supported** | Google account library sync, Cast, listen together, Discord presence (see [PARITY.md](docs/plan/PARITY.md) for why) | — |
+| **Not supported** | Google account library sync, Cast, listen together, Discord presence (see [PARITY.md](docs/plan/PARITY.md) for why) |: |
 | **Phase D** | Animated canvas, transliteration, TV layout, LAN remote control | Planned |
 
 ✅ covered by unit or screenshot tests · 🧪 tested on the JVM, awaiting a real-device check
