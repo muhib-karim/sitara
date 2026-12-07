@@ -11,7 +11,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -41,8 +40,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -117,23 +114,29 @@ fun SitaraDesktopApp(controller: DesktopController) {
         language = state.language,
     ) {
         val chrome = LocalDesktopChrome.current
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(chrome.canvasBg),
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Full-window multi-node radial artwork atmospheric glow spanning behind all glass surfaces.
+            AtmosphericArtworkMesh(
+                artwork = state.currentTrack?.artwork,
+                isPlaying = state.isPlaying,
+                reducedMotion = state.settings.reducedMotion,
+                modifier = Modifier.fillMaxSize(),
+            )
+
             Column(modifier = Modifier.fillMaxSize()) {
-                // Top 3-pane studio workspace.
+                // Top 3-pane floating Liquid Glass workspace.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .weight(1f)
+                        .padding(start = 12.dp, end = 12.dp, top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     LeftGlassSidebar(
                         state = state,
                         controller = controller,
                         modifier = Modifier
-                            .width(248.dp)
+                            .width(244.dp)
                             .fillMaxHeight(),
                     )
 
@@ -171,23 +174,23 @@ fun SitaraDesktopApp(controller: DesktopController) {
                             spectrum = spectrum,
                             controller = controller,
                             modifier = Modifier
-                                .width(344.dp)
+                                .width(356.dp)
                                 .fillMaxHeight(),
                         )
                     }
                 }
 
-                // Bottom Floating Glass Transport Dock.
+                // Bottom Floating Liquid Glass Transport Capsule.
                 BottomTransportDock(
                     state = state,
                     controller = controller,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
                 )
             }
 
-            // Floating feedback toast banner.
+            // Floating feedback toast pill.
             AnimatedVisibility(
                 visible = state.statusBanner != null,
                 enter = fadeIn(tween(160)),
@@ -197,23 +200,27 @@ fun SitaraDesktopApp(controller: DesktopController) {
                     .padding(top = 18.dp),
             ) {
                 state.statusBanner?.let { banner ->
-                    Row(
+                    LiquidGlass(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(chrome.dockGlass)
-                            .border(0.8.dp, chrome.accent.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
-                            .clickable(onClick = controller::dismissBanner)
-                            .padding(horizontal = 18.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .clickable(onClick = controller::dismissBanner),
+                        shape = RoundedCornerShape(999.dp),
+                        tint = chrome.dockGlass,
+                        accentHighlight = chrome.accent,
                     ) {
-                        SitaraLogoMark(modifier = Modifier.size(14.dp), color = chrome.accent)
-                        Text(
-                            text = banner,
-                            color = chrome.textPrimary,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            SitaraLogoMark(modifier = Modifier.size(14.dp), color = chrome.accent)
+                            Text(
+                                text = banner,
+                                color = chrome.textPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
                 }
             }
@@ -249,102 +256,74 @@ private fun LeftGlassSidebar(
     var creatingPlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
 
-    Row(modifier = modifier.background(chrome.sidebarGlass)) {
+    LiquidGlass(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        tint = chrome.sidebarGlass,
+    ) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
+                .fillMaxSize()
                 .padding(horizontal = 14.dp, vertical = 18.dp),
         ) {
-            // Split-Star Sitara Brand Header.
+            // Minimal Apple Music-inspired Sitara Brand Header.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(horizontal = 6.dp),
             ) {
                 SitaraLogoMark(
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(26.dp),
                     color = chrome.accent,
                     showOrbitRing = true,
                 )
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "Sitara",
-                            color = chrome.textPrimary,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.5).sp,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(chrome.accentSoft)
-                                .padding(horizontal = 5.dp, vertical = 1.dp),
-                        ) {
-                            Text(
-                                text = "DESKTOP",
-                                color = chrome.accent,
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.8.sp,
-                            )
-                        }
-                    }
-                    Text(
-                        text = "Star & Orbit Studio",
-                        color = chrome.textMuted,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
+                Text(
+                    text = "Sitara",
+                    color = chrome.textPrimary,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.6).sp,
+                )
             }
 
             Spacer(Modifier.height(16.dp))
 
-            // Quick Command Palette Trigger (Cmd/Ctrl+K).
+            // Clean subtle Liquid Glass search trigger (opens Spotlight Command Palette).
+            val searchInteraction = remember { MutableInteractionSource() }
+            val searchHovered by searchInteraction.collectIsHoveredAsState()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(chrome.cardSurface)
-                    .border(0.5.dp, chrome.hairline, RoundedCornerShape(12.dp))
+                    .background(
+                        if (searchHovered) {
+                            chrome.activeGlassFill
+                        } else {
+                            chrome.activeGlassFill.copy(alpha = if (chrome.isDark) 0.55f else 0.72f)
+                        },
+                    )
+                    .border(0.6.dp, chrome.hairline, RoundedCornerShape(12.dp))
+                    .hoverable(searchInteraction)
                     .clickable(onClick = controller::openCommandPalette)
                     .pointerHoverIcon(PointerIcon.Hand)
-                    .padding(horizontal = 11.dp, vertical = 9.dp),
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(
-                        imageVector = DesktopIcons.Search,
-                        contentDescription = null,
-                        tint = chrome.textSecondary,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Text(
-                        text = strings.commandTrigger,
-                        color = chrome.textSecondary,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(chrome.cardElevated)
-                        .border(0.5.dp, chrome.hairline, RoundedCornerShape(5.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = "⌘K",
-                        color = chrome.textSecondary,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                Icon(
+                    imageVector = DesktopIcons.Search,
+                    contentDescription = null,
+                    tint = chrome.textSecondary,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = strings.commandTrigger,
+                    color = chrome.textSecondary,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
 
             Spacer(Modifier.height(18.dp))
@@ -358,7 +337,7 @@ private fun LeftGlassSidebar(
                 Triple(DesktopDestination.EQUALIZER, strings.navEqualizer, DesktopIcons.Equaliser),
                 Triple(DesktopDestination.SETTINGS, strings.navSettings, DesktopIcons.Settings),
             )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 navItems.forEach { (dest, label, icon) ->
                     val selected = state.destination == dest && state.openCollection == null
                     SidebarNavItem(
@@ -396,7 +375,7 @@ private fun LeftGlassSidebar(
                     modifier = Modifier
                         .size(22.dp)
                         .clip(CircleShape)
-                        .background(chrome.cardElevated)
+                        .background(chrome.activeGlassFill)
                         .clickable { creatingPlaylist = !creatingPlaylist }
                         .pointerHoverIcon(PointerIcon.Hand),
                     contentAlignment = Alignment.Center,
@@ -415,9 +394,12 @@ private fun LeftGlassSidebar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(chrome.cardSurface)
-                        .border(0.8.dp, chrome.accent.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                        .liquidGlass(
+                            shape = RoundedCornerShape(10.dp),
+                            tint = chrome.cardSurface,
+                            accentHighlight = chrome.accent,
+                            showSheen = false,
+                        )
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -484,16 +466,16 @@ private fun LeftGlassSidebar(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) chrome.accentSoft else Color.Transparent)
+                                .background(if (active) chrome.activeGlassFill else Color.Transparent)
                                 .clickable { controller.selectUserPlaylist(pl.id) }
                                 .pointerHoverIcon(PointerIcon.Hand)
-                                .padding(horizontal = 8.dp, vertical = 7.dp),
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
                                 text = pl.name,
-                                color = if (active) chrome.accent else chrome.textSecondary,
+                                color = if (active) chrome.textPrimary else chrome.textSecondary,
                                 fontSize = 12.5.sp,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
@@ -515,7 +497,7 @@ private fun LeftGlassSidebar(
             Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(chrome.hairline))
             Spacer(Modifier.height(10.dp))
 
-            // Live Resolver & Audio Engine Status Footer.
+            // Subtle translucent engine status whisper.
             val dotColor = when (state.resolverStatus) {
                 ResolverStatus.LIVE_YOUTUBE -> DesktopColors.Success
                 ResolverStatus.CONNECTING -> DesktopColors.Warning
@@ -524,11 +506,8 @@ private fun LeftGlassSidebar(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(chrome.cardSurface)
-                    .border(0.5.dp, chrome.hairline, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -536,27 +515,26 @@ private fun LeftGlassSidebar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(7.dp)
+                            .size(6.dp)
                             .clip(CircleShape)
                             .background(dotColor),
                     )
                     Text(
                         text = state.resolverStatus.label,
-                        color = chrome.textPrimary,
+                        color = chrome.textSecondary,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(
-                    text = "Engine · ${state.backendKind.label}",
+                    text = state.backendKind.label,
                     color = chrome.textMuted,
                     fontSize = 10.5.sp,
                 )
             }
         }
-        Box(modifier = Modifier.width(0.5.dp).fillMaxHeight().background(chrome.hairline))
     }
 }
 
@@ -578,25 +556,32 @@ private fun SidebarNavItem(
             .clip(RoundedCornerShape(11.dp))
             .background(
                 when {
-                    selected -> chrome.accentSoft
-                    hovered -> chrome.cardSurface
+                    selected -> chrome.activeGlassFill
+                    hovered -> chrome.activeGlassFill.copy(alpha = 0.50f)
                     else -> Color.Transparent
+                },
+            )
+            .then(
+                if (selected) {
+                    Modifier.border(
+                        width = 0.5.dp,
+                        brush = Brush.verticalGradient(
+                            0.0f to chrome.glassSpecularTop.copy(alpha = 0.24f),
+                            1.0f to Color.Transparent,
+                        ),
+                        shape = RoundedCornerShape(11.dp),
+                    )
+                } else {
+                    Modifier
                 },
             )
             .hoverable(interaction)
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height(16.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(if (selected) chrome.accent else Color.Transparent),
-        )
         Icon(
             imageVector = icon,
             contentDescription = label,
@@ -607,21 +592,21 @@ private fun SidebarNavItem(
             text = label,
             color = if (selected) chrome.textPrimary else chrome.textSecondary,
             fontSize = 13.5.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
         if (badge != null) {
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (selected) chrome.accent else chrome.cardElevated)
-                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                    .background(if (selected) chrome.accent.copy(alpha = 0.22f) else chrome.activeGlassFill)
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
             ) {
                 Text(
                     text = badge,
-                    color = if (selected) chrome.onAccent else chrome.textSecondary,
+                    color = if (selected) chrome.accent else chrome.textSecondary,
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }
@@ -817,9 +802,7 @@ private fun HomeStage(
                         val stripe = Color(mood.colorArgb)
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(chrome.cardSurface)
-                                .border(0.5.dp, chrome.hairline, RoundedCornerShape(12.dp))
+                                .liquidGlass(shape = RoundedCornerShape(14.dp), tint = chrome.cardSurface)
                                 .clickable {
                                     controller.navigate(DesktopDestination.SEARCH)
                                     controller.submitSearch(mood.title)
@@ -889,18 +872,14 @@ private fun QuickPickCard(
     Row(
         modifier = modifier
             .offset(y = lift)
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                when {
-                    isCurrent -> chrome.accentSoft
+            .liquidGlass(
+                shape = RoundedCornerShape(16.dp),
+                tint = when {
+                    isCurrent -> chrome.activeGlassFill
                     hovered -> chrome.cardElevated
                     else -> chrome.cardSurface
                 },
-            )
-            .border(
-                width = 0.6.dp,
-                color = if (isCurrent) chrome.accent.copy(alpha = 0.6f) else chrome.hairline,
-                shape = RoundedCornerShape(14.dp),
+                accentHighlight = if (isCurrent) chrome.accent else null,
             )
             .hoverable(interaction)
             .clickable(onClick = onPlay)
@@ -912,15 +891,15 @@ private fun QuickPickCard(
         Box(contentAlignment = Alignment.Center) {
             DesktopArtworkSurface(
                 artwork = track.artwork,
-                cornerRadius = 9.dp,
+                cornerRadius = 10.dp,
                 modifier = Modifier.size(50.dp),
             )
             if (hovered || isPlayingThis) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.72f)),
+                LiquidGlass(
+                    modifier = Modifier.size(30.dp),
+                    shape = CircleShape,
+                    tint = Color.Black.copy(alpha = 0.54f),
+                    showSheen = false,
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -981,11 +960,12 @@ private fun ArtworkShelfCard(
 
     Column(
         modifier = Modifier
-            .width(168.dp)
+            .width(170.dp)
             .offset(y = lift)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (hovered) chrome.cardElevated else chrome.cardSurface)
-            .border(0.5.dp, if (hovered) chrome.accent.copy(alpha = 0.45f) else chrome.hairline, RoundedCornerShape(16.dp))
+            .liquidGlass(
+                shape = RoundedCornerShape(18.dp),
+                tint = if (hovered) chrome.cardElevated else chrome.cardSurface,
+            )
             .hoverable(interaction)
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
@@ -994,24 +974,25 @@ private fun ArtworkShelfCard(
         Box {
             DesktopArtworkSurface(
                 artwork = artwork,
-                cornerRadius = 11.dp,
-                modifier = Modifier.size(146.dp),
+                cornerRadius = 12.dp,
+                modifier = Modifier.size(148.dp),
             )
             if (hovered) {
-                Box(
+                LiquidGlass(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(8.dp)
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(chrome.accent)
                         .clickable(onClick = onQuickPlay),
+                    shape = CircleShape,
+                    tint = Color.Black.copy(alpha = 0.56f),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = DesktopIcons.Play,
                         contentDescription = "Play",
-                        tint = chrome.onAccent,
+                        tint = Color.White,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -1067,10 +1048,11 @@ private fun CollectionDetailStage(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
-            DesktopArtworkSurface(
+            NowPlayingArtworkCard(
                 artwork = collection.artwork,
-                cornerRadius = 18.dp,
-                modifier = Modifier.size(164.dp),
+                size = 168.dp,
+                cornerRadius = 20.dp,
+                isPlaying = true,
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -1155,9 +1137,7 @@ private fun SearchStage(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(chrome.cardSurface)
-                .border(1.dp, chrome.hairline, RoundedCornerShape(14.dp))
+                .liquidGlass(shape = RoundedCornerShape(16.dp), tint = chrome.cardSurface)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1498,9 +1478,7 @@ private fun LibraryStage(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(chrome.cardSurface)
-                                    .border(0.5.dp, chrome.hairline, RoundedCornerShape(14.dp))
+                                    .liquidGlass(shape = RoundedCornerShape(16.dp), tint = chrome.cardSurface)
                                     .clickable { controller.selectUserPlaylist(pl.id) }
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .padding(14.dp),
@@ -1574,9 +1552,7 @@ private fun ListeningStatsPanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(chrome.cardSurface)
-                .border(0.5.dp, chrome.hairline, RoundedCornerShape(16.dp))
+                .liquidGlass(shape = RoundedCornerShape(18.dp), tint = chrome.cardSurface)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -1645,9 +1621,7 @@ private fun StatMetricCard(
     val chrome = LocalDesktopChrome.current
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(chrome.cardSurface)
-            .border(0.5.dp, chrome.hairline, RoundedCornerShape(16.dp))
+            .liquidGlass(shape = RoundedCornerShape(18.dp), tint = chrome.cardSurface)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -1701,9 +1675,7 @@ private fun PlaylistsStage(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(chrome.cardSurface)
-                    .border(0.6.dp, chrome.hairline, RoundedCornerShape(12.dp))
+                    .liquidGlass(shape = RoundedCornerShape(14.dp), tint = chrome.cardSurface)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
                 if (draftName.isEmpty()) {
@@ -1758,9 +1730,7 @@ private fun PlaylistsStage(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(chrome.cardSurface)
-                    .border(0.5.dp, chrome.hairline, RoundedCornerShape(16.dp))
+                    .liquidGlass(shape = RoundedCornerShape(18.dp), tint = chrome.cardSurface)
                     .padding(18.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -1893,9 +1863,7 @@ private fun EqualizerStage(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(148.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(chrome.cardSurface)
-                .border(0.6.dp, chrome.hairline, RoundedCornerShape(18.dp))
+                .liquidGlass(shape = RoundedCornerShape(20.dp), tint = chrome.cardSurface)
                 .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1983,9 +1951,7 @@ private fun EqualizerStage(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(chrome.cardSurface)
-                .border(0.6.dp, chrome.hairline, RoundedCornerShape(18.dp))
+                .liquidGlass(shape = RoundedCornerShape(20.dp), tint = chrome.cardSurface)
                 .padding(horizontal = 16.dp, vertical = 18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -2001,7 +1967,7 @@ private fun EqualizerStage(
             Box(
                 modifier = Modifier
                     .padding(horizontal = 8.dp)
-                    .width(0.8.dp)
+                    .width(0.6.dp)
                     .height(172.dp)
                     .background(chrome.hairline),
             )
@@ -2021,37 +1987,33 @@ private fun EqualizerStage(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(chrome.cardSurface)
-                .border(0.5.dp, chrome.hairline, RoundedCornerShape(16.dp))
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                .liquidGlass(shape = RoundedCornerShape(20.dp), tint = chrome.cardSurface)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Stereo Soundstage", color = chrome.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${(eq.spatialWidth * 100f).toInt()}%", color = chrome.accent, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace)
+                    Text("${(eq.spatialWidth * 100f).roundToInt()}%", color = chrome.accent, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace)
                 }
-                Slider(
+                LiquidGlassCapsuleSlider(
                     value = eq.spatialWidth,
-                    onValueChange = { controller.setEqualiserSpatialWidth((it * 20f).toInt() / 20f) },
-                    valueRange = 0f..1f,
-                    steps = 19,
-                    colors = SliderDefaults.colors(thumbColor = chrome.accent, activeTrackColor = chrome.accent),
+                    onValueChange = { controller.setEqualiserSpatialWidth((it * 20f).roundToInt() / 20f) },
+                    darkSurface = chrome.isDark,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Analog Warmth", color = chrome.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${(eq.bassWarmth * 100f).toInt()}%", color = chrome.accent, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace)
+                    Text("${(eq.bassWarmth * 100f).roundToInt()}%", color = chrome.accent, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace)
                 }
-                Slider(
+                LiquidGlassCapsuleSlider(
                     value = eq.bassWarmth,
-                    onValueChange = { controller.setEqualiserBassWarmth((it * 20f).toInt() / 20f) },
-                    valueRange = 0f..1f,
-                    steps = 19,
-                    colors = SliderDefaults.colors(thumbColor = chrome.accent, activeTrackColor = chrome.accent),
+                    onValueChange = { controller.setEqualiserBassWarmth((it * 20f).roundToInt() / 20f) },
+                    darkSurface = chrome.isDark,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -2065,9 +2027,7 @@ private fun EqualizerStage(
             Column(
                 modifier = Modifier
                     .weight(1.2f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(chrome.cardSurface)
-                    .border(0.5.dp, chrome.hairline, RoundedCornerShape(16.dp))
+                    .liquidGlass(shape = RoundedCornerShape(20.dp), tint = chrome.cardSurface)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -2113,9 +2073,7 @@ private fun EqualizerStage(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(chrome.cardSurface)
-                    .border(0.5.dp, chrome.hairline, RoundedCornerShape(16.dp))
+                    .liquidGlass(shape = RoundedCornerShape(20.dp), tint = chrome.cardSurface)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -2212,35 +2170,35 @@ private fun VerticalGainFader(
                 val norm = ((valueDb + 12f) / 24f).coerceIn(0f, 1f)
                 val thumbY = bottom - norm * (bottom - top)
 
-                // Track groove.
+                // Translucent glass groove.
                 drawLine(
-                    color = chrome.hairline,
+                    color = if (chrome.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.12f),
                     start = Offset(cx, top),
                     end = Offset(cx, bottom),
-                    strokeWidth = 4f,
+                    strokeWidth = 4.5f,
                     cap = StrokeCap.Round,
                 )
                 // Zero-dB tick.
                 drawLine(
-                    color = chrome.textMuted.copy(alpha = 0.5f),
+                    color = chrome.textMuted.copy(alpha = 0.45f),
                     start = Offset(cx - 8f, midY),
                     end = Offset(cx + 8f, midY),
                     strokeWidth = 1f,
                 )
                 // Active gain fill from 0 dB center to knob.
                 drawLine(
-                    color = if (highlighted) accent.copy(alpha = 0.85f) else accent,
+                    color = if (highlighted) accent.copy(alpha = 0.90f) else Color.White.copy(alpha = if (chrome.isDark) 0.86f else 0.78f),
                     start = Offset(cx, midY),
                     end = Offset(cx, thumbY),
                     strokeWidth = 4.5f,
                     cap = StrokeCap.Round,
                 )
-                // Tactile fader cap.
+                // Tactile Liquid Glass fader cap.
                 drawRoundRect(
-                    color = if (valueDb != 0 || highlighted) accent else chrome.textPrimary,
+                    color = if (highlighted && valueDb != 0) accent else chrome.textPrimary,
                     topLeft = Offset(cx - 10f, thumbY - 5.5f),
                     size = Size(20f, 11f),
-                    cornerRadius = CornerRadius(4f, 4f),
+                    cornerRadius = CornerRadius(5.5f, 5.5f),
                 )
             }
         }
@@ -2328,13 +2286,11 @@ private fun SettingsStage(
                     val (surfaceSwatch, accentSwatch) = palettePreviewSwatch(palette, chrome.isDark)
                     Column(
                         modifier = Modifier
-                            .width(122.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) chrome.accentSoft else chrome.cardElevated)
-                            .border(
-                                width = if (selected) 1.4.dp else 0.5.dp,
-                                color = if (selected) chrome.accent else chrome.hairline,
-                                shape = RoundedCornerShape(14.dp),
+                            .width(124.dp)
+                            .liquidGlass(
+                                shape = RoundedCornerShape(16.dp),
+                                tint = if (selected) chrome.activeGlassFill else chrome.cardElevated,
+                                accentHighlight = if (selected) chrome.accent else null,
                             )
                             .clickable { controller.selectPalette(palette) }
                             .pointerHoverIcon(PointerIcon.Hand)
@@ -2464,8 +2420,8 @@ private fun SettingsStage(
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(chrome.cardElevated)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(chrome.activeGlassFill.copy(alpha = if (chrome.isDark) 0.55f else 0.8f))
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2505,9 +2461,7 @@ private fun SettingsCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(chrome.cardSurface)
-            .border(0.5.dp, chrome.hairline, RoundedCornerShape(18.dp))
+            .liquidGlass(shape = RoundedCornerShape(20.dp), tint = chrome.cardSurface)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -2549,23 +2503,30 @@ private fun RightContextPanel(
 ) {
     val chrome = LocalDesktopChrome.current
     val strings = LocalDesktopStrings.current
+    val avgEnergy = remember(spectrum) {
+        if (spectrum.isEmpty()) 0f else spectrum.average().toFloat().coerceIn(0f, 1f)
+    }
 
-    Row(modifier = modifier.background(chrome.panelGlass)) {
-        Box(modifier = Modifier.width(0.5.dp).fillMaxHeight().background(chrome.hairline))
+    LiquidGlass(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        tint = chrome.panelGlass,
+    ) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
+                .fillMaxSize()
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Segmented glass tab switcher.
+            // Floating Liquid Glass segmented switcher.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(chrome.cardSurface)
-                    .border(0.5.dp, chrome.hairline, RoundedCornerShape(12.dp))
+                    .liquidGlass(
+                        shape = RoundedCornerShape(14.dp),
+                        tint = chrome.activeGlassFill.copy(alpha = if (chrome.isDark) 0.55f else 0.72f),
+                        showSheen = false,
+                    )
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
@@ -2579,8 +2540,8 @@ private fun RightContextPanel(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(if (selected) chrome.accentSoft else Color.Transparent)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(if (selected) chrome.activeGlassFill else Color.Transparent)
                             .clickable { controller.selectRightPanelTab(tab) }
                             .pointerHoverIcon(PointerIcon.Hand)
                             .padding(vertical = 7.dp),
@@ -2596,7 +2557,7 @@ private fun RightContextPanel(
                         Spacer(Modifier.width(5.dp))
                         Text(
                             text = label,
-                            color = if (selected) chrome.accent else chrome.textSecondary,
+                            color = if (selected) chrome.textPrimary else chrome.textSecondary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -2606,38 +2567,81 @@ private fun RightContextPanel(
 
             when (state.rightPanelTab) {
                 RightPanelTab.LYRICS -> {
-                    // Transliteration + Timing Offset control bar.
+                    // Ultra-clean single-row Liquid Glass toggle chip header (zero stacked toolbars).
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        StudioChip(
-                            label = if (state.transliterationEnabled) "Aa ON" else "Aa OFF",
+                        CompactGlassToggleChip(
+                            label = if (state.transliterationEnabled) "Aa On" else "Aa",
                             selected = state.transliterationEnabled,
                             onClick = controller::toggleTransliteration,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            StudioChip(label = "-0.5s", selected = false, onClick = { controller.adjustLyricsOffset(-500L) })
-                            val sec = state.settings.lyricsOffsetMs / 1_000.0
-                            StudioChip(
-                                label = if (state.settings.lyricsOffsetMs == 0L) "0.0s" else String.format(Locale.US, "%+.1fs", sec),
-                                selected = state.settings.lyricsOffsetMs != 0L,
-                                onClick = controller::resetLyricsOffset,
-                            )
-                            StudioChip(label = "+0.5s", selected = false, onClick = { controller.adjustLyricsOffset(500L) })
-                        }
-                    }
 
-                    if (state.lyricsMatches.size > 1) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            state.lyricsMatches.forEach { match ->
-                                StudioChip(
-                                    label = match.lyrics.source ?: match.providerId,
-                                    selected = state.lyrics.source == match.lyrics.source,
-                                    onClick = { controller.selectLyricsProvider(match.providerId) },
+                        // Unified single-capsule timing offset adjuster.
+                        Row(
+                            modifier = Modifier
+                                .liquidGlass(
+                                    shape = RoundedCornerShape(999.dp),
+                                    tint = chrome.activeGlassFill.copy(alpha = if (chrome.isDark) 0.55f else 0.72f),
+                                    accentHighlight = if (state.settings.lyricsOffsetMs != 0L) chrome.accent else null,
+                                    showSheen = false,
                                 )
-                            }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "−",
+                                color = chrome.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { controller.adjustLyricsOffset(-500L) }
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                            )
+                            val sec = state.settings.lyricsOffsetMs / 1_000.0
+                            Text(
+                                text = if (state.settings.lyricsOffsetMs == 0L) "0.0s" else String.format(Locale.US, "%+.1fs", sec),
+                                color = if (state.settings.lyricsOffsetMs != 0L) chrome.accent else chrome.textPrimary,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable(onClick = controller::resetLyricsOffset)
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .padding(horizontal = 5.dp, vertical = 3.dp),
+                            )
+                            Text(
+                                text = "+",
+                                color = chrome.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { controller.adjustLyricsOffset(500L) }
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                            )
+                        }
+
+                        if (state.lyricsMatches.size > 1) {
+                            val currentIdx = state.lyricsMatches.indexOfFirst {
+                                it.lyrics.source == state.lyrics.source
+                            }.coerceAtLeast(0)
+                            val activeMatch = state.lyricsMatches[currentIdx]
+                            val nextMatch = state.lyricsMatches[(currentIdx + 1) % state.lyricsMatches.size]
+                            CompactGlassToggleChip(
+                                label = "${activeMatch.lyrics.source ?: activeMatch.providerId} ↻",
+                                selected = false,
+                                onClick = { controller.selectLyricsProvider(nextMatch.providerId) },
+                            )
                         }
                     }
 
@@ -2660,11 +2664,11 @@ private fun RightContextPanel(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        StudioChip(label = strings.shuffle, selected = state.queue.shuffled, onClick = { controller.shuffleUpNext() })
-                        StudioChip(label = strings.dedupe, selected = false, onClick = { controller.dedupeQueue() })
-                        StudioChip(label = strings.saveAsPlaylist, selected = false, onClick = { controller.saveQueueAsPlaylist("Queue Mix") })
+                        CompactGlassToggleChip(label = strings.shuffle, selected = state.queue.shuffled, onClick = { controller.shuffleUpNext() })
+                        CompactGlassToggleChip(label = strings.dedupe, selected = false, onClick = { controller.dedupeQueue() })
+                        CompactGlassToggleChip(label = strings.saveAsPlaylist, selected = false, onClick = { controller.saveQueueAsPlaylist("Queue Mix") })
                         state.currentTrack?.let { current ->
-                            StudioChip(label = "Radio", selected = false, onClick = { controller.startRadio(current) })
+                            CompactGlassToggleChip(label = "Radio", selected = false, onClick = { controller.startRadio(current) })
                         }
                     }
 
@@ -2677,8 +2681,8 @@ private fun RightContextPanel(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(if (isCurrent) chrome.accentSoft else Color.Transparent)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isCurrent) chrome.activeGlassFill else Color.Transparent)
                                     .clickable { controller.jumpToQueueIndex(idx) }
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -2687,8 +2691,8 @@ private fun RightContextPanel(
                             ) {
                                 DesktopArtworkSurface(
                                     artwork = entry.track.artwork,
-                                    cornerRadius = 7.dp,
-                                    modifier = Modifier.size(36.dp),
+                                    cornerRadius = 8.dp,
+                                    modifier = Modifier.size(38.dp),
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -2729,9 +2733,11 @@ private fun RightContextPanel(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(if (chrome.isPureBlack) DesktopColors.PureBlack else DesktopColors.Stage)
-                            .border(0.6.dp, chrome.hairline, RoundedCornerShape(18.dp)),
+                            .liquidGlass(
+                                shape = RoundedCornerShape(20.dp),
+                                tint = if (chrome.isPureBlack) DesktopColors.PureBlack else Color(0xFF0A0B12).copy(alpha = 0.48f),
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
                         OrbitalSpectrumVisualizer(
                             spectrum = spectrum,
@@ -2741,15 +2747,36 @@ private fun RightContextPanel(
                             showBottomBars = true,
                             modifier = Modifier.fillMaxSize(),
                         )
+                        state.currentTrack?.let { current ->
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(0.68f),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    NowPlayingArtworkCard(
+                                        artwork = current.artwork,
+                                        size = 128.dp,
+                                        cornerRadius = 18.dp,
+                                        isPlaying = state.isPlaying,
+                                        audioEnergy = avgEnergy,
+                                        pausedScale = 0.92f,
+                                        modifier = Modifier
+                                            .clickable(onClick = controller::toggleCinemaStage)
+                                            .pointerHoverIcon(PointerIcon.Hand),
+                                    )
+                                }
+                                Spacer(Modifier.weight(0.32f))
+                            }
+                        }
                     }
 
                     // Audio Telemetry Readout Card.
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(chrome.cardSurface)
-                            .border(0.5.dp, chrome.hairline, RoundedCornerShape(14.dp))
+                            .liquidGlass(shape = RoundedCornerShape(16.dp), tint = chrome.cardSurface)
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
@@ -2778,8 +2805,36 @@ private fun RightContextPanel(
     }
 }
 
+@Composable
+private fun CompactGlassToggleChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val chrome = LocalDesktopChrome.current
+    Box(
+        modifier = Modifier
+            .liquidGlass(
+                shape = RoundedCornerShape(999.dp),
+                tint = if (selected) chrome.activeGlassFill else chrome.activeGlassFill.copy(alpha = if (chrome.isDark) 0.48f else 0.65f),
+                accentHighlight = if (selected) chrome.accent else null,
+                showSheen = false,
+            )
+            .clickable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    ) {
+        Text(
+            text = label,
+            color = if (selected) chrome.accent else chrome.textSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
 // ---------------------------------------------------------------------------
-// Bottom Floating Glass Transport Dock
+// Bottom Floating Liquid Glass Transport Capsule
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -2790,270 +2845,250 @@ private fun BottomTransportDock(
 ) {
     val chrome = LocalDesktopChrome.current
     val track = state.currentTrack
+    val transportGlyphColor = if (chrome.isDark) Color.White else chrome.textPrimary
 
-    Row(
-        modifier = modifier
-            .height(82.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        chrome.dockGlass,
-                        if (chrome.isDark && !chrome.isPureBlack) chrome.stageTop.copy(alpha = 0.22f) else chrome.dockGlass,
-                        chrome.dockGlass,
-                    ),
-                ),
-            )
-            .background(chrome.dockGlass.copy(alpha = 0.86f))
-            .border(0.8.dp, chrome.hairline, RoundedCornerShape(20.dp))
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    LiquidGlass(
+        modifier = modifier.height(86.dp),
+        shape = RoundedCornerShape(24.dp),
+        tint = chrome.dockGlass,
     ) {
-        // Left: Now Playing Cover + Meta + Like.
         Row(
-            modifier = Modifier.weight(0.28f),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            if (track != null) {
-                DesktopArtworkSurface(
-                    artwork = track.artwork,
-                    cornerRadius = 11.dp,
-                    modifier = Modifier
-                        .size(50.dp)
-                        .clickable(onClick = controller::toggleCinemaStage)
-                        .pointerHoverIcon(PointerIcon.Hand),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(50.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(chrome.cardElevated),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    SitaraLogoMark(modifier = Modifier.size(22.dp), color = chrome.accent)
+            // Left: Now Playing Cover (with subtle ambient glow & spring scale) + Meta + Like.
+            Row(
+                modifier = Modifier.weight(0.28f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(13.dp),
+            ) {
+                if (track != null) {
+                    NowPlayingArtworkCard(
+                        artwork = track.artwork,
+                        size = 52.dp,
+                        cornerRadius = 12.dp,
+                        isPlaying = state.isPlaying,
+                        pausedScale = 0.92f,
+                        modifier = Modifier
+                            .clickable(onClick = controller::toggleCinemaStage)
+                            .pointerHoverIcon(PointerIcon.Hand),
+                    )
+                } else {
+                    LiquidGlass(
+                        modifier = Modifier.size(52.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        tint = chrome.activeGlassFill,
+                        showSheen = false,
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SitaraLogoMark(modifier = Modifier.size(22.dp), color = chrome.accent)
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = track?.title ?: "Sitara Desktop",
+                        color = chrome.textPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clickable { if (track != null) controller.toggleCinemaStage() }
+                            .pointerHoverIcon(PointerIcon.Hand),
+                    )
+                    Text(
+                        text = track?.artist ?: "Select any track to listen",
+                        color = chrome.textSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (track != null) {
+                    val liked = track.id in state.likedTrackIds
+                    BorderlessTransportButton(
+                        icon = if (liked) DesktopIcons.HeartFilled else DesktopIcons.Heart,
+                        contentDescription = "Like",
+                        tint = if (liked) chrome.accent else chrome.textSecondary,
+                        iconSize = 17.dp,
+                        touchSize = 34.dp,
+                        onClick = { controller.toggleLike(track) },
+                    )
                 }
             }
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = track?.title ?: "Sitara Desktop",
-                    color = chrome.textPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .clickable { if (track != null) controller.toggleCinemaStage() }
-                        .pointerHoverIcon(PointerIcon.Hand),
-                )
-                Text(
-                    text = track?.artist ?: "Select any track to listen",
-                    color = chrome.textSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            if (track != null) {
-                val liked = track.id in state.likedTrackIds
-                SmallIconAction(
-                    icon = if (liked) DesktopIcons.HeartFilled else DesktopIcons.Heart,
-                    tint = if (liked) chrome.accent else chrome.textSecondary,
-                    onClick = { controller.toggleLike(track) },
-                )
-            }
-        }
-
-        // Center: Transport controls + Waveform scrubber.
-        Column(
-            modifier = Modifier.weight(0.44f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            // Center: Borderless pure-white floating transport glyphs + Liquid Glass capsule scrubber.
+            Column(
+                modifier = Modifier.weight(0.44f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                SmallIconAction(
-                    icon = DesktopIcons.Shuffle,
-                    tint = if (state.queue.shuffled) chrome.accent else chrome.textSecondary,
-                    onClick = { controller.toggleShuffle() },
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    BorderlessTransportButton(
+                        icon = DesktopIcons.Shuffle,
+                        contentDescription = "Shuffle",
+                        tint = if (state.queue.shuffled) chrome.accent else chrome.textSecondary,
+                        iconSize = 16.dp,
+                        touchSize = 34.dp,
+                        activeDotColor = if (state.queue.shuffled) chrome.accent else null,
+                        onClick = { controller.toggleShuffle() },
+                    )
+                    BorderlessTransportButton(
+                        icon = DesktopIcons.Previous,
+                        contentDescription = "Previous",
+                        tint = transportGlyphColor,
+                        iconSize = 21.dp,
+                        touchSize = 38.dp,
+                        onClick = { controller.previous() },
+                    )
+                    BorderlessTransportButton(
+                        icon = if (state.isPlaying) DesktopIcons.Pause else DesktopIcons.Play,
+                        contentDescription = if (state.isPlaying) "Pause" else "Play",
+                        tint = transportGlyphColor,
+                        iconSize = 28.dp,
+                        touchSize = 44.dp,
+                        onClick = controller::togglePlayPause,
+                    )
+                    BorderlessTransportButton(
+                        icon = DesktopIcons.Next,
+                        contentDescription = "Next",
+                        tint = transportGlyphColor,
+                        iconSize = 21.dp,
+                        touchSize = 38.dp,
+                        onClick = controller::next,
+                    )
+                    BorderlessTransportButton(
+                        icon = DesktopIcons.Repeat,
+                        contentDescription = "Repeat",
+                        tint = if (state.queue.repeatMode != RepeatMode.OFF) chrome.accent else chrome.textSecondary,
+                        iconSize = 16.dp,
+                        touchSize = 34.dp,
+                        activeDotColor = if (state.queue.repeatMode != RepeatMode.OFF) chrome.accent else null,
+                        badgeText = if (state.queue.repeatMode == RepeatMode.ONE) "1" else null,
+                        onClick = controller::cycleRepeatMode,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = formatDuration(state.positionMs),
+                        color = chrome.textMuted,
+                        fontSize = 10.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    LiquidGlassScrubber(
+                        positionMs = state.positionMs,
+                        durationMs = state.durationMs,
+                        onSeek = controller::seekTo,
+                        darkSurface = chrome.isDark,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = formatDuration(state.durationMs),
+                        color = chrome.textMuted,
+                        fontSize = 10.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            }
+
+            // Right: Sleep timer, EQ, Panel Toggle, Liquid Glass Volume Capsule, Cinema Stage Expand.
+            Row(
+                modifier = Modifier.weight(0.28f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End,
+            ) {
+                state.sleepTimerRemainingSeconds?.let { rem ->
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(chrome.accentSoft)
+                            .clickable(onClick = controller::cancelSleepTimer)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = "${rem / 60}:${"%02d".format(rem % 60)}",
+                            color = chrome.accent,
+                            fontSize = 10.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+
+                BorderlessTransportButton(
+                    icon = DesktopIcons.Equaliser,
+                    contentDescription = "Equalizer",
+                    tint = if (state.settings.equaliser.enabled || state.destination == DesktopDestination.EQUALIZER) {
+                        chrome.accent
+                    } else {
+                        chrome.textSecondary
+                    },
+                    iconSize = 16.dp,
+                    touchSize = 32.dp,
+                    onClick = { controller.navigate(DesktopDestination.EQUALIZER) },
                 )
-                SmallIconAction(
-                    icon = DesktopIcons.Previous,
-                    tint = chrome.textPrimary,
-                    onClick = { controller.previous() },
+                Spacer(Modifier.width(2.dp))
+                BorderlessTransportButton(
+                    icon = DesktopIcons.PanelRight,
+                    contentDescription = "Toggle Context Panel",
+                    tint = if (state.isRightPanelOpen) chrome.accent else chrome.textSecondary,
+                    iconSize = 16.dp,
+                    touchSize = 32.dp,
+                    onClick = controller::toggleRightPanel,
                 )
-                Box(
+                Spacer(Modifier.width(4.dp))
+                BorderlessTransportButton(
+                    icon = if (state.muted || state.volume == 0f) DesktopIcons.VolumeMute else DesktopIcons.Volume,
+                    contentDescription = "Mute",
+                    tint = chrome.textSecondary,
+                    iconSize = 16.dp,
+                    touchSize = 32.dp,
+                    onClick = controller::toggleMute,
+                )
+                Spacer(Modifier.width(4.dp))
+                LiquidGlassCapsuleSlider(
+                    value = if (state.muted) 0f else state.volume,
+                    onValueChange = controller::setVolume,
+                    darkSurface = chrome.isDark,
+                    restingHeight = 4.dp,
+                    activeHeight = 6.5.dp,
+                    modifier = Modifier.width(86.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                LiquidGlass(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
-                        .background(if (chrome.isDark) Color.White else chrome.textPrimary)
-                        .clickable(onClick = controller::togglePlayPause)
+                        .clickable(onClick = controller::toggleCinemaStage)
                         .pointerHoverIcon(PointerIcon.Hand),
+                    shape = CircleShape,
+                    tint = chrome.activeGlassFill,
+                    showSheen = false,
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = if (state.isPlaying) DesktopIcons.Pause else DesktopIcons.Play,
-                        contentDescription = if (state.isPlaying) "Pause" else "Play",
-                        tint = if (chrome.isDark) Color.Black else Color.White,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                SmallIconAction(
-                    icon = DesktopIcons.Next,
-                    tint = chrome.textPrimary,
-                    onClick = controller::next,
-                )
-                Box(contentAlignment = Alignment.Center) {
-                    SmallIconAction(
-                        icon = DesktopIcons.Repeat,
-                        tint = if (state.queue.repeatMode != RepeatMode.OFF) chrome.accent else chrome.textSecondary,
-                        onClick = controller::cycleRepeatMode,
-                    )
-                    if (state.queue.repeatMode == RepeatMode.ONE) {
-                        Text("1", color = chrome.accent, fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = formatDuration(state.positionMs),
-                    color = chrome.textMuted,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                )
-                InteractiveWaveformScrubber(
-                    positionMs = state.positionMs,
-                    durationMs = state.durationMs,
-                    trackSeed = track?.id?.hashCode() ?: 13,
-                    accent = chrome.accent,
-                    inactiveColor = chrome.hairline,
-                    onSeek = controller::seekTo,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = formatDuration(state.durationMs),
-                    color = chrome.textMuted,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                )
-            }
-        }
-
-        // Right: Speed, EQ, Panel Toggle, Volume Slider, Cinema Stage Expand.
-        Row(
-            modifier = Modifier.weight(0.28f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.End,
-        ) {
-            state.sleepTimerRemainingSeconds?.let { rem ->
-                Box(
-                    modifier = Modifier
-                        .padding(end = 6.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(chrome.accentSoft)
-                        .clickable(onClick = controller::cancelSleepTimer)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        text = "${rem / 60}:${"%02d".format(rem % 60)}",
-                        color = chrome.accent,
-                        fontSize = 10.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
+                        imageVector = DesktopIcons.Fullscreen,
+                        contentDescription = "Full-Screen Cinema Stage",
+                        tint = chrome.textPrimary,
+                        modifier = Modifier.size(15.dp),
                     )
                 }
             }
-
-            SmallIconAction(
-                icon = DesktopIcons.Equaliser,
-                tint = if (state.settings.equaliser.enabled || state.destination == DesktopDestination.EQUALIZER) chrome.accent else chrome.textSecondary,
-                onClick = { controller.navigate(DesktopDestination.EQUALIZER) },
-            )
-            Spacer(Modifier.width(4.dp))
-            SmallIconAction(
-                icon = DesktopIcons.PanelRight,
-                tint = if (state.isRightPanelOpen) chrome.accent else chrome.textSecondary,
-                onClick = controller::toggleRightPanel,
-            )
-            Spacer(Modifier.width(6.dp))
-            SmallIconAction(
-                icon = if (state.muted || state.volume == 0f) DesktopIcons.VolumeMute else DesktopIcons.Volume,
-                tint = chrome.textSecondary,
-                onClick = controller::toggleMute,
-            )
-            Spacer(Modifier.width(6.dp))
-            GlassVolumeBar(
-                volume = if (state.muted) 0f else state.volume,
-                accent = chrome.accent,
-                onVolumeChange = controller::setVolume,
-                modifier = Modifier.width(82.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(chrome.accentSoft)
-                    .border(0.6.dp, chrome.accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                    .clickable(onClick = controller::toggleCinemaStage)
-                    .pointerHoverIcon(PointerIcon.Hand),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = DesktopIcons.Fullscreen,
-                    contentDescription = "Full-Screen Cinema Stage",
-                    tint = chrome.accent,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun GlassVolumeBar(
-    volume: Float,
-    accent: Color,
-    onVolumeChange: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val chrome = LocalDesktopChrome.current
-    var widthPx by remember { mutableFloatStateOf(80f) }
-
-    Box(
-        modifier = modifier
-            .height(22.dp)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .onSizeChanged { widthPx = it.width.coerceAtLeast(1).toFloat() }
-            .pointerInput(Unit) {
-                detectTapGestures { offset -> onVolumeChange((offset.x / widthPx).coerceIn(0f, 1f)) }
-            }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures { change, _ ->
-                    change.consume()
-                    onVolumeChange((change.position.x / widthPx).coerceIn(0f, 1f))
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.fillMaxWidth().height(12.dp)) {
-            val cy = size.height / 2f
-            val fillX = size.width * volume.coerceIn(0f, 1f)
-            drawLine(chrome.hairline, Offset(0f, cy), Offset(size.width, cy), strokeWidth = 4f, cap = StrokeCap.Round)
-            drawLine(accent, Offset(0f, cy), Offset(fillX, cy), strokeWidth = 4f, cap = StrokeCap.Round)
-            drawCircle(chrome.textPrimary, radius = 5f, center = Offset(fillX, cy))
         }
     }
 }
@@ -3100,11 +3135,11 @@ private fun StudioTrackRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(13.dp))
             .background(
                 when {
-                    isCurrent -> chrome.accentSoft
-                    hovered -> chrome.cardSurface
+                    isCurrent -> chrome.activeGlassFill
+                    hovered -> chrome.activeGlassFill.copy(alpha = if (chrome.isDark) 0.55f else 0.72f)
                     else -> Color.Transparent
                 },
             )
@@ -3177,9 +3212,7 @@ private fun ArtistCardRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(chrome.cardSurface)
-            .border(0.5.dp, chrome.hairline, RoundedCornerShape(14.dp))
+            .liquidGlass(shape = RoundedCornerShape(16.dp), tint = chrome.cardSurface)
             .clickable(onClick = onSearch)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(12.dp),
@@ -3207,12 +3240,11 @@ private fun StudioChip(
     val chrome = LocalDesktopChrome.current
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) chrome.accentSoft else chrome.cardElevated)
-            .border(
-                width = 0.6.dp,
-                color = if (selected) chrome.accent.copy(alpha = 0.7f) else chrome.hairline,
+            .liquidGlass(
                 shape = RoundedCornerShape(999.dp),
+                tint = if (selected) chrome.activeGlassFill else chrome.cardSurface,
+                accentHighlight = if (selected) chrome.accent else null,
+                showSheen = false,
             )
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
@@ -3237,16 +3269,23 @@ private fun StudioPillButton(
     val chrome = LocalDesktopChrome.current
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (primary) chrome.accent else chrome.cardElevated)
-            .border(
-                width = 0.6.dp,
-                color = if (primary) chrome.accent else chrome.hairline,
-                shape = RoundedCornerShape(999.dp),
+            .then(
+                if (primary) {
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(chrome.accent)
+                        .border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
+                } else {
+                    Modifier.liquidGlass(
+                        shape = RoundedCornerShape(999.dp),
+                        tint = chrome.cardElevated,
+                        showSheen = false,
+                    )
+                },
             )
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 15.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
@@ -3274,9 +3313,20 @@ private fun StudioTogglePill(
     val chrome = LocalDesktopChrome.current
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (checked) chrome.accent else chrome.cardElevated)
-            .border(0.6.dp, if (checked) chrome.accent else chrome.hairline, RoundedCornerShape(999.dp))
+            .then(
+                if (checked) {
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(chrome.accent)
+                        .border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
+                } else {
+                    Modifier.liquidGlass(
+                        shape = RoundedCornerShape(999.dp),
+                        tint = chrome.cardSurface,
+                        showSheen = false,
+                    )
+                },
+            )
             .clickable(onClick = onToggle)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -3304,10 +3354,14 @@ private fun SmallIconAction(
     tint: Color,
     onClick: () -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
     Box(
         modifier = Modifier
             .size(30.dp)
             .clip(CircleShape)
+            .background(if (hovered) tint.copy(alpha = 0.10f) else Color.Transparent)
+            .hoverable(interaction)
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand),
         contentAlignment = Alignment.Center,
@@ -3322,9 +3376,7 @@ private fun EmptyStageHint(message: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(chrome.cardSurface)
-            .border(0.5.dp, chrome.hairline, RoundedCornerShape(16.dp))
+            .liquidGlass(shape = RoundedCornerShape(18.dp), tint = chrome.cardSurface)
             .padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
