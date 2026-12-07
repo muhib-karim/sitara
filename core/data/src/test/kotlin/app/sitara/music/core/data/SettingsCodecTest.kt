@@ -20,7 +20,7 @@ class SettingsCodecTest {
     fun `round trips every field`() {
         val s = SitaraSettings(
             darkMode = DarkMode.DARK, pureBlack = true, dynamicColor = false, accent = AccentColor.TEAL, artworkColorsAcrossApp = true, surfaceTone = SurfaceTone.COOL, reducedMotion = true, crossfadeSeconds = 6, normalisation = false, targetLufs = -16f, downloadOnWifiOnly = false, downloadCap = DownloadCap.GB10, downloadLikedSongs = true, skipSilence = true, automix = true,
-            equaliser = EqualiserSettings(enabled = true, bandsDb = listOf(-12, -7, 0, 1, 2, 3, 4, 5, 11, 12), preampDb = -5, useSystem = true),
+            equaliser = EqualiserSettings(enabled = true, bandsDb = listOf(-12, -7, 0, 1, 2, 3, 4, 5, 11, 12), preampDb = -5, useSystem = true, spatialWidth = 0.65f, bassWarmth = 0.4f),
             searchFilter = SearchFilter.PLAYLISTS, recentSearches = listOf("lo-fi beats", "Jazz, piano"),
             libraryLayout = LibraryLayout.LIST, librarySort = LibrarySort.MOST_PLAYED, pauseListeningHistory = true,
             wifiQuality = AudioQuality.NORMAL, mobileQuality = AudioQuality.DATA_SAVER, translationLanguage = "ur", lyricsOffsetMs = -2_500,
@@ -185,24 +185,29 @@ class SettingsCodecTest {
     }
 
     @Test
-    fun `flagship visual and connect settings default to off and ignore corrupt values`() {
+    fun `flagship visual defaults are on, connect and transliteration default off, and corrupt values fall back`() {
         val defaults = SettingsCodec.decode(emptyMap())
-        assertEquals(false, defaults.ambientCanvas)
-        assertEquals(false, defaults.waveformScrubber)
+        assertEquals(true, defaults.ambientCanvas)
+        assertEquals(true, defaults.waveformScrubber)
         assertEquals(false, defaults.showTransliteration)
         assertEquals(false, defaults.lanConnectEnabled)
+        assertEquals(0f, defaults.equaliser.spatialWidth)
+        assertEquals(0f, defaults.equaliser.bassWarmth)
 
-        val enabled = SitaraSettings(
-            ambientCanvas = true,
-            waveformScrubber = true,
+        val toggled = SitaraSettings(
+            ambientCanvas = false,
+            waveformScrubber = false,
             showTransliteration = true,
             lanConnectEnabled = true,
+            equaliser = EqualiserSettings(enabled = true, spatialWidth = 0.7f, bassWarmth = 0.35f),
         )
-        val roundTripped = SettingsCodec.decode(SettingsCodec.encode(enabled))
-        assertEquals(true, roundTripped.ambientCanvas)
-        assertEquals(true, roundTripped.waveformScrubber)
+        val roundTripped = SettingsCodec.decode(SettingsCodec.encode(toggled))
+        assertEquals(false, roundTripped.ambientCanvas)
+        assertEquals(false, roundTripped.waveformScrubber)
         assertEquals(true, roundTripped.showTransliteration)
         assertEquals(true, roundTripped.lanConnectEnabled)
+        assertEquals(0.7f, roundTripped.equaliser.spatialWidth)
+        assertEquals(0.35f, roundTripped.equaliser.bassWarmth)
 
         val corrupt = SettingsCodec.decode(
             mapOf(
@@ -210,12 +215,16 @@ class SettingsCodecTest {
                 SettingsCodec.WAVEFORM_SCRUBBER to "1",
                 SettingsCodec.SHOW_TRANSLITERATION to "on",
                 SettingsCodec.LAN_CONNECT_ENABLED to "",
+                SettingsCodec.EQ_SPATIAL_WIDTH to "NaN",
+                SettingsCodec.EQ_BASS_WARMTH to "2.5",
             ),
         )
-        assertEquals(false, corrupt.ambientCanvas)
-        assertEquals(false, corrupt.waveformScrubber)
+        assertEquals(true, corrupt.ambientCanvas)
+        assertEquals(true, corrupt.waveformScrubber)
         assertEquals(false, corrupt.showTransliteration)
         assertEquals(false, corrupt.lanConnectEnabled)
+        assertEquals(0f, corrupt.equaliser.spatialWidth)
+        assertEquals(1f, corrupt.equaliser.bassWarmth)
     }
 
     @Test

@@ -34,6 +34,7 @@ tasks.register<Test>("networkSmokeTest") {
 
 dependencies {
     api(project(":source:api"))
+    implementation(project(":core:common"))
     // The lyrics cache and LRC parsing YouTube Music's lyrics share with LRCLIB.
     implementation(project(":source:lyrics"))
     implementation(libs.newpipe.extractor)

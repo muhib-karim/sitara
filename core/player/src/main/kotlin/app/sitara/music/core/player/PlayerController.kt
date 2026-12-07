@@ -45,6 +45,9 @@ class PlayerController(
     /** The player's audio session, for the device's equaliser panel. */
     val audioSessionId: Int get() = PlaybackEngineRegistry.audioSessionId
 
+    /** Real-time zero-permission FFT spectrum stream from ExoPlayer's audio pipeline. */
+    val spectrum: StateFlow<SpectrumFrame> get() = PlaybackEngineRegistry.spectrum
+
     init {
         scope.launch { PlaybackEngineRegistry.engine.collect(gate::attach) }
     }
@@ -89,6 +92,10 @@ class PlayerController(
     fun undoRemoveUpNext() = gate.run { it.undoRemoveUpNext() }
 
     fun shuffleUpNext() = gate.run { it.shuffleUpNext() }
+
+    fun reorderUpNext(orderedTracks: List<Track>) = gate.run { it.reorderUpNext(orderedTracks) }
+
+    fun undoReorderUpNext() = gate.run { it.undoReorderUpNext() }
 
     fun dedupeUpNext() = gate.run { it.dedupeUpNext() }
 

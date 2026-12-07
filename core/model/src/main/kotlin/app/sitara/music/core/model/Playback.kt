@@ -113,9 +113,9 @@ data class SitaraSettings(
     /** How far lyrics move against the song, within ±[MAX_LYRICS_OFFSET_MS]: positive holds them back. */
     val lyricsOffsetMs: Long = 0L,
     /** Living Star & Orbit aurora backdrop on Now Playing and Lyrics. */
-    val ambientCanvas: Boolean = false,
+    val ambientCanvas: Boolean = true,
     /** Harmonic waveform scrubber in place of the flat seek bar on Now Playing. */
-    val waveformScrubber: Boolean = false,
+    val waveformScrubber: Boolean = true,
     /** Offline phonetic Romanisation shown under non-Latin lyric lines. */
     val showTransliteration: Boolean = false,
     /** Sitara Connect local Wi-Fi remote control server. */

@@ -50,8 +50,18 @@ class EqualiserSettingsTest {
     }
 
     @Test
-    fun `reset flattens the bands and preamp and leaves the switch alone`() {
-        assertEquals(EqualiserSettings(enabled = true), EqualiserSettings().withPreset(EqualiserPreset.ROCK).reset())
+    fun `reset flattens the bands, preamp, and spatial controls while leaving the switch alone`() {
+        val shaped = EqualiserSettings().withPreset(EqualiserPreset.ROCK).withSpatialWidth(0.6f).withBassWarmth(0.4f)
+        assertEquals(EqualiserSettings(enabled = true), shaped.reset())
+    }
+
+    @Test
+    fun `spatial width and warmth enable processing and clamp to unit interval`() {
+        val wide = EqualiserSettings().withSpatialWidth(1.5f).withBassWarmth(-0.2f)
+        assertTrue(wide.enabled)
+        assertTrue(!wide.isFlat)
+        assertEquals(1f, wide.spatialWidth)
+        assertEquals(0f, wide.bassWarmth)
     }
 
     @Test

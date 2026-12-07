@@ -59,6 +59,9 @@ class AudioSpectrumTap(
     /** Latest immutable spectrum snapshot safe to collect on any thread or Compose UI. */
     val spectrum: StateFlow<SpectrumFrame> = _spectrum.asStateFlow()
 
+    /** True only while at least one UI surface is actively collecting [spectrum], keeping background CPU at zero. */
+    val hasSubscribers: Boolean get() = _spectrum.subscriptionCount.value > 0
+
     // Pre-allocated FFT and DSP working buffers (zero heap allocations inside analysis).
     private val ringBuffer = FloatArray(FFT_SIZE)
     private var writePos = 0

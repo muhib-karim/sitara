@@ -38,6 +38,12 @@ object PlaybackEngineRegistry {
         _blend.value = blend
     }
 
+    /** Zero-permission post-DSP FFT spectrum tap; runs only while UI surfaces collect [spectrum]. */
+    internal val spectrumTap = AudioSpectrumTap()
+
+    /** Real-time 24-band spectrum frame from ExoPlayer's audio pipeline. */
+    val spectrum: StateFlow<SpectrumFrame> get() = spectrumTap.spectrum
+
     /** The running service's audio session, for the device's equaliser panel; [SystemEqualiserSession.NO_SESSION] while none runs. */
     @Volatile var audioSessionId = SystemEqualiserSession.NO_SESSION
         internal set

@@ -38,6 +38,8 @@ object SettingsCodec {
     const val EQ_BANDS = "equaliser_bands"
     const val EQ_PREAMP = "equaliser_preamp"
     const val EQ_SYSTEM = "equaliser_system"
+    const val EQ_SPATIAL_WIDTH = "equaliser_spatial_width"
+    const val EQ_BASS_WARMTH = "equaliser_bass_warmth"
     const val SEARCH_FILTER = "search_filter"
     const val RECENT_SEARCHES = "recent_searches"
     const val LIBRARY_LAYOUT = "library_layout"
@@ -72,6 +74,8 @@ object SettingsCodec {
         EQ_BANDS to s.equaliser.bandsDb.joinToString(","),
         EQ_PREAMP to s.equaliser.preampDb.toString(),
         EQ_SYSTEM to s.equaliser.useSystem.toString(),
+        EQ_SPATIAL_WIDTH to s.equaliser.spatialWidth.toString(),
+        EQ_BASS_WARMTH to s.equaliser.bassWarmth.toString(),
         SEARCH_FILTER to s.searchFilter.name,
         // One search per line: a search is kept on a single line (withRecentSearch).
         RECENT_SEARCHES to s.recentSearches.joinToString("\n"),
@@ -114,6 +118,8 @@ object SettingsCodec {
                 bandsDb = decodeBands(map[EQ_BANDS]) ?: d.equaliser.bandsDb,
                 preampDb = map[EQ_PREAMP]?.toIntOrNull()?.coerceIn(-GAIN, GAIN) ?: d.equaliser.preampDb,
                 useSystem = map[EQ_SYSTEM]?.toBooleanStrictOrNull() ?: d.equaliser.useSystem,
+                spatialWidth = map[EQ_SPATIAL_WIDTH]?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: d.equaliser.spatialWidth,
+                bassWarmth = map[EQ_BASS_WARMTH]?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: d.equaliser.bassWarmth,
             ),
             searchFilter = map[SEARCH_FILTER]?.let { v -> SearchFilter.entries.firstOrNull { it.name == v } } ?: d.searchFilter,
             recentSearches = map[RECENT_SEARCHES]?.lines()?.filter { it.isNotBlank() } ?: d.recentSearches,

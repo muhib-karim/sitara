@@ -70,6 +70,9 @@ class PlaybackEngine(
     // The queue and position from before the last dedupe, and what it took out, for one-step Undo.
     private var dedupeUndo: DedupeUndo? = null
 
+    // The upcoming entry order from before the last Smart Flow reorder, for one-step Undo.
+    private var smartOrderUndo: Pair<Long, List<QueueEntry>>? = null
+
     fun play(tracks: List<Track>, index: Int) {
         removed = null
         dedupeUndo = null
@@ -147,8 +150,35 @@ class PlaybackEngine(
     fun shuffleUpNext(random: Random = Random.Default) {
         val next = queue.shuffleUpNext(random)
         if (next == queue) return
+        smartOrderUndo = null
         publish(next)
         if (next.currentIndex >= 0) port.reorder(next.entries, next.currentIndex)
+    }
+
+    /** Reorders upcoming songs smoothly (e.g., via [SmartQueueDj]) without interrupting the playing track; supports one-step Undo. */
+    fun reorderUpNext(orderedTracks: List<Track>): Boolean {
+        val before = queue
+        val currentUid = before.currentEntry?.uid ?: return false
+        val next = before.reorderUpNext(orderedTracks)
+        if (next === before || next == before) return false
+        smartOrderUndo = currentUid to before.entries.drop(before.currentIndex + 1)
+        publish(next)
+        if (next.currentIndex >= 0) port.reorder(next.entries, next.currentIndex)
+        return true
+    }
+
+    /** Restores the Up next order from before the last [reorderUpNext] if the same track is still playing with the same items. */
+    fun undoReorderUpNext(): Boolean {
+        val (expectedUid, priorUpcoming) = smartOrderUndo ?: return false
+        smartOrderUndo = null
+        val now = queue
+        if (now.currentEntry?.uid != expectedUid) return false
+        val currentUpcoming = now.entries.drop(now.currentIndex + 1)
+        if (currentUpcoming.map { it.uid }.toSet() != priorUpcoming.map { it.uid }.toSet()) return false
+        val restored = now.copy(entries = now.entries.take(now.currentIndex + 1) + priorUpcoming)
+        publish(restored)
+        if (restored.currentIndex >= 0) port.reorder(restored.entries, restored.currentIndex)
+        return true
     }
 
     /**

@@ -11,15 +11,19 @@ data class EqualiserSettings(
     val bandsDb: List<Int> = List(BAND_COUNT) { 0 },
     val preampDb: Int = 0,
     val useSystem: Boolean = false,
+    val spatialWidth: Float = 0f,
+    val bassWarmth: Float = 0f,
 ) {
     init {
         require(bandsDb.size == BAND_COUNT) { "expected $BAND_COUNT bands, got ${bandsDb.size}" }
         require(bandsDb.all { it in -MAX_GAIN_DB..MAX_GAIN_DB }) { "band gain out of range: $bandsDb" }
         require(preampDb in -MAX_GAIN_DB..MAX_GAIN_DB) { "preamp out of range: $preampDb" }
+        require(spatialWidth.isFinite() && spatialWidth in 0f..1f) { "spatialWidth out of range: $spatialWidth" }
+        require(bassWarmth.isFinite() && bassWarmth in 0f..1f) { "bassWarmth out of range: $bassWarmth" }
     }
 
-    /** Whether the equaliser leaves the sound as it is. */
-    val isFlat: Boolean get() = !enabled || (preampDb == 0 && bandsDb.all { it == 0 })
+    /** Whether the equaliser and spatial stage leave the sound as it is. */
+    val isFlat: Boolean get() = !enabled || (preampDb == 0 && bandsDb.all { it == 0 } && spatialWidth == 0f && bassWarmth == 0f)
 
     /** The preset these bands and preamp match, or null for the listener's own. */
     val preset: EqualiserPreset? get() = EqualiserPreset.entries.firstOrNull { it.bandsDb == bandsDb && it.preampDb == preampDb }
@@ -31,7 +35,11 @@ data class EqualiserSettings(
 
     fun withPreamp(db: Int) = copy(enabled = true, preampDb = db.coerceIn(-MAX_GAIN_DB, MAX_GAIN_DB))
 
-    fun reset() = copy(bandsDb = EqualiserPreset.FLAT.bandsDb, preampDb = 0)
+    fun withSpatialWidth(width: Float) = copy(enabled = true, spatialWidth = if (width.isFinite()) width.coerceIn(0f, 1f) else 0f)
+
+    fun withBassWarmth(warmth: Float) = copy(enabled = true, bassWarmth = if (warmth.isFinite()) warmth.coerceIn(0f, 1f) else 0f)
+
+    fun reset() = copy(bandsDb = EqualiserPreset.FLAT.bandsDb, preampDb = 0, spatialWidth = 0f, bassWarmth = 0f)
 
     /** Whether the device's equaliser has the sound; it can only when the device has one. */
     fun systemActive(systemAvailable: Boolean) = useSystem && systemAvailable

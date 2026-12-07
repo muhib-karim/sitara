@@ -80,8 +80,10 @@ class PlaybackService : MediaLibraryService() {
     private val tailLeveller = LoudnessLeveller()
     internal val equaliser = Equaliser()
     internal val tailEqualiser = Equaliser()
-    private val soundProcessor = SoundAudioProcessor(leveller, equaliser)
-    private val tailSoundProcessor = SoundAudioProcessor(tailLeveller, tailEqualiser)
+    private val spatialSoundstage = SpatialSoundstage()
+    private val tailSpatialSoundstage = SpatialSoundstage()
+    private val soundProcessor = SoundAudioProcessor(leveller, equaliser, spatialSoundstage, PlaybackEngineRegistry.spectrumTap)
+    private val tailSoundProcessor = SoundAudioProcessor(tailLeveller, tailEqualiser, tailSpatialSoundstage)
     private var equaliserChoice = EqualiserSettings()
     private var systemEqualiserAvailable = false
     private val systemEqualiser = SystemEqualiserSession { open, sessionId ->
@@ -218,6 +220,12 @@ class PlaybackService : MediaLibraryService() {
         val builtIn = equaliserChoice.builtIn(systemEqualiserAvailable)
         equaliser.settings = builtIn
         tailEqualiser.settings = builtIn
+        val spatialWidth = if (builtIn.enabled) builtIn.spatialWidth else 0f
+        val bassWarmth = if (builtIn.enabled) builtIn.bassWarmth else 0f
+        soundProcessor.spatialWidth = spatialWidth
+        soundProcessor.bassWarmth = bassWarmth
+        tailSoundProcessor.spatialWidth = spatialWidth
+        tailSoundProcessor.bassWarmth = bassWarmth
         val playing = player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING
         systemEqualiser.update(equaliserChoice.systemActive(systemEqualiserAvailable) && playing, player.audioSessionId)
     }

@@ -112,6 +112,29 @@ data class QueueState(
     }
 
     /**
+     * Reorders the upcoming entries to match [orderedTracks] (preserving each entry's [QueueEntry.uid] and
+     * leaving already-played songs and the current entry untouched). Any unmatched upcoming entries stay at the tail.
+     */
+    fun reorderUpNext(orderedTracks: List<Track>): QueueState {
+        if (currentIndex < 0 || orderedTracks.size < 2) return this
+        val upcoming = entries.drop(currentIndex + 1)
+        if (upcoming.size < 2) return this
+        val buckets = HashMap<String, ArrayDeque<QueueEntry>>(upcoming.size)
+        for (entry in upcoming) {
+            buckets.getOrPut(entry.track.id) { ArrayDeque() }.addLast(entry)
+        }
+        val reordered = ArrayList<QueueEntry>(upcoming.size)
+        for (track in orderedTracks) {
+            buckets[track.id]?.removeFirstOrNull()?.let(reordered::add)
+        }
+        for (entry in upcoming) {
+            if (buckets[entry.track.id]?.removeFirstOrNull() != null) reordered.add(entry)
+        }
+        if (reordered == upcoming) return this
+        return copy(entries = entries.take(currentIndex + 1) + reordered)
+    }
+
+    /**
      * Takes repeated songs out of Up next: the current entry stays, and so does the first time each song is queued
      * after it. History is never touched. The removed entries come back for one-step Undo.
      */

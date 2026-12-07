@@ -1,5 +1,6 @@
 package app.sitara.music.source.youtube
 
+import app.sitara.music.core.common.InstantCatalogueCache
 import app.sitara.music.core.model.Album
 import app.sitara.music.core.model.ArtistPage
 import app.sitara.music.core.model.Chart
@@ -23,6 +24,7 @@ import com.grack.nanojson.JsonWriter
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.Locale
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -62,38 +64,57 @@ class YouTubeMusicSource :
     // YouTube answers a Home continuation only for the visitor that was sent the first page.
     @Volatile private var visitorData: String? = null
 
+    // Single-flight LRU + stale-while-revalidate caches keep revisits under 1 ms across Android and Desktop.
+    private val searchCache = InstantCatalogueCache<Pair<String, SearchFilter>, SearchResults>(maxEntries = 48, freshTtl = 3.minutes, staleTtl = 20.minutes)
+    private val suggestionsCache = InstantCatalogueCache<String, List<String>>(maxEntries = 64, freshTtl = 5.minutes, staleTtl = 30.minutes)
+    private val homeCache = InstantCatalogueCache<String, HomePage>(maxEntries = 16, freshTtl = 4.minutes, staleTtl = 30.minutes)
+    private val moodsCache = InstantCatalogueCache<String, List<MoodSection>>(maxEntries = 4, freshTtl = 15.minutes, staleTtl = 60.minutes)
+    private val moodPageCache = InstantCatalogueCache<String, HomePage>(maxEntries = 24, freshTtl = 10.minutes, staleTtl = 30.minutes)
+    private val albumCache = InstantCatalogueCache<String, Album>(maxEntries = 48, freshTtl = 10.minutes, staleTtl = 60.minutes)
+    private val artistCache = InstantCatalogueCache<String, ArtistPage>(maxEntries = 48, freshTtl = 10.minutes, staleTtl = 60.minutes)
+    private val playlistCache = InstantCatalogueCache<String, Playlist>(maxEntries = 32, freshTtl = 5.minutes, staleTtl = 30.minutes)
+    private val trendingCache = InstantCatalogueCache<String, Chart>(maxEntries = 8, freshTtl = 10.minutes, staleTtl = 60.minutes)
+
     override suspend fun search(query: String, filter: SearchFilter): SearchResults {
         val q = query.trim()
         if (q.isEmpty()) return SearchResults.empty(query)
-        videoIdFromLink(q)?.let { videoId ->
-            val info = io { StreamInfo.getInfo(service, "https://www.youtube.com/watch?v=$videoId") }
-            return SearchResults(q, listOf(info.toTrack()), emptyList(), emptyList())
+        return searchCache.getOrLoad(q.lowercase(Locale.ROOT) to filter) {
+            videoIdFromLink(q)?.let { videoId ->
+                val info = io { StreamInfo.getInfo(service, "https://www.youtube.com/watch?v=$videoId") }
+                return@getOrLoad SearchResults(q, listOf(info.toTrack()), emptyList(), emptyList())
+            }
+            musicResults(q, filter, musicSearch(q, filter.extractorFilter))
         }
-        return musicResults(q, filter, musicSearch(q, filter.extractorFilter))
     }
 
     override suspend fun artist(id: String): ArtistPage? {
         if (!isChannelId(id)) return null
-        val channel = io { ChannelInfo.getInfo(service, "https://www.youtube.com/channel/$id") }
-        return coroutineScope {
-            val releases = async {
-                channel.tabs.firstOrNull { ChannelTabs.ALBUMS in it.contentFilters }?.let { tab -> io { ChannelTabInfo.getInfo(service, tab) }.relatedItems }.orEmpty()
+        return artistCache.getOrLoad(id) {
+            val channel = io { ChannelInfo.getInfo(service, "https://www.youtube.com/channel/$id") }
+            coroutineScope {
+                val releases = async {
+                    channel.tabs.firstOrNull { ChannelTabs.ALBUMS in it.contentFilters }?.let { tab -> io { ChannelTabInfo.getInfo(service, tab) }.relatedItems }.orEmpty()
+                }
+                val songs = async { musicSearch(artistName(channel.name), MUSIC_SONGS) }
+                artistPage(channel, releases.await(), songs.await())
             }
-            val songs = async { musicSearch(artistName(channel.name), MUSIC_SONGS) }
-            artistPage(channel, releases.await(), songs.await())
         }
     }
 
     override suspend fun album(id: String): Album? {
         if (!isPlaylistId(id)) return null
-        val (info, items) = playlistWithItems(id)
-        return albumPage(id, info.name, info.uploaderName, info.uploaderUrl, info.thumbnails, items)
+        return albumCache.getOrLoad(id) {
+            val (info, items) = playlistWithItems(id)
+            albumPage(id, info.name, info.uploaderName, info.uploaderUrl, info.thumbnails, items)
+        }
     }
 
     override suspend fun playlist(id: String): Playlist? {
         if (!isPlaylistId(id)) return null
-        val (info, items) = playlistWithItems(id)
-        return playlistPage(id, info.name, info.uploaderName, info.thumbnails, items)
+        return playlistCache.getOrLoad(id) {
+            val (info, items) = playlistWithItems(id)
+            playlistPage(id, info.name, info.uploaderName, info.thumbnails, items)
+        }
     }
 
     /** The playlist with up to [limit] of its songs, read page by page, for an import; null when [id] is not a playlist id. */
@@ -112,11 +133,13 @@ class YouTubeMusicSource :
     /** The device country's trending music videos, or the United Kingdom's where YouTube Charts has no chart for that country. */
     override suspend fun trending(): Chart {
         val country = Locale.getDefault().country.ifEmpty { FALLBACK_COUNTRY }
-        return try {
-            chart(country)
-        } catch (e: UnsupportedContentInCountryException) {
-            if (country == FALLBACK_COUNTRY) throw e
-            chart(FALLBACK_COUNTRY)
+        return trendingCache.getOrLoad(country) {
+            try {
+                chart(country)
+            } catch (e: UnsupportedContentInCountryException) {
+                if (country == FALLBACK_COUNTRY) throw e
+                chart(FALLBACK_COUNTRY)
+            }
         }
     }
 
@@ -134,9 +157,12 @@ class YouTubeMusicSource :
 
     /** YouTube Music's signed-out Home for the device's language and country; one with nothing the app can show is an error. */
     override suspend fun home(chip: MoodChip?): HomePage {
-        val page = musicHome(BROWSE_URL, mapOf("browseId" to HOME_BROWSE_ID) + chip?.let { mapOf("params" to it.params) }.orEmpty())
-        if (chip == null && page.shelves.isEmpty()) throw IOException("YouTube Music sent a Home with nothing to show")
-        return page
+        val key = "${Locale.getDefault().toLanguageTag()}:${chip?.params.orEmpty()}"
+        return homeCache.getOrLoad(key) {
+            val page = musicHome(BROWSE_URL, mapOf("browseId" to HOME_BROWSE_ID) + chip?.let { mapOf("params" to it.params) }.orEmpty())
+            if (chip == null && page.shelves.isEmpty()) throw IOException("YouTube Music sent a Home with nothing to show")
+            page
+        }
     }
 
     override suspend fun moreHome(continuation: String): HomePage {
@@ -153,14 +179,18 @@ class YouTubeMusicSource :
     override suspend fun suggestions(query: String): List<String> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
-        return parseSuggestions(music(SUGGESTIONS_URL, mapOf("input" to q)))
+        return suggestionsCache.getOrLoad(q.lowercase(Locale.ROOT)) {
+            parseSuggestions(music(SUGGESTIONS_URL, mapOf("input" to q)))
+        }
     }
 
-    override suspend fun moods(): List<MoodSection> =
+    override suspend fun moods(): List<MoodSection> = moodsCache.getOrLoad(Locale.getDefault().toLanguageTag()) {
         parseMoods(music(BROWSE_URL, mapOf("browseId" to MOODS_BROWSE_ID))).ifEmpty { throw IOException("YouTube Music sent no moods or genres") }
+    }
 
-    override suspend fun moodPage(params: String): HomePage =
+    override suspend fun moodPage(params: String): HomePage = moodPageCache.getOrLoad("${Locale.getDefault().toLanguageTag()}:$params") {
         parseHomePage(music(BROWSE_URL, mapOf("browseId" to MOOD_PAGE_BROWSE_ID, "params" to params)))
+    }
 
     /** A YouTube Music API request as the WEB_REMIX client in the device's language and country, as the Home visitor once there is one. */
     internal suspend fun music(url: String, fields: Map<String, String>): JsonObject {
