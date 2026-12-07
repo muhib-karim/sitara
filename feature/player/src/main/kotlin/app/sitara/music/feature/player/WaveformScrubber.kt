@@ -3,7 +3,6 @@ package app.sitara.music.feature.player
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.sitara.music.core.common.formatDuration
 import app.sitara.music.core.designsystem.GlassSurface
+import app.sitara.music.core.designsystem.LocalAudioEnergy
 import app.sitara.music.core.designsystem.LocalReducedMotion
 import app.sitara.music.core.designsystem.SitaraColors
 import app.sitara.music.core.designsystem.SitaraMotion
@@ -71,14 +72,22 @@ internal fun WaveformScrubber(state: PlayerUiState, actions: PlayerActions) {
     val unplayed = Color.White.copy(alpha = 0.24f)
     val seekable = duration > 0 && !state.failed
     val seekLabel = stringResource(R.string.player_seek)
+    val reduced = LocalReducedMotion.current
+    val audioEnergy = LocalAudioEnergy.current
     val dragScale by animateFloatAsState(
         targetValue = if (dragging) 1.24f else 1f,
-        animationSpec = SitaraMotion.orReduced(LocalReducedMotion.current, SitaraMotion.smooth()),
+        animationSpec = SitaraMotion.orReduced(reduced, SitaraMotion.smooth()),
         label = "waveform drag scale",
     )
 
-    BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp).testTag("waveform-scrubber")) {
-        val totalWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+    var totalWidthPx by remember { mutableFloatStateOf(1f) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .onSizeChanged { totalWidthPx = it.width.toFloat().coerceAtLeast(1f) }
+            .testTag("waveform-scrubber"),
+    ) {
         Canvas(Modifier.fillMaxSize()) {
             val inset = 10.dp.toPx()
             val span = (size.width - inset * 2f).coerceAtLeast(1f)
@@ -88,14 +97,15 @@ internal fun WaveformScrubber(state: PlayerUiState, actions: PlayerActions) {
             val maxHalfHeight = (size.height * 0.36f).coerceAtLeast(strokeWidth)
             val activePos = value * (bars.lastIndex).coerceAtLeast(1)
             val activeIndex = activePos.roundToInt().coerceIn(0, bars.lastIndex)
+            val liveBoost = if (state.isPlaying && !reduced) audioEnergy().coerceIn(0f, 1f) * 0.20f else 0f
 
             for (i in bars.indices) {
                 val fraction = if (bars.size > 1) i.toFloat() / bars.lastIndex else 0f
                 val x = if (rtl) size.width - inset - fraction * span else inset + fraction * span
                 val distance = abs(i - activePos)
-                val pulse = if (distance < 2.2f) {
-                    val influence = 1f - (distance / 2.2f)
-                    1f + (dragScale - 1f) * influence
+                val pulse = if (distance < 2.6f) {
+                    val influence = 1f - (distance / 2.6f)
+                    1f + (dragScale - 1f + liveBoost) * influence
                 } else {
                     1f
                 }

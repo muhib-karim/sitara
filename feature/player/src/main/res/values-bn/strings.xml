@@ -168,4 +168,10 @@
     <string name="player_equaliser_off_summary">গান যেভাবে মাস্টার করা, সেভাবেই বাজে</string>
     <string name="player_preamp">প্রিঅ্যাম্প</string>
     <string name="player_preamp_hint">জোরালো গান চাপা শোনালে প্রিঅ্যাম্প কমান: লিমিটার বাড়ানো শব্দকে ক্লিপ হতে দেয় না।</string>
+    <string name="player_spatial_width">স্টেরিও সাউন্ডস্টেজ</string>
+    <string name="player_bass_warmth">অ্যানালগ উষ্ণতা</string>
+    <string name="player_percent">%1$d%%</string>
+    <string name="player_spatial_hint">মিড/সাইড প্রসারণ ১২০ হার্জের নিচের বেস কেন্দ্রে রাখে; সফট লিমিটার প্রতিটি পিক সুরক্ষিত রাখে।</string>
+    <string name="player_smart_flow">স্মার্ট ফ্লো</string>
+    <string name="player_smart_flow_applied">ছন্দময় প্রবাহের জন্য কিউ সাজানো হয়েছে</string>
 </resources>

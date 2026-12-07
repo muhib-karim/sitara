@@ -46,6 +46,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.sitara.music.core.common.FuzzySearch
 import app.sitara.music.core.data.local.musicPermission
+import app.sitara.music.core.designsystem.LocalAudioEnergy
 import app.sitara.music.core.designsystem.LocalCollectionPreview
 import app.sitara.music.core.designsystem.ScrollEdge
 import app.sitara.music.core.designsystem.ShareSheetContent
@@ -104,6 +106,7 @@ import app.sitara.music.core.model.StreamFormat
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.model.isLocal
 import app.sitara.music.core.model.shareTarget
+import app.sitara.music.core.player.PlaybackEngineRegistry
 import app.sitara.music.feature.home.HomeActions
 import app.sitara.music.feature.home.HomeFeed
 import app.sitara.music.feature.home.HomeScreen
@@ -187,49 +190,62 @@ fun SitaraRoot(vm: AppViewModel, systemReducedMotion: Boolean) {
     val backup by vm.backups.state.collectAsState()
     val export by vm.exports.state.collectAsState()
     val connectStatus by vm.connectStatus.collectAsState()
-    SitaraShell(
-        settings = settings.let { if (systemReducedMotion) it.copy(reducedMotion = true) else it },
-        home = home,
-        library = library,
-        savedIds = savedIds,
-        playlists = playlists,
-        query = query,
-        searchFilter = searchFilter,
-        search = search,
-        player = player,
-        actions = vm,
-        libraryActions = vm,
-        details = vm,
-        onQueryChange = { vm.query.value = it },
-        onSearchFilterChange = vm::setSearchFilter,
-        onRetrySearch = vm::retrySearch,
-        homeActions = vm.homeActions,
-        onPlay = vm::play,
-        onShuffle = vm::shuffle,
-        onSettingsChange = vm::updateSettings,
-        tabRequests = vm.requestedTabs,
-        playerRequests = vm.requestedPlayer,
-        downloads = downloads,
-        playCounts = playCounts,
-        formats = formats,
-        onRemoveAllDownloads = vm::removeAllDownloads,
-        onClearHistory = vm::clearListeningHistory,
-        searchLanding = searchLanding,
-        searchActions = vm,
-        imports = imports,
-        importActions = vm.imports,
-        importRequests = vm.requestedImport,
-        detailRequests = vm.requestedDetail,
-        scrobbling = scrobbling,
-        scrobblingActions = vm.scrobbling,
-        local = local,
-        localActions = vm,
-        backup = backup,
-        backupActions = vm.backups,
-        export = export,
-        onExportDownloads = vm.exports::export,
-        connectStatus = connectStatus,
-    )
+    val effectiveSettings = settings.let { if (systemReducedMotion) it.copy(reducedMotion = true) else it }
+    val liveAudioEnergy = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(player.isPlaying, effectiveSettings.reducedMotion, effectiveSettings.pureBlack) {
+        if (player.isPlaying && !effectiveSettings.reducedMotion && !effectiveSettings.pureBlack) {
+            PlaybackEngineRegistry.spectrum.collect { frame ->
+                liveAudioEnergy.floatValue = (frame.bass * 0.65f + frame.rms * 0.35f).coerceIn(0f, 1f)
+            }
+        } else {
+            liveAudioEnergy.floatValue = 0f
+        }
+    }
+    CompositionLocalProvider(LocalAudioEnergy provides { liveAudioEnergy.floatValue }) {
+        SitaraShell(
+            settings = effectiveSettings,
+            home = home,
+            library = library,
+            savedIds = savedIds,
+            playlists = playlists,
+            query = query,
+            searchFilter = searchFilter,
+            search = search,
+            player = player,
+            actions = vm,
+            libraryActions = vm,
+            details = vm,
+            onQueryChange = { vm.query.value = it },
+            onSearchFilterChange = vm::setSearchFilter,
+            onRetrySearch = vm::retrySearch,
+            homeActions = vm.homeActions,
+            onPlay = vm::play,
+            onShuffle = vm::shuffle,
+            onSettingsChange = vm::updateSettings,
+            tabRequests = vm.requestedTabs,
+            playerRequests = vm.requestedPlayer,
+            downloads = downloads,
+            playCounts = playCounts,
+            formats = formats,
+            onRemoveAllDownloads = vm::removeAllDownloads,
+            onClearHistory = vm::clearListeningHistory,
+            searchLanding = searchLanding,
+            searchActions = vm,
+            imports = imports,
+            importActions = vm.imports,
+            importRequests = vm.requestedImport,
+            detailRequests = vm.requestedDetail,
+            scrobbling = scrobbling,
+            scrobblingActions = vm.scrobbling,
+            local = local,
+            localActions = vm,
+            backup = backup,
+            backupActions = vm.backups,
+            export = export,
+            onExportDownloads = vm.exports::export,
+            connectStatus = connectStatus,
+        )
+    }
 }
 
 /** App chrome and saveable browse navigation (tabs plus a back stack of detail pages); playback/data are supplied by the caller. */

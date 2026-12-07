@@ -31,6 +31,7 @@ import app.sitara.music.source.fake.SampleCatalog
 import app.sitara.music.source.lyrics.LyricsTransliterator
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -228,8 +229,8 @@ class FlagshipExperienceTest {
         compose.onNodeWithTag("setting-transliterate-lyrics").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
 
-        assertTrue(current.value.ambientCanvas)
-        assertTrue(current.value.waveformScrubber)
+        assertFalse(current.value.ambientCanvas)
+        assertFalse(current.value.waveformScrubber)
         assertTrue(current.value.showTransliteration)
 
         list.performScrollToKey("connect")

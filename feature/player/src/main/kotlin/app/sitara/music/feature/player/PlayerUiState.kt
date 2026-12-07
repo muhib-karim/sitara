@@ -50,9 +50,9 @@ data class PlayerUiState(
     /** Whether offline phonetic Romanisation is shown beneath non-Latin lyric lines. */
     val showTransliteration: Boolean = false,
     /** Whether the living Star & Orbit ambient backdrop animates behind Now Playing and Lyrics. */
-    val ambientCanvas: Boolean = false,
+    val ambientCanvas: Boolean = true,
     /** Whether Now Playing shows the harmonic waveform scrubber instead of the classic bar. */
-    val waveformScrubber: Boolean = false,
+    val waveformScrubber: Boolean = true,
 )
 
 /** The current song's lyrics, looked up when it starts. */
@@ -134,6 +134,12 @@ interface PlayerActions {
 
     /** Shuffles only the songs still to come, leaving the current song and the ones already played in place. */
     fun shuffleUpNext()
+
+    /** Orders upcoming songs by harmonic BPM tempo flow using SmartQueueDj; [undoSmartOrderUpNext] puts them back. */
+    fun smartOrderUpNext() = Unit
+
+    /** Restores the Up next order from before the last [smartOrderUpNext] when the queue has not changed since. */
+    fun undoSmartOrderUpNext() = Unit
 
     /** Takes repeated songs out of Up next, keeping the current song and history; [undoDedupeUpNext] puts them back. */
     fun dedupeUpNext()

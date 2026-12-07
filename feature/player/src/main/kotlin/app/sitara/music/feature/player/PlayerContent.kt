@@ -1,7 +1,9 @@
 package app.sitara.music.feature.player
 
 import android.os.Build
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,6 +43,7 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -52,10 +55,12 @@ import app.sitara.music.core.designsystem.ArtworkTheme
 import app.sitara.music.core.designsystem.GlassIconButton
 import app.sitara.music.core.designsystem.GlassSurface
 import app.sitara.music.core.designsystem.LocalArtworkWash
+import app.sitara.music.core.designsystem.LocalAudioEnergy
 import app.sitara.music.core.designsystem.LocalGlassHaze
 import app.sitara.music.core.designsystem.LocalReducedMotion
 import app.sitara.music.core.designsystem.SitaraColors
 import app.sitara.music.core.designsystem.SitaraIcons
+import app.sitara.music.core.designsystem.SitaraMotion
 import app.sitara.music.core.designsystem.SitaraRadius
 import app.sitara.music.core.designsystem.animateArtworkColor
 import app.sitara.music.core.designsystem.rememberArtworkTheme
@@ -197,16 +202,43 @@ private fun ArtworkStage(state: PlayerUiState, theme: ArtworkTheme, artworkModif
     val track = state.track ?: return
     val reduced = LocalReducedMotion.current
     val wash = LocalArtworkWash.current
+    val audioEnergy = LocalAudioEnergy.current
     val tint = animateArtworkColor(theme.accent, "sleeve glow")
+    val playScale by animateFloatAsState(
+        targetValue = if (state.isPlaying) 1f else 0.91f,
+        animationSpec = SitaraMotion.orReduced(reduced, SitaraMotion.smooth()),
+        label = "artwork play scale",
+    )
+    val sleeveShape = RoundedCornerShape(SitaraRadius.Artwork)
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = minOf(maxWidth, maxHeight, 420.dp)
         if (wash && !reduced && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Box(
-                Modifier.padding(top = 24.dp).size(side * 0.9f).blur(48.dp, BlurredEdgeTreatment.Unbounded)
-                    .background(tint.copy(alpha = 0.35f), RoundedCornerShape(SitaraRadius.Artwork)),
+                Modifier
+                    .padding(top = 24.dp)
+                    .size(side * 0.9f)
+                    .graphicsLayer {
+                        val pulse = if (state.isPlaying) audioEnergy().coerceIn(0f, 1f) else 0f
+                        val glowScale = playScale * (1f + pulse * 0.045f)
+                        scaleX = glowScale
+                        scaleY = glowScale
+                        alpha = 0.85f + pulse * 0.15f
+                    }
+                    .blur(48.dp, BlurredEdgeTreatment.Unbounded)
+                    .background(tint.copy(alpha = 0.38f), sleeveShape),
             )
         }
-        ArtworkImage(track.artwork, artworkModifier.size(side), cornerRadius = SitaraRadius.Artwork)
+        ArtworkImage(
+            track.artwork,
+            artworkModifier
+                .size(side)
+                .graphicsLayer {
+                    scaleX = playScale
+                    scaleY = playScale
+                }
+                .border(1.dp, Color.White.copy(alpha = 0.14f), sleeveShape),
+            cornerRadius = SitaraRadius.Artwork,
+        )
     }
 }
 

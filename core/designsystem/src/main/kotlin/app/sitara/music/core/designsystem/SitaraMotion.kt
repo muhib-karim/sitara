@@ -6,6 +6,7 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /** A firm settle, quiet fades, and a single reduced-motion policy. */
@@ -22,3 +23,9 @@ object SitaraMotion {
 }
 
 val LocalReducedMotion = staticCompositionLocalOf { false }
+
+/**
+ * Draw-phase live audio energy provider (`0f..1f`, normalized bass/RMS from ExoPlayer's post-DSP FFT tap).
+ * Reading inside `drawBehind` / `Canvas` / `graphicsLayer` keeps UI recomposition count at zero.
+ */
+val LocalAudioEnergy = compositionLocalOf<() -> Float> { { 0f } }

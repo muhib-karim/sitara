@@ -154,10 +154,15 @@ private class LinePicking(val selection: IntRange?, val onChange: (IntRange?) ->
 @Composable
 private fun TransliteratedLine(text: String?, contentColor: Color, focused: Boolean = true) {
     if (text.isNullOrBlank()) return
+    val color = if (focused) {
+        lerp(contentColor, MaterialTheme.colorScheme.primary, 0.36f).copy(alpha = 0.90f)
+    } else {
+        contentColor.copy(alpha = 0.64f)
+    }
     Text(
         text,
         style = TransliterationStyle,
-        color = contentColor.copy(alpha = if (focused) 0.84f else 0.66f),
+        color = color,
         modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
     )
 }

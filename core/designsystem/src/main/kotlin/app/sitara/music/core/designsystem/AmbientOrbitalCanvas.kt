@@ -40,6 +40,7 @@ fun AmbientOrbitalCanvas(
 ) {
     if (!LocalArtworkWash.current) return
     val reduced = LocalReducedMotion.current
+    val audioEnergy = LocalAudioEnergy.current
     val accent = animateArtworkColor(theme.accent, "ambient accent")
     val companionArgb = remember(theme) { ambientCompanionColor(theme) }
     val companion = animateArtworkColor(companionArgb, "ambient companion")
@@ -119,6 +120,7 @@ fun AmbientOrbitalCanvas(
             onDrawBehind {
                 val deg = orbitDegState?.value ?: REST_ORBIT_DEG
                 val phase = driftPhaseState?.value ?: REST_DRIFT_PHASE
+                val pulse = if (isPlaying && !reduced) audioEnergy().coerceIn(0f, 1f) else 0f
 
                 // Periodic Lissajous paths wrap seamlessly at 2*PI with no jump on restart.
                 val primaryX = centerX - size.width * 0.12f + cos(phase) * driftX
@@ -127,10 +129,10 @@ fun AmbientOrbitalCanvas(
                 val secondaryY = size.height * 0.64f + sin(phase) * driftY
 
                 translate(primaryX, primaryY) {
-                    drawCircle(brush = primaryBloom, radius = primaryRadius, center = Offset.Zero)
+                    drawCircle(brush = primaryBloom, radius = primaryRadius * (1f + pulse * 0.07f), center = Offset.Zero)
                 }
                 translate(secondaryX, secondaryY) {
-                    drawCircle(brush = secondaryBloom, radius = secondaryRadius, center = Offset.Zero)
+                    drawCircle(brush = secondaryBloom, radius = secondaryRadius * (1f + pulse * 0.05f), center = Offset.Zero)
                 }
 
                 translate(centerX, centerY) {
@@ -149,7 +151,7 @@ fun AmbientOrbitalCanvas(
                     val starX = cos(rad) * orbitRadius
                     val starY = sin(rad) * orbitRadius
                     translate(starX, starY) {
-                        drawCircle(brush = starGlow, radius = starGlowRadius, center = Offset.Zero)
+                        drawCircle(brush = starGlow, radius = starGlowRadius * (1f + pulse * 0.20f), center = Offset.Zero)
                         drawPath(path = starPath, color = starCoreColor)
                     }
                 }

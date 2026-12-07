@@ -168,4 +168,10 @@
     <string name="player_equaliser_off_summary">Songs play as they were mastered</string>
     <string name="player_preamp">Preamp</string>
     <string name="player_preamp_hint">Lower the preamp if loud songs sound squashed: a limiter keeps boosts from clipping.</string>
+    <string name="player_spatial_width">Stereo soundstage</string>
+    <string name="player_bass_warmth">Analog warmth</string>
+    <string name="player_percent">%1$d%%</string>
+    <string name="player_spatial_hint">Mid/Side widening keeps bass below 120 Hz centred; soft-knee limiting protects every peak.</string>
+    <string name="player_smart_flow">Smart flow</string>
+    <string name="player_smart_flow_applied">Queue smoothed for harmonic tempo flow</string>
 </resources>

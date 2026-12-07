@@ -91,6 +91,17 @@ internal fun UpNextPage(state: PlayerUiState, actions: PlayerActions, onNowPlayi
         }
         Unit
     }
+    val smartFlow = {
+        actions.smartOrderUpNext()
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val message = resources.getString(R.string.player_smart_flow_applied)
+            if (snackbar.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+                actions.undoSmartOrderUpNext()
+            }
+        }
+        Unit
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.player_up_next), style = MaterialTheme.typography.headlineMedium, color = SitaraColors.StageContent, modifier = Modifier.weight(1f))
@@ -104,6 +115,7 @@ internal fun UpNextPage(state: PlayerUiState, actions: PlayerActions, onNowPlayi
         ) {
             // Radio starts from a catalogue song; a song on the phone has none to start from.
             if (state.track?.isLocal != true) RadioControl(state.radio, actions::startRadio)
+            if (state.upNext.size > 2) PillButton(stringResource(R.string.player_smart_flow), smartFlow, Modifier.testTag("smart-flow-button"), primary = false)
             if (state.upNext.size > 1) PillButton(stringResource(R.string.player_shuffle_remaining), actions::shuffleUpNext, primary = false)
             if (duplicates > 0) PillButton(stringResource(R.string.player_remove_duplicates), dedupe, primary = false)
             if (state.upNext.isNotEmpty()) PillButton(stringResource(R.string.player_save_as_playlist), { onSaveQueue(listOf(track) + state.upNext) }, primary = false)

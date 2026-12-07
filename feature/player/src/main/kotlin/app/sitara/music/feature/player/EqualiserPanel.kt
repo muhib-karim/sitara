@@ -147,6 +147,42 @@ fun EqualiserPanel(
                 val preamp = stringResource(R.string.player_preamp)
                 SliderHeading(preamp, decibelLabel(equaliser.preampDb), Modifier.padding(top = 16.dp))
                 Fader(equaliser.preampDb, { onChange(equaliser.withPreamp(it)) }, preamp, vertical = false, Modifier.fillMaxWidth())
+
+                val widthLabel = stringResource(R.string.player_spatial_width)
+                val widthPercent = stringResource(R.string.player_percent, (equaliser.spatialWidth * 100f).roundToInt())
+                SliderHeading(widthLabel, widthPercent, Modifier.padding(top = 16.dp))
+                Slider(
+                    value = equaliser.spatialWidth,
+                    onValueChange = { onChange(equaliser.withSpatialWidth((it * 20f).roundToInt() / 20f)) },
+                    valueRange = 0f..1f,
+                    steps = 19,
+                    colors = accentSlider(),
+                    modifier = Modifier.fillMaxWidth().testTag("spatial-width-slider").semantics {
+                        contentDescription = widthLabel
+                        stateDescription = widthPercent
+                    },
+                )
+
+                val warmthLabel = stringResource(R.string.player_bass_warmth)
+                val warmthPercent = stringResource(R.string.player_percent, (equaliser.bassWarmth * 100f).roundToInt())
+                SliderHeading(warmthLabel, warmthPercent, Modifier.padding(top = 8.dp))
+                Slider(
+                    value = equaliser.bassWarmth,
+                    onValueChange = { onChange(equaliser.withBassWarmth((it * 20f).roundToInt() / 20f)) },
+                    valueRange = 0f..1f,
+                    steps = 19,
+                    colors = accentSlider(),
+                    modifier = Modifier.fillMaxWidth().testTag("bass-warmth-slider").semantics {
+                        contentDescription = warmthLabel
+                        stateDescription = warmthPercent
+                    },
+                )
+                Text(
+                    stringResource(R.string.player_spatial_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                )
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -155,7 +191,9 @@ fun EqualiserPanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(end = 12.dp),
                 )
-                if (equaliser.preampDb != 0 || equaliser.bandsDb.any { it != 0 }) PillButton(stringResource(R.string.player_reset), { onChange(equaliser.reset()) }, primary = false)
+                if (equaliser.preampDb != 0 || equaliser.bandsDb.any { it != 0 } || equaliser.spatialWidth > 0f || equaliser.bassWarmth > 0f) {
+                    PillButton(stringResource(R.string.player_reset), { onChange(equaliser.reset()) }, primary = false)
+                }
             }
         }
     }

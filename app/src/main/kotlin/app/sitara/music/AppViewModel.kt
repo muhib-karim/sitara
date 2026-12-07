@@ -33,6 +33,8 @@ import app.sitara.music.core.model.toDownload
 import app.sitara.music.core.player.PlaybackEngineRegistry
 import app.sitara.music.core.player.QueueState
 import app.sitara.music.core.player.SleepTimerState
+import app.sitara.music.core.player.SmartQueueDj
+import app.sitara.music.core.player.TrackTempo
 import app.sitara.music.core.player.hasSystemEqualiser
 import app.sitara.music.core.player.systemEqualiserPanel
 import app.sitara.music.feature.home.FeedState
@@ -609,6 +611,25 @@ class AppViewModel(private val app: SitaraApplication) :
     override fun removeUpNext(index: Int) = player.removeUpNext(index)
     override fun undoRemoveUpNext() = player.undoRemoveUpNext()
     override fun shuffleUpNext() = player.shuffleUpNext()
+
+    override fun smartOrderUpNext() {
+        val snapshot = player.state.value
+        val current = snapshot.queue.current ?: return
+        val upcoming = snapshot.queue.upNext
+        if (upcoming.size < 3) return
+        viewModelScope.launch {
+            suspend fun tempoOf(track: Track): TrackTempo {
+                val beats = runCatching { app.songBeats.get(track.id) }.getOrNull()
+                val bpm = (beats?.outro?.grid?.bpm ?: beats?.intro?.grid?.bpm)?.toFloat()
+                return TrackTempo(track, bpm)
+            }
+            val ordered = SmartQueueDj.smoothOrder(tempoOf(current), upcoming.map { tempoOf(it) })
+            player.reorderUpNext(ordered)
+        }
+    }
+
+    override fun undoSmartOrderUpNext() = player.undoReorderUpNext()
+
     override fun dedupeUpNext() = player.dedupeUpNext()
     override fun undoDedupeUpNext() = player.undoDedupeUpNext()
 
