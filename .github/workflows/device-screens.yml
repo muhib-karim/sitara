@@ -1,8 +1,7 @@
 name: Device screens
 
 on:
-  push:
-    branches: [main]
+  # push trigger removed: PR-only builds to save Actions minutes
   pull_request:
   workflow_dispatch:
 
