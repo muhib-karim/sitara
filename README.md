@@ -46,38 +46,44 @@
 
 | Platform | Stack | Highlights |
 | --- | --- | --- |
-| **Android** (Phone, Tablet, Foldable, Auto, Widget) | Kotlin 2.4 · Jetpack Compose · Media3 · Haze Glass | Floating glass pill dock on phones, adaptive left glass rail on tablets/foldables/ChromeOS, living ambient orbital canvas, harmonic waveform scrubber, Automix beat-matching, 10-band EQ + spatial soundstage, tagged offline exports, Android Auto, Glance home widget, English & বাংলা. |
-| **Desktop** (macOS, Windows, Linux) | Compose Multiplatform Desktop (`:desktop`) · Skiko GPU | Native 3-pane studio layout, full-screen cinema lyrics stage, `Cmd/Ctrl+K` fuzzy command palette, shared YouTube Music / LRCLIB / KuGou / offline transliteration engines, 10-band EQ console, live orbital spectrum visualizer, JSON backup compatibility with Android. |
-| **Web Studio** (iOS, iPadOS, Browser PWA) | Zero-bloat Web Audio API DSP · Installable PWA | Real 10-band `BiquadFilterNode` EQ + compressor limiter, 60 fps `AnalyserNode` orbital visualizer, drag-and-drop local FLAC/MP3/Opus/M4A + `.lrc` playback, live LRCLIB synced lyrics + 6-script offline transliteration, built-in showcase synth tracks, Sitara Connect LAN remote client. |
+| **Android** (Phone, Tablet, Foldable, Auto, Widget) | Kotlin 2.4 · Jetpack Compose · Media3 · AGSL & Haze Glass | Liquid Glass pill dock & travelling nav lens on phones, adaptive left glass rail on tablets/foldables, API 33+ AGSL refraction & artwork mesh shaders, 5-node Signal Path with 1-tap Pure Bypass, 10-foot Living Cinema Mode, 4-style Lyrics Poster Studio, Zero-Cloud Sonic DNA, Automix beat-matching, 10-band EQ + spatial soundstage, Android Auto, Glance widget, English & বাংলা. |
+| **Desktop** (macOS, Windows, Linux) | Compose Multiplatform Desktop (`:desktop`) · Skiko SkSL GPU | Native 3-pane Liquid Glass studio layout with SkSL 4-node shader & Fresnel optics, `mpv` JSON-IPC + fallback audio bridge, 5-node Signal Path & 1-tap Pure Bypass, equal-power AutoMix, 10-foot Cinema lyrics stage, pure-Skia high-DPI Poster & Taste DNA PNG exporter, `Cmd/Ctrl+K` fuzzy command palette, shared YouTube Music / TTML / LRCLIB / SimpMusic / BetterLyrics / offline transliteration engines. |
+| **Web Studio** (iOS, iPadOS, Browser PWA) | WebGL2 `#version 300 es` · Web Audio API DSP · Installable PWA | Full-bleed WebGL2 Liquid Glass shader stage, unified floating bottom dock, 5-node Signal Path with live Pure Bypass, Dual-Deck Equal-Power AutoMix, real 10-band `BiquadFilterNode` EQ + spatial soundstage & limiter, 4-style Lyrics Poster & Taste DNA Studio, 10-foot Cinema Mode, sequential per-word karaoke sweep, drag-and-drop local FLAC/MP3/Opus/M4A + `.lrc` playback, Sitara Connect LAN remote client. |
 
-## What's new in Sitara 2.0
+## What's new in Sitara v3.0 APEX
 
-- **True Multi-Platform Suite**: Native **Sitara Desktop** (`:desktop` Compose Multiplatform for macOS `.dmg`, Windows `.msi`, Linux `.deb` & portable JAR) and installable **Sitara Web Studio PWA** (`site/studio/`), sharing Sitara's core models, YouTube Music / lyrics / scrobble / Spotify engines, backup format, and Star & Orbit visual system.
-- **Star & Orbit v2 Brand Identity**: Unified hyperbolic split four-point star and precision orbit icon across Android adaptive/monochrome layers, Desktop app icons, Web favicon, GitHub banner, and architecture poster.
-- **Living Ambient Orbital Canvas & Harmonic Waveform Scrubber**: GPU-cached radial artwork aurora blooms, concentric orbital hairlines, and a 48-bar tactile harmonic waveform scrubber with floating time pill and full TalkBack/RTL parity.
-- **Word-by-Word Karaoke Sweep & Offline 6-Script Transliteration**: Active word-synced lines sweep fluidly word by word via `LyricsCursor.sweep`; an instant, zero-network transliteration engine (`LyricsTransliterator`) converts **Bangla (বাংলা)**, **Hindi (हिन्दी)**, **Urdu (اردو)**, **Japanese (日本語)**, **Korean (한국어)**, and **Cyrillic** into singable Romanized lyrics on device in under a millisecond.
-- **Adaptive Tablet, Foldable & Landscape Rail**: Screens `>= 600 dp` automatically switch to a floating glass left navigation rail, centered stage, and corner mini-player pill while phones keep the continuous glass pill dock.
-- **Studio Audio DSP & Speed Layer**:
-  - **Multi-Slot Predictive Stream Prefetch & Single-Flight Catalogue Cache** (`PrefetchingStreamResolver`, `InstantCatalogueCache`) with live `ResolverHealthTracker` telemetry for near-instant track transitions and 0 ms revisits.
-  - **Mid/Side Spatial Soundstage** (`SpatialSoundstage`) with 120 Hz bass mono-lock, Fletcher-Munson low-volume warmth, and true-peak soft-knee analog limiting.
-  - **Zero-Permission 24-Band PCM FFT Spectrum Tap** (`AudioSpectrumTap`) tapping audio frames directly with zero `RECORD_AUDIO` permission.
-  - **Smart Queue DJ** (`SmartQueueDj`) ordering upcoming tracks by harmonic half/double-time and BPM continuity.
-  - **Sitara Connect (LAN Remote Control)** (`SitaraConnectServer`): zero-cloud local Wi-Fi remote server with constant-time 6-digit PIN auth and an embedded responsive Star & Orbit web controller.
-  - **Sub-Millisecond Fuzzy Search** (`FuzzySearch`): Unicode NFD-normalized multi-field weighted ranking powering instant local library search and Desktop `Cmd+K`.
+- **GPU-Accelerated Liquid Glass Across All 3 Platforms**: API 33+ **AGSL** optical refraction/Fresnel shaders on Android, **SkSL** 4-node shader & Fresnel glass on Desktop (`:desktop`), and **WebGL2 (`#version 300 es`)** ambient aurora mesh on the Homepage & Web Studio PWA (`site/studio/`).
+- **5-Node Audiophile Signal Path & 1-Tap Pure Bypass**: Transparent end-to-end signal inspection (`Source → 10-Band EQ → Spatial & Warmth → Limiter & AutoMix → Audio Output`) with a live 1-tap Pure Bypass switch across Android, Desktop, and Web Studio.
+- **Multi-Provider TTML Karaoke Waterfall**: Streaming TTML syllable/word & duet parser (`TtmlParser`) alongside **LRCLIB**, **SimpMusic**, **BetterLyrics**, **KuGou**, and **YouTube Music**, paired with instant offline 6-script transliteration (**বাংলা**, **हिन्दी**, **اردو RTL**, **日本語**, **한국어**, **Cyrillic**) and sequential per-word karaoke sweep.
+- **10-Foot Living Cinema Mode**: Full-screen ambient stage with giant editorial karaoke lyrics, auto-hiding glass HUD, and live artwork shader backdrop on Android, Desktop, and Web Studio.
+- **4-Style Lyrics Poster PNG Studio & Zero-Cloud Sonic DNA**: High-DPI shareable lyric posters (`Artwork` / `Liquid Glass`, `Colour`, `Light` / `Editorial`, `Vinyl`) and completely on-device listening archetype / circadian / loyalty Taste DNA profiles with zero telemetry or cloud accounts.
+- **True Multi-Platform Suite & Studio DSP Engine**: Native **Android**, **Desktop** (`.dmg`, `.msi`, `.deb`, portable JAR with `mpv` JSON-IPC + fallback), and installable **Web Studio PWA**, powered by predictive stream prefetching, single-flight catalogue caching, beat-matched AutoMix, Mid/Side Spatial Soundstage, Smart Queue DJ, zero-permission 24-band PCM FFT spectrum tap, sub-millisecond fuzzy search, and Sitara Connect LAN remote control.
 
 ## Screenshots
 
 <div align="center">
 
-| Home | Player | Lyrics | Search | Library | Stats | Equaliser |
+### Desktop (macOS · Windows · Linux) & WebGL2 Web Studio
+
+| Desktop Liquid Glass Stage | Desktop 10-Foot Cinema Lyrics |
+| :---: | :---: |
+| <img src="docs/screenshots/desktop_home_stage.png" alt="Sitara Desktop 3-pane Liquid Glass stage with SkSL artwork mesh, Quick picks, and synced right-rail lyrics" width="420"> | <img src="docs/screenshots/desktop_cinema_lyrics.png" alt="Sitara Desktop 10-foot Cinema lyrics mode with SkSL aurora backdrop, duet-aligned bilingual lyrics, and orbital spectrum ring" width="420"> |
+
+| WebGL2 Studio PWA | Web Studio 10-Foot Cinema Mode |
+| :---: | :---: |
+| <img src="docs/screenshots/web_studio_desktop.png" alt="Sitara Web Studio PWA with WebGL2 ambient shader, unified floating Liquid Glass dock, and sequential per-word karaoke sweep" width="420"> | <img src="docs/screenshots/web_studio_cinema.png" alt="Sitara Web Studio 10-foot Cinema Mode over pure WebGL2 shader backdrop with auto-hiding HUD" width="420"> |
+
+### Android (Phone · Tablet · Auto · Widget)
+
+| Home | Player | Signal Path | Lyrics | Vinyl Poster | Stats & Sonic DNA | Equaliser |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/home_dark.png" alt="Home with mood chips, Quick picks, Listen again and Your likes over the floating glass dock" width="160"> | <img src="docs/screenshots/player_dark.png" alt="Now Playing on the blurred cover: artwork, title, round glass buttons, thick scrubber and controls" width="160"> | <img src="docs/screenshots/lyrics_dark.png" alt="Hero lyrics on the blurred cover: the sung line in white, the others dimmed and blurred, under a compact header" width="160"> | <img src="docs/screenshots/search_dark.png" alt="Search with recent searches and Moods &amp; genres as colour tiles" width="160"> | <img src="docs/screenshots/library_dark.png" alt="Library with Liked songs and Downloads pinned, Your stats, Recently played, kind chips, the order and a grid of playlists" width="160"> | <img src="docs/screenshots/stats_dark.png" alt="Your stats: this week's time listened and plays, a chart of the hours you listen in, and your top songs" width="160"> | <img src="docs/screenshots/equaliser_dark.png" alt="Equaliser with presets, ten band faders and their gains" width="160"> |
+| <img src="docs/screenshots/home_dark.png" alt="Home with mood chips, Quick picks, Listen again and Your likes over the floating glass dock" width="140"> | <img src="docs/screenshots/player_dark.png" alt="Now Playing on the AGSL artwork mesh with Signal-Path pill, inline lyrics, and borderless Liquid Glass controls" width="140"> | <img src="docs/screenshots/audio_pipeline_dark.png" alt="5-Node Audiophile Signal Path sheet with 1-tap Pure Bypass and live DSP node badges" width="140"> | <img src="docs/screenshots/lyrics_dark.png" alt="Hero lyrics on the artwork backdrop with luminous word-synced sweep and crisp distance fade" width="140"> | <img src="docs/screenshots/lyric_card_vinyl_dark.png" alt="Vinyl style 1080x1350 Lyrics Poster studio card with spun LP sleeve and ambient bloom" width="140"> | <img src="docs/screenshots/stats_dark.png" alt="Your stats with Zero-Cloud Sonic DNA archetype card, 24-hour listening histogram, and top songs" width="140"> | <img src="docs/screenshots/equaliser_dark.png" alt="Equaliser with presets, ten band faders and spatial soundstage controls" width="140"> |
 
-| Automix | Share | Preview | Palette | বাংলা | Right to left |
+| Automix | Search | Library | Palette | বাংলা | Right to left |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/automix_dark.png" alt="Now Playing during an automix blend, the readout saying Automix, 124 to 128 BPM, 8 bars" width="160"> | <img src="docs/screenshots/share_dark.png" alt="The share sheet with an album's QR code, its link, Send link and Share QR image" width="160"> | <img src="docs/screenshots/preview_dark.png" alt="A long-press preview of an album: cover, name, Play, Shuffle, Save, Open, Share and its first songs" width="160"> | <img src="docs/screenshots/palette_indigo_ink_dark.png" alt="Home in the Indigo ink palette, violet accent on ink-tinted surfaces" width="160"> | <img src="docs/screenshots/library_bn_device.png" alt="The Library in Bangla on the API 34 emulator" width="160"> | <img src="docs/screenshots/album_rtl_dark.png" alt="An album page mirrored for a right-to-left language" width="160"> |
+| <img src="docs/screenshots/automix_dark.png" alt="Now Playing during an automix blend, the readout saying Automix, 124 to 128 BPM, 8 bars" width="140"> | <img src="docs/screenshots/search_dark.png" alt="Search with recent searches and Moods &amp; genres as colour tiles" width="140"> | <img src="docs/screenshots/library_dark.png" alt="Library with Liked songs and Downloads pinned, Your stats, Recently played, and playlists" width="140"> | <img src="docs/screenshots/palette_indigo_ink_dark.png" alt="Home in the Indigo ink palette, violet accent on ink-tinted surfaces" width="140"> | <img src="docs/screenshots/library_bn_device.png" alt="The Library in Bangla on the API 34 emulator" width="140"> | <img src="docs/screenshots/album_rtl_dark.png" alt="An album page mirrored for a right-to-left language" width="140"> |
 
-<sub>Recorded by automated Roborazzi screenshot verification and the API 34 emulator workflow. Light theme, 200% font scale, and accessibility captures live in <code>docs/screenshots/</code>.</sub>
+<sub>Recorded by automated Roborazzi verification, headless 2x Retina Skia renders, and Playwright Chromium WebGL2 captures. Light theme, 200% font scale, and accessibility captures live in <code>docs/screenshots/</code>.</sub>
 
 </div>
 

@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-07
+
+**Sitara v3.0.0 APEX** — full multi-platform Liquid Glass release across **Android**, **Desktop (macOS, Windows, Linux)**, and **WebGL2 Web Studio PWA**.
+
+### Added
+
+- **Multi-Platform Suite (`:desktop` & `site/studio/`)**: Native Compose Multiplatform Desktop app (macOS `.dmg`, Windows `.msi`, Linux `.deb`, and portable JAR) with live `mpv` JSON-IPC + fallback audio bridge, plus an installable WebGL2 Web Studio PWA with offline service worker and Web Audio API DSP.
+- **GPU Shaders & Liquid Glass Craft**: API 33+ AGSL refraction/dispersion/Fresnel shaders and smoothstep artwork mesh on Android; SkSL 4-node ambient shader & Fresnel optical glass on Desktop; WebGL2 (`#version 300 es`) ambient mesh shader and unified floating Liquid Glass dock on Homepage and Web Studio.
+- **5-Node Audiophile Signal Path & 1-Tap Pure Bypass**: Real-time signal chain telemetry (`AudioSignalPath`, `AudioSignalPathBuilder`) inspecting Source, 10-Band EQ, Spatial & Warmth, Limiter & AutoMix, and Audio Output with instant 1-tap Pure Bypass across Android, Desktop, and Web Studio.
+- **TTML Word/Duet Lyrics & Streaming Waterfall**: `TtmlParser` for syllable/word-synced and duet-aligned TTML alongside new `SimpMusicLyricsProvider` and `BetterLyricsProvider` sources, offline 6-script transliteration (Bangla, Hindi, Urdu RTL, Japanese, Korean, Cyrillic), and leak-proof sequential per-word karaoke sweep.
+- **10-Foot Living Cinema Mode**: Full-screen ambient stage with giant synced lyrics, auto-hiding glass HUD, and live shader backdrop on Android (`CinemaStage`), Desktop, and Web Studio.
+- **4-Style Lyrics Poster PNG Studio & Zero-Cloud Sonic DNA**: High-DPI shareable lyric poster exporters (`Artwork` / `Liquid Glass`, `Colour`, `Light` / `Editorial`, `Vinyl`) and completely on-device listening archetype / circadian / loyalty `SonicDna` profiles with zero telemetry.
+- **Studio Audio DSP, Speed & Ecosystem**: Predictive stream prefetch + single-flight `InstantCatalogueCache`, Mid/Side `SpatialSoundstage` with 120 Hz bass mono-lock, zero-permission 24-band PCM FFT `AudioSpectrumTap`, `SmartQueueDj` harmonic tempo flow, `FuzzySearch`, and `SitaraConnectServer` LAN remote control.
+
+### Changed
+
+- Upgraded Android (`versionName = "3.0.0"`, `versionCode = 30`), Desktop (`packageVersion = "3.0.0"` with bundled TLS/runtime JVM modules), and Web Studio (`sitara-studio-v4` cache) in lockstep with refreshed Star & Orbit v3 branding and Liquid Glass separation across all screens.
+- Refreshed all 200+ Roborazzi visual baselines, 2x Retina Desktop SkSL renders, and Playwright WebGL2 captures.
+
 ## [1.0.0] - 2026-10-23
 
 The rest of Phase C, and the first release candidate: every slice of the Phase C plan is in.
@@ -434,7 +453,8 @@ Phase A: foundation, plus the first UI redesign.
 - GitHub Actions workflows: CI (ktlint, unit tests, screenshot tests, debug APK artifact), release on `v*` tags with SHA256SUMS, GitHub Pages site, gitleaks scanning and a manual screenshot refresh workflow.
 - Project documentation: README, architecture and design system guides, contributing guide, code of conduct, security policy and the project website.
 
-[Unreleased]: https://github.com/muhib-karim/sitara/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/muhib-karim/sitara/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/muhib-karim/sitara/compare/v1.0.0...v3.0.0
 [1.0.0]: https://github.com/muhib-karim/sitara/compare/v0.10.0...v1.0.0
 [0.10.0]: https://github.com/muhib-karim/sitara/compare/v0.9.9...v0.10.0
 [0.9.9]: https://github.com/muhib-karim/sitara/compare/v0.9.8...v0.9.9
