@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,9 +45,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +59,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,6 +75,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
@@ -85,6 +91,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -92,15 +99,21 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.sitara.music.core.common.formatDuration
+import app.sitara.music.core.model.BitExactVerdict
+import app.sitara.music.core.model.LyricVoice
 import app.sitara.music.core.model.Lyrics
 import app.sitara.music.core.model.LyricsLine
 import app.sitara.music.core.model.RepeatMode
+import app.sitara.music.core.model.SignalNode
+import app.sitara.music.core.model.SignalNodeKind
+import app.sitara.music.core.model.SignalNodeStatus
 import app.sitara.music.source.lyrics.LyricsCursor
 import java.util.Locale
 import kotlin.math.PI
@@ -108,6 +121,10 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Sleek continuous pure-white Liquid Glass capsule scrubber (`4.dp` resting -> `7.dp` hover/drag).
@@ -731,7 +748,7 @@ fun KaraokeLyricsView(
                 drawRect(brush = fadeBrush, blendMode = BlendMode.DstIn)
             },
         contentPadding = PaddingValues(
-            top = if (cinemaMode) 68.dp else 22.dp,
+            top = if (cinemaMode) 68.dp else 36.dp,
             bottom = if (cinemaMode) 156.dp else 92.dp,
             start = if (cinemaMode) 14.dp else 6.dp,
             end = if (cinemaMode) 14.dp else 6.dp,
@@ -740,14 +757,18 @@ fun KaraokeLyricsView(
     ) {
         itemsIndexed(lyrics.lines, key = { idx, line -> "$idx-${line.startMs}" }) { index, line ->
             val isActive = lyrics.synced && index == activeIndex
+            val isBackgroundVoice = line.voice == LyricVoice.BACKGROUND
+            val isOppositeDuet = line.voice == LyricVoice.OPPOSITE
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
             val baseTextColor = if (cinemaMode || chrome.isDark) Color.White else chrome.textPrimary
 
             val targetAlpha = when {
-                !lyrics.synced -> 0.88f
+                !lyrics.synced -> if (isBackgroundVoice) 0.64f else 0.88f
+                isActive && isBackgroundVoice -> 0.78f
                 isActive -> 1.0f
                 hovered -> 0.62f
+                isBackgroundVoice -> 0.24f
                 else -> 0.32f
             }
             val lineAlpha by animateFloatAsState(
@@ -756,7 +777,7 @@ fun KaraokeLyricsView(
                 label = "lyricAlpha",
             )
             val focusScale by animateFloatAsState(
-                targetValue = if (isActive) 1.025f else 0.985f,
+                targetValue = if (isActive) 1.03f else 0.985f,
                 animationSpec = if (reducedMotion) {
                     tween(0)
                 } else {
@@ -765,12 +786,14 @@ fun KaraokeLyricsView(
                 label = "lyricScale",
             )
 
+            // Feathered word-level karaoke sweep across active characters.
             val lineText = if (isActive && line.isWordSynced) {
                 val sweep = LyricsCursor.sweep(line, adjustedPos)
                 val full = line.text
                 val sungEnd = sweep.sungEnd.coerceIn(0, full.length)
                 val actStart = sweep.activeStart.coerceIn(sungEnd, full.length)
                 val actEnd = sweep.activeEnd.coerceIn(actStart, full.length)
+                val progress = sweep.activeProgress.coerceIn(0f, 1f)
                 buildAnnotatedString {
                     if (sungEnd > 0) {
                         withStyle(SpanStyle(color = baseTextColor)) {
@@ -778,17 +801,23 @@ fun KaraokeLyricsView(
                         }
                     }
                     if (actEnd > actStart) {
-                        val activeWordColor = lerp(
-                            baseTextColor.copy(alpha = 0.64f),
-                            baseTextColor,
-                            sweep.activeProgress.coerceIn(0f, 1f),
-                        )
-                        withStyle(SpanStyle(color = activeWordColor)) {
-                            append(full.substring(actStart, actEnd))
+                        val wordLen = actEnd - actStart
+                        val featherPoint = actStart + (wordLen * progress)
+                        for (cIdx in actStart until actEnd) {
+                            val dist = (cIdx.toFloat() - featherPoint)
+                            val charBrightness = (1f - ((dist + 1.2f) / 3.2f)).coerceIn(0f, 1f)
+                            val charColor = lerp(
+                                baseTextColor.copy(alpha = 0.44f),
+                                baseTextColor,
+                                charBrightness,
+                            )
+                            withStyle(SpanStyle(color = charColor)) {
+                                append(full[cIdx])
+                            }
                         }
                     }
                     if (actEnd < full.length) {
-                        withStyle(SpanStyle(color = baseTextColor.copy(alpha = 0.42f))) {
+                        withStyle(SpanStyle(color = baseTextColor.copy(alpha = 0.38f))) {
                             append(full.substring(actEnd))
                         }
                     }
@@ -803,17 +832,26 @@ fun KaraokeLyricsView(
 
             val romanized = if (transliterationEnabled) transliteratedLines[index] else null
             val fontSize = when {
-                cinemaMode && isActive -> 28.sp
+                isBackgroundVoice && cinemaMode -> 20.sp
+                isBackgroundVoice -> 16.sp
+                cinemaMode && isActive -> 30.sp
                 cinemaMode -> 24.sp
                 isActive -> 24.sp
                 else -> 20.sp
             }
             val lineHeight = when {
-                cinemaMode && isActive -> 38.sp
+                isBackgroundVoice && cinemaMode -> 28.sp
+                isBackgroundVoice -> 22.sp
+                cinemaMode && isActive -> 41.sp
                 cinemaMode -> 33.sp
                 isActive -> 32.sp
                 else -> 27.sp
             }
+            val horizontalAlign = when {
+                isOppositeDuet -> Alignment.End
+                else -> Alignment.Start
+            }
+            val textAlign = if (isOppositeDuet) TextAlign.End else TextAlign.Start
 
             Column(
                 modifier = Modifier
@@ -829,33 +867,71 @@ fun KaraokeLyricsView(
                     .hoverable(interaction)
                     .clickable(enabled = lyrics.synced) { onSeekToLine(line) }
                     .pointerHoverIcon(if (lyrics.synced) PointerIcon.Hand else PointerIcon.Default)
-                    .padding(horizontal = if (cinemaMode) 12.dp else 8.dp, vertical = 4.dp)
+                    .padding(
+                        start = when {
+                            isOppositeDuet && cinemaMode -> 52.dp
+                            isOppositeDuet -> 28.dp
+                            cinemaMode -> 12.dp
+                            else -> 8.dp
+                        },
+                        end = when {
+                            isOppositeDuet && cinemaMode -> 12.dp
+                            cinemaMode -> 36.dp
+                            else -> 8.dp
+                        },
+                        top = 4.dp,
+                        bottom = 4.dp,
+                    )
                     .graphicsLayer {
                         scaleX = focusScale
                         scaleY = focusScale
-                        transformOrigin = TransformOrigin(0f, 0.5f)
+                        transformOrigin = TransformOrigin(if (isOppositeDuet) 1f else 0f, 0.5f)
                     },
+                horizontalAlignment = horizontalAlign,
             ) {
                 Text(
                     text = lineText,
                     fontSize = fontSize,
                     lineHeight = lineHeight,
-                    fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold,
-                    letterSpacing = if (isActive) (-0.65).sp else (-0.35).sp,
+                    fontWeight = when {
+                        isBackgroundVoice -> FontWeight.SemiBold
+                        isActive -> FontWeight.ExtraBold
+                        else -> FontWeight.Bold
+                    },
+                    fontStyle = if (isBackgroundVoice) FontStyle.Italic else FontStyle.Normal,
+                    letterSpacing = if (isActive && !isBackgroundVoice) (-0.75).sp else (-0.35).sp,
+                    textAlign = textAlign,
+                    modifier = Modifier.fillMaxWidth(),
                 )
+                val bgEcho = line.backgroundText
+                if (!bgEcho.isNullOrBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = bgEcho,
+                        fontSize = if (cinemaMode) 16.5.sp else 13.5.sp,
+                        lineHeight = if (cinemaMode) 23.sp else 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontStyle = FontStyle.Italic,
+                        textAlign = textAlign,
+                        color = baseTextColor.copy(alpha = if (isActive) 0.64f else 0.24f),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 if (!romanized.isNullOrBlank()) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = romanized,
-                        fontSize = if (cinemaMode) 15.5.sp else 13.5.sp,
+                        fontSize = if (cinemaMode) 16.sp else 13.5.sp,
                         lineHeight = if (cinemaMode) 22.sp else 19.sp,
                         fontWeight = FontWeight.Medium,
                         fontStyle = FontStyle.Italic,
+                        textAlign = textAlign,
                         color = if (isActive) {
-                            warmTranslitTint.copy(alpha = 0.92f)
+                            warmTranslitTint.copy(alpha = 0.94f)
                         } else {
                             warmTranslitTint.copy(alpha = (lineAlpha * 0.92f).coerceIn(0.24f, 0.60f))
                         },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -876,19 +952,31 @@ fun KaraokeLyricsView(
 }
 
 /**
- * Edge-to-edge Full-Screen Cinema Stage with full-window atmospheric artwork mesh, hero cover with
- * ambient glow shadow & spring pause scale, frameless editorial karaoke lyrics, and Liquid Glass dock.
+ * 10-Foot Living Cinema Stage: full-bleed SkSL flowing artwork mesh + beat-reactive subtle aura,
+ * monumental album sleeve with colored diffused glow & spring pause scale, giant `30.sp` feathered-sweep
+ * editorial karaoke lyrics (with duet & background vocals), and 5-second auto-hiding glass HUD.
  */
 @Composable
 fun FullScreenCinemaStage(
     state: DesktopUiState,
     spectrum: FloatArray,
     controller: DesktopController,
+    autoHideHud: Boolean = true,
 ) {
     val chrome = LocalDesktopChrome.current
     val track = state.currentTrack
     val avgEnergy = remember(spectrum) {
         if (spectrum.isEmpty()) 0f else spectrum.average().toFloat().coerceIn(0f, 1f)
+    }
+    var hudTick by remember { mutableIntStateOf(0) }
+    var hudVisible by remember { mutableStateOf(true) }
+
+    LaunchedEffect(hudTick, state.isPlaying, state.isCinemaStageOpen, autoHideHud) {
+        hudVisible = true
+        if (autoHideHud && state.isCinemaStageOpen && state.isPlaying) {
+            delay(5_000L)
+            hudVisible = false
+        }
     }
 
     AnimatedVisibility(
@@ -896,107 +984,139 @@ fun FullScreenCinemaStage(
         enter = fadeIn(tween(260)) + scaleIn(initialScale = 0.97f, animationSpec = tween(280)),
         exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.98f, animationSpec = tween(180)),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent()
+                            hudTick += 1
+                        }
+                    }
+                }
+                .onPreviewKeyEvent {
+                    hudTick += 1
+                    false
+                },
+        ) {
             AtmosphericArtworkMesh(
                 artwork = track?.artwork,
                 isPlaying = state.isPlaying,
                 reducedMotion = state.settings.reducedMotion,
-                intensity = 1.28f,
+                intensity = 1.34f,
+                audioEnergy = avgEnergy,
                 modifier = Modifier.fillMaxSize(),
             )
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 40.dp, vertical = 26.dp),
+                    .padding(horizontal = 44.dp, vertical = 26.dp),
             ) {
-                // Ultra-clean single-row Cinema Stage header.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                // Auto-hiding single-row glass HUD header.
+                AnimatedVisibility(
+                    visible = hudVisible,
+                    enter = fadeIn(tween(200)),
+                    exit = fadeOut(tween(420)),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SitaraLogoMark(modifier = Modifier.size(24.dp), color = chrome.stageAccent, showOrbitRing = true)
-                        Text(
-                            text = "SITARA",
-                            color = Color.White.copy(alpha = 0.88f),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.0.sp,
-                        )
-                        state.streamFormat?.label?.let { fmt ->
-                            CinemaPill(text = fmt, accent = chrome.stageAccent, active = false, onClick = {})
-                        }
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CinemaPill(
-                            text = if (state.transliterationEnabled) "Aa On" else "Aa",
-                            accent = chrome.stageAccent,
-                            active = state.transliterationEnabled,
-                            onClick = controller::toggleTransliteration,
-                        )
-                        CinemaPill(
-                            text = "−0.5s",
-                            accent = chrome.stageAccent,
-                            active = false,
-                            onClick = { controller.adjustLyricsOffset(-500L) },
-                        )
-                        val offsetSec = state.settings.lyricsOffsetMs / 1_000.0
-                        CinemaPill(
-                            text = if (state.settings.lyricsOffsetMs == 0L) "0.0s" else String.format(Locale.US, "%+.1fs", offsetSec),
-                            accent = chrome.stageAccent,
-                            active = state.settings.lyricsOffsetMs != 0L,
-                            onClick = controller::resetLyricsOffset,
-                        )
-                        CinemaPill(
-                            text = "+0.5s",
-                            accent = chrome.stageAccent,
-                            active = false,
-                            onClick = { controller.adjustLyricsOffset(500L) },
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        LiquidGlass(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .clickable { controller.setCinemaStageOpen(false) }
-                                .pointerHoverIcon(PointerIcon.Hand),
-                            shape = CircleShape,
-                            tint = Color(0xFF14151D).copy(alpha = 0.50f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = DesktopIcons.Collapse,
-                                contentDescription = "Exit Cinema Stage",
-                                tint = Color.White,
-                                modifier = Modifier.size(17.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SitaraLogoMark(modifier = Modifier.size(24.dp), color = chrome.stageAccent, showOrbitRing = true)
+                            Text(
+                                text = "SITARA CINEMA",
+                                color = Color.White.copy(alpha = 0.90f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 2.2.sp,
                             )
+                            val signalLabel = DesktopSignalPathBuilder.dockBadgeText(state.streamFormat, state.signalPath)
+                            CinemaPill(
+                                text = signalLabel,
+                                accent = if (state.settings.pureBypass) DesktopColors.Success else chrome.stageAccent,
+                                active = true,
+                                onClick = controller::openSignalPath,
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CinemaPill(
+                                text = if (state.transliterationEnabled) "Aa On" else "Aa",
+                                accent = chrome.stageAccent,
+                                active = state.transliterationEnabled,
+                                onClick = controller::toggleTransliteration,
+                            )
+                            CinemaPill(
+                                text = "−0.5s",
+                                accent = chrome.stageAccent,
+                                active = false,
+                                onClick = { controller.adjustLyricsOffset(-500L) },
+                            )
+                            val offsetSec = state.settings.lyricsOffsetMs / 1_000.0
+                            CinemaPill(
+                                text = if (state.settings.lyricsOffsetMs == 0L) "0.0s" else String.format(Locale.US, "%+.1fs", offsetSec),
+                                accent = chrome.stageAccent,
+                                active = state.settings.lyricsOffsetMs != 0L,
+                                onClick = controller::resetLyricsOffset,
+                            )
+                            CinemaPill(
+                                text = "+0.5s",
+                                accent = chrome.stageAccent,
+                                active = false,
+                                onClick = { controller.adjustLyricsOffset(500L) },
+                            )
+                            CinemaPill(
+                                text = "Share Poster",
+                                accent = chrome.stageAccent,
+                                active = false,
+                                onClick = controller::openPosterStudio,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            LiquidGlass(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .clickable { controller.setCinemaStageOpen(false) }
+                                    .pointerHoverIcon(PointerIcon.Hand),
+                                shape = CircleShape,
+                                tint = Color(0xFF14151D).copy(alpha = 0.52f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = DesktopIcons.Collapse,
+                                    contentDescription = "Exit Cinema Stage",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                            }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
 
-                // Split 2-column Hero Artwork Card + Frameless Editorial Karaoke Lyrics.
+                // Split 2-column Monumental Album Sleeve + Giant 30.sp Feathered-Sweep Karaoke Lyrics.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(48.dp),
+                    horizontalArrangement = Arrangement.spacedBy(52.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Left Hero Column.
+                    // Left Monumental Hero Sleeve Column.
                     Column(
                         modifier = Modifier
-                            .weight(0.44f)
+                            .weight(0.43f)
                             .fillMaxHeight(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Box(
-                            modifier = Modifier.size(368.dp),
+                            modifier = Modifier.size(400.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             OrbitalSpectrumVisualizer(
@@ -1010,20 +1130,20 @@ fun FullScreenCinemaStage(
                             if (track != null) {
                                 NowPlayingArtworkCard(
                                     artwork = track.artwork,
-                                    size = 244.dp,
-                                    cornerRadius = 24.dp,
+                                    size = 272.dp,
+                                    cornerRadius = 26.dp,
                                     isPlaying = state.isPlaying,
                                     audioEnergy = avgEnergy,
-                                    pausedScale = 0.92f,
+                                    pausedScale = 0.90f,
                                 )
                             } else {
                                 LiquidGlass(
-                                    modifier = Modifier.size(244.dp),
-                                    shape = RoundedCornerShape(24.dp),
+                                    modifier = Modifier.size(272.dp),
+                                    shape = RoundedCornerShape(26.dp),
                                     tint = Color(0xFF14151D).copy(alpha = 0.52f),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    SitaraLogoMark(modifier = Modifier.size(64.dp), color = chrome.stageAccent)
+                                    SitaraLogoMark(modifier = Modifier.size(72.dp), color = chrome.stageAccent)
                                 }
                             }
                         }
@@ -1031,7 +1151,7 @@ fun FullScreenCinemaStage(
                         Spacer(Modifier.height(22.dp))
 
                         Row(
-                            modifier = Modifier.widthIn(max = 396.dp).fillMaxWidth(),
+                            modifier = Modifier.widthIn(max = 412.dp).fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -1039,17 +1159,17 @@ fun FullScreenCinemaStage(
                                 Text(
                                     text = track?.title ?: "Nothing playing",
                                     color = Color.White,
-                                    fontSize = 25.sp,
+                                    fontSize = 27.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = (-0.6).sp,
+                                    letterSpacing = (-0.7).sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = track?.let { "${it.artist} · ${it.album}" } ?: "Choose any song to begin",
-                                    color = DesktopColors.StageSecondary.copy(alpha = 0.85f),
-                                    fontSize = 14.5.sp,
+                                    color = DesktopColors.StageSecondary.copy(alpha = 0.88f),
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1060,19 +1180,19 @@ fun FullScreenCinemaStage(
                                 BorderlessTransportButton(
                                     icon = if (liked) DesktopIcons.HeartFilled else DesktopIcons.Heart,
                                     contentDescription = "Like",
-                                    tint = if (liked) chrome.stageAccent else Color.White.copy(alpha = 0.82f),
-                                    iconSize = 22.dp,
-                                    touchSize = 42.dp,
+                                    tint = if (liked) chrome.stageAccent else Color.White.copy(alpha = 0.84f),
+                                    iconSize = 23.dp,
+                                    touchSize = 44.dp,
                                     onClick = { controller.toggleLike(track) },
                                 )
                             }
                         }
                     }
 
-                    // Right Frameless Editorial Karaoke Lyrics Column.
+                    // Right Giant 30.sp Editorial Karaoke Lyrics Column.
                     Box(
                         modifier = Modifier
-                            .weight(0.56f)
+                            .weight(0.57f)
                             .fillMaxHeight()
                             .padding(horizontal = 8.dp),
                     ) {
@@ -1090,157 +1210,171 @@ fun FullScreenCinemaStage(
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
 
-                // Floating Liquid Glass Cinema Transport Capsule (24.dp corners + directional specular rim).
-                LiquidGlass(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    tint = Color(0xFF101119).copy(alpha = if (chrome.isPureBlack) 0.90f else 0.52f),
+                // Auto-hiding single Floating Liquid Glass Cinema Transport Dock (zero duplicate controls).
+                AnimatedVisibility(
+                    visible = hudVisible,
+                    enter = fadeIn(tween(220)),
+                    exit = fadeOut(tween(420)),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 26.dp, vertical = 14.dp),
+                    LiquidGlass(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        tint = Color(0xFF101119).copy(alpha = if (chrome.isPureBlack) 0.90f else 0.54f),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            Text(
-                                text = formatDuration(state.positionMs),
-                                color = DesktopColors.StageSecondary.copy(alpha = 0.84f),
-                                fontSize = 11.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                            )
-                            LiquidGlassScrubber(
-                                positionMs = state.positionMs,
-                                durationMs = state.durationMs,
-                                onSeek = controller::seekTo,
-                                darkSurface = true,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = formatDuration(state.durationMs),
-                                color = DesktopColors.StageSecondary.copy(alpha = 0.84f),
-                                fontSize = 11.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                            )
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 26.dp, vertical = 14.dp),
                         ) {
                             Row(
-                                modifier = Modifier.weight(0.28f),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                CinemaPill(
-                                    text = String.format(Locale.US, "%.2gx", state.tuning.speed),
-                                    accent = chrome.stageAccent,
-                                    active = !state.tuning.isDefault,
-                                    onClick = {
-                                        val nextSpeed = when {
-                                            state.tuning.speed < 0.99f -> 1f
-                                            state.tuning.speed < 1.24f -> 1.25f
-                                            state.tuning.speed < 1.49f -> 1.5f
-                                            else -> 0.75f
-                                        }
-                                        controller.setPlaybackSpeed(nextSpeed)
-                                    },
+                                Text(
+                                    text = formatDuration(state.positionMs),
+                                    color = DesktopColors.StageSecondary.copy(alpha = 0.84f),
+                                    fontSize = 11.5.sp,
+                                    fontFamily = FontFamily.Monospace,
                                 )
-                                state.sleepTimerRemainingSeconds?.let { rem ->
+                                LiquidGlassScrubber(
+                                    positionMs = state.positionMs,
+                                    durationMs = state.durationMs,
+                                    onSeek = controller::seekTo,
+                                    darkSurface = true,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = formatDuration(state.durationMs),
+                                    color = DesktopColors.StageSecondary.copy(alpha = 0.84f),
+                                    fontSize = 11.5.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(0.28f),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                     CinemaPill(
-                                        text = "Sleep ${rem / 60}:${"%02d".format(rem % 60)}",
+                                        text = String.format(Locale.US, "%.2gx", state.tuning.speed),
                                         accent = chrome.stageAccent,
-                                        active = true,
-                                        onClick = controller::cancelSleepTimer,
+                                        active = !state.tuning.isDefault,
+                                        onClick = {
+                                            val nextSpeed = when {
+                                                state.tuning.speed < 0.99f -> 1f
+                                                state.tuning.speed < 1.24f -> 1.25f
+                                                state.tuning.speed < 1.49f -> 1.5f
+                                                else -> 0.75f
+                                            }
+                                            controller.setPlaybackSpeed(nextSpeed)
+                                        },
+                                    )
+                                    state.mixTransition?.let { mix ->
+                                        CinemaPill(
+                                            text = "AutoMix · ${mix.blend.fromBpm}→${mix.blend.toBpm}",
+                                            accent = chrome.stageAccent,
+                                            active = true,
+                                            onClick = controller::openSignalPath,
+                                        )
+                                    }
+                                    state.sleepTimerRemainingSeconds?.let { rem ->
+                                        CinemaPill(
+                                            text = "Sleep ${rem / 60}:${"%02d".format(rem % 60)}",
+                                            accent = chrome.stageAccent,
+                                            active = true,
+                                            onClick = controller::cancelSleepTimer,
+                                        )
+                                    }
+                                }
+
+                                // Single centered borderless pure-white transport cluster.
+                                Row(
+                                    modifier = Modifier.weight(0.44f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                                ) {
+                                    BorderlessTransportButton(
+                                        icon = DesktopIcons.Shuffle,
+                                        contentDescription = "Shuffle",
+                                        tint = if (state.queue.shuffled) chrome.stageAccent else Color.White.copy(alpha = 0.62f),
+                                        iconSize = 18.dp,
+                                        touchSize = 38.dp,
+                                        activeDotColor = if (state.queue.shuffled) chrome.stageAccent else null,
+                                        onClick = { controller.toggleShuffle() },
+                                    )
+                                    BorderlessTransportButton(
+                                        icon = DesktopIcons.Previous,
+                                        contentDescription = "Previous",
+                                        tint = Color.White,
+                                        iconSize = 26.dp,
+                                        touchSize = 44.dp,
+                                        onClick = { controller.previous() },
+                                    )
+                                    BorderlessTransportButton(
+                                        icon = if (state.isPlaying) DesktopIcons.Pause else DesktopIcons.Play,
+                                        contentDescription = if (state.isPlaying) "Pause" else "Play",
+                                        tint = Color.White,
+                                        iconSize = 36.dp,
+                                        touchSize = 54.dp,
+                                        onClick = controller::togglePlayPause,
+                                    )
+                                    BorderlessTransportButton(
+                                        icon = DesktopIcons.Next,
+                                        contentDescription = "Next",
+                                        tint = Color.White,
+                                        iconSize = 26.dp,
+                                        touchSize = 44.dp,
+                                        onClick = controller::next,
+                                    )
+                                    BorderlessTransportButton(
+                                        icon = DesktopIcons.Repeat,
+                                        contentDescription = "Repeat",
+                                        tint = if (state.queue.repeatMode != RepeatMode.OFF) {
+                                            chrome.stageAccent
+                                        } else {
+                                            Color.White.copy(alpha = 0.62f)
+                                        },
+                                        iconSize = 18.dp,
+                                        touchSize = 38.dp,
+                                        activeDotColor = if (state.queue.repeatMode != RepeatMode.OFF) chrome.stageAccent else null,
+                                        badgeText = if (state.queue.repeatMode == RepeatMode.ONE) "1" else null,
+                                        onClick = controller::cycleRepeatMode,
                                     )
                                 }
-                            }
 
-                            // Borderless pure-white floating Apple Music transport glyphs.
-                            Row(
-                                modifier = Modifier.weight(0.44f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
-                            ) {
-                                BorderlessTransportButton(
-                                    icon = DesktopIcons.Shuffle,
-                                    contentDescription = "Shuffle",
-                                    tint = if (state.queue.shuffled) chrome.stageAccent else Color.White.copy(alpha = 0.62f),
-                                    iconSize = 18.dp,
-                                    touchSize = 38.dp,
-                                    activeDotColor = if (state.queue.shuffled) chrome.stageAccent else null,
-                                    onClick = { controller.toggleShuffle() },
-                                )
-                                BorderlessTransportButton(
-                                    icon = DesktopIcons.Previous,
-                                    contentDescription = "Previous",
-                                    tint = Color.White,
-                                    iconSize = 26.dp,
-                                    touchSize = 44.dp,
-                                    onClick = { controller.previous() },
-                                )
-                                BorderlessTransportButton(
-                                    icon = if (state.isPlaying) DesktopIcons.Pause else DesktopIcons.Play,
-                                    contentDescription = if (state.isPlaying) "Pause" else "Play",
-                                    tint = Color.White,
-                                    iconSize = 36.dp,
-                                    touchSize = 54.dp,
-                                    onClick = controller::togglePlayPause,
-                                )
-                                BorderlessTransportButton(
-                                    icon = DesktopIcons.Next,
-                                    contentDescription = "Next",
-                                    tint = Color.White,
-                                    iconSize = 26.dp,
-                                    touchSize = 44.dp,
-                                    onClick = controller::next,
-                                )
-                                BorderlessTransportButton(
-                                    icon = DesktopIcons.Repeat,
-                                    contentDescription = "Repeat",
-                                    tint = if (state.queue.repeatMode != RepeatMode.OFF) {
-                                        chrome.stageAccent
-                                    } else {
-                                        Color.White.copy(alpha = 0.62f)
-                                    },
-                                    iconSize = 18.dp,
-                                    touchSize = 38.dp,
-                                    activeDotColor = if (state.queue.repeatMode != RepeatMode.OFF) chrome.stageAccent else null,
-                                    badgeText = if (state.queue.repeatMode == RepeatMode.ONE) "1" else null,
-                                    onClick = controller::cycleRepeatMode,
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.weight(0.28f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                            ) {
-                                BorderlessTransportButton(
-                                    icon = if (state.muted || state.volume == 0f) DesktopIcons.VolumeMute else DesktopIcons.Volume,
-                                    contentDescription = "Mute",
-                                    tint = Color.White.copy(alpha = 0.82f),
-                                    iconSize = 18.dp,
-                                    touchSize = 34.dp,
-                                    onClick = controller::toggleMute,
-                                )
-                                LiquidGlassCapsuleSlider(
-                                    value = if (state.muted) 0f else state.volume,
-                                    onValueChange = controller::setVolume,
-                                    darkSurface = true,
-                                    restingHeight = 4.dp,
-                                    activeHeight = 6.5.dp,
-                                    modifier = Modifier.width(104.dp),
-                                )
+                                Row(
+                                    modifier = Modifier.weight(0.28f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                ) {
+                                    BorderlessTransportButton(
+                                        icon = if (state.muted || state.volume == 0f) DesktopIcons.VolumeMute else DesktopIcons.Volume,
+                                        contentDescription = "Mute",
+                                        tint = Color.White.copy(alpha = 0.82f),
+                                        iconSize = 18.dp,
+                                        touchSize = 34.dp,
+                                        onClick = controller::toggleMute,
+                                    )
+                                    LiquidGlassCapsuleSlider(
+                                        value = if (state.muted) 0f else state.volume,
+                                        onValueChange = controller::setVolume,
+                                        darkSurface = true,
+                                        restingHeight = 4.dp,
+                                        activeHeight = 6.5.dp,
+                                        modifier = Modifier.width(104.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -1495,5 +1629,859 @@ fun CommandPaletteOverlay(
                 }
             }
         }
+    }
+}
+
+/**
+ * 5-Node Animated Photon Signal Path Modal with honest [BitExactVerdict] readout and 1-tap Pure Bypass A/B switch.
+ * Visualizes live samples flowing from `Source -> Decoder -> Format -> DSP -> OS Audio Sink`.
+ */
+@Composable
+fun PhotonSignalPathModal(
+    state: DesktopUiState,
+    controller: DesktopController,
+) {
+    val chrome = LocalDesktopChrome.current
+    val reducedMotion = LocalDesktopReducedMotion.current
+    val signalPath = state.signalPath
+    val pure = signalPath.pureBypass
+
+    val photonPhase = if (reducedMotion || !state.isPlaying) {
+        0.38f
+    } else {
+        val transition = rememberInfiniteTransition(label = "photonBus")
+        val phase by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2_400, easing = LinearEasing),
+                repeatMode = AnimationRepeatMode.Restart,
+            ),
+            label = "photonPulse",
+        )
+        phase
+    }
+
+    AnimatedVisibility(
+        visible = state.isSignalPathOpen,
+        enter = fadeIn(tween(170)) + scaleIn(initialScale = 0.96f, animationSpec = tween(190)),
+        exit = fadeOut(tween(130)) + scaleOut(targetScale = 0.97f, animationSpec = tween(130)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.78f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = controller::closeSignalPath,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            LiquidGlass(
+                modifier = Modifier
+                    .padding(24.dp)
+                    .widthIn(max = 680.dp)
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+                shape = RoundedCornerShape(26.dp),
+                tint = if (chrome.isDark) {
+                    Color(0xFF0E1019).copy(alpha = if (chrome.isPureBlack) 0.98f else 0.95f)
+                } else {
+                    Color.White.copy(alpha = 0.92f)
+                },
+                accentHighlight = if (pure) DesktopColors.Success else chrome.accent,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    // Header with honest verdict + Close.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        (if (pure) DesktopColors.Success else chrome.accent).copy(alpha = 0.18f),
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = DesktopIcons.SignalPath,
+                                    contentDescription = null,
+                                    tint = if (pure) DesktopColors.Success else chrome.accent,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Photon Signal Path",
+                                    color = chrome.textPrimary,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.4).sp,
+                                )
+                                val verdictLabel = when (signalPath.verdict) {
+                                    BitExactVerdict.PURE_PASSTHROUGH -> "PURE PASSTHROUGH · ${signalPath.sampleRateHz / 1000} kHz ${signalPath.bitDepthLabel}"
+                                    BitExactVerdict.DSP_ACTIVE -> "STUDIO DSP ACTIVE · ${signalPath.sampleRateHz / 1000} kHz ${signalPath.bitDepthLabel}"
+                                    BitExactVerdict.OS_RESAMPLED -> "OS RESAMPLED · ${signalPath.sampleRateHz / 1000} kHz ${signalPath.bitDepthLabel}"
+                                    BitExactVerdict.LOSSY_TRANSPORT -> "LOSSY TRANSPORT · ${signalPath.sampleRateHz / 1000} kHz ${signalPath.bitDepthLabel}"
+                                }
+                                Text(
+                                    text = verdictLabel,
+                                    color = if (pure) DesktopColors.Success else chrome.accent,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(chrome.activeGlassFill)
+                                .clickable(onClick = controller::closeSignalPath)
+                                .pointerHoverIcon(PointerIcon.Hand),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = DesktopIcons.Close,
+                                contentDescription = "Close Signal Path",
+                                tint = chrome.textSecondary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+
+                    // 1-Tap Pure Bypass A/B Studio Switch.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidGlass(
+                                shape = RoundedCornerShape(16.dp),
+                                tint = chrome.cardElevated,
+                                accentHighlight = if (pure) DesktopColors.Success else chrome.accent,
+                                showSheen = false,
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = DesktopIcons.Bolt,
+                                contentDescription = null,
+                                tint = if (pure) DesktopColors.Success else chrome.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = "1-Tap Pure Bypass A/B",
+                                    color = chrome.textPrimary,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = if (pure) {
+                                        "Zero lavfi EQ, Spatial, or Warmth processing in path"
+                                    } else {
+                                        "Instant A/B compare against direct unshaped audio bus"
+                                    },
+                                    color = chrome.textSecondary,
+                                    fontSize = 11.5.sp,
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(chrome.activeGlassFill)
+                                .border(0.6.dp, chrome.hairline, RoundedCornerShape(999.dp))
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            SignalAbPill(
+                                label = "STUDIO DSP",
+                                active = !pure,
+                                activeColor = chrome.accent,
+                                onClick = { controller.setPureBypass(false) },
+                            )
+                            SignalAbPill(
+                                label = "PURE BYPASS",
+                                active = pure,
+                                activeColor = DesktopColors.Success,
+                                onClick = { controller.setPureBypass(true) },
+                            )
+                        }
+                    }
+
+                    // 5-Node Animated Photon Conduit + Stage Cards.
+                    val beamColor = if (pure) DesktopColors.Success else chrome.accent
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        signalPath.nodes.forEachIndexed { idx, node ->
+                            SignalPathNodeRow(
+                                index = idx,
+                                node = node,
+                                isLast = idx == signalPath.nodes.lastIndex,
+                                beamColor = beamColor,
+                                photonPhase = photonPhase,
+                            )
+                        }
+                    }
+
+                    // Honest Verdict Reason Footer + Quick EQ Link.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (chrome.isDark) Color.White.copy(alpha = 0.06f) else chrome.activeGlassFill.copy(alpha = 0.78f))
+                            .border(0.6.dp, chrome.hairline, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = signalPath.verdictReason,
+                            color = chrome.textSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            modifier = Modifier.weight(1f).padding(end = 12.dp),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(chrome.accent.copy(alpha = 0.18f))
+                                .border(0.6.dp, chrome.accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                                .clickable {
+                                    controller.closeSignalPath()
+                                    controller.navigate(DesktopDestination.EQUALIZER)
+                                }
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = "Open EQ →",
+                                color = chrome.accent,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SignalAbPill(
+    label: String,
+    active: Boolean,
+    activeColor: Color,
+    onClick: () -> Unit,
+) {
+    val chrome = LocalDesktopChrome.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (active) activeColor else Color.Transparent)
+            .clickable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Text(
+            text = label,
+            color = if (active) Color.Black else chrome.textSecondary,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.6.sp,
+        )
+    }
+}
+
+@Composable
+private fun SignalPathNodeRow(
+    index: Int,
+    node: SignalNode,
+    isLast: Boolean,
+    beamColor: Color,
+    photonPhase: Float,
+) {
+    val chrome = LocalDesktopChrome.current
+    val statusColor = when (node.status) {
+        SignalNodeStatus.PURE -> DesktopColors.Success
+        SignalNodeStatus.ENHANCED -> chrome.accent
+        SignalNodeStatus.PROCESSED -> Color(0xFF60A5FA)
+        SignalNodeStatus.BYPASSED -> chrome.textMuted
+    }
+    val kindLabel = when (node.kind) {
+        SignalNodeKind.SOURCE -> "01 SOURCE"
+        SignalNodeKind.DECODER -> "02 DECODER"
+        SignalNodeKind.FORMAT -> "03 FORMAT"
+        SignalNodeKind.DSP -> "04 DSP CHAIN"
+        SignalNodeKind.OUTPUT -> "05 AUDIO SINK"
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Left animated photon rail & glowing status emitter node.
+        Canvas(
+            modifier = Modifier
+                .width(26.dp)
+                .height(64.dp),
+        ) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val isBypassed = node.status == SignalNodeStatus.BYPASSED
+
+            // Incoming rail from previous node.
+            if (index > 0) {
+                drawLine(
+                    color = beamColor.copy(alpha = 0.34f),
+                    start = Offset(cx, 0f),
+                    end = Offset(cx, cy - 9f),
+                    strokeWidth = 2.2f,
+                    cap = StrokeCap.Round,
+                )
+            }
+            // Outgoing rail to next node with animated photon pulse.
+            if (!isLast) {
+                drawLine(
+                    color = beamColor.copy(alpha = if (isBypassed) 0.22f else 0.36f),
+                    start = Offset(cx, cy + 9f),
+                    end = Offset(cx, size.height),
+                    strokeWidth = 2.2f,
+                    pathEffect = if (isBypassed) PathEffect.dashPathEffect(floatArrayOf(5f, 5f)) else null,
+                    cap = StrokeCap.Round,
+                )
+                val pulseFrac = ((photonPhase * 5f - index) % 1f + 1f) % 1f
+                val py = (cy + 10f) + pulseFrac * (size.height - cy - 10f)
+                drawCircle(color = beamColor.copy(alpha = 0.35f), radius = 6f, center = Offset(cx, py))
+                drawCircle(color = Color.White, radius = 2.2f, center = Offset(cx, py))
+            }
+
+            // Glowing node orb.
+            drawCircle(color = statusColor.copy(alpha = 0.26f), radius = 11f, center = Offset(cx, cy))
+            if (isBypassed) {
+                drawCircle(
+                    color = statusColor,
+                    radius = 5.5f,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = 1.8f),
+                )
+            } else {
+                drawCircle(color = statusColor, radius = 5.5f, center = Offset(cx, cy))
+                drawCircle(color = Color.White.copy(alpha = 0.9f), radius = 2f, center = Offset(cx, cy))
+            }
+        }
+
+        // Node telemetry glass card.
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .liquidGlass(
+                    shape = RoundedCornerShape(15.dp),
+                    tint = if (node.status == SignalNodeStatus.BYPASSED) {
+                        chrome.cardSurface.copy(alpha = 0.34f)
+                    } else {
+                        chrome.cardSurface
+                    },
+                    accentHighlight = if (node.status == SignalNodeStatus.ENHANCED || node.kind == SignalNodeKind.DSP) statusColor else null,
+                    showSheen = false,
+                )
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = kindLabel,
+                        color = chrome.textMuted,
+                        fontSize = 9.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                    )
+                    Text(
+                        text = node.status.name,
+                        color = statusColor,
+                        fontSize = 9.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+                Text(
+                    text = node.title,
+                    color = if (node.status == SignalNodeStatus.BYPASSED) chrome.textSecondary else chrome.textPrimary,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = node.detail,
+                    color = chrome.textSecondary,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (node.activeBadges.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    node.activeBadges.take(3).forEach { badge ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(statusColor.copy(alpha = 0.16f))
+                                .border(0.5.dp, statusColor.copy(alpha = 0.38f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = badge,
+                                color = if (chrome.isDark) Color.White else chrome.textPrimary,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Interactive 4-Style Editorial Lyrics Poster Studio modal with live Skia preview, 1–4 line selector,
+ * style picker (`Liquid Glass | Vinyl | Editorial Poster | Neon Mesh`), `4:5` / `9:16` toggle,
+ * transliteration toggle, and 1-click Save PNG to `~/Pictures/Sitara/`.
+ */
+@Composable
+fun LyricsPosterStudioModal(
+    state: DesktopUiState,
+    controller: DesktopController,
+) {
+    val chrome = LocalDesktopChrome.current
+    val scope = rememberCoroutineScope()
+    val track = state.currentTrack
+
+    AnimatedVisibility(
+        visible = state.isPosterStudioOpen && track != null,
+        enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.96f, animationSpec = tween(200)),
+        exit = fadeOut(tween(130)) + scaleOut(targetScale = 0.97f, animationSpec = tween(130)),
+    ) {
+        val activeTrack = track ?: return@AnimatedVisibility
+        val lines = state.lyrics.lines
+        val activeLineIdx = remember(state.lyrics, state.positionMs, state.settings.lyricsOffsetMs) {
+            controller.activeLyricIndex(state.positionMs).coerceAtLeast(0)
+        }
+        var selectedIndices by remember(activeTrack.id, lines.size) {
+            val defaultCount = min(3, lines.size)
+            val start = activeLineIdx.coerceIn(0, (lines.size - defaultCount).coerceAtLeast(0))
+            mutableStateOf((start until (start + defaultCount)).toList())
+        }
+        var selectedStyle by remember { mutableStateOf(LyricsPosterStyle.LIQUID_GLASS) }
+        var selectedAspect by remember { mutableStateOf(PosterAspect.PORTRAIT_4_5) }
+        var includeTranslit by remember(state.transliterationEnabled) { mutableStateOf(state.transliterationEnabled) }
+
+        val chosenLines = remember(selectedIndices, lines) {
+            selectedIndices.sorted().mapNotNull { lines.getOrNull(it)?.text }.ifEmpty {
+                listOf("Sitara, light the dark")
+            }
+        }
+        val chosenTranslits = remember(selectedIndices, state.transliteratedLines) {
+            selectedIndices.sorted().map { state.transliteratedLines[it] }
+        }
+        val request = remember(activeTrack, chosenLines, chosenTranslits, selectedStyle, selectedAspect, includeTranslit) {
+            LyricsPosterRequest(
+                track = activeTrack,
+                lines = chosenLines,
+                transliterations = chosenTranslits,
+                style = selectedStyle,
+                aspect = selectedAspect,
+                includeTransliteration = includeTranslit,
+            )
+        }
+        val previewBitmap = remember(request) {
+            runCatching { DesktopPosterExporter.renderLyricsPosterPreview(request) }.getOrNull()
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.78f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = controller::closePosterStudio,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            LiquidGlass(
+                modifier = Modifier
+                    .padding(24.dp)
+                    .widthIn(max = 960.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = 700.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+                shape = RoundedCornerShape(26.dp),
+                tint = if (chrome.isDark) {
+                    Color(0xFF0E1019).copy(alpha = if (chrome.isPureBlack) 0.98f else 0.95f)
+                } else {
+                    Color.White.copy(alpha = 0.96f)
+                },
+                accentHighlight = chrome.accent,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(648.dp)
+                        .padding(24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    // Left: Live High-DPI Skia Poster Preview.
+                    Box(
+                        modifier = Modifier
+                            .weight(0.44f)
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val ratio = selectedAspect.width.toFloat() / selectedAspect.height.toFloat()
+                        Box(
+                            modifier = Modifier
+                                .aspectRatio(ratio)
+                                .clip(RoundedCornerShape(20.dp))
+                                .border(1.dp, chrome.glassSpecularTop, RoundedCornerShape(20.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (previewBitmap != null) {
+                                Image(
+                                    bitmap = previewBitmap,
+                                    contentDescription = "Lyrics Poster Preview",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Text("Preview unavailable", color = chrome.textSecondary, fontSize = 13.sp)
+                            }
+                        }
+                    }
+
+                    // Right: Style Picker, Aspect Ratio, Line Selector, and Export Action.
+                    Column(
+                        modifier = Modifier
+                            .weight(0.56f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Lyrics Poster Studio",
+                                    color = chrome.textPrimary,
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.5).sp,
+                                )
+                                Text(
+                                    text = "${selectedAspect.width}×${selectedAspect.height} Hi-DPI Skia PNG · ${selectedStyle.label}",
+                                    color = chrome.textSecondary,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(chrome.activeGlassFill)
+                                    .clickable(onClick = controller::closePosterStudio)
+                                    .pointerHoverIcon(PointerIcon.Hand),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = DesktopIcons.Close,
+                                    contentDescription = "Close Poster Studio",
+                                    tint = chrome.textSecondary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+
+                        // 4 Style Cards (2x2 grid).
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "POSTER STYLE",
+                                color = chrome.textMuted,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                            )
+                            LyricsPosterStyle.entries.chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    pair.forEach { style ->
+                                        val active = selectedStyle == style
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .liquidGlass(
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    tint = if (active) chrome.activeGlassFill else chrome.cardSurface,
+                                                    accentHighlight = if (active) chrome.accent else null,
+                                                    showSheen = false,
+                                                )
+                                                .clickable { selectedStyle = style }
+                                                .pointerHoverIcon(PointerIcon.Hand)
+                                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
+                                            Text(
+                                                text = style.label,
+                                                color = if (active) chrome.accent else chrome.textPrimary,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            Text(
+                                                text = style.tagline,
+                                                color = chrome.textSecondary,
+                                                fontSize = 10.5.sp,
+                                                lineHeight = 14.sp,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Aspect Ratio & Transliteration controls.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PosterAspect.entries.forEach { aspect ->
+                                val active = selectedAspect == aspect
+                                PosterToggleChip(
+                                    label = "${aspect.label} (${aspect.width}×${aspect.height})",
+                                    active = active,
+                                    onClick = { selectedAspect = aspect },
+                                )
+                            }
+                            PosterToggleChip(
+                                label = if (includeTranslit) "Aa Romanized On" else "Aa Off",
+                                active = includeTranslit,
+                                onClick = { includeTranslit = !includeTranslit },
+                            )
+                        }
+
+                        // Interactive 1–4 Lyric Line Selector.
+                        Text(
+                            text = "SELECT 1–4 LINES (${selectedIndices.size}/4)",
+                            color = chrome.textMuted,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp,
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(chrome.cardSurface.copy(alpha = 0.55f))
+                                .border(0.6.dp, chrome.hairline, RoundedCornerShape(14.dp))
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            lines.forEachIndexed { idx, line ->
+                                val isPicked = idx in selectedIndices
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isPicked) chrome.accent.copy(alpha = 0.20f) else Color.Transparent)
+                                        .clickable {
+                                            selectedIndices = when {
+                                                isPicked && selectedIndices.size > 1 -> selectedIndices - idx
+                                                !isPicked && selectedIndices.size < 4 -> (selectedIndices + idx).sorted()
+                                                !isPicked -> (selectedIndices.drop(1) + idx).sorted()
+                                                else -> selectedIndices
+                                            }
+                                        }
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isPicked) chrome.accent else chrome.activeGlassFill),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (isPicked) {
+                                            Icon(
+                                                imageVector = DesktopIcons.Check,
+                                                contentDescription = null,
+                                                tint = chrome.onAccent,
+                                                modifier = Modifier.size(11.dp),
+                                            )
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = line.text,
+                                            color = if (isPicked) chrome.textPrimary else chrome.textSecondary,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (isPicked) FontWeight.SemiBold else FontWeight.Normal,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        state.transliteratedLines[idx]?.let { roman ->
+                                            Text(
+                                                text = roman,
+                                                color = chrome.textMuted,
+                                                fontSize = 10.5.sp,
+                                                fontStyle = FontStyle.Italic,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Save PNG Footer Button.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Saves to ~/Pictures/Sitara/",
+                                color = chrome.textMuted,
+                                fontSize = 11.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(chrome.accent)
+                                    .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        scope.launch {
+                                            val result = withContext(Dispatchers.IO) {
+                                                runCatching {
+                                                    val png = DesktopPosterExporter.renderLyricsPosterPng(request)
+                                                    DesktopPosterExporter.savePng(png, "${activeTrack.title}-${selectedStyle.name}")
+                                                }
+                                            }
+                                            result.onSuccess { path ->
+                                                controller.notifyBanner("Saved poster: ${path.fileName}")
+                                            }.onFailure { err ->
+                                                controller.notifyBanner("Export failed: ${err.message ?: "error"}")
+                                            }
+                                        }
+                                    }
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = DesktopIcons.Export,
+                                    contentDescription = null,
+                                    tint = chrome.onAccent,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Text(
+                                    text = "Save PNG Poster",
+                                    color = chrome.onAccent,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PosterToggleChip(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    val chrome = LocalDesktopChrome.current
+    Box(
+        modifier = Modifier
+            .liquidGlass(
+                shape = RoundedCornerShape(999.dp),
+                tint = if (active) chrome.accent.copy(alpha = 0.24f) else chrome.cardSurface,
+                accentHighlight = if (active) chrome.accent else null,
+                showSheen = false,
+            )
+            .clickable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+    ) {
+        Text(
+            text = label,
+            color = if (active) Color.White else chrome.textSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }

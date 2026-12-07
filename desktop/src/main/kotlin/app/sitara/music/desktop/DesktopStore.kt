@@ -573,7 +573,7 @@ class DesktopStore(
     }
 
     companion object {
-        const val APP_VERSION = "2.0.0"
+        const val APP_VERSION = "3.0.0"
         const val BACKUP_FORMAT = "sitara-backup"
         const val BACKUP_SCHEMA_VERSION = 2
         const val STATE_FILE_NAME = "sitara-desktop-state.json"
@@ -724,6 +724,7 @@ private fun encodeSettingsMap(s: SitaraSettings, recentSearches: List<String>): 
     "mobile_quality" to s.mobileQuality.name,
     "translation_language" to s.translationLanguage.orEmpty(),
     "lyrics_offset_ms" to s.lyricsOffsetMs.toString(),
+    "pure_bypass" to s.pureBypass.toString(),
 )
 
 private fun decodeSettingsMap(map: Map<String, String>): SitaraSettings {
@@ -769,5 +770,6 @@ private fun decodeSettingsMap(map: Map<String, String>): SitaraSettings {
         lyricsOffsetMs = map["lyrics_offset_ms"]?.toLongOrNull()
             ?.coerceIn(-SitaraSettings.MAX_LYRICS_OFFSET_MS, SitaraSettings.MAX_LYRICS_OFFSET_MS)
             ?: d.lyricsOffsetMs,
+        pureBypass = map["pure_bypass"]?.toBooleanStrictOrNull() ?: d.pureBypass,
     )
 }

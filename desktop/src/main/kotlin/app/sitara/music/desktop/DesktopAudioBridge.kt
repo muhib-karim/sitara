@@ -1,7 +1,15 @@
 package app.sitara.music.desktop
 
+import app.sitara.music.core.model.AudioSignalPath
+import app.sitara.music.core.model.AutomixBlend
+import app.sitara.music.core.model.BitExactVerdict
 import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.PlaybackTuning
+import app.sitara.music.core.model.SignalNode
+import app.sitara.music.core.model.SignalNodeKind
+import app.sitara.music.core.model.SignalNodeStatus
+import app.sitara.music.core.model.SitaraSettings
+import app.sitara.music.core.model.StreamFormat
 import java.io.File
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
@@ -15,7 +23,9 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -47,6 +57,8 @@ data class AudioPlaybackTelemetry(
     val muted: Boolean = false,
     val tuning: PlaybackTuning = PlaybackTuning(),
     val equaliser: EqualiserSettings = EqualiserSettings(),
+    val pureBypass: Boolean = false,
+    val crossfadeGain: Float = 1f,
     val backendKind: AudioBackendKind = AudioBackendKind.SIMULATION,
     val activeStreamUrl: String? = null,
     val statusDetail: String? = null,
@@ -82,6 +94,10 @@ interface DesktopAudioBackend {
 
     fun setEqualiser(equaliser: EqualiserSettings)
 
+    fun setPureBypass(bypass: Boolean)
+
+    fun setCrossfadeGain(gain: Float)
+
     fun release()
 }
 
@@ -97,7 +113,9 @@ object DesktopAudioFilterBuilder {
     fun buildFilterGraph(
         equaliser: EqualiserSettings,
         tuning: PlaybackTuning,
+        pureBypass: Boolean = false,
     ): String? {
+        if (pureBypass) return null
         val filters = mutableListOf<String>()
 
         if (equaliser.enabled && !equaliser.isFlat) {
@@ -153,10 +171,12 @@ object DesktopAudioFilterBuilder {
         muted: Boolean,
         tuning: PlaybackTuning,
         equaliser: EqualiserSettings,
+        pureBypass: Boolean = false,
     ): List<String> {
         val effectiveVolume = if (muted) 0f else volume.coerceIn(0f, 1f)
+        val effectiveTuning = if (pureBypass) PlaybackTuning() else tuning
         val startSeconds = (startPositionMs.coerceAtLeast(0L) / 1_000.0)
-        val filterGraph = buildFilterGraph(equaliser, tuning)
+        val filterGraph = buildFilterGraph(equaliser, effectiveTuning, pureBypass = pureBypass)
 
         return when (binary.kind) {
             AudioBackendKind.FFPLAY -> buildList {
@@ -186,10 +206,14 @@ object DesktopAudioFilterBuilder {
                 if (startPositionMs > 0L) {
                     add(String.format(Locale.US, "--start=%.3f", startSeconds))
                 }
-                if (abs(tuning.speed - 1f) > 0.005f) {
-                    add(String.format(Locale.US, "--speed=%.3f", tuning.speed))
+                if (abs(effectiveTuning.speed - 1f) > 0.005f) {
+                    add(String.format(Locale.US, "--speed=%.3f", effectiveTuning.speed))
                 }
-                val eqOnlyGraph = buildFilterGraph(equaliser, PlaybackTuning(speed = 1f, semitones = tuning.semitones))
+                val eqOnlyGraph = buildFilterGraph(
+                    equaliser = equaliser,
+                    tuning = PlaybackTuning(speed = 1f, semitones = effectiveTuning.semitones),
+                    pureBypass = pureBypass,
+                )
                 if (eqOnlyGraph != null) {
                     add("--af=lavfi=[$eqOnlyGraph]")
                 }
@@ -207,8 +231,8 @@ object DesktopAudioFilterBuilder {
                 if (startPositionMs > 0L) {
                     add("--start-time=${String.format(Locale.US, "%.2f", startSeconds)}")
                 }
-                if (abs(tuning.speed - 1f) > 0.005f) {
-                    add("--rate=${String.format(Locale.US, "%.3f", tuning.speed)}")
+                if (abs(effectiveTuning.speed - 1f) > 0.005f) {
+                    add("--rate=${String.format(Locale.US, "%.3f", effectiveTuning.speed)}")
                 }
                 add(url)
             }
@@ -277,6 +301,7 @@ internal object SpectrumSynthesizer {
         muted: Boolean,
         trackSeed: Int,
         equaliser: EqualiserSettings,
+        pureBypass: Boolean = false,
     ): FloatArray {
         val out = FloatArray(BAND_COUNT)
         val t = positionMs / 1_000.0
@@ -296,7 +321,7 @@ internal object SpectrumSynthesizer {
         for (i in 0 until BAND_COUNT) {
             val norm = i.toFloat() / (BAND_COUNT - 1).toFloat()
             val eqIndex = ((norm * (EqualiserSettings.BAND_COUNT - 1)).toInt()).coerceIn(0, EqualiserSettings.BAND_COUNT - 1)
-            val eqBoost = if (equaliser.enabled) {
+            val eqBoost = if (equaliser.enabled && !pureBypass) {
                 val db = equaliser.bandsDb[eqIndex] + equaliser.preampDb * 0.4f
                 10.0.pow(db / 28.0).toFloat().coerceIn(0.42f, 1.75f)
             } else {
@@ -411,6 +436,16 @@ class ClockSimulationBackend(
         updateSpectrum()
     }
 
+    override fun setPureBypass(bypass: Boolean) {
+        _telemetry.update { it.copy(pureBypass = bypass) }
+        updateSpectrum()
+    }
+
+    override fun setCrossfadeGain(gain: Float) {
+        _telemetry.update { it.copy(crossfadeGain = gain.coerceIn(0f, 1f)) }
+        updateSpectrum()
+    }
+
     override fun release() {
         stop()
     }
@@ -451,10 +486,11 @@ class ClockSimulationBackend(
         _spectrum.value = SpectrumSynthesizer.frame(
             positionMs = t.positionMs,
             isPlaying = t.isPlaying,
-            volume = t.volume,
+            volume = t.volume * t.crossfadeGain,
             muted = t.muted,
             trackSeed = trackSeed,
             equaliser = t.equaliser,
+            pureBypass = t.pureBypass,
         )
     }
 }
@@ -581,6 +617,17 @@ class ProcessAudioBackend(
         updateSpectrum()
     }
 
+    override fun setPureBypass(bypass: Boolean) {
+        _telemetry.update { it.copy(pureBypass = bypass) }
+        restartProcessIfPlaying()
+        updateSpectrum()
+    }
+
+    override fun setCrossfadeGain(gain: Float) {
+        _telemetry.update { it.copy(crossfadeGain = gain.coerceIn(0f, 1f)) }
+        updateSpectrum()
+    }
+
     override fun release() {
         stop()
         runCatching { Runtime.getRuntime().removeShutdownHook(shutdownHook) }
@@ -610,10 +657,11 @@ class ProcessAudioBackend(
             binary = binary,
             url = url,
             startPositionMs = startPositionMs,
-            volume = current.volume,
+            volume = current.volume * current.crossfadeGain,
             muted = current.muted,
             tuning = current.tuning,
             equaliser = current.equaliser,
+            pureBypass = current.pureBypass,
         )
         if (cmd.isEmpty()) return
         try {
@@ -669,10 +717,11 @@ class ProcessAudioBackend(
         _spectrum.value = SpectrumSynthesizer.frame(
             positionMs = t.positionMs,
             isPlaying = t.isPlaying,
-            volume = t.volume,
+            volume = t.volume * t.crossfadeGain,
             muted = t.muted,
             trackSeed = trackSeed,
             equaliser = t.equaliser,
+            pureBypass = t.pureBypass,
         )
     }
 }
@@ -769,10 +818,14 @@ class MpvIpcAudioBackend(
         }
         ensureDaemon()
         val current = _telemetry.value
-        send(MpvIpcCommands.setVolume((current.volume * 100f).toInt()))
+        send(MpvIpcCommands.setVolume(((current.volume * current.crossfadeGain) * 100f).roundToInt()))
         send(MpvIpcCommands.setMute(current.muted))
-        send(MpvIpcCommands.setSpeed(current.tuning.speed))
-        val eqOnly = DesktopAudioFilterBuilder.buildFilterGraph(current.equaliser, PlaybackTuning(speed = 1f, semitones = current.tuning.semitones))
+        send(MpvIpcCommands.setSpeed(if (current.pureBypass) 1f else current.tuning.speed))
+        val eqOnly = DesktopAudioFilterBuilder.buildFilterGraph(
+            equaliser = current.equaliser,
+            tuning = PlaybackTuning(speed = 1f, semitones = current.tuning.semitones),
+            pureBypass = current.pureBypass,
+        )
         send(MpvIpcCommands.setAudioFilter(eqOnly))
         send(MpvIpcCommands.loadFile(url))
         send(MpvIpcCommands.setPause(false))
@@ -823,7 +876,8 @@ class MpvIpcAudioBackend(
     override fun setVolume(volume: Float) {
         val clamped = volume.coerceIn(0f, 1f)
         _telemetry.update { it.copy(volume = clamped) }
-        send(MpvIpcCommands.setVolume((clamped * 100f).toInt()))
+        val effective = clamped * _telemetry.value.crossfadeGain
+        send(MpvIpcCommands.setVolume((effective * 100f).roundToInt()))
         updateSpectrum()
     }
 
@@ -835,15 +889,46 @@ class MpvIpcAudioBackend(
 
     override fun setTuning(tuning: PlaybackTuning) {
         _telemetry.update { it.copy(tuning = tuning) }
-        send(MpvIpcCommands.setSpeed(tuning.speed))
-        val eqOnly = DesktopAudioFilterBuilder.buildFilterGraph(_telemetry.value.equaliser, PlaybackTuning(speed = 1f, semitones = tuning.semitones))
+        val current = _telemetry.value
+        send(MpvIpcCommands.setSpeed(if (current.pureBypass) 1f else tuning.speed))
+        val eqOnly = DesktopAudioFilterBuilder.buildFilterGraph(
+            equaliser = current.equaliser,
+            tuning = PlaybackTuning(speed = 1f, semitones = tuning.semitones),
+            pureBypass = current.pureBypass,
+        )
         send(MpvIpcCommands.setAudioFilter(eqOnly))
     }
 
     override fun setEqualiser(equaliser: EqualiserSettings) {
         _telemetry.update { it.copy(equaliser = equaliser) }
-        val eqOnly = DesktopAudioFilterBuilder.buildFilterGraph(equaliser, PlaybackTuning(speed = 1f, semitones = _telemetry.value.tuning.semitones))
+        val current = _telemetry.value
+        val eqOnly = DesktopAudioFilterBuilder.buildFilterGraph(
+            equaliser = equaliser,
+            tuning = PlaybackTuning(speed = 1f, semitones = current.tuning.semitones),
+            pureBypass = current.pureBypass,
+        )
         send(MpvIpcCommands.setAudioFilter(eqOnly))
+        updateSpectrum()
+    }
+
+    override fun setPureBypass(bypass: Boolean) {
+        _telemetry.update { it.copy(pureBypass = bypass) }
+        val current = _telemetry.value
+        send(MpvIpcCommands.setSpeed(if (bypass) 1f else current.tuning.speed))
+        val eqOnly = DesktopAudioFilterBuilder.buildFilterGraph(
+            equaliser = current.equaliser,
+            tuning = PlaybackTuning(speed = 1f, semitones = current.tuning.semitones),
+            pureBypass = bypass,
+        )
+        send(MpvIpcCommands.setAudioFilter(eqOnly))
+        updateSpectrum()
+    }
+
+    override fun setCrossfadeGain(gain: Float) {
+        val clamped = gain.coerceIn(0f, 1f)
+        _telemetry.update { it.copy(crossfadeGain = clamped) }
+        val effective = _telemetry.value.volume * clamped
+        send(MpvIpcCommands.setVolume((effective * 100f).roundToInt()))
         updateSpectrum()
     }
 
@@ -931,15 +1016,209 @@ class MpvIpcAudioBackend(
         _spectrum.value = SpectrumSynthesizer.frame(
             positionMs = t.positionMs,
             isPlaying = t.isPlaying,
-            volume = t.volume,
+            volume = t.volume * t.crossfadeGain,
             muted = t.muted,
             trackSeed = trackSeed,
             equaliser = t.equaliser,
+            pureBypass = t.pureBypass,
         )
     }
 
     private companion object {
         const val SOCKET_WAIT_MS = 600L
+    }
+}
+
+/**
+ * Pure equal-power crossfade & AutoMix mathematics shared across desktop transitions and unit tests.
+ * Uses constant-power sinusoidal curves (`cos(p * pi/2)`, `sin(p * pi/2)`) so `out^2 + in^2 == 1.0`.
+ */
+object DesktopAutoMixMath {
+    const val AUTOMIX_DEFAULT_WINDOW_MS = 6_000L
+
+    /** Returns `(outgoingGain, incomingGain)` along an equal-power crossfade curve for [progress] in `0f..1f`. */
+    fun equalPowerGains(progress: Float): Pair<Float, Float> {
+        val p = progress.coerceIn(0f, 1f).toDouble()
+        val angle = p * (PI / 2.0)
+        return cos(angle).toFloat() to sin(angle).toFloat()
+    }
+
+    /** Resolves active crossfade window in milliseconds from AutoMix and explicit crossfade seconds. */
+    fun effectiveWindowMs(automix: Boolean, crossfadeSeconds: Int): Long = when {
+        crossfadeSeconds > 0 -> crossfadeSeconds * 1_000L
+        automix -> AUTOMIX_DEFAULT_WINDOW_MS
+        else -> 0L
+    }
+
+    /** Deterministic tempo estimate for a track when beat analysis is not yet cached. */
+    fun estimateBpm(trackSeed: Int): Int = 92 + (abs(trackSeed) % 44)
+
+    /** Builds an [AutomixBlend] descriptor for the floating Mix-Transition Deck pill. */
+    fun planBlend(outgoingSeed: Int, incomingSeed: Int, windowMs: Long): AutomixBlend {
+        val fromBpm = estimateBpm(outgoingSeed)
+        val toBpm = estimateBpm(incomingSeed)
+        val barMs = (60_000.0 / toBpm.coerceAtLeast(60)) * 4.0
+        val bars = (windowMs / barMs).roundToInt().coerceIn(2, 16)
+        return AutomixBlend(fromBpm = fromBpm, toBpm = toBpm, bars = bars)
+    }
+}
+
+/** Builds Sitara Desktop's transparent, audiophile-honest 5-stage [AudioSignalPath] telemetry. */
+object DesktopSignalPathBuilder {
+    fun build(
+        streamFormat: StreamFormat?,
+        backendKind: AudioBackendKind,
+        settings: SitaraSettings,
+        tuning: PlaybackTuning,
+        isBlending: Boolean = false,
+        osName: String = System.getProperty("os.name").orEmpty(),
+    ): AudioSignalPath {
+        val codec = streamFormat?.codec?.takeIf { it.isNotBlank() } ?: "Opus"
+        val bitrate = streamFormat?.bitrateKbps?.takeIf { it > 0 } ?: 160
+        val isLossless = codec.equals("FLAC", ignoreCase = true) ||
+            codec.equals("ALAC", ignoreCase = true) ||
+            codec.equals("WAV", ignoreCase = true) ||
+            codec.equals("PCM", ignoreCase = true)
+
+        val sourceNode = SignalNode(
+            kind = SignalNodeKind.SOURCE,
+            title = "$codec · $bitrate kbps",
+            detail = if (isLossless) "Lossless master stream" else "Network audio stream",
+            status = if (isLossless) SignalNodeStatus.PURE else SignalNodeStatus.PROCESSED,
+            activeBadges = listOf(codec.uppercase(Locale.US), "${bitrate}k"),
+        )
+
+        val decoderDetail = when (backendKind) {
+            AudioBackendKind.MPV -> "mpv · FFmpeg libavcodec (JSON-IPC)"
+            AudioBackendKind.FFPLAY -> "FFplay · FFmpeg libavcodec"
+            AudioBackendKind.VLC -> "VLC · libvlc Audio Decoder"
+            AudioBackendKind.SIMULATION -> "Sitara Studio Clock · 32-bit PCM"
+        }
+        val decoderNode = SignalNode(
+            kind = SignalNodeKind.DECODER,
+            title = backendKind.label,
+            detail = decoderDetail,
+            status = SignalNodeStatus.PURE,
+            activeBadges = listOf("libavcodec"),
+        )
+
+        val formatNode = SignalNode(
+            kind = SignalNodeKind.FORMAT,
+            title = "48 kHz · 32-bit float",
+            detail = "2.0 Stereo · IEEE float headroom bus",
+            status = SignalNodeStatus.PURE,
+            activeBadges = listOf("48 kHz", "32-bit"),
+        )
+
+        val eq = settings.equaliser
+        val dspBadges = buildList {
+            if (!settings.pureBypass) {
+                if (eq.enabled && !eq.isFlat) {
+                    add(eq.preset?.let { "EQ ${it.label}" } ?: "10-Band EQ")
+                }
+                if (eq.enabled && eq.spatialWidth > 0f) {
+                    add("Spatial ${(eq.spatialWidth * 100f).roundToInt()}%")
+                }
+                if (eq.enabled && eq.bassWarmth > 0f) {
+                    add("Warmth ${(eq.bassWarmth * 100f).roundToInt()}%")
+                }
+                if (settings.normalisation) {
+                    add("Loudness ${settings.targetLufs.roundToInt()} LUFS")
+                }
+                if (isBlending) {
+                    add("AutoMix Blend")
+                } else if (settings.automix || settings.crossfadeSeconds > 0) {
+                    add(if (settings.automix) "AutoMix" else "Crossfade ${settings.crossfadeSeconds}s")
+                }
+                if (!tuning.isDefault) {
+                    if (abs(tuning.speed - 1f) > 0.005f) {
+                        add(String.format(Locale.US, "Speed %.2gx", tuning.speed))
+                    }
+                    if (tuning.semitones != 0) {
+                        add(String.format(Locale.US, "Pitch %+d st", tuning.semitones))
+                    }
+                }
+            }
+        }
+
+        val eqEnhanced = eq.enabled && (!eq.isFlat || eq.spatialWidth > 0f || eq.bassWarmth > 0f)
+        val hasEnhancement = !settings.pureBypass && (eqEnhanced || isBlending)
+        val dspActive = !settings.pureBypass && dspBadges.isNotEmpty()
+        val dspNode = when {
+            settings.pureBypass -> SignalNode(
+                kind = SignalNodeKind.DSP,
+                title = "Sitara Audio DSP",
+                detail = "Bypassed · Zero lavfi filters in signal path",
+                status = SignalNodeStatus.BYPASSED,
+                activeBadges = listOf("PURE BYPASS"),
+            )
+            dspActive -> SignalNode(
+                kind = SignalNodeKind.DSP,
+                title = "Sitara Audio DSP",
+                detail = "lavfi 32-bit float chain · ${dspBadges.size} stage${if (dspBadges.size == 1) "" else "s"} active",
+                status = if (hasEnhancement) SignalNodeStatus.ENHANCED else SignalNodeStatus.PROCESSED,
+                activeBadges = dspBadges,
+            )
+            else -> SignalNode(
+                kind = SignalNodeKind.DSP,
+                title = "Sitara Audio DSP",
+                detail = "Unity gain · Flat pass-through",
+                status = SignalNodeStatus.PURE,
+                activeBadges = listOf("UNITY"),
+            )
+        }
+
+        val lowerOs = osName.lowercase(Locale.US)
+        val (sinkTitle, sinkDetail) = when {
+            lowerOs.contains("mac") -> "CoreAudio Output" to "macOS Audio HAL · 48 kHz float"
+            lowerOs.contains("win") -> "WASAPI Output" to "Windows Audio Engine · Shared 32-bit"
+            else -> "PipeWire / ALSA Output" to "Linux Audio Graph · 48 kHz 32-bit float"
+        }
+        val outputNode = SignalNode(
+            kind = SignalNodeKind.OUTPUT,
+            title = sinkTitle,
+            detail = sinkDetail,
+            status = if (settings.pureBypass || !dspActive) SignalNodeStatus.PURE else SignalNodeStatus.PROCESSED,
+            activeBadges = listOf("OS SINK"),
+        )
+
+        val verdict = when {
+            settings.pureBypass && isLossless -> BitExactVerdict.PURE_PASSTHROUGH
+            settings.pureBypass -> BitExactVerdict.LOSSY_TRANSPORT
+            dspActive -> BitExactVerdict.DSP_ACTIVE
+            isLossless -> BitExactVerdict.PURE_PASSTHROUGH
+            else -> BitExactVerdict.LOSSY_TRANSPORT
+        }
+        val verdictReason = when {
+            settings.pureBypass && isLossless ->
+                "Pure Bypass engaged — lossless PCM passes untouched to $sinkTitle."
+            settings.pureBypass ->
+                "Pure Bypass engaged — zero Sitara DSP active (source stream uses lossy $codec $bitrate kbps)."
+            dspActive ->
+                "Studio DSP shaping active (${dspBadges.joinToString(" · ")}) with 32-bit float headroom."
+            isLossless ->
+                "Unity gain — lossless audio routed cleanly to $sinkTitle."
+            else ->
+                "Unity gain — zero Sitara EQ applied; source stream delivered in $codec $bitrate kbps."
+        }
+
+        return AudioSignalPath(
+            nodes = listOf(sourceNode, decoderNode, formatNode, dspNode, outputNode),
+            verdict = verdict,
+            verdictReason = verdictReason,
+            pureBypass = settings.pureBypass,
+            outputGainDb = if (settings.pureBypass || !eq.enabled) 0f else eq.preampDb.toFloat(),
+            sampleRateHz = 48_000,
+            channelCount = 2,
+            bitDepthLabel = "32-bit float",
+        )
+    }
+
+    /** Formats the compact dock badge e.g. `OPUS 160k · DSP` or `OPUS 160k · PURE`. */
+    fun dockBadgeText(streamFormat: StreamFormat?, signalPath: AudioSignalPath): String {
+        val codec = (streamFormat?.codec?.takeIf { it.isNotBlank() } ?: "OPUS").uppercase(Locale.US)
+        val kbps = streamFormat?.bitrateKbps?.takeIf { it > 0 } ?: 160
+        return "$codec ${kbps}k · ${signalPath.compactBadge}"
     }
 }
 

@@ -94,6 +94,14 @@ internal fun handleGlobalPreviewKey(
                 controller.closeCommandPalette()
                 true
             }
+            current.isSignalPathOpen -> {
+                controller.closeSignalPath()
+                true
+            }
+            current.isPosterStudioOpen -> {
+                controller.closePosterStudio()
+                true
+            }
             current.isCinemaStageOpen -> {
                 controller.setCinemaStageOpen(false)
                 true

@@ -20,6 +20,8 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -47,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +64,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -86,10 +91,12 @@ import app.sitara.music.core.model.DarkMode
 import app.sitara.music.core.model.EqualiserPreset
 import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.HomeItem
+import app.sitara.music.core.model.ListeningStats
 import app.sitara.music.core.model.Palette
 import app.sitara.music.core.model.RepeatMode
 import app.sitara.music.core.model.SearchFilter
 import app.sitara.music.core.model.SitaraSettings
+import app.sitara.music.core.model.SonicDna
 import app.sitara.music.core.model.StatsRange
 import app.sitara.music.core.model.Track
 import java.io.File
@@ -99,14 +106,26 @@ import java.util.Locale
 import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
 import javax.swing.filechooser.FileNameExtensionFilter
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Root 3-pane Studio Desktop application shell. */
 @Composable
-fun SitaraDesktopApp(controller: DesktopController) {
+fun SitaraDesktopApp(
+    controller: DesktopController,
+    autoHideCinemaHud: Boolean = true,
+) {
     val state by controller.state.collectAsState()
     val spectrum by controller.spectrum.collectAsState()
+    val avgEnergy = remember(spectrum) {
+        if (spectrum.isEmpty()) 0f else spectrum.average().toFloat().coerceIn(0f, 1f)
+    }
 
     SitaraDesktopTheme(
         settings = state.settings,
@@ -115,11 +134,12 @@ fun SitaraDesktopApp(controller: DesktopController) {
     ) {
         val chrome = LocalDesktopChrome.current
         Box(modifier = Modifier.fillMaxSize()) {
-            // Full-window multi-node radial artwork atmospheric glow spanning behind all glass surfaces.
+            // Full-window SkSL 4-node flowing artwork mesh + sweeping ribbon spanning behind all glass surfaces.
             AtmosphericArtworkMesh(
                 artwork = state.currentTrack?.artwork,
                 isPlaying = state.isPlaying,
                 reducedMotion = state.settings.reducedMotion,
+                audioEnergy = avgEnergy,
                 modifier = Modifier.fillMaxSize(),
             )
 
@@ -180,13 +200,30 @@ fun SitaraDesktopApp(controller: DesktopController) {
                     }
                 }
 
+                // Animated Mix-Transition Deck Pill floating cleanly above the dock when AutoMix is blending.
+                AnimatedVisibility(
+                    visible = state.mixTransition != null,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(180)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                ) {
+                    state.mixTransition?.let { transition ->
+                        MixTransitionDeckPill(
+                            transition = transition,
+                            onInspectSignalPath = controller::openSignalPath,
+                        )
+                    }
+                }
+
                 // Bottom Floating Liquid Glass Transport Capsule.
                 BottomTransportDock(
                     state = state,
                     controller = controller,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp),
                 )
             }
 
@@ -225,10 +262,23 @@ fun SitaraDesktopApp(controller: DesktopController) {
                 }
             }
 
-            // Edge-to-edge Full-Screen Cinema Stage overlay.
+            // Edge-to-edge 10-Foot Living Cinema Stage overlay.
             FullScreenCinemaStage(
                 state = state,
                 spectrum = spectrum,
+                controller = controller,
+                autoHideHud = autoHideCinemaHud,
+            )
+
+            // 5-Node Animated Photon Signal Path & 1-Tap Pure Bypass Modal.
+            PhotonSignalPathModal(
+                state = state,
+                controller = controller,
+            )
+
+            // 4-Style High-DPI Editorial Lyrics Poster Studio Modal.
+            LyricsPosterStudioModal(
+                state = state,
                 controller = controller,
             )
 
@@ -298,8 +348,10 @@ private fun LeftGlassSidebar(
                     .background(
                         if (searchHovered) {
                             chrome.activeGlassFill
+                        } else if (chrome.isDark) {
+                            Color.White.copy(alpha = 0.07f)
                         } else {
-                            chrome.activeGlassFill.copy(alpha = if (chrome.isDark) 0.55f else 0.72f)
+                            chrome.activeGlassFill.copy(alpha = 0.72f)
                         },
                     )
                     .border(0.6.dp, chrome.hairline, RoundedCornerShape(12.dp))
@@ -557,7 +609,7 @@ private fun SidebarNavItem(
             .background(
                 when {
                     selected -> chrome.activeGlassFill
-                    hovered -> chrome.activeGlassFill.copy(alpha = 0.50f)
+                    hovered -> if (chrome.isDark) Color.White.copy(alpha = 0.07f) else chrome.activeGlassFill.copy(alpha = 0.50f)
                     else -> Color.Transparent
                 },
             )
@@ -1515,6 +1567,8 @@ private fun ListeningStatsPanel(
 ) {
     val chrome = LocalDesktopChrome.current
     val stats = state.listeningStats
+    val dna = state.sonicDna
+    val scope = rememberCoroutineScope()
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1526,6 +1580,35 @@ private fun ListeningStatsPanel(
                 )
             }
         }
+
+        // Zero-Cloud Taste DNA / Sonic Aura Hero Card.
+        SonicDnaHeroCard(
+            dna = dna,
+            stats = stats,
+            rangeLabel = state.statsRange.label,
+            onExportPng = {
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val req = TasteDnaCardRequest(
+                                dna = dna,
+                                stats = stats,
+                                rangeLabel = state.statsRange.label,
+                                accentArgb = chrome.accent.toArgb(),
+                                aspect = PosterAspect.PORTRAIT_4_5,
+                            )
+                            val bytes = DesktopPosterExporter.renderTasteDnaPng(req)
+                            DesktopPosterExporter.savePng(bytes, "sonic-dna-${dna.archetype}")
+                        }
+                    }
+                    result.onSuccess { path ->
+                        controller.notifyBanner("Saved Sonic DNA PNG: ${path.fileName}")
+                    }.onFailure { err ->
+                        controller.notifyBanner("DNA export failed: ${err.message ?: "error"}")
+                    }
+                }
+            },
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1633,6 +1716,218 @@ private fun StatMetricCard(
             fontWeight = FontWeight.ExtraBold,
             fontFamily = FontFamily.Monospace,
         )
+    }
+}
+
+@Composable
+private fun SonicDnaHeroCard(
+    dna: SonicDna,
+    stats: ListeningStats,
+    rangeLabel: String,
+    onExportPng: () -> Unit,
+) {
+    val chrome = LocalDesktopChrome.current
+    val secondaryAura = remember(stats.topArtists, chrome.meshSecondary) {
+        stats.topArtists.firstOrNull()?.artwork?.colors?.firstOrNull()?.let(::Color) ?: chrome.meshSecondary
+    }
+
+    LiquidGlass(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        tint = chrome.cardSurface,
+        accentHighlight = chrome.accent,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Luminous 24-hour Sonic Aura Mandala Canvas.
+            Box(
+                modifier = Modifier.size(156.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val baseR = size.minDimension * 0.28f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                chrome.accent.copy(alpha = 0.34f),
+                                secondaryAura.copy(alpha = 0.14f),
+                                Color.Transparent,
+                            ),
+                            center = Offset(cx, cy),
+                            radius = size.minDimension * 0.50f,
+                        ),
+                        radius = size.minDimension * 0.50f,
+                        center = Offset(cx, cy),
+                    )
+                    drawCircle(
+                        color = chrome.accent.copy(alpha = 0.30f),
+                        radius = baseR * 1.12f,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 1.4f),
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = if (chrome.isDark) 0.14f else 0.35f),
+                        radius = baseR * 1.56f,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 0.9f),
+                    )
+                    val maxMs = stats.listenedByHour.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+                    stats.listenedByHour.forEachIndexed { hour, ms ->
+                        val frac = (ms.toFloat() / maxMs.toFloat()).coerceIn(0.08f, 1f)
+                        val angle = (hour / 24.0) * 2.0 * PI - PI / 2.0
+                        val r0 = baseR * 1.18f
+                        val r1 = r0 + baseR * (0.10f + frac * 0.54f)
+                        val petalColor = lerp(chrome.accent, secondaryAura, hour / 24f)
+                        drawLine(
+                            color = petalColor.copy(alpha = (0.30f + frac * 0.68f).coerceIn(0f, 1f)),
+                            start = Offset(cx + (cos(angle) * r0).toFloat(), cy + (sin(angle) * r0).toFloat()),
+                            end = Offset(cx + (cos(angle) * r1).toFloat(), cy + (sin(angle) * r1).toFloat()),
+                            strokeWidth = 3.2f,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
+                SitaraLogoMark(
+                    modifier = Modifier.size(34.dp),
+                    color = chrome.textPrimary,
+                )
+            }
+
+            // Sonic DNA Archetype, Chronotype, Diversity & Export Action.
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Icon(
+                            imageVector = DesktopIcons.Dna,
+                            contentDescription = null,
+                            tint = chrome.accent,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = "ZERO-CLOUD SONIC DNA · ${rangeLabel.uppercase(Locale.US)}",
+                            color = chrome.accent,
+                            fontSize = 10.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.2.sp,
+                        )
+                    }
+                    StudioPillButton(
+                        label = "Export DNA Card PNG",
+                        icon = DesktopIcons.Export,
+                        primary = true,
+                        onClick = onExportPng,
+                    )
+                }
+
+                Text(
+                    text = dna.archetype,
+                    color = chrome.textPrimary,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.6).sp,
+                )
+
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    DnaMetaBadge(label = "Chronotype", value = "${dna.chronotype} (${dna.peakHourLabel})")
+                    DnaMetaBadge(label = "Sound", value = dna.soundSignature)
+                    DnaMetaBadge(label = "Diversity", value = "${dna.diversityScore}/100")
+                    DnaMetaBadge(label = "Top Loyalty", value = "${dna.topArtistSharePct}%")
+                }
+
+                if (stats.topArtists.isNotEmpty()) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "TOP ARTISTS",
+                            color = chrome.textMuted,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                        )
+                        stats.topArtists.take(3).forEachIndexed { idx, artist ->
+                            val swatch = artist.artwork.colors.firstOrNull()?.let(::Color) ?: chrome.accent
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (chrome.isDark) Color.White.copy(alpha = 0.09f) else chrome.activeGlassFill)
+                                    .border(0.6.dp, chrome.hairline, RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(swatch),
+                                )
+                                Text(
+                                    text = "${idx + 1}. ${artist.name}",
+                                    color = chrome.textPrimary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = "${artist.plays}",
+                                    color = chrome.textMuted,
+                                    fontSize = 10.5.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DnaMetaBadge(
+    label: String,
+    value: String,
+) {
+    val chrome = LocalDesktopChrome.current
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (chrome.isDark) Color.White.copy(alpha = 0.08f) else chrome.activeGlassFill.copy(alpha = 0.85f))
+            .border(0.6.dp, chrome.hairline, RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = label, color = chrome.textMuted, fontSize = 11.sp)
+        Text(text = value, color = chrome.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -1832,14 +2127,30 @@ private fun EqualizerStage(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 StudioChip(
+                    label = "Signal Path",
+                    selected = state.isSignalPathOpen,
+                    onClick = controller::openSignalPath,
+                )
+                StudioTogglePill(
+                    label = if (state.settings.pureBypass) "PURE BYPASS" else "Pure Bypass",
+                    checked = state.settings.pureBypass,
+                    onToggle = controller::togglePureBypass,
+                )
+                StudioChip(
                     label = strings.reset,
                     selected = false,
                     onClick = controller::resetEqualiser,
                 )
                 StudioTogglePill(
-                    label = if (eq.enabled) "Active" else "Bypass",
-                    checked = eq.enabled,
-                    onToggle = { controller.setEqualiserEnabled(!eq.enabled) },
+                    label = if (eq.enabled && !state.settings.pureBypass) "Active" else "Bypass",
+                    checked = eq.enabled && !state.settings.pureBypass,
+                    onToggle = {
+                        if (state.settings.pureBypass) {
+                            controller.setPureBypass(false)
+                        } else {
+                            controller.setEqualiserEnabled(!eq.enabled)
+                        }
+                    },
                 )
             }
         }
@@ -2337,6 +2648,16 @@ private fun SettingsStage(
                     }
                 }
             }
+            SettingsRow(
+                title = "Pure Bypass · Direct Signal Path",
+                subtitle = "Bypasses all Sitara lavfi EQ, Spatial Soundstage, Analog Warmth, and AutoMix filters",
+            ) {
+                StudioTogglePill(
+                    label = if (settings.pureBypass) "PURE" else "OFF",
+                    checked = settings.pureBypass,
+                    onToggle = controller::togglePureBypass,
+                )
+            }
             SettingsRow(title = "Automix", subtitle = "Tempo and loudness-matched transitions between tracks") {
                 StudioTogglePill(
                     label = if (settings.automix) "ON" else "OFF",
@@ -2421,7 +2742,7 @@ private fun SettingsStage(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(chrome.activeGlassFill.copy(alpha = if (chrome.isDark) 0.55f else 0.8f))
+                                    .background(if (chrome.isDark) Color.White.copy(alpha = 0.07f) else chrome.activeGlassFill.copy(alpha = 0.8f))
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2518,52 +2839,16 @@ private fun RightContextPanel(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Floating Liquid Glass segmented switcher.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .liquidGlass(
-                        shape = RoundedCornerShape(14.dp),
-                        tint = chrome.activeGlassFill.copy(alpha = if (chrome.isDark) 0.55f else 0.72f),
-                        showSheen = false,
-                    )
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                val tabs = listOf(
-                    Triple(RightPanelTab.LYRICS, strings.lyricsTab, DesktopIcons.Lyrics),
-                    Triple(RightPanelTab.QUEUE, strings.queueTab, DesktopIcons.Queue),
-                    Triple(RightPanelTab.VISUALIZER, strings.visualizerTab, DesktopIcons.Visualizer),
-                )
-                tabs.forEach { (tab, label, icon) ->
-                    val selected = state.rightPanelTab == tab
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(if (selected) chrome.activeGlassFill else Color.Transparent)
-                            .clickable { controller.selectRightPanelTab(tab) }
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .padding(vertical = 7.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = label,
-                            tint = if (selected) chrome.accent else chrome.textSecondary,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = label,
-                            color = if (selected) chrome.textPrimary else chrome.textSecondary,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
+            // Travelling Desktop Liquid Glass Tab Lens with spring offset & elastic stretch.
+            DesktopGlassSegmentedTabs(
+                items = listOf(
+                    GlassTabItem(RightPanelTab.LYRICS, strings.lyricsTab, DesktopIcons.Lyrics),
+                    GlassTabItem(RightPanelTab.QUEUE, strings.queueTab, DesktopIcons.Queue),
+                    GlassTabItem(RightPanelTab.VISUALIZER, strings.visualizerTab, DesktopIcons.Visualizer),
+                ),
+                selected = state.rightPanelTab,
+                onSelect = controller::selectRightPanelTab,
+            )
 
             when (state.rightPanelTab) {
                 RightPanelTab.LYRICS -> {
@@ -2586,7 +2871,7 @@ private fun RightContextPanel(
                             modifier = Modifier
                                 .liquidGlass(
                                     shape = RoundedCornerShape(999.dp),
-                                    tint = chrome.activeGlassFill.copy(alpha = if (chrome.isDark) 0.55f else 0.72f),
+                                    tint = if (chrome.isDark) Color.White.copy(alpha = 0.08f) else chrome.activeGlassFill.copy(alpha = 0.72f),
                                     accentHighlight = if (state.settings.lyricsOffsetMs != 0L) chrome.accent else null,
                                     showSheen = false,
                                 )
@@ -2630,6 +2915,12 @@ private fun RightContextPanel(
                                     .padding(horizontal = 7.dp, vertical = 3.dp),
                             )
                         }
+
+                        CompactGlassToggleChip(
+                            label = "Poster",
+                            selected = state.isPosterStudioOpen,
+                            onClick = controller::openPosterStudio,
+                        )
 
                         if (state.lyricsMatches.size > 1) {
                             val currentIdx = state.lyricsMatches.indexOfFirst {
@@ -2772,27 +3063,53 @@ private fun RightContextPanel(
                         }
                     }
 
-                    // Audio Telemetry Readout Card.
+                    // Audio Telemetry & Signal Path Readout Card.
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .liquidGlass(shape = RoundedCornerShape(16.dp), tint = chrome.cardSurface)
+                            .liquidGlass(
+                                shape = RoundedCornerShape(16.dp),
+                                tint = chrome.cardSurface,
+                                accentHighlight = if (state.settings.pureBypass) DesktopColors.Success else null,
+                            )
+                            .clickable(onClick = controller::openSignalPath)
+                            .pointerHoverIcon(PointerIcon.Hand)
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Text(
-                            text = state.currentTrack?.title ?: "Standby",
-                            color = chrome.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = state.currentTrack?.title ?: "Standby",
+                                color = chrome.textPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = state.signalPath.compactBadge,
+                                color = if (state.settings.pureBypass) DesktopColors.Success else chrome.accent,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
                         Text(
                             text = listOfNotNull(
-                                state.streamFormat?.label ?: "128 kbps · Studio",
+                                DesktopSignalPathBuilder.dockBadgeText(state.streamFormat, state.signalPath),
                                 state.backendKind.label,
-                                if (state.settings.equaliser.enabled) "EQ ${state.settings.equaliser.preset?.label ?: "Custom"}" else "EQ Flat",
+                                if (state.settings.pureBypass) {
+                                    "Pure Bypass"
+                                } else if (state.settings.equaliser.enabled) {
+                                    "EQ ${state.settings.equaliser.preset?.label ?: "Custom"}"
+                                } else {
+                                    "EQ Flat"
+                                },
                             ).joinToString(" · "),
                             color = chrome.textSecondary,
                             fontSize = 11.sp,
@@ -2816,7 +3133,11 @@ private fun CompactGlassToggleChip(
         modifier = Modifier
             .liquidGlass(
                 shape = RoundedCornerShape(999.dp),
-                tint = if (selected) chrome.activeGlassFill else chrome.activeGlassFill.copy(alpha = if (chrome.isDark) 0.48f else 0.65f),
+                tint = when {
+                    selected -> chrome.accent.copy(alpha = 0.22f)
+                    chrome.isDark -> Color.White.copy(alpha = 0.07f)
+                    else -> chrome.activeGlassFill.copy(alpha = 0.65f)
+                },
                 accentHighlight = if (selected) chrome.accent else null,
                 showSheen = false,
             )
@@ -2838,6 +3159,83 @@ private fun CompactGlassToggleChip(
 // ---------------------------------------------------------------------------
 
 @Composable
+private fun MixTransitionDeckPill(
+    transition: DesktopMixTransition,
+    onInspectSignalPath: () -> Unit,
+) {
+    val chrome = LocalDesktopChrome.current
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        LiquidGlass(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .clickable(onClick = onInspectSignalPath)
+                .pointerHoverIcon(PointerIcon.Hand),
+            shape = RoundedCornerShape(999.dp),
+            tint = chrome.dockGlass,
+            accentHighlight = chrome.accent,
+            showSheen = false,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    imageVector = DesktopIcons.Mix,
+                    contentDescription = null,
+                    tint = chrome.accent,
+                    modifier = Modifier.size(15.dp),
+                )
+                Text(
+                    text = "AUTOMIX · ${transition.blend.fromBpm} → ${transition.blend.toBpm} BPM · ${transition.blend.bars} BARS",
+                    color = chrome.accent,
+                    fontSize = 10.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.6.sp,
+                )
+                Text(
+                    text = "${transition.outgoingTitle} ⇄ ${transition.incomingTitle}",
+                    color = chrome.textPrimary,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // Dual crossing equal-power curve mini indicator.
+                Canvas(modifier = Modifier.width(56.dp).height(12.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val p = transition.progress.coerceIn(0f, 1f)
+                    drawLine(
+                        color = chrome.textMuted.copy(alpha = 0.35f),
+                        start = Offset(0f, h / 2f),
+                        end = Offset(w, h / 2f),
+                        strokeWidth = 3f,
+                        cap = StrokeCap.Round,
+                    )
+                    drawLine(
+                        color = chrome.accent,
+                        start = Offset(0f, h / 2f),
+                        end = Offset(w * p, h / 2f),
+                        strokeWidth = 3.5f,
+                        cap = StrokeCap.Round,
+                    )
+                    drawCircle(
+                        color = Color.White,
+                        radius = 3.5f,
+                        center = Offset(w * p, h / 2f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BottomTransportDock(
     state: DesktopUiState,
     controller: DesktopController,
@@ -2846,6 +3244,8 @@ private fun BottomTransportDock(
     val chrome = LocalDesktopChrome.current
     val track = state.currentTrack
     val transportGlyphColor = if (chrome.isDark) Color.White else chrome.textPrimary
+    val pure = state.settings.pureBypass
+    val signalBadgeText = DesktopSignalPathBuilder.dockBadgeText(state.streamFormat, state.signalPath)
 
     LiquidGlass(
         modifier = modifier.height(86.dp),
@@ -2857,13 +3257,13 @@ private fun BottomTransportDock(
                 .fillMaxSize()
                 .padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // Left: Now Playing Cover (with subtle ambient glow & spring scale) + Meta + Like.
             Row(
-                modifier = Modifier.weight(0.28f),
+                modifier = Modifier.weight(0.25f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(13.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (track != null) {
                     NowPlayingArtworkCard(
@@ -2924,7 +3324,7 @@ private fun BottomTransportDock(
 
             // Center: Borderless pure-white floating transport glyphs + Liquid Glass capsule scrubber.
             Column(
-                modifier = Modifier.weight(0.44f),
+                modifier = Modifier.weight(0.39f),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
@@ -3004,12 +3404,44 @@ private fun BottomTransportDock(
                 }
             }
 
-            // Right: Sleep timer, EQ, Panel Toggle, Liquid Glass Volume Capsule, Cinema Stage Expand.
+            // Right: Tappable Signal-Path Badge, Sleep timer, EQ, Panel Toggle, Volume Capsule, Cinema Stage Expand.
             Row(
-                modifier = Modifier.weight(0.28f),
+                modifier = Modifier.weight(0.36f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End,
             ) {
+                // Tappable Liquid Glass Signal-Path badge (`OPUS 160k · DSP` / `PURE`).
+                Row(
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .liquidGlass(
+                            shape = RoundedCornerShape(999.dp),
+                            tint = chrome.activeGlassFill,
+                            accentHighlight = if (pure) DesktopColors.Success else chrome.accent,
+                            showSheen = false,
+                        )
+                        .clickable(onClick = controller::openSignalPath)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(if (pure) DesktopColors.Success else chrome.accent),
+                    )
+                    Text(
+                        text = signalBadgeText,
+                        color = chrome.textPrimary,
+                        fontSize = 10.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                }
+
                 state.sleepTimerRemainingSeconds?.let { rem ->
                     Box(
                         modifier = Modifier
@@ -3033,13 +3465,13 @@ private fun BottomTransportDock(
                 BorderlessTransportButton(
                     icon = DesktopIcons.Equaliser,
                     contentDescription = "Equalizer",
-                    tint = if (state.settings.equaliser.enabled || state.destination == DesktopDestination.EQUALIZER) {
+                    tint = if ((state.settings.equaliser.enabled && !pure) || state.destination == DesktopDestination.EQUALIZER) {
                         chrome.accent
                     } else {
                         chrome.textSecondary
                     },
                     iconSize = 16.dp,
-                    touchSize = 32.dp,
+                    touchSize = 30.dp,
                     onClick = { controller.navigate(DesktopDestination.EQUALIZER) },
                 )
                 Spacer(Modifier.width(2.dp))
@@ -3048,28 +3480,28 @@ private fun BottomTransportDock(
                     contentDescription = "Toggle Context Panel",
                     tint = if (state.isRightPanelOpen) chrome.accent else chrome.textSecondary,
                     iconSize = 16.dp,
-                    touchSize = 32.dp,
+                    touchSize = 30.dp,
                     onClick = controller::toggleRightPanel,
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(3.dp))
                 BorderlessTransportButton(
                     icon = if (state.muted || state.volume == 0f) DesktopIcons.VolumeMute else DesktopIcons.Volume,
                     contentDescription = "Mute",
                     tint = chrome.textSecondary,
                     iconSize = 16.dp,
-                    touchSize = 32.dp,
+                    touchSize = 30.dp,
                     onClick = controller::toggleMute,
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(3.dp))
                 LiquidGlassCapsuleSlider(
                     value = if (state.muted) 0f else state.volume,
                     onValueChange = controller::setVolume,
                     darkSurface = chrome.isDark,
                     restingHeight = 4.dp,
                     activeHeight = 6.5.dp,
-                    modifier = Modifier.width(86.dp),
+                    modifier = Modifier.width(74.dp),
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
                 LiquidGlass(
                     modifier = Modifier
                         .size(34.dp)
@@ -3139,7 +3571,7 @@ private fun StudioTrackRow(
             .background(
                 when {
                     isCurrent -> chrome.activeGlassFill
-                    hovered -> chrome.activeGlassFill.copy(alpha = if (chrome.isDark) 0.55f else 0.72f)
+                    hovered -> if (chrome.isDark) Color.White.copy(alpha = 0.07f) else chrome.activeGlassFill.copy(alpha = 0.72f)
                     else -> Color.Transparent
                 },
             )

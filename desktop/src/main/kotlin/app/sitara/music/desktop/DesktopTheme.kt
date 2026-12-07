@@ -77,11 +77,9 @@ import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -855,68 +853,97 @@ fun SitaraDesktopTheme(
 }
 
 /**
- * Apple Music / iOS 26 Liquid Glass surface modifier:
- * translucent tint (`0.46f..0.54f` in dark mode) paired with a `0.75.dp` directional vertical
- * specular border (`0.26f` top -> `0.06f` mid -> `0.14f` bottom caustic) and soft internal refraction sheen.
+ * Apple Music / iOS 26 optical Liquid Glass surface modifier:
+ * translucent atmospheric tint paired with a directional Fresnel specular rim (`0.85.dp` angled
+ * catchlight -> mid refraction -> caustic bounce) and multi-layer internal refraction sheen.
  */
 @Composable
 fun Modifier.liquidGlass(
     shape: Shape = RoundedCornerShape(18.dp),
     tint: Color = LocalDesktopChrome.current.glassTint,
     tintAlpha: Float? = null,
-    borderWidth: Dp = 0.75.dp,
+    borderWidth: Dp = 0.85.dp,
     accentHighlight: Color? = null,
     showSheen: Boolean = true,
 ): Modifier {
     val chrome = LocalDesktopChrome.current
     val resolvedTint = if (tintAlpha != null) tint.copy(alpha = tintAlpha) else tint
-    val specularRim = if (accentHighlight != null) {
-        Brush.verticalGradient(
-            0.0f to accentHighlight.copy(alpha = if (chrome.isDark) 0.44f else 0.50f),
-            0.40f to chrome.glassSpecularMid,
-            0.78f to chrome.glassSpecularMid,
-            1.0f to accentHighlight.copy(alpha = if (chrome.isDark) 0.20f else 0.24f),
+    val fresnelRim = if (accentHighlight != null) {
+        Brush.linearGradient(
+            0.0f to accentHighlight.copy(alpha = if (chrome.isDark) 0.56f else 0.58f),
+            0.28f to Color.White.copy(alpha = if (chrome.isDark) 0.22f else 0.72f),
+            0.62f to chrome.glassSpecularMid,
+            1.0f to accentHighlight.copy(alpha = if (chrome.isDark) 0.28f else 0.30f),
         )
     } else {
-        Brush.verticalGradient(
-            0.0f to chrome.glassSpecularTop,
-            0.38f to chrome.glassSpecularMid,
-            0.76f to chrome.glassSpecularMid,
-            1.0f to chrome.glassSpecularBottom,
+        Brush.linearGradient(
+            0.0f to chrome.glassSpecularTop.copy(alpha = (chrome.glassSpecularTop.alpha * 1.18f).coerceAtMost(0.95f)),
+            0.30f to chrome.glassSpecularMid,
+            0.72f to chrome.glassSpecularMid,
+            1.0f to chrome.glassSpecularBottom.copy(alpha = (chrome.glassSpecularBottom.alpha * 1.15f).coerceAtMost(0.85f)),
         )
     }
     val sheenTopAlpha = when {
         !showSheen || chrome.isPureBlack -> 0f
-        chrome.isDark -> 0.085f
-        else -> 0.45f
+        chrome.isDark -> 0.11f
+        else -> 0.52f
     }
     val causticBottomAlpha = when {
         !showSheen || chrome.isPureBlack -> 0f
-        chrome.isDark -> 0.032f
-        else -> 0.14f
+        chrome.isDark -> 0.045f
+        else -> 0.18f
     }
+    val cornerRefractionAlpha = when {
+        !showSheen || chrome.isPureBlack -> 0f
+        chrome.isDark -> 0.095f
+        else -> 0.12f
+    }
+    val refractionColor = accentHighlight ?: chrome.stageAccent
     return this
         .clip(shape)
         .background(resolvedTint)
         .drawWithCache {
             val topSheen = Brush.verticalGradient(
                 0.0f to Color.White.copy(alpha = sheenTopAlpha),
-                0.38f to Color.Transparent,
-                0.86f to Color.Transparent,
+                0.28f to Color.White.copy(alpha = sheenTopAlpha * 0.25f),
+                0.76f to Color.Transparent,
                 1.0f to Color.White.copy(alpha = causticBottomAlpha),
+            )
+            val cornerGlowRadius = (max(size.width, size.height) * 0.65f).coerceAtLeast(1f)
+            val fresnelCorner = Brush.radialGradient(
+                colors = listOf(
+                    refractionColor.copy(alpha = cornerRefractionAlpha),
+                    Color.Transparent,
+                ),
+                center = Offset(size.width * 0.14f, 0f),
+                radius = cornerGlowRadius,
+            )
+            val topEdgeHighlight = Brush.horizontalGradient(
+                0.0f to Color.Transparent,
+                0.24f to Color.White.copy(alpha = if (chrome.isDark) 0.24f else 0.72f),
+                0.76f to Color.White.copy(alpha = if (chrome.isDark) 0.16f else 0.58f),
+                1.0f to Color.Transparent,
             )
             onDrawBehind {
                 if (sheenTopAlpha > 0f) {
                     drawRect(topSheen)
+                    drawRect(fresnelCorner)
+                    drawLine(
+                        brush = topEdgeHighlight,
+                        start = Offset(0f, 0.75f),
+                        end = Offset(size.width, 0.75f),
+                        strokeWidth = 1.1f,
+                    )
                 }
             }
         }
-        .border(borderWidth, specularRim, shape)
+        .border(borderWidth, fresnelRim, shape)
 }
 
 /**
- * Floating Apple Music / iOS 26 Liquid Glass container with translucent fill, directional vertical
- * specular rim (`0.75.dp`), and delicate optical refraction sheen.
+ * Floating Apple Music / macOS Liquid Glass container pairing [Modifier.liquidGlass] with a real
+ * Skia [org.jetbrains.skia.ImageFilter.makeBlur] optical vibrancy plate behind children so sidebars,
+ * docks, and modals show genuine frosted depth while keeping text razor-sharp.
  */
 @Composable
 fun LiquidGlass(
@@ -924,12 +951,14 @@ fun LiquidGlass(
     shape: Shape = RoundedCornerShape(18.dp),
     tint: Color = LocalDesktopChrome.current.glassTint,
     tintAlpha: Float? = null,
-    borderWidth: Dp = 0.75.dp,
+    borderWidth: Dp = 0.85.dp,
     accentHighlight: Color? = null,
     showSheen: Boolean = true,
+    vibrancySigmaPx: Float = 24f,
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val chrome = LocalDesktopChrome.current
     Box(
         modifier = modifier.liquidGlass(
             shape = shape,
@@ -940,13 +969,26 @@ fun LiquidGlass(
             showSheen = showSheen,
         ),
         contentAlignment = contentAlignment,
-        content = content,
-    )
+    ) {
+        if (showSheen && !chrome.isPureBlack && vibrancySigmaPx > 0f) {
+            OpticalGlassBackdropPlate(
+                tint = tint,
+                meshPrimary = accentHighlight ?: chrome.meshPrimary,
+                meshSecondary = chrome.meshSecondary,
+                isDark = chrome.isDark,
+                isPureBlack = chrome.isPureBlack,
+                blurSigmaPx = vibrancySigmaPx,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+        content()
+    }
 }
 
 /**
- * Full-window multi-node radial artwork-derived atmospheric glow spanning behind all translucent
- * Liquid Glass surfaces. Suppresses washes cleanly when Pure Black AMOLED mode is enabled.
+ * Full-window 4-Node Flowing Atmospheric Artwork Mesh powered by Sitara's SkSL [RuntimeEffect]
+ * shader (with sweeping luminous ribbon and Rec.709 soft-knee luma cap) and graceful Canvas fallback.
+ * Suppresses washes cleanly when Pure Black AMOLED mode is enabled.
  */
 @Composable
 fun AtmosphericArtworkMesh(
@@ -955,6 +997,7 @@ fun AtmosphericArtworkMesh(
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
     intensity: Float = 1f,
+    audioEnergy: Float = 0f,
 ) {
     val chrome = LocalDesktopChrome.current
     if (chrome.isPureBlack) {
@@ -971,7 +1014,7 @@ fun AtmosphericArtworkMesh(
     }
 
     val driftPhase = if (reducedMotion) {
-        0f
+        0.85f
     } else {
         val transition = rememberInfiniteTransition(label = "liquidMesh")
         val phase by transition.animateFloat(
@@ -988,7 +1031,21 @@ fun AtmosphericArtworkMesh(
 
     val scaleBoost = intensity.coerceIn(0.65f, 1.45f)
     Box(modifier = modifier.background(chrome.canvasBg)) {
-        // Optional ultra-soft blurred cover aura underneath the radial mesh when remote cover is loaded.
+        // Primary SkSL 4-Node Flowing Atmospheric Artwork Mesh + Sweeping Luminous Ribbon.
+        SkslAtmosphericMeshCanvas(
+            baseColor = chrome.canvasBg,
+            primaryColor = chrome.meshPrimary,
+            secondaryColor = chrome.meshSecondary,
+            accentColor = chrome.stageAccent,
+            tertiaryColor = chrome.meshTertiary,
+            phase = driftPhase,
+            audioEnergy = if (isPlaying) audioEnergy else 0f,
+            dark = chrome.isDark,
+            intensity = scaleBoost,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        // Optional ultra-soft Skia-blurred cover aura layered subtly when a remote cover is loaded.
         val loaded = coverBitmap
         if (loaded != null) {
             Image(
@@ -1000,127 +1057,10 @@ fun AtmosphericArtworkMesh(
                     .graphicsLayer {
                         scaleX = 1.38f
                         scaleY = 1.38f
-                        alpha = (if (chrome.isDark) 0.16f else 0.10f) * scaleBoost.coerceAtMost(1.25f)
+                        alpha = (if (chrome.isDark) 0.14f else 0.09f) * scaleBoost.coerceAtMost(1.25f)
                     }
                     .blur(84.dp, BlurredEdgeTreatment.Unbounded),
             )
-        }
-
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width.coerceAtLeast(1f)
-            val h = size.height.coerceAtLeast(1f)
-            val maxDim = max(w, h).coerceAtLeast(1f)
-            val dark = chrome.isDark
-
-            // Subtle atmospheric gradient wash grounding the mesh.
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = if (dark) {
-                        listOf(
-                            chrome.stageTop.copy(alpha = (0.46f * scaleBoost).coerceAtMost(0.76f)),
-                            chrome.canvasBg.copy(alpha = 0.62f),
-                            chrome.stageBottom.copy(alpha = 0.84f),
-                        )
-                    } else {
-                        listOf(
-                            chrome.meshPrimary.copy(alpha = 0.16f),
-                            chrome.canvasBg.copy(alpha = 0.45f),
-                            chrome.meshTertiary.copy(alpha = 0.14f),
-                        )
-                    },
-                ),
-            )
-
-            // Node 1: Upper-left hero artwork bloom behind sidebar and header.
-            val orb1 = Offset(
-                x = w * (0.17f + 0.045f * cos(driftPhase)),
-                y = h * (0.18f + 0.04f * sin(driftPhase)),
-            )
-            val r1 = maxDim * 0.62f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        chrome.meshPrimary.copy(alpha = (if (dark) 0.44f else 0.24f) * scaleBoost.coerceAtMost(1.2f)),
-                        chrome.meshPrimary.copy(alpha = (if (dark) 0.18f else 0.09f) * scaleBoost.coerceAtMost(1.2f)),
-                        Color.Transparent,
-                    ),
-                    center = orb1,
-                    radius = r1,
-                ),
-                radius = r1,
-                center = orb1,
-            )
-
-            // Node 2: Upper-right companion bloom behind editorial lyrics & right drawer.
-            val orb2 = Offset(
-                x = w * (0.80f + 0.04f * sin(driftPhase * 0.85f)),
-                y = h * (0.26f + 0.05f * cos(driftPhase * 0.85f)),
-            )
-            val r2 = maxDim * 0.56f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        chrome.meshSecondary.copy(alpha = (if (dark) 0.36f else 0.20f) * scaleBoost.coerceAtMost(1.2f)),
-                        chrome.meshSecondary.copy(alpha = (if (dark) 0.14f else 0.07f) * scaleBoost.coerceAtMost(1.2f)),
-                        Color.Transparent,
-                    ),
-                    center = orb2,
-                    radius = r2,
-                ),
-                radius = r2,
-                center = orb2,
-            )
-
-            // Node 3: Lower-center luminous bloom refracting directly through the floating glass transport dock.
-            val orb3 = Offset(
-                x = w * (0.48f + 0.05f * cos(driftPhase * 0.7f + 1.2f)),
-                y = h * (0.90f + 0.035f * sin(driftPhase * 0.7f + 1.2f)),
-            )
-            val r3 = maxDim * 0.48f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        chrome.stageAccent.copy(alpha = (if (dark) 0.26f else 0.16f) * scaleBoost.coerceAtMost(1.2f)),
-                        chrome.stageAccent.copy(alpha = (if (dark) 0.09f else 0.05f) * scaleBoost.coerceAtMost(1.2f)),
-                        Color.Transparent,
-                    ),
-                    center = orb3,
-                    radius = r3,
-                ),
-                radius = r3,
-                center = orb3,
-            )
-
-            // Node 4: Lower-right deep tertiary anchor.
-            val orb4 = Offset(
-                x = w * (0.86f + 0.035f * cos(driftPhase * 0.6f + 2.4f)),
-                y = h * (0.80f + 0.04f * sin(driftPhase * 0.6f + 2.4f)),
-            )
-            val r4 = maxDim * 0.52f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        chrome.meshTertiary.copy(alpha = (if (dark) 0.34f else 0.18f) * scaleBoost.coerceAtMost(1.2f)),
-                        chrome.meshTertiary.copy(alpha = (if (dark) 0.12f else 0.06f) * scaleBoost.coerceAtMost(1.2f)),
-                        Color.Transparent,
-                    ),
-                    center = orb4,
-                    radius = r4,
-                ),
-                radius = r4,
-                center = orb4,
-            )
-
-            // Velvety contrast veil anchoring editorial typography without flattening the radial glows.
-            if (dark) {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.10f),
-                        0.55f to Color.Black.copy(alpha = 0.20f),
-                        1.0f to Color.Black.copy(alpha = 0.38f),
-                    ),
-                )
-            }
         }
     }
 }
@@ -1857,5 +1797,59 @@ object DesktopIcons {
         moveTo(9.5f, 2.5f)
         lineTo(12f, 5f)
         lineTo(9.5f, 7.5f)
+    }
+
+    val SignalPath = icon("signal_path", filled = false) {
+        moveTo(3f, 12f)
+        lineTo(6.5f, 12f)
+        lineTo(9f, 6f)
+        lineTo(12.5f, 18f)
+        lineTo(15.5f, 9f)
+        lineTo(17.5f, 12f)
+        lineTo(21f, 12f)
+    }
+
+    val Bolt = icon("bolt", filled = false) {
+        moveTo(13f, 2.5f)
+        lineTo(5.5f, 13.2f)
+        lineTo(11.5f, 13.2f)
+        lineTo(10.5f, 21.5f)
+        lineTo(18.5f, 10.8f)
+        lineTo(12.5f, 10.8f)
+        close()
+    }
+
+    val Poster = icon("poster", filled = false) {
+        moveTo(5f, 3.5f)
+        lineTo(19f, 3.5f)
+        lineTo(19f, 20.5f)
+        lineTo(5f, 20.5f)
+        close()
+        moveTo(8f, 8.5f)
+        lineTo(16f, 8.5f)
+        moveTo(8f, 12.2f)
+        lineTo(14.5f, 12.2f)
+        moveTo(8f, 16f)
+        lineTo(12f, 16f)
+    }
+
+    val Mix = icon("mix", filled = false) {
+        moveTo(3.5f, 16.5f)
+        curveTo(8.5f, 16.5f, 10f, 7.5f, 15f, 7.5f)
+        lineTo(20.5f, 7.5f)
+        moveTo(3.5f, 7.5f)
+        curveTo(8.5f, 7.5f, 10f, 16.5f, 15f, 16.5f)
+        lineTo(20.5f, 16.5f)
+    }
+
+    val Dna = icon("dna", filled = false) {
+        moveTo(7f, 3.5f)
+        curveTo(7f, 9f, 17f, 15f, 17f, 20.5f)
+        moveTo(17f, 3.5f)
+        curveTo(17f, 9f, 7f, 15f, 7f, 20.5f)
+        moveTo(8.5f, 7.5f)
+        lineTo(15.5f, 7.5f)
+        moveTo(8.5f, 16.5f)
+        lineTo(15.5f, 16.5f)
     }
 }

@@ -6,6 +6,8 @@ import app.sitara.music.core.model.Album
 import app.sitara.music.core.model.Artist
 import app.sitara.music.core.model.Artwork
 import app.sitara.music.core.model.AudioQuality
+import app.sitara.music.core.model.AudioSignalPath
+import app.sitara.music.core.model.AutomixBlend
 import app.sitara.music.core.model.CachedLyrics
 import app.sitara.music.core.model.DarkMode
 import app.sitara.music.core.model.EqualiserPreset
@@ -28,11 +30,13 @@ import app.sitara.music.core.model.SearchFilter
 import app.sitara.music.core.model.SearchResults
 import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.SongTotal
+import app.sitara.music.core.model.SonicDna
 import app.sitara.music.core.model.StatsRange
 import app.sitara.music.core.model.StreamFormat
 import app.sitara.music.core.model.TimedListen
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.model.UserPlaylist
+import app.sitara.music.core.model.computeSonicDna
 import app.sitara.music.source.api.BrowseSource
 import app.sitara.music.source.api.FallbackStreamResolver
 import app.sitara.music.source.api.HomeFeedSource
@@ -316,7 +320,21 @@ sealed interface CommandAction {
     data object DedupeQueue : CommandAction
     data object SaveQueueAsPlaylist : CommandAction
     data object ToggleRightPanel : CommandAction
+    data object TogglePureBypass : CommandAction
+    data object OpenSignalPath : CommandAction
+    data object OpenPosterStudio : CommandAction
 }
+
+/** Active dual-deck AutoMix / equal-power crossfade blend state shown in the floating dock. */
+data class DesktopMixTransition(
+    val outgoingTitle: String,
+    val incomingTitle: String,
+    val blend: AutomixBlend,
+    val progress: Float,
+    val outgoingGain: Float,
+    val incomingGain: Float,
+    val remainingMs: Long,
+)
 
 /** Complete immutable UI state observed by Compose Desktop screens. */
 data class DesktopUiState(
@@ -325,12 +343,21 @@ data class DesktopUiState(
     val rightPanelTab: RightPanelTab = RightPanelTab.LYRICS,
     val isRightPanelOpen: Boolean = true,
     val isCinemaStageOpen: Boolean = false,
+    val isSignalPathOpen: Boolean = false,
+    val isPosterStudioOpen: Boolean = false,
     val isCommandPaletteOpen: Boolean = false,
     val commandQuery: String = "",
     val commandResults: List<CommandPaletteEntry> = emptyList(),
     val resolverStatus: ResolverStatus = ResolverStatus.CONNECTING,
     val backendKind: AudioBackendKind = AudioBackendKind.SIMULATION,
     val streamFormat: StreamFormat? = null,
+    val signalPath: AudioSignalPath = DesktopSignalPathBuilder.build(
+        streamFormat = null,
+        backendKind = AudioBackendKind.SIMULATION,
+        settings = SitaraSettings(darkMode = DarkMode.DARK),
+        tuning = PlaybackTuning(),
+    ),
+    val mixTransition: DesktopMixTransition? = null,
     val homePage: HomePage = HomePage(emptyList(), emptyList(), continuation = null),
     val moodSections: List<MoodSection> = emptyList(),
     val selectedMoodChip: MoodChip? = null,
@@ -367,6 +394,7 @@ data class DesktopUiState(
     val playHistory: List<Listen> = emptyList(),
     val statsRange: StatsRange = StatsRange.ALL_TIME,
     val listeningStats: ListeningStats = ListeningStats(0, 0L, emptyList(), emptyList(), emptyList(), List(24) { 0L }),
+    val sonicDna: SonicDna = computeSonicDna(ListeningStats(0, 0L, emptyList(), emptyList(), emptyList(), List(24) { 0L })),
     val sleepTimerRemainingSeconds: Int? = null,
     val settings: SitaraSettings = SitaraSettings(darkMode = DarkMode.DARK),
     val language: DesktopLanguage = DesktopLanguage.ENGLISH,
@@ -430,8 +458,10 @@ class DesktopController(
     private var searchJob: Job? = null
     private var sleepTimerJob: Job? = null
     private var playbackLoadJob: Job? = null
+    private var crossfadeInJob: Job? = null
     private var bannerJob: Job? = null
     private var currentTrackPlayStartMs: Long = 0L
+    private var crossfadeHandoverTrackId: String? = null
 
     init {
         restoreFromStore()
@@ -459,8 +489,10 @@ class DesktopController(
 
         audioBackend.setVolume(loaded.volume)
         audioBackend.setEqualiser(loaded.settings.equaliser)
+        audioBackend.setPureBypass(loaded.settings.pureBypass)
 
         val stats = computeStats(loaded.playHistory, StatsRange.ALL_TIME)
+        val dna = computeSonicDna(stats, loaded.settings.equaliser)
         val restoredPos = loaded.savedQueue?.positionMs ?: 0L
         val restoredDur = restoredQueue.currentTrack?.durationMs ?: 0L
 
@@ -475,7 +507,14 @@ class DesktopController(
                 recentSearches = loaded.recentSearches,
                 playHistory = loaded.playHistory,
                 listeningStats = stats,
+                sonicDna = dna,
                 settings = loaded.settings,
+                signalPath = DesktopSignalPathBuilder.build(
+                    streamFormat = it.streamFormat,
+                    backendKind = audioBackend.kind,
+                    settings = loaded.settings,
+                    tuning = it.tuning,
+                ),
                 transliterationEnabled = loaded.transliterationEnabled,
                 language = DesktopLanguage.fromCode(loaded.languageCode),
                 volume = loaded.volume,
@@ -492,22 +531,150 @@ class DesktopController(
         scope.launch {
             audioBackend.telemetry.collect { telemetry ->
                 _state.update { current ->
+                    val nextDuration = if (telemetry.durationMs > 0L) telemetry.durationMs else current.durationMs
                     current.copy(
                         isPlaying = telemetry.isPlaying,
                         positionMs = telemetry.positionMs,
-                        durationMs = if (telemetry.durationMs > 0L) telemetry.durationMs else current.durationMs,
+                        durationMs = nextDuration,
                         volume = telemetry.volume,
                         muted = telemetry.muted,
                         tuning = telemetry.tuning,
                         backendKind = telemetry.backendKind,
+                        signalPath = DesktopSignalPathBuilder.build(
+                            streamFormat = current.streamFormat,
+                            backendKind = telemetry.backendKind,
+                            settings = current.settings,
+                            tuning = telemetry.tuning,
+                            isBlending = current.mixTransition != null,
+                        ),
                     )
                 }
+                evaluateAutoMixBlend(telemetry)
             }
         }
         scope.launch {
             audioBackend.onTrackEnded.collect {
                 onTrackCompleted()
             }
+        }
+    }
+
+    private fun evaluateAutoMixBlend(telemetry: AudioPlaybackTelemetry) {
+        val current = _state.value
+        val track = current.currentTrack ?: return
+        val windowMs = DesktopAutoMixMath.effectiveWindowMs(
+            automix = current.settings.automix,
+            crossfadeSeconds = current.settings.crossfadeSeconds,
+        )
+        if (!telemetry.isPlaying || current.settings.pureBypass || windowMs <= 0L) {
+            if (current.mixTransition != null && crossfadeInJob?.isActive != true) {
+                audioBackend.setCrossfadeGain(1f)
+                updateMixTransition(null)
+            }
+            return
+        }
+        val duration = telemetry.durationMs
+        if (duration <= windowMs + 2_000L) return
+        val nextTrack = peekNextAutoTrack(current.queue) ?: return
+        val remaining = duration - telemetry.positionMs
+        if (remaining in 1L..windowMs) {
+            val progress = (1f - (remaining.toFloat() / windowMs.toFloat())).coerceIn(0f, 1f)
+            val (outGain, inGain) = DesktopAutoMixMath.equalPowerGains(progress)
+            if (crossfadeInJob?.isActive != true) {
+                audioBackend.setCrossfadeGain(outGain)
+            }
+            val blend = DesktopAutoMixMath.planBlend(track.id.hashCode(), nextTrack.id.hashCode(), windowMs)
+            updateMixTransition(
+                DesktopMixTransition(
+                    outgoingTitle = track.title,
+                    incomingTitle = nextTrack.title,
+                    blend = blend,
+                    progress = progress,
+                    outgoingGain = outGain,
+                    incomingGain = inGain,
+                    remainingMs = remaining,
+                ),
+            )
+            if (remaining <= CROSSFADE_HANDOVER_MS && crossfadeHandoverTrackId != track.id) {
+                crossfadeHandoverTrackId = track.id
+                beginIncomingCrossfadeRamp(track, nextTrack, blend, (windowMs / 2L).coerceIn(1_200L, 4_000L))
+            }
+        } else if (remaining > windowMs && current.mixTransition != null && crossfadeInJob?.isActive != true) {
+            audioBackend.setCrossfadeGain(1f)
+            updateMixTransition(null)
+        }
+    }
+
+    private fun beginIncomingCrossfadeRamp(
+        outgoing: Track,
+        incoming: Track,
+        blend: AutomixBlend,
+        rampMs: Long,
+    ) {
+        recordCurrentTrackListenIfMeaningful(completed = true)
+        val (updated, shouldPlay) = _state.value.queue.next(automatic = true)
+        if (!shouldPlay) return
+        _state.update { it.copy(queue = updated) }
+        val next = updated.currentTrack ?: incoming
+        startTrackPlayback(next, startPositionMs = 0L, preserveCrossfade = true)
+        crossfadeInJob?.cancel()
+        crossfadeInJob = scope.launch {
+            val steps = 16
+            val stepDelay = (rampMs / steps).coerceAtLeast(30L)
+            for (i in 1..steps) {
+                val p = 0.5f + 0.5f * (i.toFloat() / steps.toFloat())
+                val (outGain, inGain) = DesktopAutoMixMath.equalPowerGains(p)
+                audioBackend.setCrossfadeGain(inGain)
+                updateMixTransition(
+                    DesktopMixTransition(
+                        outgoingTitle = outgoing.title,
+                        incomingTitle = next.title,
+                        blend = blend,
+                        progress = p,
+                        outgoingGain = outGain,
+                        incomingGain = inGain,
+                        remainingMs = ((steps - i) * stepDelay).coerceAtLeast(0L),
+                    ),
+                )
+                delay(stepDelay)
+            }
+            audioBackend.setCrossfadeGain(1f)
+            updateMixTransition(null)
+        }
+        persistState()
+    }
+
+    private fun peekNextAutoTrack(queue: DesktopQueue): Track? {
+        if (queue.entries.isEmpty() || queue.repeatMode == RepeatMode.ONE) return null
+        return when {
+            queue.currentIndex in 0 until queue.entries.lastIndex -> queue.entries[queue.currentIndex + 1].track
+            queue.repeatMode == RepeatMode.ALL && queue.entries.size > 1 -> queue.entries.first().track
+            else -> null
+        }
+    }
+
+    private fun updateMixTransition(transition: DesktopMixTransition?) {
+        _state.update { current ->
+            current.copy(
+                mixTransition = transition,
+                signalPath = DesktopSignalPathBuilder.build(
+                    streamFormat = current.streamFormat,
+                    backendKind = current.backendKind,
+                    settings = current.settings,
+                    tuning = current.tuning,
+                    isBlending = transition != null,
+                ),
+            )
+        }
+    }
+
+    private fun cancelActiveCrossfade() {
+        crossfadeInJob?.cancel()
+        crossfadeInJob = null
+        crossfadeHandoverTrackId = null
+        audioBackend.setCrossfadeGain(1f)
+        if (_state.value.mixTransition != null) {
+            updateMixTransition(null)
         }
     }
 
@@ -636,6 +803,73 @@ class DesktopController(
         _state.update { it.copy(isCinemaStageOpen = !it.isCinemaStageOpen) }
     }
 
+    fun openSignalPath() {
+        _state.update { it.copy(isSignalPathOpen = true, isPosterStudioOpen = false) }
+    }
+
+    fun closeSignalPath() {
+        _state.update { it.copy(isSignalPathOpen = false) }
+    }
+
+    fun toggleSignalPath() {
+        _state.update { it.copy(isSignalPathOpen = !it.isSignalPathOpen, isPosterStudioOpen = false) }
+    }
+
+    fun openPosterStudio() {
+        _state.update { it.copy(isPosterStudioOpen = true, isSignalPathOpen = false) }
+    }
+
+    fun closePosterStudio() {
+        _state.update { it.copy(isPosterStudioOpen = false) }
+    }
+
+    fun togglePosterStudio() {
+        _state.update { it.copy(isPosterStudioOpen = !it.isPosterStudioOpen, isSignalPathOpen = false) }
+    }
+
+    fun setPureBypass(enabled: Boolean) {
+        updateSettings { it.copy(pureBypass = enabled) }
+        audioBackend.setPureBypass(enabled)
+        if (enabled) {
+            cancelActiveCrossfade()
+            showBanner("Pure Bypass ON · Direct Signal Path")
+        } else {
+            showBanner("Studio DSP Chain Restored")
+        }
+    }
+
+    fun togglePureBypass() {
+        setPureBypass(!_state.value.settings.pureBypass)
+    }
+
+    /** Deterministic helpers used by headless screenshot rendering and tests. */
+    fun setDemoStreamFormat(format: StreamFormat?) {
+        _state.update { current ->
+            current.copy(
+                streamFormat = format,
+                signalPath = DesktopSignalPathBuilder.build(
+                    streamFormat = format,
+                    backendKind = current.backendKind,
+                    settings = current.settings,
+                    tuning = current.tuning,
+                    isBlending = current.mixTransition != null,
+                ),
+            )
+        }
+    }
+
+    fun setDemoLyrics(lyrics: Lyrics) {
+        applyLyrics(lyrics)
+    }
+
+    fun setDemoMixTransition(transition: DesktopMixTransition?) {
+        updateMixTransition(transition)
+    }
+
+    fun notifyBanner(message: String) {
+        showBanner(message)
+    }
+
     fun openAlbum(album: Album) {
         if (album.tracks.isNotEmpty()) {
             _state.update {
@@ -751,6 +985,7 @@ class DesktopController(
     }
 
     fun pause() {
+        cancelActiveCrossfade()
         audioBackend.pause()
         persistState()
     }
@@ -791,6 +1026,7 @@ class DesktopController(
     }
 
     fun seekTo(positionMs: Long) {
+        cancelActiveCrossfade()
         val duration = _state.value.durationMs.coerceAtLeast(0L)
         val target = positionMs.coerceIn(0L, duration)
         audioBackend.seekTo(target)
@@ -922,6 +1158,7 @@ class DesktopController(
     }
 
     private fun onTrackCompleted() {
+        cancelActiveCrossfade()
         recordCurrentTrackListenIfMeaningful(completed = true)
         val (updated, shouldPlay) = _state.value.queue.next(automatic = true)
         _state.update { it.copy(queue = updated) }
@@ -931,7 +1168,14 @@ class DesktopController(
         persistState()
     }
 
-    private fun startTrackPlayback(track: Track, startPositionMs: Long) {
+    private fun startTrackPlayback(
+        track: Track,
+        startPositionMs: Long,
+        preserveCrossfade: Boolean = false,
+    ) {
+        if (!preserveCrossfade) {
+            cancelActiveCrossfade()
+        }
         currentTrackPlayStartMs = clock()
         _state.update {
             it.copy(
@@ -952,7 +1196,18 @@ class DesktopController(
             }
             val streamUrl = resolved?.url ?: "sitara://offline/${track.id}"
             val format = resolved?.let { StreamFormat(it.codec ?: mimeToCodec(it.mimeType), it.bitrateKbps) }
-            _state.update { it.copy(streamFormat = format) }
+            _state.update { current ->
+                current.copy(
+                    streamFormat = format,
+                    signalPath = DesktopSignalPathBuilder.build(
+                        streamFormat = format,
+                        backendKind = current.backendKind,
+                        settings = current.settings,
+                        tuning = current.tuning,
+                        isBlending = current.mixTransition != null,
+                    ),
+                )
+            }
             audioBackend.play(
                 url = streamUrl,
                 durationMs = track.durationMs.coerceAtLeast(1_000L),
@@ -1099,19 +1354,52 @@ class DesktopController(
     fun setPlaybackSpeed(speed: Float) {
         val updated = _state.value.tuning.withSpeed(speed)
         audioBackend.setTuning(updated)
-        _state.update { it.copy(tuning = updated) }
+        _state.update { current ->
+            current.copy(
+                tuning = updated,
+                signalPath = DesktopSignalPathBuilder.build(
+                    streamFormat = current.streamFormat,
+                    backendKind = current.backendKind,
+                    settings = current.settings,
+                    tuning = updated,
+                    isBlending = current.mixTransition != null,
+                ),
+            )
+        }
     }
 
     fun setPitchSemitones(semitones: Int) {
         val updated = _state.value.tuning.withSemitones(semitones)
         audioBackend.setTuning(updated)
-        _state.update { it.copy(tuning = updated) }
+        _state.update { current ->
+            current.copy(
+                tuning = updated,
+                signalPath = DesktopSignalPathBuilder.build(
+                    streamFormat = current.streamFormat,
+                    backendKind = current.backendKind,
+                    settings = current.settings,
+                    tuning = updated,
+                    isBlending = current.mixTransition != null,
+                ),
+            )
+        }
     }
 
     fun resetPlaybackTuning() {
         val default = PlaybackTuning()
         audioBackend.setTuning(default)
-        _state.update { it.copy(tuning = default) }
+        _state.update { current ->
+            current.copy(
+                tuning = default,
+                signalPath = DesktopSignalPathBuilder.build(
+                    streamFormat = current.streamFormat,
+                    backendKind = current.backendKind,
+                    settings = current.settings,
+                    tuning = default,
+                    isBlending = current.mixTransition != null,
+                ),
+            )
+        }
     }
 
     fun setVolume(volume: Float) {
@@ -1252,9 +1540,11 @@ class DesktopController(
 
     fun selectStatsRange(range: StatsRange) {
         _state.update { current ->
+            val nextStats = computeStats(current.playHistory, range)
             current.copy(
                 statsRange = range,
-                listeningStats = computeStats(current.playHistory, range),
+                listeningStats = nextStats,
+                sonicDna = computeSonicDna(nextStats, current.settings.equaliser),
             )
         }
     }
@@ -1264,9 +1554,11 @@ class DesktopController(
         val entry = Listen(track = track, startedAtMs = clock(), listenedMs = listenedMs)
         _state.update { current ->
             val updated = (current.playHistory + entry).takeLast(2_000)
+            val nextStats = computeStats(updated, current.statsRange)
             current.copy(
                 playHistory = updated,
-                listeningStats = computeStats(updated, current.statsRange),
+                listeningStats = nextStats,
+                sonicDna = computeSonicDna(nextStats, current.settings.equaliser),
             )
         }
         persistState()
@@ -1284,7 +1576,9 @@ class DesktopController(
         likedAtMs = d.likedAtMs.toMutableMap()
         nextPlaylistId = (d.playlists.maxOfOrNull { it.id } ?: 0L) + 1L
         audioBackend.setEqualiser(d.settings.equaliser)
+        audioBackend.setPureBypass(d.settings.pureBypass)
         _state.update { current ->
+            val nextStats = computeStats(d.playHistory, current.statsRange)
             current.copy(
                 likedTracks = d.likedTracks,
                 likedTrackIds = d.likedTrackIds,
@@ -1294,8 +1588,16 @@ class DesktopController(
                 selectedPlaylistId = d.playlists.firstOrNull()?.id,
                 recentSearches = d.recentSearches,
                 playHistory = d.playHistory,
-                listeningStats = computeStats(d.playHistory, current.statsRange),
+                listeningStats = nextStats,
+                sonicDna = computeSonicDna(nextStats, d.settings.equaliser),
                 settings = d.settings,
+                signalPath = DesktopSignalPathBuilder.build(
+                    streamFormat = current.streamFormat,
+                    backendKind = current.backendKind,
+                    settings = d.settings,
+                    tuning = current.tuning,
+                    isBlending = current.mixTransition != null,
+                ),
                 transliterationEnabled = d.transliterationEnabled,
                 language = DesktopLanguage.fromCode(d.languageCode),
             )
@@ -1468,6 +1770,9 @@ class DesktopController(
             CommandAction.DedupeQueue -> dedupeQueue()
             CommandAction.SaveQueueAsPlaylist -> saveQueueAsPlaylist("Saved Queue")
             CommandAction.ToggleRightPanel -> toggleRightPanel()
+            CommandAction.TogglePureBypass -> togglePureBypass()
+            CommandAction.OpenSignalPath -> openSignalPath()
+            CommandAction.OpenPosterStudio -> openPosterStudio()
         }
     }
 
@@ -1489,6 +1794,27 @@ class DesktopController(
         val list = mutableListOf<CommandPaletteEntry>()
 
         // Quick Actions
+        list += CommandPaletteEntry(
+            id = "act-signal-path",
+            title = "Inspect 5-Node Photon Signal Path",
+            subtitle = "Bit-transparent audio bus telemetry & Pure Bypass A/B",
+            category = CommandCategory.ACTION,
+            action = CommandAction.OpenSignalPath,
+        )
+        list += CommandPaletteEntry(
+            id = "act-pure-bypass",
+            title = if (s.settings.pureBypass) "Disable Pure Bypass (Restore DSP)" else "Enable Pure Bypass (Zero DSP)",
+            subtitle = "Bypass lavfi EQ, Spatial Soundstage, and Analog Warmth",
+            category = CommandCategory.ACTION,
+            action = CommandAction.TogglePureBypass,
+        )
+        list += CommandPaletteEntry(
+            id = "act-poster-studio",
+            title = "Share Lyrics Poster Studio",
+            subtitle = "Export 1080×1350 or 1080×1920 Liquid Glass, Vinyl, Editorial, or Neon PNG",
+            category = CommandCategory.ACTION,
+            action = CommandAction.OpenPosterStudio,
+        )
         list += CommandPaletteEntry(
             id = "act-cinema",
             title = if (s.isCinemaStageOpen) "Exit Cinema Stage" else "Open Full-Screen Cinema Stage",
@@ -1689,6 +2015,7 @@ class DesktopController(
         recordCurrentTrackListenIfMeaningful()
         persistState()
         sleepTimerJob?.cancel()
+        crossfadeInJob?.cancel()
         lyricsJob?.cancel()
         searchJob?.cancel()
         playbackLoadJob?.cancel()
@@ -1696,7 +2023,20 @@ class DesktopController(
     }
 
     private fun updateSettings(transform: (SitaraSettings) -> SitaraSettings) {
-        _state.update { it.copy(settings = transform(it.settings)) }
+        _state.update { current ->
+            val next = transform(current.settings)
+            current.copy(
+                settings = next,
+                signalPath = DesktopSignalPathBuilder.build(
+                    streamFormat = current.streamFormat,
+                    backendKind = current.backendKind,
+                    settings = next,
+                    tuning = current.tuning,
+                    isBlending = current.mixTransition != null,
+                ),
+                sonicDna = computeSonicDna(current.listeningStats, next.equaliser),
+            )
+        }
         persistState()
     }
 
@@ -1793,6 +2133,7 @@ class DesktopController(
         private const val RESTART_THRESHOLD_MS = 3_000L
         private const val SEARCH_DEBOUNCE_MS = 280L
         private const val MIN_LISTEN_RECORD_MS = 10_000L
+        private const val CROSSFADE_HANDOVER_MS = 250L
         private val newPipeInstalled = AtomicBoolean(false)
 
         /** Production factory connecting live YouTube Music, LRCLIB, KuGou, and offline sample fallback. */
