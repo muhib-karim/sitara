@@ -2,7 +2,6 @@ package app.sitara.music.feature.player
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,20 +46,56 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.sitara.music.core.common.formatDuration
-import app.sitara.music.core.designsystem.GlassIconButton
 import app.sitara.music.core.designsystem.LocalReducedMotion
 import app.sitara.music.core.designsystem.PillButton
 import app.sitara.music.core.designsystem.SitaraColors
 import app.sitara.music.core.designsystem.SitaraIcons
 import app.sitara.music.core.designsystem.SitaraMotion
+import app.sitara.music.core.designsystem.SitaraSpacing
 import app.sitara.music.core.model.RepeatMode
 
 @Composable
-internal fun PlayerControls(state: PlayerUiState, actions: PlayerActions, modifier: Modifier = Modifier) {
+internal fun PlayerControls(
+    state: PlayerUiState,
+    actions: PlayerActions,
+    modifier: Modifier = Modifier,
+    onTuning: (() -> Unit)? = null,
+    onSleepTimer: (() -> Unit)? = null,
+    onQueue: (() -> Unit)? = null,
+) {
     Column(modifier) {
         // The scrubber stays where it is on a failed song, still, so the screen keeps its shape and its times.
         if (state.waveformScrubber) WaveformScrubber(state, actions) else Scrubber(state, actions)
         if (state.failed) PlaybackFailed(actions)
+
+        // Apple Music / BitChord signature: three spacious, borderless pure-white transport glyphs.
+        val (mainIcon, mainLabelRes) = when {
+            state.failed -> SitaraIcons.Retry to R.string.player_try_again
+            state.isPlaying -> SitaraIcons.Pause to R.string.player_pause
+            else -> SitaraIcons.Play to R.string.player_play
+        }
+        val mainLabel = stringResource(mainLabelRes)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = actions::previous, modifier = Modifier.size(56.dp)) {
+                Icon(SitaraIcons.Previous, stringResource(R.string.player_previous_track), tint = Color.White, modifier = Modifier.size(32.dp))
+            }
+            Box(
+                Modifier.size(72.dp).clip(CircleShape).clickable(role = Role.Button, onClick = actions::togglePlay)
+                    .semantics { contentDescription = mainLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(mainIcon, null, tint = Color.White, modifier = Modifier.size(44.dp))
+            }
+            IconButton(onClick = actions::next, modifier = Modifier.size(56.dp)) {
+                Icon(SitaraIcons.Next, stringResource(R.string.player_next_track), tint = Color.White, modifier = Modifier.size(32.dp))
+            }
+        }
+
+        // Whisper-quiet borderless bottom utility bar: Shuffle, Speed, Queue, Sleep Timer, Repeat.
         val shuffleState = stringResource(if (state.shuffled) R.string.player_state_on else R.string.player_state_off)
         val repeatState = stringResource(
             when (state.repeatMode) {
@@ -69,38 +104,46 @@ internal fun PlayerControls(state: PlayerUiState, actions: PlayerActions, modifi
                 RepeatMode.ONE -> R.string.player_repeat_one
             },
         )
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            GlassIconButton(
-                SitaraIcons.Shuffle, stringResource(R.string.player_shuffle), actions::toggleShuffle,
-                Modifier.semantics { stateDescription = shuffleState },
-                tint = if (state.shuffled) MaterialTheme.colorScheme.primary else SitaraColors.StageSecondary,
-            )
-            IconButton(onClick = actions::previous, modifier = Modifier.size(48.dp)) {
-                Icon(SitaraIcons.Previous, stringResource(R.string.player_previous_track), tint = Color.White, modifier = Modifier.size(28.dp))
-            }
-            // On a failed song the main button retries it (the engine treats play as retry there).
-            val (mainIcon, mainLabelRes) = when {
-                state.failed -> SitaraIcons.Retry to R.string.player_try_again
-                state.isPlaying -> SitaraIcons.Pause to R.string.player_pause
-                else -> SitaraIcons.Play to R.string.player_play
-            }
-            val mainLabel = stringResource(mainLabelRes)
-            Box(
-                Modifier.size(72.dp).clip(CircleShape).background(Color.White).clickable(role = Role.Button, onClick = actions::togglePlay)
-                    .semantics { contentDescription = mainLabel },
-                contentAlignment = Alignment.Center,
+        Row(
+            Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = actions::toggleShuffle,
+                modifier = Modifier.size(SitaraSpacing.TouchTarget).semantics { stateDescription = shuffleState },
             ) {
-                Icon(mainIcon, null, tint = Color.Black, modifier = Modifier.size(32.dp))
-            }
-            IconButton(onClick = actions::next, modifier = Modifier.size(48.dp)) {
-                Icon(SitaraIcons.Next, stringResource(R.string.player_next_track), tint = Color.White, modifier = Modifier.size(28.dp))
-            }
-            Box(contentAlignment = Alignment.Center) {
-                GlassIconButton(
-                    SitaraIcons.Repeat, stringResource(R.string.player_repeat), actions::cycleRepeat,
-                    Modifier.semantics { stateDescription = repeatState },
-                    tint = if (state.repeatMode == RepeatMode.OFF) SitaraColors.StageSecondary else MaterialTheme.colorScheme.primary,
+                Icon(
+                    SitaraIcons.Shuffle,
+                    contentDescription = stringResource(R.string.player_shuffle),
+                    tint = if (state.shuffled) MaterialTheme.colorScheme.primary else SitaraColors.StageSecondary,
+                    modifier = Modifier.size(20.dp),
                 )
+            }
+            if (onTuning != null) TuningButton(state.tuning, onTuning)
+            if (onQueue != null) {
+                IconButton(onClick = onQueue, modifier = Modifier.size(SitaraSpacing.TouchTarget)) {
+                    Icon(
+                        SitaraIcons.Queue,
+                        contentDescription = stringResource(R.string.player_open_queue),
+                        tint = SitaraColors.StageSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            if (onSleepTimer != null) SleepTimerButton(state.sleepTimer, onSleepTimer)
+            Box(contentAlignment = Alignment.Center) {
+                IconButton(
+                    onClick = actions::cycleRepeat,
+                    modifier = Modifier.size(SitaraSpacing.TouchTarget).semantics { stateDescription = repeatState },
+                ) {
+                    Icon(
+                        SitaraIcons.Repeat,
+                        contentDescription = stringResource(R.string.player_repeat),
+                        tint = if (state.repeatMode == RepeatMode.OFF) SitaraColors.StageSecondary else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
                 // The button already says "Repeat, one"; the figure is for the eye.
                 if (state.repeatMode == RepeatMode.ONE) Text("1", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clearAndSetSemantics {})
             }
@@ -133,22 +176,25 @@ private fun Scrubber(state: PlayerUiState, actions: PlayerActions) {
         else -> 0f
     }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val played = MaterialTheme.colorScheme.primary
     val seekable = duration > 0 && !state.failed
     val seekLabel = stringResource(R.string.player_seek)
-    // A thick bar that thickens again under the finger, so a drag shows it has hold of the song.
-    val thickness by animateDpAsState(if (dragging) 10.dp else 6.dp, SitaraMotion.orReduced(LocalReducedMotion.current, SitaraMotion.smooth()), label = "scrubber thickness")
-    Box(Modifier.fillMaxWidth().height(48.dp)) {
+    // Sleek Apple Music Liquid Glass capsule bar: 5 dp translucent track expanding to 9 dp luminous white on drag.
+    val thickness by animateDpAsState(if (dragging) 9.dp else 5.dp, SitaraMotion.orReduced(LocalReducedMotion.current, SitaraMotion.smooth()), label = "scrubber thickness")
+    Box(Modifier.fillMaxWidth().height(40.dp)) {
         Canvas(Modifier.fillMaxSize()) {
-            // Keep the visual handle inside the generous native seek target.
-            val inset = 10.dp.toPx()
+            val inset = 6.dp.toPx()
             val start = if (rtl) size.width - inset else inset
             val end = if (rtl) inset else size.width - inset
             val center = size.height / 2f
             val thumb = start + (end - start) * value
-            drawLine(Color.White.copy(alpha = 0.24f), Offset(start, center), Offset(end, center), thickness.toPx(), StrokeCap.Round)
-            if (value > 0f) drawLine(played, Offset(start, center), Offset(thumb, center), thickness.toPx(), StrokeCap.Round)
-            if (seekable) drawCircle(Color.White, (thickness + 4.dp).toPx() / 2f + 2.dp.toPx(), Offset(thumb, center))
+            drawLine(Color.White.copy(alpha = 0.22f), Offset(start, center), Offset(end, center), thickness.toPx(), StrokeCap.Round)
+            if (value > 0f) {
+                drawLine(Color.White.copy(alpha = if (dragging) 1f else 0.92f), Offset(start, center), Offset(thumb, center), thickness.toPx(), StrokeCap.Round)
+            }
+            if (seekable && dragging) {
+                drawCircle(Color.White.copy(alpha = 0.28f), thickness.toPx() * 1.45f, Offset(thumb, center))
+                drawCircle(Color.White, thickness.toPx() * 0.72f, Offset(thumb, center))
+            }
         }
         // Use the stable overload for touch, keyboard, RTL and accessibility behavior.
         // Transparent colours keep the semantics visible to TalkBack (layer alpha=0 would not).
@@ -168,7 +214,7 @@ private fun Scrubber(state: PlayerUiState, actions: PlayerActions) {
                 disabledActiveTrackColor = Color.Transparent,
                 disabledInactiveTrackColor = Color.Transparent,
             ),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(48.dp).semantics { contentDescription = seekLabel },
+            modifier = Modifier.fillMaxWidth().height(40.dp).semantics { contentDescription = seekLabel },
         )
     }
     ScrubberTimes(state, value, duration)
@@ -177,8 +223,10 @@ private fun Scrubber(state: PlayerUiState, actions: PlayerActions) {
 @Composable
 internal fun ScrubberTimes(state: PlayerUiState, value: Float, duration: Long) {
     Row(Modifier.fillMaxWidth()) {
-        val timeStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
-        Text(formatDuration((value * duration).toLong()), color = SitaraColors.StageSecondary, style = timeStyle)
+        val elapsedMs = (value * duration).toLong()
+        val remainingMs = (duration - elapsedMs).coerceAtLeast(0L)
+        val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+        Text(formatDuration(elapsedMs), color = SitaraColors.StageSecondary, style = timeStyle)
         // What the song streams in, between the times; absent while unknown (before its stream is looked up, or played from a download).
         val format = state.stream
         val codec = format?.codec
@@ -188,7 +236,7 @@ internal fun ScrubberTimes(state: PlayerUiState, value: Float, duration: Long) {
             val blendDescription = stringResource(R.string.player_automix_description, blend.fromBpm, blend.toBpm, blend.bars)
             Text(
                 stringResource(R.string.player_automix_readout, blend.fromBpm, blend.toBpm, blend.bars), color = SitaraColors.StageSecondary,
-                style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics {
                     contentDescription = blendDescription
                     liveRegion = LiveRegionMode.Polite
@@ -198,13 +246,13 @@ internal fun ScrubberTimes(state: PlayerUiState, value: Float, duration: Long) {
             // The same condition as StreamFormat.label: a codec and a known bitrate.
             val streamDescription = stringResource(R.string.player_streaming_description, codec, format.bitrateKbps)
             Text(
-                stringResource(R.string.player_stream_format, codec, format.bitrateKbps), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.labelMedium,
+                stringResource(R.string.player_stream_format, codec, format.bitrateKbps), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = streamDescription },
             )
         } else {
             Spacer(Modifier.weight(1f))
         }
-        Text(formatDuration(duration), color = SitaraColors.StageSecondary, style = timeStyle)
+        Text(if (duration > 0) "−${formatDuration(remainingMs)}" else formatDuration(duration), color = SitaraColors.StageSecondary, style = timeStyle)
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
@@ -245,24 +248,50 @@ fun PlayerSheet(
                             }
                         }
                     } else {
-                        GlassSurface(
-                            Modifier.align(Alignment.BottomCenter).padding(horizontal = SitaraSpacing.Gutter).padding(bottom = bottomReserved).fillMaxWidth()
-                                .animateContentSize(SitaraMotion.orReduced(reduced, SitaraMotion.smooth())),
-                            haze = haze,
-                            tint = dockTint,
-                        ) {
-                            val dock = Modifier.testTag("playback-dock").onSizeChanged { size ->
-                                onDockHeightChanged(with(density) { size.height.toDp() })
-                            }
-                            // Folded while the listener reads on: one pill row, the open tab beside the song.
-                            if (folded && track != null) {
+                        val dock = Modifier.testTag("playback-dock").onSizeChanged { size ->
+                            onDockHeightChanged(with(density) { size.height.toDp() })
+                        }
+                        // Folded while reading on: one airy Liquid Glass pill row. Unfolded: two cleanly layered
+                        // Liquid Glass capsules (Apple Music iOS 26 Mini-Player hovering above the floating Tab Bar).
+                        if (folded && track != null) {
+                            GlassSurface(
+                                Modifier.align(Alignment.BottomCenter).padding(horizontal = SitaraSpacing.Gutter).padding(bottom = bottomReserved).fillMaxWidth()
+                                    .animateContentSize(SitaraMotion.orReduced(reduced, SitaraMotion.smooth())),
+                                haze = haze,
+                                shape = CircleShape,
+                                tint = dockTint,
+                            ) {
                                 Row(dock, verticalAlignment = Alignment.CenterVertically) {
                                     navigation(accent, true)
                                     mini(Modifier.weight(1f))
                                 }
-                            } else {
-                                Column(dock) {
-                                    mini(Modifier)
+                            }
+                        } else {
+                            Column(
+                                dock
+                                    .align(Alignment.BottomCenter)
+                                    .padding(horizontal = SitaraSpacing.Gutter)
+                                    .padding(bottom = bottomReserved)
+                                    .fillMaxWidth()
+                                    .animateContentSize(SitaraMotion.orReduced(reduced, SitaraMotion.smooth())),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (track != null) {
+                                    GlassSurface(
+                                        Modifier.fillMaxWidth(),
+                                        haze = haze,
+                                        shape = RoundedCornerShape(22.dp),
+                                        tint = dockTint,
+                                    ) {
+                                        mini(Modifier)
+                                    }
+                                }
+                                GlassSurface(
+                                    Modifier.fillMaxWidth(),
+                                    haze = haze,
+                                    shape = CircleShape,
+                                    tint = dockTint,
+                                ) {
                                     navigation(accent, false)
                                 }
                             }
@@ -333,8 +362,16 @@ private fun MiniPlayer(
             }
         }
         val fraction = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
-        Box(Modifier.fillMaxWidth().height(2.dp).background(content.copy(alpha = 0.12f))) {
-            Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(2.dp).background(accent))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 5.dp)
+                .height(2.5.dp)
+                .clip(CircleShape)
+                .background(content.copy(alpha = 0.14f)),
+        ) {
+            Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(2.5.dp).clip(CircleShape).background(content.copy(alpha = 0.88f)))
         }
     }
 }

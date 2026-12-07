@@ -58,7 +58,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -397,8 +399,21 @@ fun SitaraShell(
                     top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
                     bottom = stageBottomPadding,
                 )
+                val ambientAccent = MaterialTheme.colorScheme.primary
+                val ambientModifier = if (!settings.pureBlack) {
+                    Modifier.drawWithCache {
+                        val wash = Brush.radialGradient(
+                            colors = listOf(ambientAccent.copy(alpha = 0.14f), ambientAccent.copy(alpha = 0.04f), Color.Transparent),
+                            center = Offset(size.width * 0.5f, 0f),
+                            radius = size.maxDimension * 0.65f,
+                        )
+                        onDrawBehind { drawRect(wash) }
+                    }
+                } else {
+                    Modifier
+                }
                 Box(
-                    Modifier.fillMaxSize().hazeSource(haze).nestedScroll(foldOnScroll)
+                    Modifier.fillMaxSize().then(ambientModifier).hazeSource(haze).nestedScroll(foldOnScroll)
                         .padding(start = if (wide) RAIL_START_INSET else 0.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
@@ -709,24 +724,23 @@ private fun FloatingNav(selected: Tab, accent: Color, folded: Boolean, onSelect:
         }
         return
     }
-    Row(Modifier.fillMaxWidth().height(SitaraSpacing.NavigationHeight).padding(horizontal = 8.dp, vertical = 4.dp)) {
+    Row(Modifier.fillMaxWidth().height(SitaraSpacing.NavigationHeight).padding(horizontal = 6.dp, vertical = 5.dp)) {
         Tab.entries.forEach { tab ->
             val active = tab == selected
             Column(
-                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(20.dp))
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(if (active) content.copy(alpha = 0.11f) else Color.Transparent)
                     .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) }),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Box(
-                    Modifier.width(56.dp).height(30.dp).clip(CircleShape).background(if (active) indicator else Color.Transparent),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(tab.icon, null, tint = if (active) accent else content.copy(alpha = 0.65f), modifier = Modifier.size(22.dp))
-                }
+                Icon(tab.icon, null, tint = if (active) accent else content.copy(alpha = 0.62f), modifier = Modifier.size(21.dp))
                 Text(
                     stringResource(tab.label),
-                    color = if (active) content else content.copy(alpha = 0.65f),
+                    color = if (active) content else content.copy(alpha = 0.62f),
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

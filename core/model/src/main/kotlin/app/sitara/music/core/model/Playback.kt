@@ -114,8 +114,8 @@ data class SitaraSettings(
     val lyricsOffsetMs: Long = 0L,
     /** Living Star & Orbit aurora backdrop on Now Playing and Lyrics. */
     val ambientCanvas: Boolean = true,
-    /** Harmonic waveform scrubber in place of the flat seek bar on Now Playing. */
-    val waveformScrubber: Boolean = true,
+    /** Harmonic waveform scrubber in place of the sleek Liquid Glass capsule scrubber on Now Playing. */
+    val waveformScrubber: Boolean = false,
     /** Offline phonetic Romanisation shown under non-Latin lyric lines. */
     val showTransliteration: Boolean = false,
     /** Sitara Connect local Wi-Fi remote control server. */

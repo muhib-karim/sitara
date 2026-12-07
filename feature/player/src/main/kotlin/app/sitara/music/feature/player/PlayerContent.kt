@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +28,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -42,13 +45,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.sitara.music.core.designsystem.ArtworkBackdrop
 import app.sitara.music.core.designsystem.ArtworkImage
 import app.sitara.music.core.designsystem.ArtworkTheme
@@ -116,32 +123,74 @@ internal fun FullPlayer(
                     ambientCanvas = state.ambientCanvas,
                     isPlaying = state.isPlaying,
                 )
-                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        GlassIconButton(SitaraIcons.ChevronDown, stringResource(R.string.player_collapse), onCollapse)
-                        GlassSurface(Modifier.weight(1f), shape = CircleShape) {
-                            Row(Modifier.fillMaxWidth().padding(4.dp)) {
-                                listOf(R.string.player_tab_playing, R.string.player_tab_lyrics, R.string.player_up_next).map { stringResource(it) }.forEachIndexed { index, label ->
-                                    val selected = pager.currentPage == index
-                                    Box(
-                                        Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
-                                            .background(if (selected) Color.White.copy(alpha = 0.12f) else Color.Transparent)
-                                            .selectable(selected, role = Role.Tab, onClick = { selectPage(index) }).padding(horizontal = 4.dp, vertical = 8.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(label, color = if (selected) SitaraColors.StageContent else SitaraColors.StageSecondary, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
+                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val collapseLabel = stringResource(R.string.player_collapse)
+                    // Minimal Apple Music / BitChord top chrome: centered Liquid Glass grabber + whisper-light mode pill.
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(28.dp)
+                            .clickable(role = Role.Button, onClick = onCollapse)
+                            .semantics { contentDescription = collapseLabel },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.width(38.dp).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.42f)))
+                    }
+                    GlassSurface(
+                        Modifier.padding(horizontal = 24.dp, vertical = 2.dp).widthIn(max = 264.dp),
+                        shape = CircleShape,
+                        tint = Color.Black.copy(alpha = 0.24f),
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(3.dp)) {
+                            listOf(R.string.player_tab_playing, R.string.player_tab_lyrics, R.string.player_up_next).map { stringResource(it) }.forEachIndexed { index, label ->
+                                val selected = pager.currentPage == index
+                                Box(
+                                    Modifier.weight(1f).heightIn(min = 34.dp).clip(CircleShape)
+                                        .background(if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+                                        .selectable(selected, role = Role.Tab, onClick = { selectPage(index) }).padding(horizontal = 6.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        label,
+                                        color = if (selected) Color.White else SitaraColors.StageSecondary,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                             }
                         }
-                        TuningButton(state.tuning) { tuningOpen = true }
-                        SleepTimerButton(state.sleepTimer) { sleepTimerOpen = true }
                     }
                     HorizontalPager(pager, Modifier.weight(1f), userScrollEnabled = true) { page ->
                         when (page) {
-                            0 -> PlayingPage(state, theme, actions, artworkModifier, onQueue = { selectPage(2) }, onArtist = onArtist, onMore = { moreOpen = true })
-                            1 -> LyricsPanel(state, actions, onMore = { moreOpen = true })
-                            else -> UpNextPage(state, actions, onNowPlaying = { selectPage(0) }, onSaveQueue = onSaveQueue)
+                            0 -> PlayingPage(
+                                state = state,
+                                theme = theme,
+                                actions = actions,
+                                artworkModifier = artworkModifier,
+                                onLyrics = { selectPage(1) },
+                                onQueue = { selectPage(2) },
+                                onArtist = onArtist,
+                                onMore = { moreOpen = true },
+                                onTuning = { tuningOpen = true },
+                                onSleepTimer = { sleepTimerOpen = true },
+                            )
+                            1 -> LyricsPanel(
+                                state = state,
+                                actions = actions,
+                                onMore = { moreOpen = true },
+                                onTuning = { tuningOpen = true },
+                                onSleepTimer = { sleepTimerOpen = true },
+                                onQueue = { selectPage(2) },
+                            )
+                            else -> UpNextPage(
+                                state = state,
+                                actions = actions,
+                                onNowPlaying = { selectPage(0) },
+                                onSaveQueue = onSaveQueue,
+                                onTuning = { tuningOpen = true },
+                                onSleepTimer = { sleepTimerOpen = true },
+                            )
                         }
                     }
                 }
@@ -163,12 +212,21 @@ private fun PlayingPage(
     theme: ArtworkTheme,
     actions: PlayerActions,
     artworkModifier: Modifier,
+    onLyrics: () -> Unit,
     onQueue: () -> Unit,
     onArtist: (String) -> Unit,
     onMore: () -> Unit,
+    onTuning: () -> Unit,
+    onSleepTimer: () -> Unit,
 ) {
     val heading: @Composable () -> Unit = {
-        TrackHeading(state, onQueue = onQueue, onArtist = onArtist, onLike = actions::toggleLike, onMore = onMore)
+        TrackHeading(state, onArtist = onArtist, onLike = actions::toggleLike, onMore = onMore)
+    }
+    val lyricPreview: String? = remember(state.lyrics, state.positionMs, state.lyricsOffsetMs) {
+        val found = state.lyrics as? LyricsState.Found ?: return@remember null
+        if (!found.lyrics.synced || found.lyrics.lines.isEmpty()) return@remember null
+        val idx = LyricsCursor.activeLineIndex(found.lyrics, LyricsCursor.offsetPosition(state.positionMs, state.lyricsOffsetMs))
+        found.lyrics.lines.getOrNull(idx.coerceAtLeast(0))?.text?.takeIf { it.isNotBlank() }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val stageHeight = maxHeight
@@ -178,22 +236,53 @@ private fun PlayingPage(
                 ArtworkStage(state, theme, artworkModifier, Modifier.weight(1f).fillMaxSize())
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, bottom = 12.dp)) {
                     heading()
-                    PlayerControls(state, actions)
+                    if (lyricPreview != null) InlineLyricStrip(lyricPreview, onLyrics)
+                    PlayerControls(state, actions, onTuning = onTuning, onSleepTimer = onSleepTimer, onQueue = onQueue)
                 }
             }
         } else {
             // The cover takes the height the heading and controls leave, so the controls stay on screen on a small phone,
             // with the failed-song row too; only text too large for the screen scrolls.
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Column(Modifier.heightIn(min = stageHeight).padding(horizontal = 24.dp, vertical = 16.dp)) {
+                Column(Modifier.heightIn(min = stageHeight).padding(horizontal = 20.dp, vertical = 12.dp)) {
                     ArtworkStage(state, theme, artworkModifier, Modifier.fillMaxWidth().weight(1f))
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(18.dp))
                     heading()
-                    Spacer(Modifier.height(12.dp))
-                    PlayerControls(state, actions)
+                    if (lyricPreview != null) InlineLyricStrip(lyricPreview, onLyrics) else Spacer(Modifier.height(10.dp))
+                    PlayerControls(state, actions, onTuning = onTuning, onSleepTimer = onSleepTimer, onQueue = onQueue)
                 }
             }
         }
+    }
+}
+
+/** Single-line live lyric preview above the scrubber (Apple Music / BitChord cue); tapping opens full Lyrics. */
+@Composable
+private fun InlineLyricStrip(line: String, onOpenLyrics: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 4.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClick = onOpenLyrics)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = line,
+            color = Color.White.copy(alpha = 0.86f),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            SitaraIcons.ChevronRight,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.56f),
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 
@@ -205,27 +294,32 @@ private fun ArtworkStage(state: PlayerUiState, theme: ArtworkTheme, artworkModif
     val audioEnergy = LocalAudioEnergy.current
     val tint = animateArtworkColor(theme.accent, "sleeve glow")
     val playScale by animateFloatAsState(
-        targetValue = if (state.isPlaying) 1f else 0.91f,
+        targetValue = if (state.isPlaying) 1f else 0.89f,
         animationSpec = SitaraMotion.orReduced(reduced, SitaraMotion.smooth()),
         label = "artwork play scale",
     )
     val sleeveShape = RoundedCornerShape(SitaraRadius.Artwork)
+    val specularRim = Brush.verticalGradient(
+        0f to Color.White.copy(alpha = 0.28f),
+        0.5f to Color.White.copy(alpha = 0.08f),
+        1f to Color.White.copy(alpha = 0.16f),
+    )
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val side = minOf(maxWidth, maxHeight, 420.dp)
+        val side = minOf(maxWidth, maxHeight, 440.dp)
         if (wash && !reduced && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Box(
                 Modifier
-                    .padding(top = 24.dp)
-                    .size(side * 0.9f)
+                    .padding(top = 28.dp)
+                    .size(side * 0.92f)
                     .graphicsLayer {
                         val pulse = if (state.isPlaying) audioEnergy().coerceIn(0f, 1f) else 0f
                         val glowScale = playScale * (1f + pulse * 0.045f)
                         scaleX = glowScale
                         scaleY = glowScale
-                        alpha = 0.85f + pulse * 0.15f
+                        alpha = 0.88f + pulse * 0.12f
                     }
-                    .blur(48.dp, BlurredEdgeTreatment.Unbounded)
-                    .background(tint.copy(alpha = 0.38f), sleeveShape),
+                    .blur(56.dp, BlurredEdgeTreatment.Unbounded)
+                    .background(tint.copy(alpha = 0.48f), sleeveShape),
             )
         }
         ArtworkImage(
@@ -236,7 +330,7 @@ private fun ArtworkStage(state: PlayerUiState, theme: ArtworkTheme, artworkModif
                     scaleX = playScale
                     scaleY = playScale
                 }
-                .border(1.dp, Color.White.copy(alpha = 0.14f), sleeveShape),
+                .border(0.75.dp, specularRim, sleeveShape),
             cornerRadius = SitaraRadius.Artwork,
         )
     }
@@ -260,7 +354,11 @@ private fun TrackHeading(
         }
         Column(Modifier.weight(1f)) {
             // Weight carries the hierarchy: an extra-bold title over a medium-weight artist line.
-            val titleStyle = if (compact) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold)
+            val titleStyle = if (compact) {
+                MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+            } else {
+                MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
+            }
             Text(track.title, color = SitaraColors.StageContent, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val artistId = track.artistId
             val openArtist = stringResource(R.string.player_open_artist)
@@ -286,7 +384,14 @@ private fun TrackHeading(
 }
 
 @Composable
-private fun LyricsPanel(state: PlayerUiState, actions: PlayerActions, onMore: () -> Unit) {
+private fun LyricsPanel(
+    state: PlayerUiState,
+    actions: PlayerActions,
+    onMore: () -> Unit,
+    onTuning: () -> Unit,
+    onSleepTimer: () -> Unit,
+    onQueue: () -> Unit,
+) {
     // Lines picked for a share card, and whether the card editor is open; both start over with other lyrics.
     var selection by remember(state.lyrics) { mutableStateOf<IntRange?>(null) }
     var sharing by remember(state.lyrics) { mutableStateOf(false) }
@@ -326,14 +431,28 @@ private fun LyricsPanel(state: PlayerUiState, actions: PlayerActions, onMore: ()
                     LyricsToolbar(state, actions, startSharing)
                     lyrics(Modifier.weight(1f))
                 }
-                PlayerControls(state, actions, Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, top = 12.dp))
+                PlayerControls(
+                    state,
+                    actions,
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, top = 12.dp),
+                    onTuning = onTuning,
+                    onSleepTimer = onSleepTimer,
+                    onQueue = onQueue,
+                )
             }
         } else {
             Column(Modifier.fillMaxSize()) {
                 TrackHeading(state, Modifier.padding(horizontal = 24.dp, vertical = 12.dp), compact = true, onLike = actions::toggleLike, onMore = onMore)
                 LyricsToolbar(state, actions, startSharing, Modifier.padding(horizontal = 24.dp))
                 lyrics(Modifier.weight(1f))
-                PlayerControls(state, actions, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                PlayerControls(
+                    state,
+                    actions,
+                    Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                    onTuning = onTuning,
+                    onSleepTimer = onSleepTimer,
+                    onQueue = onQueue,
+                )
             }
         }
     }

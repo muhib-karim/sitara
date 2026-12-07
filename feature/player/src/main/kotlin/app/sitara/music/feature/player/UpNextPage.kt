@@ -62,7 +62,14 @@ import kotlinx.coroutines.launch
 /** The queue page: Start radio, Save as playlist, Up next with Undo after a removal, and the transport. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun UpNextPage(state: PlayerUiState, actions: PlayerActions, onNowPlaying: () -> Unit, onSaveQueue: (List<Track>) -> Unit) {
+internal fun UpNextPage(
+    state: PlayerUiState,
+    actions: PlayerActions,
+    onNowPlaying: () -> Unit,
+    onSaveQueue: (List<Track>) -> Unit,
+    onTuning: (() -> Unit)? = null,
+    onSleepTimer: (() -> Unit)? = null,
+) {
     val track = state.track ?: return
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -128,7 +135,13 @@ internal fun UpNextPage(state: PlayerUiState, actions: PlayerActions, onNowPlayi
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
-        PlayerControls(state, actions, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+        PlayerControls(
+            state,
+            actions,
+            Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            onTuning = onTuning,
+            onSleepTimer = onSleepTimer,
+        )
     }
 }
 

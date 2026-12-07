@@ -93,6 +93,7 @@ object SitaraIcons {
         moveTo(16.6f, 7.4f); lineTo(18.4f, 5.6f)
     }
     val ChevronDown = icon("chevron_down", filled = false) { moveTo(6f, 9.5f); lineTo(12f, 15.5f); lineTo(18f, 9.5f) }
+    val ChevronRight = icon("chevron_right", filled = false, mirror = true) { moveTo(9f, 5f); lineTo(16f, 12f); lineTo(9f, 19f) }
     val Back = icon("back", filled = false, mirror = true) { moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f) }
     val Close = icon("close", filled = false) {
         moveTo(6f, 6f); lineTo(18f, 18f); moveTo(18f, 6f); lineTo(6f, 18f)
@@ -125,8 +126,8 @@ object SitaraIcons {
     val Heart = icon("heart", filled = false, block = heart)
     val HeartFilled = icon("heart_filled", block = heart)
     val More = icon("more") {
-        for (y in listOf(5f, 12f, 19f)) {
-            moveTo(12f, y - 1.75f); arcTo(1.75f, 1.75f, 0f, true, true, 12f, y + 1.75f); arcTo(1.75f, 1.75f, 0f, true, true, 12f, y - 1.75f); close()
+        for (x in listOf(5.5f, 12f, 18.5f)) {
+            moveTo(x - 1.65f, 12f); arcTo(1.65f, 1.65f, 0f, true, true, x + 1.65f, 12f); arcTo(1.65f, 1.65f, 0f, true, true, x - 1.65f, 12f); close()
         }
     }
     val DragHandle = icon("drag_handle", filled = false) {

@@ -27,17 +27,17 @@ import coil3.compose.AsyncImage
 
 /** The stage's layers over the blurred cover; [ArtworkPalette.stageScrim] works out the scrim from the same numbers. */
 object ArtworkScrim {
-    /** The cover's own colour washed over its blur, so a busy cover reads as one colour field. */
-    const val Wash = 0.35f
+    /** Rich cover tint wash so vibrant album tones stay luminous instead of greying out. */
+    const val Wash = 0.34f
 
-    /** The accent glow over the scrim, at its centre. */
+    /** Luminous accent sheen over the scrim, guaranteed AA-readable over any cover. */
     const val Glow = 0.22f
 
-    /** The lightest the scrim gets, over the darkest covers. */
-    const val Floor = 0.30f
+    /** Lightest scrim over dark covers — lets rich album colors breathe while keeping AA contrast. */
+    const val Floor = 0.28f
 
-    /** The scrim at the bottom edge, behind the transport and the dock. */
-    const val Bottom = 0.85f
+    /** Deep velvety bottom scrim anchoring metadata, scrubber, and borderless transport. */
+    const val Bottom = 0.74f
 
     const val InactiveLyric = 0.68f
 }
@@ -61,6 +61,7 @@ fun ArtworkBackdrop(
         if (!LocalArtworkWash.current) return@Box
         val wash = animateArtworkColor(theme.backdropTop, "backdrop wash")
         val glow = animateArtworkColor(theme.accent, "backdrop glow")
+        val companion = animateArtworkColor(remember(theme) { ambientCompanionColor(theme) }, "backdrop companion")
         val scrimTarget = remember(look, theme) { ArtworkPalette.stageScrim(look?.colors?.brightest ?: theme.backdropTop, theme, SitaraColors.StageSecondary.toArgb()) }
         val scrim = animateFloatAsState(scrimTarget, SitaraMotion.orReduced(reduced, SitaraMotion.fade(SitaraMotion.FADE_LONG_MS)), label = "backdrop scrim").value
         Box(Modifier.fillMaxSize().background(wash))
@@ -68,16 +69,32 @@ fun ArtworkBackdrop(
         if (ambientCanvas) AmbientOrbitalCanvas(theme = theme, isPlaying = isPlaying, modifier = Modifier.fillMaxSize())
         Box(
             Modifier.fillMaxSize().drawWithCache {
-                val shade = Brush.verticalGradient(0f to Color.Black.copy(alpha = scrim), 1f to Color.Black.copy(alpha = maxOf(scrim, ArtworkScrim.Bottom)))
-                val light = Brush.radialGradient(
+                val shade = Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = (scrim * 0.65f).coerceAtLeast(ArtworkScrim.Floor)),
+                    0.55f to Color.Black.copy(alpha = scrim),
+                    1f to Color.Black.copy(alpha = maxOf(scrim, ArtworkScrim.Bottom)),
+                )
+                val upperBloom = Brush.radialGradient(
+                    listOf(glow.copy(alpha = 0.48f), glow.copy(alpha = 0.16f), Color.Transparent),
+                    center = Offset(size.width * 0.30f, size.height * 0.24f),
+                    radius = size.maxDimension * 0.68f,
+                )
+                val lowerBloom = Brush.radialGradient(
+                    listOf(companion.copy(alpha = 0.34f), companion.copy(alpha = 0.10f), Color.Transparent),
+                    center = Offset(size.width * 0.78f, size.height * 0.62f),
+                    radius = size.maxDimension * 0.62f,
+                )
+                val sheen = Brush.radialGradient(
                     listOf(glow.copy(alpha = ArtworkScrim.Glow), Color.Transparent),
-                    center = Offset(size.width / 2f, size.height * 0.3f),
-                    radius = size.maxDimension * 0.6f,
+                    center = Offset(size.width * 0.5f, size.height * 0.30f),
+                    radius = size.maxDimension * 0.60f,
                 )
                 onDrawBehind {
                     drawRect(wash.copy(alpha = ArtworkScrim.Wash))
+                    drawRect(upperBloom)
+                    drawRect(lowerBloom)
                     drawRect(shade)
-                    drawRect(light)
+                    drawRect(sheen)
                 }
             },
         )

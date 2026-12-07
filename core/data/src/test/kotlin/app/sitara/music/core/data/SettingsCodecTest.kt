@@ -185,10 +185,10 @@ class SettingsCodecTest {
     }
 
     @Test
-    fun `flagship visual defaults are on, connect and transliteration default off, and corrupt values fall back`() {
+    fun `flagship visual defaults match liquid glass capsule scrubber and corrupt values fall back`() {
         val defaults = SettingsCodec.decode(emptyMap())
         assertEquals(true, defaults.ambientCanvas)
-        assertEquals(true, defaults.waveformScrubber)
+        assertEquals(false, defaults.waveformScrubber)
         assertEquals(false, defaults.showTransliteration)
         assertEquals(false, defaults.lanConnectEnabled)
         assertEquals(0f, defaults.equaliser.spatialWidth)
@@ -196,14 +196,14 @@ class SettingsCodecTest {
 
         val toggled = SitaraSettings(
             ambientCanvas = false,
-            waveformScrubber = false,
+            waveformScrubber = true,
             showTransliteration = true,
             lanConnectEnabled = true,
             equaliser = EqualiserSettings(enabled = true, spatialWidth = 0.7f, bassWarmth = 0.35f),
         )
         val roundTripped = SettingsCodec.decode(SettingsCodec.encode(toggled))
         assertEquals(false, roundTripped.ambientCanvas)
-        assertEquals(false, roundTripped.waveformScrubber)
+        assertEquals(true, roundTripped.waveformScrubber)
         assertEquals(true, roundTripped.showTransliteration)
         assertEquals(true, roundTripped.lanConnectEnabled)
         assertEquals(0.7f, roundTripped.equaliser.spatialWidth)
@@ -220,7 +220,7 @@ class SettingsCodecTest {
             ),
         )
         assertEquals(true, corrupt.ambientCanvas)
-        assertEquals(true, corrupt.waveformScrubber)
+        assertEquals(false, corrupt.waveformScrubber)
         assertEquals(false, corrupt.showTransliteration)
         assertEquals(false, corrupt.lanConnectEnabled)
         assertEquals(0f, corrupt.equaliser.spatialWidth)

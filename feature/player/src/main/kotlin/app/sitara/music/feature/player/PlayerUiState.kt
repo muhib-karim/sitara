@@ -51,8 +51,8 @@ data class PlayerUiState(
     val showTransliteration: Boolean = false,
     /** Whether the living Star & Orbit ambient backdrop animates behind Now Playing and Lyrics. */
     val ambientCanvas: Boolean = true,
-    /** Whether Now Playing shows the harmonic waveform scrubber instead of the classic bar. */
-    val waveformScrubber: Boolean = true,
+    /** Whether Now Playing shows the harmonic waveform scrubber instead of the Liquid Glass capsule scrubber. */
+    val waveformScrubber: Boolean = false,
 )
 
 /** The current song's lyrics, looked up when it starts. */

@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -36,20 +35,26 @@ import dev.chrisbanes.haze.hazeEffect
 
 val LocalGlassHaze = staticCompositionLocalOf<HazeState?> { null }
 
-/** Frosted where blur is available (Android 12+, not AMOLED); a near-opaque fill elsewhere. Blur is static, so reduced motion keeps it. */
+/** Liquid Glass where blur is available (Android 12+, not AMOLED): luminous optical translucency + saturation. */
 @Composable
 fun Modifier.glass(state: HazeState?, tint: Color, blurEnabled: Boolean = true): Modifier =
     if (state != null && blurEnabled && LocalArtworkWash.current && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         hazeEffect(state) {
-            blurRadius = 24.dp
-            tints = listOf(HazeTint(tint.copy(alpha = 0.88f)))
+            blurRadius = 32.dp
+            tints = listOf(
+                HazeTint(tint.copy(alpha = 0.46f)),
+                HazeTint(Color.White.copy(alpha = 0.05f)),
+            )
             noiseFactor = 0f
         }
     } else {
-        background(tint.copy(alpha = 0.92f))
+        background(tint.copy(alpha = 0.78f))
     }
 
-/** One clipped glass body owns both the navigation and playback dock. */
+/**
+ * Floating iOS 26 / Apple Music-grade Liquid Glass capsule: deep translucent blur wrapped in a directional
+ * specular rim (luminous top highlight fading softly down the sides with a subtle bottom caustic).
+ */
 @Composable
 fun GlassSurface(
     modifier: Modifier = Modifier,
@@ -58,13 +63,26 @@ fun GlassSurface(
     tint: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val edge = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    val specularRim = Brush.verticalGradient(
+        0f to Color.White.copy(alpha = 0.28f),
+        0.35f to Color.White.copy(alpha = 0.08f),
+        0.75f to Color.White.copy(alpha = 0.05f),
+        1f to Color.White.copy(alpha = 0.16f),
+    )
     Box(
-        modifier.clip(shape).glass(haze, tint).border(0.5.dp, edge, shape).drawWithCache {
-            onDrawBehind {
-                drawLine(Color.White.copy(alpha = 0.08f), Offset.Zero, Offset(size.width, 0f), 1.dp.toPx())
-            }
-        },
+        modifier
+            .clip(shape)
+            .glass(haze, tint)
+            .border(0.75.dp, specularRim, shape)
+            .drawWithCache {
+                val topSheen = Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0.10f),
+                    0.45f to Color.Transparent,
+                )
+                onDrawBehind {
+                    drawRect(topSheen)
+                }
+            },
         content = content,
     )
 }
@@ -72,8 +90,8 @@ fun GlassSurface(
 @Composable
 fun GlassIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurface) {
     Box(modifier.size(SitaraSpacing.TouchTarget).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-        GlassSurface(Modifier.size(36.dp), shape = CircleShape) {
-            Icon(icon, label, tint = tint, modifier = Modifier.size(20.dp).align(Alignment.Center))
+        GlassSurface(Modifier.size(38.dp), shape = CircleShape, tint = Color.Black.copy(alpha = 0.26f)) {
+            Icon(icon, label, tint = tint, modifier = Modifier.size(19.dp).align(Alignment.Center))
         }
     }
 }

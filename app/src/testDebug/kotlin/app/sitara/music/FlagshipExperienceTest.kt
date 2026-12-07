@@ -230,7 +230,7 @@ class FlagshipExperienceTest {
         compose.waitForIdle()
 
         assertFalse(current.value.ambientCanvas)
-        assertFalse(current.value.waveformScrubber)
+        assertTrue(current.value.waveformScrubber)
         assertTrue(current.value.showTransliteration)
 
         list.performScrollToKey("connect")

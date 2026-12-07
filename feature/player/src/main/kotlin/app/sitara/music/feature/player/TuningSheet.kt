@@ -32,8 +32,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import app.sitara.music.core.designsystem.GlassSurface
 import app.sitara.music.core.designsystem.PillButton
+import app.sitara.music.core.designsystem.SitaraColors
 import app.sitara.music.core.designsystem.SitaraSheet
 import app.sitara.music.core.designsystem.SitaraSpacing
 import app.sitara.music.core.model.PlaybackTuning
@@ -54,7 +54,7 @@ internal fun pitchLabel(semitones: Int): String = when {
     else -> pluralStringResource(R.plurals.player_pitch_down, abs(semitones), abs(semitones))
 }
 
-/** Top-bar button showing the speed; the accent colour says speed or pitch differ from normal. */
+/** Quiet borderless utility button showing speed; the accent colour says speed or pitch differ from normal. */
 @Composable
 internal fun TuningButton(tuning: PlaybackTuning, onClick: () -> Unit) {
     val name = stringResource(R.string.player_speed_and_pitch)
@@ -66,15 +66,13 @@ internal fun TuningButton(tuning: PlaybackTuning, onClick: () -> Unit) {
         },
         contentAlignment = Alignment.Center,
     ) {
-        GlassSurface(Modifier.defaultMinSize(36.dp, 36.dp), shape = CircleShape) {
-            Text(
-                speedLabel(tuning.speed),
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                color = if (tuning.isDefault) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                modifier = Modifier.align(Alignment.Center).padding(horizontal = 6.dp).clearAndSetSemantics {},
-            )
-        }
+        Text(
+            speedLabel(tuning.speed),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            color = if (tuning.isDefault) SitaraColors.StageSecondary else MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
     }
 }
 

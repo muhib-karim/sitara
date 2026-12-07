@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,8 +28,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.sitara.music.core.common.formatDuration
-import app.sitara.music.core.designsystem.GlassIconButton
 import app.sitara.music.core.designsystem.PillButton
+import app.sitara.music.core.designsystem.SitaraColors
 import app.sitara.music.core.designsystem.SitaraIcons
 import app.sitara.music.core.designsystem.SitaraSheet
 import app.sitara.music.core.designsystem.SitaraSpacing
@@ -62,17 +63,22 @@ private fun minutesLabel(minutes: Int): String = when {
     else -> stringResource(R.string.player_hours_minutes, minutes / 60, minutes % 60)
 }
 
-/** Top-bar button; accent-coloured while a timer is set. */
+/** Quiet borderless utility button; accent-coloured while a timer is set. */
 @Composable
 internal fun SleepTimerButton(status: SleepTimerStatus, onClick: () -> Unit) {
     val described = status.describe()
-    GlassIconButton(
-        SitaraIcons.Timer,
-        stringResource(R.string.player_sleep_timer),
-        onClick,
-        Modifier.semantics { stateDescription = described },
-        tint = if (status == SleepTimerStatus.Off) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
-    )
+    val label = stringResource(R.string.player_sleep_timer)
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(SitaraSpacing.TouchTarget).semantics { stateDescription = described },
+    ) {
+        Icon(
+            SitaraIcons.Timer,
+            contentDescription = label,
+            tint = if (status == SleepTimerStatus.Off) SitaraColors.StageSecondary else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
 }
 
 @Composable
