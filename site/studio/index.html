@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Sitara Web Studio</title>
   <meta name="description" content="Installable Web Audio music studio with 10-band Biquad EQ, local FLAC and MP3 playback, synced LRCLIB lyrics, offline multi-script transliteration, and Sitara Connect LAN remote.">
-  <meta name="theme-color" content="#09090D">
+  <meta name="theme-color" content="#08080C">
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,8 +19,18 @@
   <link rel="stylesheet" href="studio.css">
 </head>
 <body>
+  <!-- Full-Bleed Dynamic Multi-Node Blurred Artwork Mesh Backdrop -->
+  <div class="ambient-mesh" id="ambient-mesh" aria-hidden="true">
+    <div class="ambient-mesh__cover" id="ambient-cover"></div>
+    <div class="ambient-mesh__orb ambient-mesh__orb--1"></div>
+    <div class="ambient-mesh__orb ambient-mesh__orb--2"></div>
+    <div class="ambient-mesh__orb ambient-mesh__orb--3"></div>
+    <div class="ambient-mesh__scrim"></div>
+    <canvas class="ambient-vis" id="studio-visualizer" width="1280" height="720"></canvas>
+  </div>
+
   <div class="studio-app" id="studio-app">
-    <!-- Left Sidebar (Desktop/Tablet) -->
+    <!-- Left Sidebar (Translucent macOS Vibrancy) -->
     <aside class="sidebar" aria-label="Studio navigation">
       <div class="sidebar__brand">
         <a class="brand" href="../" title="Back to Sitara homepage">
@@ -47,45 +57,43 @@
           </svg>
           <span class="brand__name">Sitara</span>
         </a>
-        <button class="lang-toggle" type="button" id="btn-lang" title="Switch language between English and Bangla">বাংলা</button>
+        <button class="glass-circle" type="button" id="btn-cmd-open" title="Search or command (Ctrl+K)" aria-label="Open command palette">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.5 19.5l-3.6-3.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
       </div>
-
-      <button class="cmd-trigger" type="button" id="btn-cmd-open" aria-label="Open command palette">
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span data-i18n="cmdPrompt">Search or command</span>
-        <span class="kbd">Ctrl K</span>
-      </button>
 
       <nav class="side-nav" aria-label="Primary views">
         <button class="nav-item is-active" type="button" data-view="stage">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><polygon points="10,8.5 16,12 10,15.5" fill="currentColor"/></svg>
-          <span data-i18n="navStage">Stage</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.2 8.7a.7.7 0 0 1 1-.6l5.2 3.3a.7.7 0 0 1 0 1.2l-5.2 3.3a.7.7 0 0 1-1-.6V8.7z" fill="currentColor"/></svg>
+          <span data-i18n="navStage">Now Playing</span>
         </button>
         <button class="nav-item" type="button" data-view="library">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           <span data-i18n="navLibrary">Library</span>
         </button>
         <button class="nav-item" type="button" data-view="eq">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 19V9M12 19V5M19 19v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="5" cy="9" r="2" fill="currentColor"/><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 19V9M12 19V5M19 19v-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="5" cy="9" r="2.1" fill="currentColor"/><circle cx="12" cy="5" r="2.1" fill="currentColor"/><circle cx="19" cy="12" r="2.1" fill="currentColor"/></svg>
           <span data-i18n="navEq">Equalizer</span>
         </button>
         <button class="nav-item" type="button" data-view="connect">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          <span data-i18n="navConnect">Connect and Settings</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/></svg>
+          <span data-i18n="navConnect">Connect & Settings</span>
         </button>
       </nav>
 
       <div class="sidebar__section">
         <div class="sidebar__head">
           <span data-i18n="playlistsTitle">Playlists</span>
-          <button class="ghost-mini" type="button" id="btn-new-playlist" aria-label="Create playlist">+</button>
+          <button class="glass-circle glass-circle--xs" type="button" id="btn-new-playlist" aria-label="Create playlist">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
         </div>
         <ul class="playlist-nav" id="sidebar-playlists"></ul>
       </div>
 
       <div class="sidebar__footer">
         <label class="upload-cta" for="file-picker">
-          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span data-i18n="addFiles">Add audio or LRC</span>
         </label>
         <input id="file-picker" type="file" accept="audio/*,.lrc,.mp3,.flac,.ogg,.wav,.m4a,.opus,.webm" multiple hidden>
@@ -95,78 +103,166 @@
     <!-- Center Main Workspace -->
     <main class="workspace" id="workspace">
       <header class="workspace__bar">
-        <h1 class="workspace__title" id="workspace-title" data-i18n="navStage">Stage</h1>
+        <div class="workspace__brand-mobile">
+          <a class="brand brand--compact" href="../" title="Back to Sitara homepage" aria-label="Sitara home">
+            <svg class="brand__mark" viewBox="0 0 108 108" width="26" height="26" aria-hidden="true">
+              <defs>
+                <linearGradient id="st-m-u" x1="22" y1="22" x2="65" y2="58" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FFD166"/>
+                  <stop offset="55%" stop-color="#FF9F1C"/>
+                  <stop offset="100%" stop-color="#E6840A"/>
+                </linearGradient>
+                <linearGradient id="st-m-l" x1="43" y1="50" x2="86" y2="86" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FFB63D"/>
+                  <stop offset="55%" stop-color="#FF9F1C"/>
+                  <stop offset="100%" stop-color="#D97706"/>
+                </linearGradient>
+              </defs>
+              <rect width="108" height="108" rx="26" fill="#12121A"/>
+              <g transform="rotate(-22 54 54)">
+                <ellipse cx="54" cy="54" rx="43" ry="14" fill="none" stroke="#FFD166" stroke-opacity="0.45" stroke-width="1.8"/>
+              </g>
+              <path d="M54.00,22.00 Q55.00,38.74 64.72,46.76 Q51.65,53.33 37.67,57.69 Q31.13,54.54 22.00,54.00 Q52.20,52.20 54.00,22.00 Z" fill="url(#st-m-u)"/>
+              <path d="M70.33,50.31 Q76.87,53.46 86.00,54.00 Q55.80,55.80 54.00,86.00 Q53.00,69.26 43.28,61.24 Q57.25,56.89 70.33,50.31 Z" fill="url(#st-m-l)"/>
+              <circle cx="77.4" cy="40.9" r="2.6" fill="#FFF2C2"/>
+            </svg>
+          </a>
+          <h1 class="workspace__title" id="workspace-title" data-i18n="navStage">Now Playing</h1>
+        </div>
+
         <div class="workspace__actions">
-          <button class="pill-btn" type="button" id="btn-cinema" title="Cinema lyrics full screen (F)">
-            <span data-i18n="cinemaBtn">Cinema lyrics</span>
+          <button class="glass-circle workspace__mobile-search" type="button" id="btn-mobile-cmd" title="Search or command" aria-label="Open command palette">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.5 19.5l-3.6-3.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
-          <button class="pill-btn" type="button" id="btn-drawer-toggle" aria-expanded="true" aria-controls="right-drawer">
-            <span data-i18n="drawerBtn">Lyrics and Queue</span>
+          <button class="glass-pill" type="button" id="btn-cinema" title="Cinema lyrics full screen (F)">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-i18n="cinemaBtn">Cinema</span>
+          </button>
+          <button class="glass-pill" type="button" id="btn-drawer-toggle" aria-expanded="true" aria-controls="right-drawer">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 7h14M5 12h10M5 17h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+            <span data-i18n="drawerBtn">Lyrics</span>
           </button>
         </div>
       </header>
 
-      <!-- VIEW 1: STAGE -->
+      <!-- VIEW 1: NOW PLAYING (CINEMATIC APPLE MUSIC STAGE) -->
       <section class="view is-active" id="view-stage" aria-label="Now playing stage">
-        <div class="visualizer-shell">
-          <canvas class="visualizer-canvas" id="studio-visualizer" width="960" height="320" aria-hidden="true"></canvas>
-          <div class="visualizer-overlay">
-            <div class="segmented segmented--compact" role="radiogroup" aria-label="Visualizer mode">
-              <button class="segmented__item is-active" type="button" role="radio" aria-checked="true" data-vis-mode="orbital" data-i18n="visOrbital">Orbital starlight</button>
-              <button class="segmented__item" type="button" role="radio" aria-checked="false" data-vis-mode="bars" data-i18n="visBars">Spectrum bars</button>
-            </div>
-            <p class="vis-status tabular" id="dsp-status">10-Band EQ · Limiter · 1.0x</p>
-          </div>
-        </div>
-
-        <div class="stage-hero">
-          <div class="stage-cover">
+        <div class="stage-centerpiece">
+          <div class="stage-cover" id="stage-cover-wrap">
             <img class="stage-cover__img" id="stage-cover-img" alt="" hidden>
-            <canvas class="stage-cover__canvas" id="stage-cover-canvas" width="320" height="320" aria-hidden="true"></canvas>
+            <canvas class="stage-cover__canvas" id="stage-cover-canvas" width="560" height="560" aria-hidden="true"></canvas>
           </div>
 
-          <div class="stage-info">
-            <h2 class="stage-info__title" id="now-title">Starlight Drift</h2>
-            <p class="stage-info__artist" id="now-artist">Orchid Lane · Nocturne Sessions</p>
-            <p class="stage-info__meta tabular" id="now-meta">Showcase Synth · 118 BPM · Web Audio DSP</p>
+          <div class="stage-meta-row">
+            <div class="stage-meta-text">
+              <h2 class="stage-info__title" id="now-title">Starlight Drift</h2>
+              <p class="stage-info__artist" id="now-artist">Orchid Lane · Nocturne Sessions</p>
+            </div>
 
-            <div class="stage-tools">
-              <button class="pill-btn" type="button" id="btn-stage-like" aria-pressed="false">
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 20.5 4.8 13.7a4.9 4.9 0 0 1 6.9-7L12 7l.3-.3a4.9 4.9 0 0 1 6.9 7L12 20.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-                <span data-i18n="likeBtn">Like</span>
+            <div class="stage-meta-actions">
+              <button class="glass-circle" type="button" id="btn-stage-like" aria-pressed="false" aria-label="Like track" title="Like track">
+                <svg class="heart-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20.4 4.8 13.7a4.9 4.9 0 0 1 6.9-7l.3.3.3-.3a4.9 4.9 0 0 1 6.9 7L12 20.4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
               </button>
 
-              <label class="select-inline">
-                <span data-i18n="speedLabel">Speed</span>
-                <select id="select-speed" aria-label="Playback speed">
-                  <option value="0.5">0.5x</option>
-                  <option value="0.75">0.75x</option>
-                  <option value="0.85">0.85x</option>
-                  <option value="1" selected>1.0x</option>
-                  <option value="1.15">1.15x</option>
-                  <option value="1.25">1.25x</option>
-                  <option value="1.5">1.5x</option>
-                  <option value="1.75">1.75x</option>
-                  <option value="2">2.0x</option>
-                </select>
-              </label>
+              <div class="popover-anchor">
+                <button class="glass-circle" type="button" id="btn-stage-more" aria-haspopup="true" aria-expanded="false" aria-controls="stage-more-popover" aria-label="More playback options" title="Playback options">
+                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="6" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18" cy="12" r="1.7" fill="currentColor"/></svg>
+                </button>
 
-              <label class="select-inline">
-                <span data-i18n="sleepLabel">Sleep timer</span>
-                <select id="select-sleep" aria-label="Sleep timer">
-                  <option value="0" selected>Off</option>
-                  <option value="1">1 min (demo fade)</option>
-                  <option value="15">15 min</option>
-                  <option value="30">30 min</option>
-                  <option value="45">45 min</option>
-                  <option value="60">60 min</option>
-                  <option value="end">End of track</option>
-                </select>
-              </label>
+                <div class="glass-popover" id="stage-more-popover" role="menu" aria-label="Playback options" hidden>
+                  <div class="popover-row">
+                    <label class="popover-label" for="select-speed" data-i18n="speedLabel">Speed</label>
+                    <select class="popover-select" id="select-speed" aria-label="Playback speed">
+                      <option value="0.5">0.5x</option>
+                      <option value="0.75">0.75x</option>
+                      <option value="0.85">0.85x</option>
+                      <option value="1" selected>1.0x</option>
+                      <option value="1.15">1.15x</option>
+                      <option value="1.25">1.25x</option>
+                      <option value="1.5">1.5x</option>
+                      <option value="1.75">1.75x</option>
+                      <option value="2">2.0x</option>
+                    </select>
+                  </div>
 
-              <button class="pill-btn" type="button" id="btn-sleep-extend" hidden>+5 min</button>
+                  <div class="popover-row">
+                    <label class="popover-label" for="select-sleep" data-i18n="sleepLabel">Sleep timer</label>
+                    <select class="popover-select" id="select-sleep" aria-label="Sleep timer">
+                      <option value="0" selected>Off</option>
+                      <option value="1">1 min (fade)</option>
+                      <option value="15">15 min</option>
+                      <option value="30">30 min</option>
+                      <option value="45">45 min</option>
+                      <option value="60">60 min</option>
+                      <option value="end">End of track</option>
+                    </select>
+                  </div>
+
+                  <button class="popover-action" type="button" id="btn-sleep-extend" hidden>+5 min sleep timer</button>
+
+                  <div class="popover-divider"></div>
+
+                  <div class="popover-row popover-row--stack">
+                    <span class="popover-label" data-i18n="ambientVisLabel">Ambient visualizer</span>
+                    <div class="segmented segmented--compact" role="radiogroup" aria-label="Ambient visualizer mode">
+                      <button class="segmented__item is-active" type="button" role="radio" aria-checked="true" data-vis-mode="off" data-i18n="visOff">Off</button>
+                      <button class="segmented__item" type="button" role="radio" aria-checked="false" data-vis-mode="orbital" data-i18n="visOrbital">Orbital</button>
+                      <button class="segmented__item" type="button" role="radio" aria-checked="false" data-vis-mode="bars" data-i18n="visBars">Spectrum</button>
+                    </div>
+                  </div>
+
+                  <div class="popover-divider"></div>
+
+                  <button class="popover-action" type="button" id="btn-stage-add-pl">
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    <span data-i18n="addToPlaylist">Add to active playlist</span>
+                  </button>
+
+                  <button class="popover-action" type="button" id="btn-stage-cinema">
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span data-i18n="cinemaBtnFull">Cinema lyrics (F)</span>
+                  </button>
+
+                  <p class="popover-footnote tabular" id="dsp-status">10-Band EQ · Limiter · 1.0x</p>
+                </div>
+              </div>
             </div>
-            <p class="sleep-readout tabular" id="sleep-readout" hidden></p>
+          </div>
+
+          <p class="sleep-readout tabular" id="sleep-readout" hidden></p>
+
+          <!-- Sleek Continuous Liquid Glass Capsule Scrubber -->
+          <div class="stage-scrubber-block">
+            <div class="glass-scrubber" id="stage-scrubber-track" style="--progress: 0">
+              <div class="glass-scrubber__rail">
+                <div class="glass-scrubber__fill"></div>
+              </div>
+              <input class="glass-scrubber__input" id="stage-scrubber" type="range" min="0" max="1000" value="0" aria-label="Seek track position">
+            </div>
+            <div class="stage-time-row">
+              <span class="tabular" id="stage-elapsed">0:00</span>
+              <span class="tabular" id="stage-remaining">-1:52</span>
+            </div>
+          </div>
+
+          <!-- Borderless Pure-White Floating Transport Glyphs -->
+          <div class="stage-transport">
+            <button class="glyph-btn glyph-btn--aux" type="button" id="stage-shuffle" aria-pressed="false" title="Shuffle (S)" aria-label="Toggle shuffle">
+              <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="glyph-btn" type="button" id="stage-prev" title="Previous (Left arrow)" aria-label="Previous track">
+              <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M5.5 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm4.2 6.6a1.1 1.1 0 0 1 0-1.8l8-5.2a1.1 1.1 0 0 1 1.7.9v10.6a1.1 1.1 0 0 1-1.7.9l-8-5.4z" fill="currentColor"/></svg>
+            </button>
+            <button class="glyph-btn glyph-btn--play" type="button" id="stage-play" title="Play or pause (Space)" aria-label="Play">
+              <svg class="icon-play" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path d="M7 4.9a1.4 1.4 0 0 1 2.1-1.2l11.6 7a1.4 1.4 0 0 1 0 2.4l-11.6 7A1.4 1.4 0 0 1 7 18.9V4.9z" fill="currentColor"/></svg>
+              <svg class="icon-pause" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/><rect x="14" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/></svg>
+            </button>
+            <button class="glyph-btn" type="button" id="stage-next" title="Next (Right arrow)" aria-label="Next track">
+              <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M16.3 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm-2 4.8a1.1 1.1 0 0 1 0 1.8l-8 5.4a1.1 1.1 0 0 1-1.7-.9V6.7a1.1 1.1 0 0 1 1.7-.9l8 5.2z" fill="currentColor"/></svg>
+            </button>
+            <button class="glyph-btn glyph-btn--aux" type="button" id="stage-repeat" title="Repeat (R)" aria-label="Repeat off">
+              <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
           </div>
         </div>
 
@@ -200,7 +296,7 @@
 
         <div class="playlist-header" id="playlist-header" hidden>
           <p id="active-playlist-title"></p>
-          <button class="pill-btn" type="button" id="btn-create-playlist-inline" data-i18n="newPlaylist">New playlist</button>
+          <button class="glass-pill" type="button" id="btn-create-playlist-inline" data-i18n="newPlaylist">New playlist</button>
         </div>
 
         <div class="track-list" id="library-track-list"></div>
@@ -210,12 +306,14 @@
       <section class="view" id="view-eq" aria-label="Ten band equalizer" hidden>
         <div class="eq-top">
           <div class="eq-switches">
-            <label class="switch-row">
+            <label class="ios-switch">
               <input type="checkbox" id="eq-enabled" checked>
+              <span class="ios-switch__track" aria-hidden="true"></span>
               <span data-i18n="eqEnable">Enable 10-band equalizer</span>
             </label>
-            <label class="switch-row">
+            <label class="ios-switch">
               <input type="checkbox" id="eq-limiter" checked>
+              <span class="ios-switch__track" aria-hidden="true"></span>
               <span data-i18n="eqLimiter">Dynamics peak limiter</span>
             </label>
           </div>
@@ -223,14 +321,14 @@
           <div class="eq-preamp">
             <label for="eq-preamp-slider"><span data-i18n="preampLabel">Preamp</span> <strong class="tabular" id="eq-preamp-val">0 dB</strong></label>
             <input type="range" id="eq-preamp-slider" min="-12" max="12" step="1" value="0">
-            <button class="pill-btn" type="button" id="eq-reset" data-i18n="resetBtn">Reset flat</button>
+            <button class="glass-pill" type="button" id="eq-reset" data-i18n="resetBtn">Reset flat</button>
           </div>
         </div>
 
         <div class="preset-strip" id="eq-presets" role="radiogroup" aria-label="Equalizer presets"></div>
 
         <div class="eq-console">
-          <canvas class="eq-curve" id="eq-curve-canvas" width="840" height="120" aria-hidden="true"></canvas>
+          <canvas class="eq-curve" id="eq-curve-canvas" width="840" height="128" aria-hidden="true"></canvas>
           <div class="eq-faders" id="eq-faders"></div>
         </div>
       </section>
@@ -253,7 +351,7 @@
               </label>
               <div class="form-actions">
                 <button class="cta-btn" type="submit" id="btn-connect" data-i18n="connectBtn">Pair and connect</button>
-                <button class="pill-btn" type="button" id="btn-disconnect" hidden data-i18n="disconnectBtn">Disconnect</button>
+                <button class="glass-pill" type="button" id="btn-disconnect" hidden data-i18n="disconnectBtn">Disconnect</button>
               </div>
             </form>
             <p class="status-line" id="connect-status" aria-live="polite" data-i18n="connectIdle">Local Web Audio engine active.</p>
@@ -265,7 +363,7 @@
             <p class="panel-block__desc" data-i18n="backupDesc">Export and restore likes, playlists, play history, and settings using Sitara's schema version 2 JSON format.</p>
             <div class="form-actions">
               <button class="cta-btn" type="button" id="btn-backup-export" data-i18n="exportBackup">Export backup JSON</button>
-              <label class="pill-btn" for="backup-import-input" data-i18n="importBackup">Restore backup JSON</label>
+              <label class="glass-pill" for="backup-import-input" data-i18n="importBackup">Restore backup JSON</label>
               <input id="backup-import-input" type="file" accept="application/json,.json" hidden>
             </div>
             <p class="status-line" id="backup-status" aria-live="polite"></p>
@@ -277,8 +375,9 @@
             <p class="panel-block__desc" data-i18n="appearDesc">Pick any of Sitara's seven calibrated palettes, enable pure AMOLED black, or switch interface language between English and Bangla.</p>
             <div class="palette-picker" id="studio-palettes" role="radiogroup" aria-label="Sitara palettes"></div>
             <div class="appear-toggles">
-              <label class="switch-row">
+              <label class="ios-switch">
                 <input type="checkbox" id="toggle-amoled">
+                <span class="ios-switch__track" aria-hidden="true"></span>
                 <span data-i18n="amoledLabel">Pure Black AMOLED (suppress background washes)</span>
               </label>
               <div class="segmented segmented--compact" role="radiogroup" aria-label="Interface language">
@@ -291,7 +390,7 @@
       </section>
     </main>
 
-    <!-- Right Live Drawer: Lyrics / Queue / Quick EQ -->
+    <!-- Right Editorial Drawer: Apple Music Lyrics / Up Next / Quick EQ -->
     <aside class="drawer" id="right-drawer" aria-label="Lyrics and Queue">
       <div class="drawer__head">
         <div class="segmented segmented--compact" role="tablist" aria-label="Right panel tabs">
@@ -299,31 +398,48 @@
           <button class="segmented__item" type="button" role="tab" aria-selected="false" data-drawer-tab="queue" data-i18n="tabQueue">Up Next</button>
           <button class="segmented__item" type="button" role="tab" aria-selected="false" data-drawer-tab="qeq" data-i18n="tabQuickEq">EQ</button>
         </div>
-        <button class="icon-btn icon-btn--sm drawer__close" type="button" id="btn-drawer-close" aria-label="Close side panel">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
+
+        <div class="drawer__head-actions">
+          <div class="popover-anchor" id="lyrics-more-anchor">
+            <button class="glass-circle glass-circle--sm" type="button" id="btn-lyrics-more" aria-haspopup="true" aria-expanded="false" aria-controls="lyrics-more-popover" aria-label="Lyrics tools" title="Lyrics options">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="6" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18" cy="12" r="1.7" fill="currentColor"/></svg>
+            </button>
+
+            <div class="glass-popover glass-popover--right" id="lyrics-more-popover" role="menu" aria-label="Lyrics options" hidden>
+              <label class="ios-switch ios-switch--popover">
+                <input type="checkbox" id="lyrics-translit" checked>
+                <span class="ios-switch__track" aria-hidden="true"></span>
+                <span data-i18n="translitToggle">Offline transliteration</span>
+              </label>
+
+              <button class="popover-action" type="button" id="btn-lrclib">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span data-i18n="lrclibBtn">Fetch LRCLIB</span>
+              </button>
+
+              <div class="popover-divider"></div>
+
+              <div class="popover-row popover-row--stack">
+                <span class="popover-label" data-i18n="timingLabel">Timing</span>
+                <div class="offset-controls">
+                  <button class="glass-pill glass-pill--xs" type="button" id="offset-minus">-0.5s</button>
+                  <button class="glass-pill glass-pill--xs tabular" type="button" id="offset-reset">0.0s</button>
+                  <button class="glass-pill glass-pill--xs" type="button" id="offset-plus">+0.5s</button>
+                </div>
+              </div>
+
+              <p class="popover-footnote" id="lyrics-status" aria-live="polite">Built-in enhanced LRC</p>
+            </div>
+          </div>
+
+          <button class="glass-circle glass-circle--sm drawer__close" type="button" id="btn-drawer-close" aria-label="Close side panel">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
       </div>
 
-      <!-- Drawer Panel: Synced Lyrics + LRCLIB + Offline Transliteration -->
-      <div class="drawer__panel" id="dpanel-lyrics">
-        <div class="lyrics-tools">
-          <label class="switch-row switch-row--compact">
-            <input type="checkbox" id="lyrics-translit" checked>
-            <span data-i18n="translitToggle">Offline transliteration</span>
-          </label>
-          <button class="pill-btn pill-btn--sm" type="button" id="btn-lrclib" data-i18n="lrclibBtn">Fetch LRCLIB</button>
-        </div>
-
-        <div class="offset-row">
-          <span class="offset-row__label" data-i18n="timingLabel">Timing</span>
-          <div class="offset-controls">
-            <button class="pill-btn pill-btn--sm" type="button" id="offset-minus">-0.5s</button>
-            <button class="pill-btn pill-btn--sm tabular" type="button" id="offset-reset">0.0s</button>
-            <button class="pill-btn pill-btn--sm" type="button" id="offset-plus">+0.5s</button>
-          </div>
-        </div>
-
-        <p class="lyrics-source-note" id="lyrics-status" aria-live="polite">Built-in synced lyrics</p>
+      <!-- Drawer Panel: Edge-to-Edge Editorial Synced Lyrics -->
+      <div class="drawer__panel drawer__panel--lyrics" id="dpanel-lyrics">
         <div class="lyrics-scroll" id="drawer-lyrics-list"></div>
       </div>
 
@@ -331,7 +447,7 @@
       <div class="drawer__panel" id="dpanel-queue" hidden>
         <div class="queue-tools">
           <span class="queue-count tabular" id="queue-count">4 tracks</span>
-          <button class="pill-btn pill-btn--sm" type="button" id="btn-queue-shuffle" data-i18n="shuffleRemaining">Shuffle remaining</button>
+          <button class="glass-pill glass-pill--xs" type="button" id="btn-queue-shuffle" data-i18n="shuffleRemaining">Shuffle remaining</button>
         </div>
         <div class="queue-list" id="drawer-queue-list"></div>
       </div>
@@ -340,60 +456,83 @@
       <div class="drawer__panel" id="dpanel-qeq" hidden>
         <p class="panel-note" id="quick-eq-summary">Preset: Flat · Preamp 0 dB</p>
         <div class="quick-eq-grid" id="quick-eq-presets"></div>
-        <button class="pill-btn" type="button" id="btn-open-full-eq" data-i18n="openFullEq">Open 10-band faders</button>
+        <button class="glass-pill" type="button" id="btn-open-full-eq" data-i18n="openFullEq">Open 10-band faders</button>
       </div>
     </aside>
 
-    <!-- Persistent Bottom Transport Dock (Collapses gracefully into floating glass dock on mobile) -->
-    <footer class="transport-dock" aria-label="Playback transport">
-      <div class="dock-scrubber-row">
-        <span class="tabular dock-time" id="dock-elapsed">0:00</span>
-        <input class="dock-range" id="dock-scrubber" type="range" min="0" max="1000" value="0" aria-label="Playback progress">
-        <span class="tabular dock-time" id="dock-duration">1:36</span>
-      </div>
-
-      <div class="dock-main">
-        <div class="dock-track">
-          <div class="dock-thumb" id="dock-thumb" aria-hidden="true"></div>
-          <div class="dock-meta">
-            <p class="dock-title" id="dock-title">Starlight Drift</p>
-            <p class="dock-artist" id="dock-artist">Orchid Lane</p>
+    <!-- Floating Liquid Glass Bottom Dock (Desktop & Mobile 390x844) -->
+    <footer class="dock-shell" aria-label="Playback transport">
+      <div class="transport-dock">
+        <div class="dock-progress">
+          <div class="glass-scrubber glass-scrubber--dock" id="dock-scrubber-track" style="--progress: 0">
+            <div class="glass-scrubber__rail">
+              <div class="glass-scrubber__fill"></div>
+            </div>
+            <input class="glass-scrubber__input" id="dock-scrubber" type="range" min="0" max="1000" value="0" aria-label="Playback progress">
           </div>
         </div>
 
-        <div class="dock-controls">
-          <button class="icon-btn icon-btn--sm" type="button" id="dock-shuffle" aria-pressed="false" title="Shuffle (S)" aria-label="Toggle shuffle">
-            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <button class="icon-btn" type="button" id="dock-prev" title="Previous (Left arrow)" aria-label="Previous track">
-            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M6 5h2.5v14H6V5zm4.5 7 9.5 6.5V5.5L10.5 12z" fill="currentColor"/></svg>
-          </button>
-          <button class="play-disc" type="button" id="dock-play" title="Play or pause (Space)" aria-label="Play">
-            <svg class="icon-play" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><polygon points="7,4.5 20,12 7,19.5" fill="currentColor"/></svg>
-            <svg class="icon-pause" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
-          </button>
-          <button class="icon-btn" type="button" id="dock-next" title="Next (Right arrow)" aria-label="Next track">
-            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M15.5 5H18v14h-2.5V5zM4 18.5 13.5 12 4 5.5v13z" fill="currentColor"/></svg>
-          </button>
-          <button class="icon-btn icon-btn--sm" type="button" id="dock-repeat" title="Repeat (R)" aria-label="Repeat off">
-            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
+        <div class="dock-main">
+          <div class="dock-track">
+            <div class="dock-thumb" id="dock-thumb" aria-hidden="true"></div>
+            <div class="dock-meta">
+              <p class="dock-title" id="dock-title">Starlight Drift</p>
+              <p class="dock-artist" id="dock-artist">Orchid Lane</p>
+            </div>
+          </div>
 
-        <div class="dock-extras">
-          <div class="volume-wrap">
-            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <input class="vol-range" id="dock-volume" type="range" min="0" max="100" value="80" aria-label="Master volume">
+          <div class="dock-controls">
+            <button class="glyph-btn glyph-btn--sm glyph-btn--aux" type="button" id="dock-shuffle" aria-pressed="false" title="Shuffle (S)" aria-label="Toggle shuffle">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="glyph-btn glyph-btn--sm" type="button" id="dock-prev" title="Previous (Left arrow)" aria-label="Previous track">
+              <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M5.5 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm4.2 6.6a1.1 1.1 0 0 1 0-1.8l8-5.2a1.1 1.1 0 0 1 1.7.9v10.6a1.1 1.1 0 0 1-1.7.9l-8-5.4z" fill="currentColor"/></svg>
+            </button>
+            <button class="glyph-btn glyph-btn--dock-play" type="button" id="dock-play" title="Play or pause (Space)" aria-label="Play">
+              <svg class="icon-play" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M7 4.9a1.4 1.4 0 0 1 2.1-1.2l11.6 7a1.4 1.4 0 0 1 0 2.4l-11.6 7A1.4 1.4 0 0 1 7 18.9V4.9z" fill="currentColor"/></svg>
+              <svg class="icon-pause" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/><rect x="14" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/></svg>
+            </button>
+            <button class="glyph-btn glyph-btn--sm" type="button" id="dock-next" title="Next (Right arrow)" aria-label="Next track">
+              <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M16.3 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm-2 4.8a1.1 1.1 0 0 1 0 1.8l-8 5.4a1.1 1.1 0 0 1-1.7-.9V6.7a1.1 1.1 0 0 1 1.7-.9l8 5.2z" fill="currentColor"/></svg>
+            </button>
+            <button class="glyph-btn glyph-btn--sm glyph-btn--aux" type="button" id="dock-repeat" title="Repeat (R)" aria-label="Repeat off">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+
+          <div class="dock-extras">
+            <span class="tabular dock-time"><span id="dock-elapsed">0:00</span> / <span id="dock-duration">-1:52</span></span>
+            <div class="volume-wrap">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <div class="glass-scrubber glass-scrubber--vol" id="dock-vol-track" style="--progress: 0.8">
+                <div class="glass-scrubber__rail">
+                  <div class="glass-scrubber__fill"></div>
+                </div>
+                <input class="glass-scrubber__input" id="dock-volume" type="range" min="0" max="100" value="80" aria-label="Master volume">
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Mobile Floating Glass Nav Row (visible <= 860px) -->
+      <!-- Mobile Floating Liquid Glass Tab Bar (visible <= 860px) -->
       <nav class="mobile-nav" aria-label="Mobile navigation">
-        <button class="mobile-nav__btn is-active" type="button" data-view="stage" data-i18n="navStage">Stage</button>
-        <button class="mobile-nav__btn" type="button" data-view="library" data-i18n="navLibrary">Library</button>
-        <button class="mobile-nav__btn" type="button" data-view="eq" data-i18n="navEq">EQ</button>
-        <button class="mobile-nav__btn" type="button" data-view="connect" data-i18n="navSettingsShort">Connect</button>
+        <button class="mobile-nav__btn is-active" type="button" data-view="stage">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.2 8.7a.7.7 0 0 1 1-.6l5.2 3.3a.7.7 0 0 1 0 1.2l-5.2 3.3a.7.7 0 0 1-1-.6V8.7z" fill="currentColor"/></svg>
+          <span data-i18n="navStageShort">Playing</span>
+        </button>
+        <button class="mobile-nav__btn" type="button" data-view="library">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span data-i18n="navLibrary">Library</span>
+        </button>
+        <button class="mobile-nav__btn" type="button" data-view="eq">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 19V9M12 19V5M19 19v-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="5" cy="9" r="2.1" fill="currentColor"/><circle cx="12" cy="5" r="2.1" fill="currentColor"/><circle cx="19" cy="12" r="2.1" fill="currentColor"/></svg>
+          <span data-i18n="navEqShort">EQ</span>
+        </button>
+        <button class="mobile-nav__btn" type="button" data-view="connect">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/></svg>
+          <span data-i18n="navSettingsShort">Settings</span>
+        </button>
       </nav>
     </footer>
   </div>
@@ -416,19 +555,19 @@
         <strong id="cinema-title">Starlight Drift</strong>
         <span id="cinema-artist">Orchid Lane</span>
       </div>
-      <button class="pill-btn" type="button" id="btn-cinema-close">Exit cinema (Esc)</button>
+      <button class="glass-pill" type="button" id="btn-cinema-close">Exit cinema (Esc)</button>
     </div>
     <div class="cinema-lines" id="cinema-lines"></div>
     <div class="cinema-transport">
-      <button class="icon-btn" type="button" id="cinema-prev" aria-label="Previous track">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 5h2.5v14H6V5zm4.5 7 9.5 6.5V5.5L10.5 12z" fill="currentColor"/></svg>
+      <button class="glyph-btn" type="button" id="cinema-prev" aria-label="Previous track">
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M5.5 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm4.2 6.6a1.1 1.1 0 0 1 0-1.8l8-5.2a1.1 1.1 0 0 1 1.7.9v10.6a1.1 1.1 0 0 1-1.7.9l-8-5.4z" fill="currentColor"/></svg>
       </button>
-      <button class="play-disc" type="button" id="cinema-play" aria-label="Play or pause">
-        <svg class="icon-play" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><polygon points="7,4.5 20,12 7,19.5" fill="currentColor"/></svg>
-        <svg class="icon-pause" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
+      <button class="glyph-btn glyph-btn--play" type="button" id="cinema-play" aria-label="Play or pause">
+        <svg class="icon-play" viewBox="0 0 24 24" width="42" height="42" aria-hidden="true"><path d="M7 4.9a1.4 1.4 0 0 1 2.1-1.2l11.6 7a1.4 1.4 0 0 1 0 2.4l-11.6 7A1.4 1.4 0 0 1 7 18.9V4.9z" fill="currentColor"/></svg>
+        <svg class="icon-pause" viewBox="0 0 24 24" width="42" height="42" aria-hidden="true"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/><rect x="14" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/></svg>
       </button>
-      <button class="icon-btn" type="button" id="cinema-next" aria-label="Next track">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15.5 5H18v14h-2.5V5zM4 18.5 13.5 12 4 5.5v13z" fill="currentColor"/></svg>
+      <button class="glyph-btn" type="button" id="cinema-next" aria-label="Next track">
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M16.3 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm-2 4.8a1.1 1.1 0 0 1 0 1.8l-8 5.4a1.1 1.1 0 0 1-1.7-.9V6.7a1.1 1.1 0 0 1 1.7-.9l8 5.2z" fill="currentColor"/></svg>
       </button>
     </div>
   </div>

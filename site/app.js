@@ -1,4 +1,4 @@
-/* Sitara Star and Orbit v2 Homepage Interactive Runtime */
+/* Sitara Homepage Interactive Runtime (Apple Music iOS 26 Liquid Glass) */
 (() => {
   "use strict";
 
@@ -15,10 +15,11 @@
       rtl: false,
       title: "Starlight Drift",
       artist: "Orchid Lane · Nocturne Sessions",
-      format: "Opus · 160 kbps · 118 BPM",
       bpm: 118,
       durationSec: 96,
-      palette: ["#FF9F1C", "#FFD166", "#2B1806"],
+      palette: ["#FA2D48", "#FFD166", "#4A122C"],
+      mesh: ["#E4234A", "#F4861E", "#641A4E"],
+      glow: "rgba(235, 58, 86, 0.52)",
       scale: [220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33],
       chords: [
         [220.0, 261.63, 329.63, 392.0],
@@ -29,7 +30,7 @@
       arpPattern: [0, 2, 4, 6, 5, 4, 2, 7],
       waveType: "triangle",
       lyrics: [
-        { t: 0, text: "Under a sky of amber glass and quiet gold", rom: "" },
+        { t: 0, text: "Under a sky of crimson glass and quiet gold", rom: "" },
         { t: 10, text: "Every little star remembers how the chorus rose", rom: "" },
         { t: 20, text: "Spinning on an orbit built to carry every tone", rom: "" },
         { t: 30, text: "Nothing in the signal fades when midnight settles low", rom: "" },
@@ -45,10 +46,11 @@
       rtl: false,
       title: "মেঘলা আকাশ",
       artist: "Srabon Collective · Monsoon Letters",
-      format: "Opus · 160 kbps · 96 BPM",
       bpm: 96,
       durationSec: 96,
-      palette: ["#3FD6C2", "#9BF3E8", "#0A2428"],
+      palette: ["#2AD6C4", "#B8F8F0", "#0A3242"],
+      mesh: ["#0E9F9B", "#2EE0CE", "#0F3152"],
+      glow: "rgba(38, 212, 198, 0.46)",
       scale: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25],
       chords: [
         [196.0, 261.63, 329.63, 392.0],
@@ -74,10 +76,11 @@
       rtl: true,
       title: "شامِ ستارہ",
       artist: "Noor Ensemble · Indigo Ink",
-      format: "Opus · 160 kbps · 104 BPM",
       bpm: 104,
       durationSec: 96,
-      palette: ["#B79CFF", "#E0D4FF", "#1A1238"],
+      palette: ["#9B7BFF", "#F0D4FF", "#281352"],
+      mesh: ["#784CE8", "#C83E84", "#241454"],
+      glow: "rgba(155, 110, 255, 0.5)",
       scale: [220.0, 233.08, 277.18, 293.66, 329.63, 349.23, 415.3, 440.0],
       chords: [
         [220.0, 277.18, 329.63, 415.3],
@@ -103,10 +106,11 @@
       rtl: false,
       title: "星空オービタル",
       artist: "Aoi Haru · Harbour Lights",
-      format: "Opus · 160 kbps · 124 BPM",
       bpm: 124,
       durationSec: 96,
-      palette: ["#6EB4FF", "#C2E0FF", "#0E1D38"],
+      palette: ["#4AA4FF", "#CDE8FF", "#10285A"],
+      mesh: ["#2074F0", "#4CC0FF", "#152560"],
+      glow: "rgba(68, 162, 255, 0.48)",
       scale: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99],
       chords: [
         [246.94, 293.66, 369.99, 440.0],
@@ -156,22 +160,7 @@
     lastStepAt: 0,
     lastTickAt: 0,
     eqBands: [...EQ_PRESETS.flat],
-    waveformBars: [],
   };
-
-  function generateWaveformForTrack(idx) {
-    const bars = [];
-    const seed = (idx + 1) * 19.37;
-    for (let i = 0; i < 72; i += 1) {
-      const wave =
-        0.38 +
-        0.26 * Math.sin(i * 0.24 + seed) +
-        0.18 * Math.cos(i * 0.61 + seed * 1.7) +
-        0.14 * Math.sin(i * 1.13 + seed * 0.4);
-      bars.push(Math.max(0.14, Math.min(0.95, wave)));
-    }
-    audio.waveformBars = bars;
-  }
 
   function ensureAudioGraph() {
     if (audio.ctx) return;
@@ -248,7 +237,6 @@
     const chordIdx = Math.floor(step / 8) % track.chords.length;
     const chord = track.chords[chordIdx];
 
-    /* Warm chord pad on bar downbeat */
     if (step % 8 === 0) {
       chord.forEach((freq, idx) => {
         const osc = ctx.createOscillator();
@@ -271,7 +259,6 @@
       });
     }
 
-    /* Deep sub-bass pulse on steps 0 and 4 */
     if (step % 4 === 0) {
       const bassOsc = ctx.createOscillator();
       const bassGain = ctx.createGain();
@@ -287,7 +274,6 @@
       bassOsc.stop(now + beatSec * 1.8);
     }
 
-    /* Melodic bell / plucked arpeggio note */
     const noteIndex = track.arpPattern[step % track.arpPattern.length];
     const arpFreq = track.scale[noteIndex % track.scale.length];
     const arpOsc = ctx.createOscillator();
@@ -302,7 +288,6 @@
     arpOsc.start(now);
     arpOsc.stop(now + beatSec * 0.95);
 
-    /* Subtle tactile pulse on off-beat */
     if (step % 2 === 1) {
       const hatOsc = ctx.createOscillator();
       const hatGain = ctx.createGain();
@@ -353,19 +338,18 @@
   }
 
   /* --------------------------------------------------------------------------
-   * 4. Hero Orbital Starlight Canvas (Reactive to AnalyserNode)
+   * 4. Atmospheric Mesh & Subtle Orbital Starlight Canvas + Tactile Cover Art
    * ------------------------------------------------------------------------ */
   const heroCanvas = document.getElementById("hero-canvas");
   const heroCtx = heroCanvas ? heroCanvas.getContext("2d") : null;
   const coverCanvas = document.getElementById("stage-cover");
   const coverCtx = coverCanvas ? coverCanvas.getContext("2d") : null;
-  const waveCanvas = document.getElementById("stage-waveform");
-  const waveCtx = waveCanvas ? waveCanvas.getContext("2d") : null;
+  const coverWrap = document.getElementById("stage-cover-wrap");
 
-  const stars = Array.from({ length: 48 }, (_, i) => ({
+  const stars = Array.from({ length: 42 }, (_, i) => ({
     x: ((i * 73.13) % 100) / 100,
     y: ((i * 41.79) % 100) / 100,
-    r: 0.7 + ((i * 17) % 10) * 0.14,
+    r: 0.7 + ((i * 17) % 10) * 0.13,
     phase: i * 0.9,
   }));
 
@@ -381,8 +365,12 @@
   window.addEventListener("resize", resizeHeroCanvas);
   resizeHeroCanvas();
 
-  function getCssVar(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#FF9F1C";
+  function applyTrackAtmosphere(track) {
+    const root = document.documentElement.style;
+    root.setProperty("--mesh-1", track.mesh[0]);
+    root.setProperty("--mesh-2", track.mesh[1]);
+    root.setProperty("--mesh-3", track.mesh[2]);
+    root.setProperty("--cover-glow", track.glow);
   }
 
   function drawHeroBackdrop(timeSec, energy) {
@@ -391,93 +379,86 @@
     const h = heroCanvas.clientHeight;
     heroCtx.clearRect(0, 0, w, h);
 
-    const accent = getCssVar("--accent");
-    const bright = getCssVar("--accent-bright");
-    const cx = w * 0.5;
-    const cy = Math.min(h * 0.3, 270);
-
-    /* Subtle starfield */
     stars.forEach((s) => {
       const alpha = isReducedMotion()
-        ? 0.25
-        : 0.16 + 0.18 * Math.sin(timeSec * 0.7 + s.phase) + energy * 0.18;
-      heroCtx.fillStyle = `rgba(255, 248, 228, ${alpha.toFixed(3)})`;
+        ? 0.22
+        : 0.14 + 0.18 * Math.sin(timeSec * 0.65 + s.phase) + energy * 0.18;
+      heroCtx.fillStyle = `rgba(255, 250, 245, ${alpha.toFixed(3)})`;
       heroCtx.beginPath();
       heroCtx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
       heroCtx.fill();
     });
 
-    /* Precision tilted orbital arcs */
+    const cx = w * 0.5;
+    const cy = Math.min(h * 0.28, 250);
     heroCtx.save();
     heroCtx.translate(cx, cy);
-    heroCtx.rotate((-22 * Math.PI) / 180);
+    heroCtx.rotate((-20 * Math.PI) / 180);
 
-    const rx1 = Math.min(w * 0.44, 540) * (1 + energy * 0.035);
-    const ry1 = rx1 * 0.27;
-    heroCtx.strokeStyle = accent;
-    heroCtx.globalAlpha = 0.18 + energy * 0.22;
-    heroCtx.lineWidth = 1.25;
-    heroCtx.beginPath();
-    heroCtx.ellipse(0, 0, rx1, ry1, 0, 0, Math.PI * 2);
-    heroCtx.stroke();
-
-    const rx2 = rx1 * 0.74;
-    const ry2 = ry1 * 0.74;
-    heroCtx.strokeStyle = bright;
-    heroCtx.globalAlpha = 0.1 + energy * 0.16;
+    const rx = Math.min(w * 0.44, 540) * (1 + energy * 0.03);
+    const ry = rx * 0.25;
+    heroCtx.strokeStyle = "rgba(255, 255, 255, 0.12)";
     heroCtx.lineWidth = 1;
     heroCtx.beginPath();
-    heroCtx.ellipse(0, 0, rx2, ry2, 0, 0, Math.PI * 2);
+    heroCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
     heroCtx.stroke();
 
-    /* Moving orbital starlight satellite */
-    const orbitAngle = isReducedMotion() ? -0.45 : timeSec * 0.24;
-    const satX = Math.cos(orbitAngle) * rx1;
-    const satY = Math.sin(orbitAngle) * ry1;
-    heroCtx.globalAlpha = 0.85;
-    heroCtx.fillStyle = bright;
+    const orbitAngle = isReducedMotion() ? -0.45 : timeSec * 0.2;
+    heroCtx.fillStyle = "rgba(255, 255, 255, 0.72)";
     heroCtx.beginPath();
-    heroCtx.arc(satX, satY, 3 + energy * 2.5, 0, Math.PI * 2);
+    heroCtx.arc(Math.cos(orbitAngle) * rx, Math.sin(orbitAngle) * ry, 2.5 + energy * 2, 0, Math.PI * 2);
     heroCtx.fill();
     heroCtx.restore();
   }
 
   function drawCoverArt(track, timeSec, energy) {
     if (!coverCtx || !coverCanvas) return;
-    const size = coverCanvas.width;
+    const s = coverCanvas.width;
     const [c1, c2, c3] = track.palette;
 
-    const grad = coverCtx.createRadialGradient(size * 0.38, size * 0.35, 12, size * 0.5, size * 0.5, size * 0.78);
-    grad.addColorStop(0, c1);
-    grad.addColorStop(0.55, c3);
-    grad.addColorStop(1, "#09090D");
-    coverCtx.fillStyle = grad;
-    coverCtx.fillRect(0, 0, size, size);
+    const base = coverCtx.createLinearGradient(0, 0, s, s);
+    base.addColorStop(0, c1);
+    base.addColorStop(0.58, c3);
+    base.addColorStop(1, "#0B0A12");
+    coverCtx.fillStyle = base;
+    coverCtx.fillRect(0, 0, s, s);
 
-    /* Precision rings */
+    /* Luminous layered atmospheric orbs inside cover */
+    const orbA = coverCtx.createRadialGradient(s * 0.26, s * 0.24, s * 0.04, s * 0.3, s * 0.28, s * 0.65);
+    orbA.addColorStop(0, c2);
+    orbA.addColorStop(0.45, c1);
+    orbA.addColorStop(1, "rgba(0,0,0,0)");
+    coverCtx.globalAlpha = 0.72;
+    coverCtx.fillStyle = orbA;
+    coverCtx.fillRect(0, 0, s, s);
+
+    const orbB = coverCtx.createRadialGradient(s * 0.78, s * 0.76, s * 0.03, s * 0.75, s * 0.74, s * 0.52);
+    orbB.addColorStop(0, c2);
+    orbB.addColorStop(1, "rgba(0,0,0,0)");
+    coverCtx.globalAlpha = 0.32 + energy * 0.16;
+    coverCtx.fillStyle = orbB;
+    coverCtx.fillRect(0, 0, s, s);
+    coverCtx.globalAlpha = 1;
+
+    /* Precision luminous orbital ring */
     coverCtx.save();
-    coverCtx.translate(size / 2, size / 2);
-    coverCtx.rotate((-22 * Math.PI) / 180 + (audio.isPlaying && !isReducedMotion() ? Math.sin(timeSec * 0.5) * 0.08 : 0));
-    coverCtx.strokeStyle = c2;
-    coverCtx.globalAlpha = 0.42 + energy * 0.35;
-    coverCtx.lineWidth = 2;
+    coverCtx.translate(s / 2, s / 2);
+    coverCtx.rotate((-22 * Math.PI) / 180 + (audio.isPlaying && !isReducedMotion() ? Math.sin(timeSec * 0.45) * 0.06 : 0));
+    coverCtx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+    coverCtx.lineWidth = s * 0.006;
     coverCtx.beginPath();
-    coverCtx.ellipse(0, 0, 118, 38, 0, 0, Math.PI * 2);
-    coverCtx.stroke();
-    coverCtx.globalAlpha = 0.2;
-    coverCtx.beginPath();
-    coverCtx.ellipse(0, 0, 92, 28, 0, 0, Math.PI * 2);
+    coverCtx.ellipse(0, 0, s * 0.38, s * 0.12, 0, 0, Math.PI * 2);
     coverCtx.stroke();
     coverCtx.restore();
 
-    /* Split star silhouette inside cover */
+    /* Frosted Sitara Split-Star emblem */
     coverCtx.save();
-    coverCtx.translate(size / 2, size / 2);
-    const scale = 2.05 * (1 + energy * 0.07);
+    coverCtx.translate(s / 2, s / 2);
+    const scale = (s / 160) * (1 + energy * 0.05);
     coverCtx.scale(scale, scale);
     coverCtx.translate(-54, -54);
 
-    coverCtx.fillStyle = c2;
+    coverCtx.fillStyle = "rgba(255, 255, 255, 0.94)";
     coverCtx.beginPath();
     coverCtx.moveTo(54, 22);
     coverCtx.quadraticCurveTo(55, 38.74, 64.72, 46.76);
@@ -486,7 +467,7 @@
     coverCtx.quadraticCurveTo(52.2, 52.2, 54, 22);
     coverCtx.fill();
 
-    coverCtx.fillStyle = c1;
+    coverCtx.fillStyle = "rgba(255, 255, 255, 0.68)";
     coverCtx.beginPath();
     coverCtx.moveTo(70.33, 50.31);
     coverCtx.quadraticCurveTo(76.87, 53.46, 86, 54);
@@ -497,53 +478,15 @@
     coverCtx.restore();
   }
 
-  function drawWaveform(progress, energy) {
-    if (!waveCtx || !waveCanvas) return;
-    const w = waveCanvas.width;
-    const h = waveCanvas.height;
-    waveCtx.clearRect(0, 0, w, h);
-
-    const accent = getCssVar("--accent");
-    const bright = getCssVar("--accent-bright");
-    const count = audio.waveformBars.length;
-    const gap = 3;
-    const barW = (w - gap * (count - 1)) / count;
-    const midY = h * 0.5;
-
-    for (let i = 0; i < count; i += 1) {
-      const ratio = i / count;
-      let amp = audio.waveformBars[i];
-      if (audio.isPlaying && audio.freqData && !isReducedMotion()) {
-        const bin = audio.freqData[i % audio.freqData.length] / 255;
-        amp = Math.min(0.96, amp * 0.65 + bin * 0.55);
-      }
-      const barH = Math.max(8, amp * (h - 14));
-      const x = i * (barW + gap);
-      const y = midY - barH * 0.5;
-      const isPlayed = ratio <= progress;
-
-      waveCtx.fillStyle = isPlayed ? (ratio > progress - 0.04 ? bright : accent) : "rgba(255, 255, 255, 0.16)";
-      waveCtx.beginPath();
-      waveCtx.roundRect(x, y, barW, barH, barW * 0.5);
-      waveCtx.fill();
-    }
-
-    /* Playhead accent indicator */
-    const px = Math.max(2, Math.min(w - 2, progress * w));
-    waveCtx.fillStyle = "#FFFFFF";
-    waveCtx.fillRect(px - 1, 6, 2.5, h - 12);
-    void energy;
-  }
-
   /* --------------------------------------------------------------------------
-   * 5. Player Stage UI Wiring (Tabs, Palettes, Tracks, Lyrics, 10-Band EQ)
+   * 5. Player Stage UI Wiring (Tabs, Tracks, Continuous Scrubber, Lyrics, EQ)
    * ------------------------------------------------------------------------ */
   const stageTitle = document.getElementById("stage-title");
   const stageArtist = document.getElementById("stage-artist");
-  const stageFormat = document.getElementById("stage-format");
   const stageElapsed = document.getElementById("stage-elapsed");
-  const stageDuration = document.getElementById("stage-duration");
+  const stageRemaining = document.getElementById("stage-remaining");
   const stageScrubber = document.getElementById("stage-scrubber");
+  const stageScrubberTrack = document.getElementById("stage-scrubber-track");
   const stageLyricsTrack = document.getElementById("stage-lyrics-track");
   const stageLyricsList = document.getElementById("stage-lyrics-list");
   const stageRomanize = document.getElementById("stage-romanize");
@@ -555,7 +498,7 @@
     if (!stageLyricsList) return;
     const track = TRACKS[audio.trackIdx];
     const showRom = stageRomanize ? stageRomanize.checked : true;
-    stageLyricsTrack.textContent = `${track.title} · ${track.artist}`;
+    if (stageLyricsTrack) stageLyricsTrack.textContent = `${track.title} · ${track.artist}`;
     stageLyricsList.innerHTML = "";
 
     track.lyrics.forEach((line, idx) => {
@@ -601,26 +544,27 @@
 
   function updateTimeUI() {
     const track = TRACKS[audio.trackIdx];
-    const progress = Math.min(1, audio.positionSec / track.durationSec);
+    const progress = Math.max(0, Math.min(1, audio.positionSec / track.durationSec));
+    const remSec = Math.max(0, track.durationSec - audio.positionSec);
     if (stageElapsed) stageElapsed.textContent = formatTime(audio.positionSec);
-    if (stageDuration) stageDuration.textContent = formatTime(track.durationSec);
+    if (stageRemaining) stageRemaining.textContent = `-${formatTime(remSec)}`;
     if (stageScrubber) stageScrubber.value = String(Math.round(progress * 1000));
+    if (stageScrubberTrack) stageScrubberTrack.style.setProperty("--progress", progress.toFixed(4));
     highlightActiveStageLyric();
   }
 
   function selectTrack(idx, keepPlayState = true) {
     audio.trackIdx = (idx + TRACKS.length) % TRACKS.length;
-    audio.positionSec = 0;
+    audio.positionSec = keepPlayState ? 0 : 12;
     audio.stepIndex = 0;
     const track = TRACKS[audio.trackIdx];
-    generateWaveformForTrack(audio.trackIdx);
+    applyTrackAtmosphere(track);
 
     if (stageTitle) {
       stageTitle.textContent = track.title;
       stageTitle.lang = track.lang;
     }
     if (stageArtist) stageArtist.textContent = track.artist;
-    if (stageFormat) stageFormat.textContent = track.format;
 
     document.querySelectorAll("[data-track-idx]").forEach((btn) => {
       const active = Number(btn.dataset.trackIdx) === audio.trackIdx;
@@ -637,9 +581,13 @@
   }
 
   function syncPlayButton() {
-    if (!btnPlay) return;
-    btnPlay.classList.toggle("is-playing", audio.isPlaying);
-    btnPlay.setAttribute("aria-label", audio.isPlaying ? "Pause showcase audio" : "Play showcase audio");
+    if (btnPlay) {
+      btnPlay.classList.toggle("is-playing", audio.isPlaying);
+      btnPlay.setAttribute("aria-label", audio.isPlaying ? "Pause showcase audio" : "Play showcase audio");
+    }
+    if (coverWrap) {
+      coverWrap.classList.toggle("is-playing", audio.isPlaying);
+    }
   }
 
   async function togglePlayback() {
@@ -673,7 +621,6 @@
     stageRomanize.addEventListener("change", renderStageLyrics);
   }
 
-  /* Stage Tabs: Now Playing / Karaoke Lyrics / 10-Band EQ */
   document.querySelectorAll("[data-stage-tab]").forEach((tab) => {
     tab.addEventListener("click", () => {
       const target = tab.dataset.stageTab;
@@ -685,19 +632,6 @@
       ["playing", "lyrics", "eq"].forEach((id) => {
         const panel = document.getElementById(`panel-${id}`);
         if (panel) panel.hidden = id !== target;
-      });
-    });
-  });
-
-  /* Live Palette Switcher */
-  document.querySelectorAll("[data-palette-pick]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const pal = btn.dataset.palettePick;
-      document.documentElement.dataset.palette = pal;
-      document.querySelectorAll("[data-palette-pick]").forEach((b) => {
-        const active = b.dataset.palettePick === pal;
-        b.classList.toggle("is-active", active);
-        b.setAttribute("aria-checked", String(active));
       });
     });
   });
@@ -792,26 +726,12 @@
       ctaLabel: "Download Android APK",
       ctaHref: "https://github.com/muhib-karim/sitara/releases/latest",
       visual: `
-        <div class="mock-device mock-android">
-          <div class="mock-rail">
-            <div class="mock-rail__dot mock-rail__dot--active"></div>
-            <div class="mock-rail__dot"></div>
-            <div class="mock-rail__dot"></div>
-            <div class="mock-rail__dot"></div>
+        <div class="mock-device mock-android-shots">
+          <div class="mock-phone">
+            <img src="screenshots/player_dark.png" alt="" width="270" height="585" loading="lazy">
           </div>
-          <div class="mock-main">
-            <div class="mock-shelves">
-              <div class="mock-tile" style="background:linear-gradient(135deg,#FF9F1C,#2D1A06)"></div>
-              <div class="mock-tile" style="background:linear-gradient(135deg,#3FD6C2,#0A2428)"></div>
-              <div class="mock-tile" style="background:linear-gradient(135deg,#B79CFF,#1A1238)"></div>
-            </div>
-            <div class="mock-dock">
-              <div>
-                <div class="mock-dock__meta">Starlight Drift</div>
-                <div class="mock-dock__sub">Orchid Lane · Adaptive Rail</div>
-              </div>
-              <div class="mock-rail__dot mock-rail__dot--active" style="border-radius:50%"></div>
-            </div>
+          <div class="mock-phone mock-phone--offset">
+            <img src="screenshots/lyrics_dark.png" alt="" width="270" height="585" loading="lazy">
           </div>
         </div>`,
     },
@@ -833,7 +753,7 @@
           </div>
           <div class="mock-desktop__body">
             <div class="mock-desktop__side">
-              <span>Home</span>
+              <span>Now Playing</span>
               <span>Search</span>
               <span>Library</span>
               <span>Lyrics</span>
@@ -853,26 +773,24 @@
       lead: "Runs directly in Safari on iOS and iPadOS or any desktop browser, bringing Sitara's 10-band Biquad equalizer, local FLAC/MP3 playback, and LRCLIB lyrics anywhere.",
       bullets: [
         "Drag and drop local audio files and .lrc lyrics with in-browser ID3 cover parsing and zero server uploads.",
-        "Real 10-band BiquadFilterNode equalizer, peak limiter, 60fps starlight spectrum, and sleep timer fade-out.",
+        "Real 10-band BiquadFilterNode equalizer, peak limiter, editorial synced lyrics, and sleep timer fade-out.",
         "Import or export Sitara schema v2 JSON backups and connect remotely to Android or Desktop over LAN.",
       ],
       ctaLabel: "Launch Web Studio",
       ctaHref: "studio/",
       visual: `
         <div class="mock-device mock-web">
-          <div class="mock-web__bars">
-            <span style="height:42%"></span>
+          <div class="mock-web__curve">
+            <span style="height:46%"></span>
             <span style="height:68%"></span>
-            <span style="height:84%"></span>
+            <span style="height:82%"></span>
             <span style="height:60%"></span>
             <span style="height:74%"></span>
             <span style="height:92%"></span>
-            <span style="height:78%"></span>
-            <span style="height:54%"></span>
+            <span style="height:76%"></span>
+            <span style="height:56%"></span>
             <span style="height:66%"></span>
-            <span style="height:48%"></span>
-            <span style="height:62%"></span>
-            <span style="height:36%"></span>
+            <span style="height:50%"></span>
           </div>
           <div class="mock-web__row">
             <span>Web Audio DSP · 10-Band Biquad EQ</span>
@@ -930,7 +848,7 @@
       rtl: false,
       meta: "English · Word-level enhanced LRC · Click any line to jump",
       lines: [
-        { text: "Under a sky of quiet saffron light", rom: "" },
+        { text: "Under a sky of crimson light and gold", rom: "" },
         { text: "Every little star remembers your name", rom: "" },
         { text: "And hums the chorus softly back tonight", rom: "" },
       ],
@@ -1090,11 +1008,11 @@
    * ------------------------------------------------------------------------ */
   const SHOTS = {
     dark: [
-      { file: "home_dark.png", label: "Home", alt: "Sitara Home screen in dark mode with album shelves and floating glass dock" },
-      { file: "player_dark.png", label: "Now Playing", alt: "Now Playing screen with artwork-tinted backdrop, white play disc, and thick scrubber" },
-      { file: "lyrics_dark.png", label: "Karaoke Lyrics", alt: "Synced lyrics view with bright active line and distance-softened context" },
+      { file: "player_dark.png", label: "Now Playing", alt: "Now Playing screen with artwork-tinted backdrop, Liquid Glass controls, and continuous scrubber" },
+      { file: "lyrics_dark.png", label: "Karaoke Lyrics", alt: "Synced lyrics view with luminous active stanza and depth-blurred context" },
+      { file: "equaliser_dark.png", label: "10-Band Equalizer", alt: "Built-in ten-band equalizer with tuned presets and vertical faders" },
       { file: "automix_dark.png", label: "Automix", alt: "Now Playing during an Automix beat-matched transition showing tempo and bars" },
-      { file: "equaliser_dark.png", label: "10-Band Equalizer", alt: "Built-in ten-band equalizer with presets and faders" },
+      { file: "home_dark.png", label: "Home", alt: "Sitara Home screen in dark mode with album shelves and floating glass dock" },
       { file: "stats_dark.png", label: "Listening Stats", alt: "Weekly listening stats with listening hours chart and top songs" },
       { file: "palette_indigo_ink_dark.png", label: "Indigo Ink Palette", alt: "Home screen styled with the Indigo Ink violet palette" },
       { file: "library_bn_device.png", label: "বাংলা Library", alt: "Library screen running in Bangla on Android" },
@@ -1123,6 +1041,8 @@
       const card = document.createElement("div");
       card.className = "shot-item";
       const fig = document.createElement("figure");
+      const frame = document.createElement("div");
+      frame.className = "shot-frame";
       const img = document.createElement("img");
       img.src = `screenshots/${shot.file}`;
       img.alt = shot.alt;
@@ -1130,9 +1050,10 @@
       img.height = 585;
       img.loading = "lazy";
       img.decoding = "async";
+      frame.appendChild(img);
       const cap = document.createElement("figcaption");
       cap.textContent = shot.label;
-      fig.appendChild(img);
+      fig.appendChild(frame);
       fig.appendChild(cap);
       card.appendChild(fig);
       shotsRail.appendChild(card);
@@ -1199,10 +1120,8 @@
       energy = sum / (16 * 255);
     }
 
-    const progress = Math.min(1, audio.positionSec / track.durationSec);
     drawHeroBackdrop(timeSec, energy);
     drawCoverArt(track, timeSec, energy);
-    drawWaveform(progress, energy);
 
     requestAnimationFrame(frame);
   }

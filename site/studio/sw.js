@@ -1,5 +1,5 @@
 /* Sitara Web Studio Service Worker (Offline App Shell Cache) */
-const CACHE_NAME = "sitara-studio-v2";
+const CACHE_NAME = "sitara-studio-v3";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
