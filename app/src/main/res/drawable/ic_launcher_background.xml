@@ -1,4 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#101010" android:pathData="M0,0 H108 V108 H0 Z"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep obsidian stage with subtle radial saffron-amber dusk warmth -->
+    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="54"
+                android:gradientRadius="64">
+                <item android:offset="0.0" android:color="#FF2B1A08" />
+                <item android:offset="0.42" android:color="#FF141116" />
+                <item android:offset="0.82" android:color="#FF0D0D12" />
+                <item android:offset="1.0" android:color="#FF09090D" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Delicate outer circular celestial hairline -->
+    <path
+        android:pathData="M54,14 A40,40 0 1,0 54,94 A40,40 0 1,0 54,14 Z"
+        android:strokeWidth="0.65"
+        android:strokeColor="#16FFFFFF"
+        android:fillColor="#00000000" />
+
+    <!-- Precision tilted orbital hairline aligned with the -22 deg star cleavage -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-22">
+        <path
+            android:pathData="M11,54 A43,14.5 0 1,0 97,54 A43,14.5 0 1,0 11,54 Z"
+            android:strokeWidth="0.9"
+            android:strokeColor="#2EFFC857"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M19,54 A35,11 0 1,0 89,54 A35,11 0 1,0 19,54 Z"
+            android:strokeWidth="0.55"
+            android:strokeColor="#14FFD166"
+            android:fillColor="#00000000" />
+    </group>
 </vector>

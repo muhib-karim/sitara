@@ -1,28 +1,246 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 540" width="1280" height="540" role="img" aria-label="Sitara architecture poster">
-  <rect width="1280" height="540" rx="10" fill="#F6F4EE"/>
-  <rect x="0" y="0" width="14" height="540" fill="#B62E2C"/>
-  <text x="64" y="70" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="700" fill="#B62E2C">SITARA ARCHITECTURE OVERVIEW</text>
-  <text x="64" y="106" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="28" font-weight="700" fill="#15181C">Native Android Music Client Architecture</text>
-  
-  <g transform="translate(64, 136)">
-    <rect x="0" y="0" width="368" height="352" rx="8" fill="#EAE5DA"/>
-    <rect x="0" y="0" width="368" height="6" rx="2" fill="#B62E2C"/>
-    <text x="24" y="42" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="700" fill="#B62E2C">01 PLAYER</text>
-    <text x="24" y="76" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="20" font-weight="700" fill="#15181C">Audio Engine</text>
-    <rect x="24" y="122" width="8" height="8" fill="#B62E2C"/><text x="44" y="132" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#15181C">Background playback with Media3</text><text x="44" y="152" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#4B5563">service</text><rect x="24" y="176" width="8" height="8" fill="#B62E2C"/><text x="44" y="186" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#15181C">Gapless queue and offline track</text><text x="44" y="206" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#4B5563">caching</text><rect x="24" y="230" width="8" height="8" fill="#B62E2C"/><text x="44" y="240" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#15181C">Synced lyrics and sleep timer</text><text x="44" y="260" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#4B5563">controls</text><rect x="24" y="284" width="8" height="8" fill="#B62E2C"/><text x="44" y="294" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#15181C">Low-battery hardware audio decoding</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="poster-title poster-desc">
+  <title id="poster-title">Sitara Multi-Platform Architecture</title>
+  <desc id="poster-desc">Architecture diagram of Sitara showing Android Compose and Media3, Desktop for macOS Windows Linux, Web Studio PWA with Web Audio DSP, and the Shared Kotlin Core.</desc>
+  <defs>
+    <linearGradient id="p-bg" x1="0" y1="0" x2="1600" y2="900" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#09090D"/>
+      <stop offset="50%" stop-color="#0D0D14"/>
+      <stop offset="100%" stop-color="#09090D"/>
+    </linearGradient>
+    <radialGradient id="p-glow-top" cx="800" cy="40" r="680" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF9F1C" stop-opacity="0.14"/>
+      <stop offset="55%" stop-color="#D97706" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#09090D" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="p-glow-core" cx="800" cy="680" r="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF9F1C" stop-opacity="0.11"/>
+      <stop offset="65%" stop-color="#FF9F1C" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#09090D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="p-card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#15151E"/>
+      <stop offset="100%" stop-color="#0F0F16"/>
+    </linearGradient>
+    <linearGradient id="p-core-panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#181412"/>
+      <stop offset="45%" stop-color="#13131B"/>
+      <stop offset="100%" stop-color="#101018"/>
+    </linearGradient>
+    <linearGradient id="p-saffron" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFD166"/>
+      <stop offset="55%" stop-color="#FF9F1C"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="p-saffron-v" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFD166" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#FF9F1C" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="p-star-u" x1="22" y1="22" x2="65" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFD166"/>
+      <stop offset="60%" stop-color="#FF9F1C"/>
+      <stop offset="100%" stop-color="#E6840A"/>
+    </linearGradient>
+    <linearGradient id="p-star-l" x1="43" y1="50" x2="86" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFB63D"/>
+      <stop offset="55%" stop-color="#FF9F1C"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1600" height="900" fill="url(#p-bg)"/>
+  <rect width="1600" height="900" fill="url(#p-glow-top)"/>
+  <rect width="1600" height="900" fill="url(#p-glow-core)"/>
+  <rect x="0.75" y="0.75" width="1598.5" height="898.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1.5"/>
+
+  <!-- Subtle architectural coordinate grid -->
+  <g stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1">
+    <line x1="64" y1="158" x2="1536" y2="158"/>
+    <line x1="64" y1="836" x2="1536" y2="836"/>
   </g>
-  <g transform="translate(456, 136)">
-    <rect x="0" y="0" width="368" height="352" rx="8" fill="#EAE5DA"/>
-    <rect x="0" y="0" width="368" height="6" rx="2" fill="#B45309"/>
-    <text x="24" y="42" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="700" fill="#B45309">02 CRAFT</text>
-    <text x="24" y="76" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="20" font-weight="700" fill="#15181C">Compose UI</text>
-    <rect x="24" y="122" width="8" height="8" fill="#B45309"/><text x="44" y="132" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#15181C">Material 3 dark-first listening</text><text x="44" y="152" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#4B5563">surfaces</text><rect x="24" y="176" width="8" height="8" fill="#B45309"/><text x="44" y="186" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#15181C">Spring-physics mini-player</text><text x="44" y="206" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#4B5563">transitions</text><rect x="24" y="230" width="8" height="8" fill="#B45309"/><text x="44" y="240" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#15181C">Responsive album art palette</text><text x="44" y="260" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#4B5563">adaptation</text><rect x="24" y="284" width="8" height="8" fill="#B45309"/><text x="44" y="294" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#15181C">Fast library search and playlist</text><text x="44" y="314" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#4B5563">sync</text>
+
+  <!-- Header -->
+  <g transform="translate(64 46)">
+    <!-- Mini Star and Orbit mark -->
+    <rect width="68" height="68" rx="17" fill="#12121A" stroke="#FF9F1C" stroke-opacity="0.34" stroke-width="1.2"/>
+    <g transform="scale(0.62963)">
+      <g transform="rotate(-22 54 54)">
+        <ellipse cx="54" cy="54" rx="43" ry="14" fill="none" stroke="#FFD166" stroke-opacity="0.45" stroke-width="1.4"/>
+      </g>
+      <path d="M54.00,22.00 Q55.00,38.74 64.72,46.76 Q51.65,53.33 37.67,57.69 Q31.13,54.54 22.00,54.00 Q52.20,52.20 54.00,22.00 Z" fill="url(#p-star-u)"/>
+      <path d="M70.33,50.31 Q76.87,53.46 86.00,54.00 Q55.80,55.80 54.00,86.00 Q53.00,69.26 43.28,61.24 Q57.25,56.89 70.33,50.31 Z" fill="url(#p-star-l)"/>
+      <circle cx="77.4" cy="40.9" r="2.2" fill="#FFF2C2"/>
+    </g>
+
+    <g font-family="'Plus Jakarta Sans', 'Inter', 'DejaVu Sans', sans-serif">
+      <text x="90" y="34" font-size="34" font-weight="800" letter-spacing="-0.8" fill="#FFFFFF">Sitara Multi-Platform Architecture</text>
+      <text x="90" y="64" font-size="18" font-weight="400" fill="#A6A6B4">One listening architecture spanning Android, Desktop, and browser audio with shared contracts and local ownership.</text>
+    </g>
+    <text x="1472" y="42" text-anchor="end" font-family="'Plus Jakarta Sans', 'Inter', 'DejaVu Sans', sans-serif" font-size="16" font-weight="600" fill="#FFD166">Star and Orbit v2</text>
   </g>
-  <g transform="translate(848, 136)">
-    <rect x="0" y="0" width="368" height="352" rx="8" fill="#EAE5DA"/>
-    <rect x="0" y="0" width="368" height="6" rx="2" fill="#B62E2C"/>
-    <text x="24" y="42" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="700" fill="#B62E2C">03 QUALITY</text>
-    <text x="24" y="76" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="20" font-weight="700" fill="#15181C">Verified Code</text>
-    <rect x="24" y="122" width="8" height="8" fill="#B62E2C"/><text x="44" y="132" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#15181C">ktlint formatting and unit test</text><text x="44" y="152" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#4B5563">suite</text><rect x="24" y="176" width="8" height="8" fill="#B62E2C"/><text x="44" y="186" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#15181C">Static secret scanning in workflow</text><rect x="24" y="230" width="8" height="8" fill="#B62E2C"/><text x="44" y="240" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#15181C">Live project showcase on GitHub</text><text x="44" y="260" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#4B5563">Pages</text><rect x="24" y="284" width="8" height="8" fill="#B62E2C"/><text x="44" y="294" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#15181C">Clean Kotlin modular package</text><text x="44" y="314" font-family="'DejaVu Sans', 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#4B5563">boundaries</text>
+
+  <!-- UPPER TIER: THREE PLATFORM CLIENTS -->
+  <!-- Card 1: Android -->
+  <g transform="translate(64 188)">
+    <rect width="464" height="316" rx="20" fill="url(#p-card)" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="1.2"/>
+    <rect x="24" y="0" width="128" height="3" rx="1.5" fill="url(#p-saffron)"/>
+
+    <!-- Phone + Tablet icon -->
+    <g transform="translate(28 30)" fill="none" stroke="#FFD166" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="4" width="22" height="34" rx="4"/>
+      <line x1="10" y1="33" x2="16" y2="33"/>
+      <rect x="29" y="10" width="20" height="28" rx="3" stroke-opacity="0.55"/>
+    </g>
+
+    <g font-family="'Plus Jakarta Sans', 'Inter', 'DejaVu Sans', sans-serif">
+      <text x="96" y="48" font-size="25" font-weight="700" letter-spacing="-0.4" fill="#FFFFFF">Android</text>
+      <text x="96" y="72" font-size="15" font-weight="600" fill="#FF9F1C">Jetpack Compose + Media3</text>
+
+      <line x1="28" y1="98" x2="436" y2="98" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+
+      <circle cx="36" cy="130" r="3.5" fill="#FF9F1C"/>
+      <text x="52" y="135" font-size="16.5" font-weight="600" fill="#F2F2F6">Phone and Tablet Adaptive Rail</text>
+      <text x="52" y="156" font-size="14" fill="#9A9AA8">Spring-physics player sheet, floating glass dock</text>
+
+      <circle cx="36" cy="192" r="3.5" fill="#FF9F1C"/>
+      <text x="52" y="197" font-size="16.5" font-weight="600" fill="#F2F2F6">Media3 Background Service</text>
+      <text x="52" y="218" font-size="14" fill="#9A9AA8">Gapless playback, offline downloads, tagged exports</text>
+
+      <circle cx="36" cy="254" r="3.5" fill="#FF9F1C"/>
+      <text x="52" y="259" font-size="16.5" font-weight="600" fill="#F2F2F6">Android Auto and Home Widget</text>
+      <text x="52" y="280" font-size="14" fill="#9A9AA8">Car browse, launcher shortcuts, 200% text access</text>
+    </g>
+  </g>
+
+  <!-- Card 2: Desktop -->
+  <g transform="translate(568 188)">
+    <rect width="464" height="316" rx="20" fill="url(#p-card)" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="1.2"/>
+    <rect x="24" y="0" width="128" height="3" rx="1.5" fill="url(#p-saffron)"/>
+
+    <!-- Desktop display icon -->
+    <g transform="translate(28 32)" fill="none" stroke="#FFD166" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="2" width="42" height="28" rx="4"/>
+      <line x1="15" y1="36" x2="31" y2="36"/>
+      <line x1="23" y1="30" x2="23" y2="36"/>
+    </g>
+
+    <g font-family="'Plus Jakarta Sans', 'Inter', 'DejaVu Sans', sans-serif">
+      <text x="96" y="48" font-size="25" font-weight="700" letter-spacing="-0.4" fill="#FFFFFF">Desktop</text>
+      <text x="96" y="72" font-size="15" font-weight="600" fill="#FF9F1C">macOS · Windows · Linux</text>
+
+      <line x1="28" y1="98" x2="436" y2="98" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+
+      <circle cx="36" cy="130" r="3.5" fill="#FF9F1C"/>
+      <text x="52" y="135" font-size="16.5" font-weight="600" fill="#F2F2F6">Native Compose Multiplatform</text>
+      <text x="52" y="156" font-size="14" fill="#9A9AA8">Hardware-accelerated multi-pane library and stage</text>
+
+      <circle cx="36" cy="192" r="3.5" fill="#FF9F1C"/>
+      <text x="52" y="197" font-size="16.5" font-weight="600" fill="#F2F2F6">Cmd+K Command Palette</text>
+      <text x="52" y="218" font-size="14" fill="#9A9AA8">Keyboard-first search, queue, EQ, and palette jump</text>
+
+      <circle cx="36" cy="254" r="3.5" fill="#FF9F1C"/>
+      <text x="52" y="259" font-size="16.5" font-weight="600" fill="#F2F2F6">System Tray and Media Keys</text>
+      <text x="52" y="280" font-size="14" fill="#9A9AA8">MPRIS, macOS Now Playing, and LAN remote host</text>
+    </g>
+  </g>
+
+  <!-- Card 3: Web Studio -->
+  <g transform="translate(1072 188)">
+    <rect width="464" height="316" rx="20" fill="url(#p-card)" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="1.2"/>
+    <rect x="24" y="0" width="128" height="3" rx="1.5" fill="url(#p-saffron)"/>
+
+    <!-- Browser / Audio wave icon -->
+    <g transform="translate(28 32)" fill="none" stroke="#FFD166" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="22" cy="19" r="17"/>
+      <ellipse cx="22" cy="19" rx="8" ry="17"/>
+      <line x1="5" y1="19" x2="39" y2="19"/>
+    </g>
+
+    <g font-family="'Plus Jakarta Sans', 'Inter', 'DejaVu Sans', sans-serif">
+      <text x="96" y="48" font-size="25" font-weight="700" letter-spacing="-0.4" fill="#FFFFFF">Web Studio</text>
+      <text x="96" y="72" font-size="15" font-weight="600" fill="#FF9F1C">PWA + Web Audio DSP</text>
+
+      <line x1="28" y1="98" x2="436" y2="98" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+
+      <circle cx="36" cy="130" r="3.5" fill="#FF9F1C"/>
+      <text x="52" y="135" font-size="16.5" font-weight="600" fill="#F2F2F6">Installable Offline PWA</text>
+      <text x="52" y="156" font-size="14" fill="#9A9AA8">Runs on iOS, iPadOS, and every modern browser</text>
+
+      <circle cx="36" cy="192" r="3.5" fill="#FF9F1C"/>
+      <text x="52" y="197" font-size="16.5" font-weight="600" fill="#F2F2F6">Real 10-Band Biquad EQ and Limiter</text>
+      <text x="52" y="218" font-size="14" fill="#9A9AA8">60fps AnalyserNode starlight spectrum and local files</text>
+
+      <circle cx="36" cy="254" r="3.5" fill="#FF9F1C"/>
+      <text x="52" y="259" font-size="16.5" font-weight="600" fill="#F2F2F6">LRCLIB, Backups, and LAN Remote</text>
+      <text x="52" y="280" font-size="14" fill="#9A9AA8">Imports Sitara JSON backups and pairs with Connect</text>
+    </g>
+  </g>
+
+  <!-- SIGNAL CONNECTORS FROM CLIENTS TO SHARED CORE -->
+  <g>
+    <line x1="296" y1="504" x2="296" y2="564" stroke="url(#p-saffron-v)" stroke-width="2"/>
+    <line x1="800" y1="504" x2="800" y2="564" stroke="url(#p-saffron-v)" stroke-width="2"/>
+    <line x1="1304" y1="504" x2="1304" y2="564" stroke="url(#p-saffron-v)" stroke-width="2"/>
+    <circle cx="296" cy="504" r="4.5" fill="#FFD166"/>
+    <circle cx="800" cy="504" r="4.5" fill="#FFD166"/>
+    <circle cx="1304" cy="504" r="4.5" fill="#FFD166"/>
+    <circle cx="296" cy="564" r="4.5" fill="#FF9F1C"/>
+    <circle cx="800" cy="564" r="4.5" fill="#FF9F1C"/>
+    <circle cx="1304" cy="564" r="4.5" fill="#FF9F1C"/>
+  </g>
+
+  <!-- LOWER TIER: SHARED KOTLIN CORE -->
+  <g transform="translate(64 564)">
+    <rect width="1472" height="246" rx="22" fill="url(#p-core-panel)" stroke="#FF9F1C" stroke-opacity="0.34" stroke-width="1.3"/>
+    <rect x="28" y="0" width="220" height="3.5" rx="1.75" fill="url(#p-saffron)"/>
+
+    <g font-family="'Plus Jakarta Sans', 'Inter', 'DejaVu Sans', sans-serif">
+      <text x="32" y="46" font-size="24" font-weight="800" letter-spacing="-0.4" fill="#FFFFFF">Shared Kotlin Core</text>
+      <text x="1444" y="45" text-anchor="end" font-size="15.5" font-weight="500" fill="#B2B2C0">Modular contracts across :core:model, :core:data, :core:player, :source:youtube, and :source:lyrics</text>
+    </g>
+
+    <!-- Five modular capability blocks inside Shared Core -->
+    <g transform="translate(28 74)" font-family="'Plus Jakarta Sans', 'Inter', 'DejaVu Sans', sans-serif">
+      <!-- Module 1 -->
+      <rect x="0" y="0" width="268" height="142" rx="14" fill="#0B0B11" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+      <text x="18" y="34" font-size="17" font-weight="700" fill="#FFD166">YouTube Streams</text>
+      <text x="18" y="62" font-size="13.5" fill="#D2D2DC">NewPipeExtractor client</text>
+      <text x="18" y="84" font-size="13.5" fill="#9A9AA8">Multi-client fallback chain</text>
+      <text x="18" y="106" font-size="13.5" fill="#9A9AA8">Resolver health telemetry</text>
+
+      <!-- Module 2 -->
+      <rect x="287" y="0" width="268" height="142" rx="14" fill="#0B0B11" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+      <text x="305" y="34" font-size="17" font-weight="700" fill="#FFD166">LRCLIB Lyrics</text>
+      <text x="305" y="62" font-size="13.5" fill="#D2D2DC">Enhanced word-level LRC</text>
+      <text x="305" y="84" font-size="13.5" fill="#9A9AA8">LRCLIB, KuGou, YT Music</text>
+      <text x="305" y="106" font-size="13.5" fill="#9A9AA8">Offset nudge and share cards</text>
+
+      <!-- Module 3 -->
+      <rect x="574" y="0" width="268" height="142" rx="14" fill="#0B0B11" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+      <text x="592" y="34" font-size="17" font-weight="700" fill="#FFD166">Offline Transliteration</text>
+      <text x="592" y="62" font-size="13.5" fill="#D2D2DC">On-device sing-along script</text>
+      <text x="592" y="84" font-size="13.5" fill="#9A9AA8">Bangla, Hindi, Urdu RTL</text>
+      <text x="592" y="106" font-size="13.5" fill="#9A9AA8">Japanese, Hangul, Cyrillic</text>
+
+      <!-- Module 4 -->
+      <rect x="861" y="0" width="268" height="142" rx="14" fill="#0B0B11" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+      <text x="879" y="34" font-size="17" font-weight="700" fill="#FFD166">Automix and DSP</text>
+      <text x="879" y="62" font-size="13.5" fill="#D2D2DC">Beat-matched bar blending</text>
+      <text x="879" y="84" font-size="13.5" fill="#9A9AA8">10-band EQ and peak limiter</text>
+      <text x="879" y="106" font-size="13.5" fill="#9A9AA8">Loudness target -14 LUFS</text>
+
+      <!-- Module 5 -->
+      <rect x="1148" y="0" width="268" height="142" rx="14" fill="#0B0B11" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+      <text x="1166" y="34" font-size="17" font-weight="700" fill="#FFD166">LAN Connect &amp; Backup</text>
+      <text x="1166" y="62" font-size="13.5" fill="#D2D2DC">PIN-paired local HTTP remote</text>
+      <text x="1166" y="84" font-size="13.5" fill="#9A9AA8">Schema v2 JSON backups</text>
+      <text x="1166" y="106" font-size="13.5" fill="#9A9AA8">Room library and 7 palettes</text>
+    </g>
+  </g>
+
+  <!-- Footer Strip -->
+  <g font-family="'Plus Jakarta Sans', 'Inter', 'DejaVu Sans', sans-serif" font-size="15" font-weight="500" fill="#7D7D8D">
+    <text x="64" y="874">GPL-3.0 Open Source  ·  No account required  ·  Local-first library</text>
+    <text x="1536" y="874" text-anchor="end">github.com/muhib-karim/sitara</text>
   </g>
 </svg>

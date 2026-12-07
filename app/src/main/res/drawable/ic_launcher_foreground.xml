@@ -1,5 +1,76 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FF9F1C" android:pathData="M54.00,25.00 L62.00,46.00 L64.95,47.12 L36.65,58.44 L25.00,54.00 L46.00,46.00 Z"/>
-    <path android:fillColor="#FF9F1C" android:pathData="M71.35,49.56 L83.00,54.00 L62.00,62.00 L54.00,83.00 L46.00,62.00 L43.05,60.88 Z"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Upper-left primary split-star lobe (strictly inside 21..87 safe zone) -->
+    <path android:pathData="M54.00,22.00 Q55.00,38.74 64.72,46.76 Q51.65,53.33 37.67,57.69 Q31.13,54.54 22.00,54.00 Q52.20,52.20 54.00,22.00 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="26"
+                android:startY="24"
+                android:endX="64"
+                android:endY="58">
+                <item android:offset="0.0" android:color="#FFFFC857" />
+                <item android:offset="0.55" android:color="#FFFF9F1C" />
+                <item android:offset="1.0" android:color="#FFE6840A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Warm starlight highlight blade on the upper-left facet -->
+    <path android:pathData="M54.00,22.00 Q52.60,46.40 51.42,52.78 Q46.40,52.60 22.00,54.00 Q52.20,52.20 54.00,22.00 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="30"
+                android:startY="22"
+                android:endX="52"
+                android:endY="54">
+                <item android:offset="0.0" android:color="#FFFFE394" />
+                <item android:offset="0.52" android:color="#FFFFC857" />
+                <item android:offset="1.0" android:color="#FFFFA62B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Lower-right primary split-star lobe (strictly inside 21..87 safe zone) -->
+    <path android:pathData="M70.33,50.31 Q76.87,53.46 86.00,54.00 Q55.80,55.80 54.00,86.00 Q53.00,69.26 43.28,61.24 Q57.25,56.89 70.33,50.31 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="44"
+                android:startY="50"
+                android:endX="84"
+                android:endY="84">
+                <item android:offset="0.0" android:color="#FFFFB338" />
+                <item android:offset="0.5" android:color="#FFFF9F1C" />
+                <item android:offset="1.0" android:color="#FFD97706" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Deep amber lower-right bevel facet for sculptural depth -->
+    <path android:pathData="M86.00,54.00 Q61.60,55.40 57.03,56.34 Q55.40,61.60 54.00,86.00 Q55.80,55.80 86.00,54.00 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="56"
+                android:startY="56"
+                android:endX="84"
+                android:endY="84">
+                <item android:offset="0.0" android:color="#FFE6840A" />
+                <item android:offset="1.0" android:color="#FFC96705" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Luminous orbital satellite spark along the -22 deg orbital path -->
+    <path
+        android:fillColor="#FFFFD166"
+        android:pathData="M77.40,39.20 Q79.10,39.20 79.10,40.90 Q79.10,42.60 77.40,42.60 Q75.70,42.60 75.70,40.90 Q75.70,39.20 77.40,39.20 Z" />
 </vector>

@@ -1,0 +1,43 @@
+{
+  "name": "Sitara Web Studio",
+  "short_name": "Sitara Studio",
+  "description": "Standalone offline-capable music player with 10-band Web Audio EQ, synced LRCLIB lyrics, offline multi-script transliteration, and Sitara Connect LAN remote.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#09090D",
+  "theme_color": "#09090D",
+  "categories": ["music", "entertainment", "utilities"],
+  "icons": [
+    {
+      "src": "../assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "../assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Open Stage",
+      "short_name": "Stage",
+      "url": "./#stage"
+    },
+    {
+      "name": "10-Band Equalizer",
+      "short_name": "Equalizer",
+      "url": "./#eq"
+    },
+    {
+      "name": "Local Library",
+      "short_name": "Library",
+      "url": "./#library"
+    }
+  ]
+}
