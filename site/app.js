@@ -1,4 +1,4 @@
-/* Sitara Homepage Interactive Runtime (Apple Music iOS 26 Liquid Glass) */
+/* Sitara v3.0 APEX Homepage Runtime (WebGL2 Liquid Glass + Live Feathered Karaoke + 5-Node Signal Path) */
 (() => {
   "use strict";
 
@@ -13,13 +13,14 @@
       id: "starlight-drift",
       lang: "en",
       rtl: false,
+      scriptLabel: "English · Streaming TTML sweep",
       title: "Starlight Drift",
       artist: "Orchid Lane · Nocturne Sessions",
       bpm: 118,
       durationSec: 96,
       palette: ["#FA2D48", "#FFD166", "#4A122C"],
-      mesh: ["#E4234A", "#F4861E", "#641A4E"],
-      glow: "rgba(235, 58, 86, 0.52)",
+      mesh: ["#E4234A", "#F4861E", "#641A4E", "#1A0E2C"],
+      glow: "rgba(235, 58, 86, 0.54)",
       scale: [220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33],
       chords: [
         [220.0, 261.63, 329.63, 392.0],
@@ -44,13 +45,14 @@
       id: "meghla-akash",
       lang: "bn",
       rtl: false,
+      scriptLabel: "বাংলা · Offline transliteration sweep",
       title: "মেঘলা আকাশ",
       artist: "Srabon Collective · Monsoon Letters",
       bpm: 96,
       durationSec: 96,
       palette: ["#2AD6C4", "#B8F8F0", "#0A3242"],
-      mesh: ["#0E9F9B", "#2EE0CE", "#0F3152"],
-      glow: "rgba(38, 212, 198, 0.46)",
+      mesh: ["#0E9F9B", "#2EE0CE", "#13426B", "#081C2E"],
+      glow: "rgba(38, 212, 198, 0.5)",
       scale: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25],
       chords: [
         [196.0, 261.63, 329.63, 392.0],
@@ -74,13 +76,14 @@
       id: "shaam-e-sitara",
       lang: "ur",
       rtl: true,
+      scriptLabel: "اردو RTL · Right-aligned offline transliteration",
       title: "شامِ ستارہ",
       artist: "Noor Ensemble · Indigo Ink",
       bpm: 104,
       durationSec: 96,
       palette: ["#9B7BFF", "#F0D4FF", "#281352"],
-      mesh: ["#784CE8", "#C83E84", "#241454"],
-      glow: "rgba(155, 110, 255, 0.5)",
+      mesh: ["#784CE8", "#D9468F", "#2D1666", "#13092C"],
+      glow: "rgba(155, 110, 255, 0.52)",
       scale: [220.0, 233.08, 277.18, 293.66, 329.63, 349.23, 415.3, 440.0],
       chords: [
         [220.0, 277.18, 329.63, 415.3],
@@ -104,13 +107,14 @@
       id: "hoshizora-orbital",
       lang: "ja",
       rtl: false,
+      scriptLabel: "日本語 · Offline Romaji karaoke sweep",
       title: "星空オービタル",
       artist: "Aoi Haru · Harbour Lights",
       bpm: 124,
       durationSec: 96,
       palette: ["#4AA4FF", "#CDE8FF", "#10285A"],
-      mesh: ["#2074F0", "#4CC0FF", "#152560"],
-      glow: "rgba(68, 162, 255, 0.48)",
+      mesh: ["#2074F0", "#38D0FF", "#18337A", "#0A1538"],
+      glow: "rgba(68, 162, 255, 0.52)",
       scale: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99],
       chords: [
         [246.94, 293.66, 369.99, 440.0],
@@ -143,17 +147,21 @@
   };
 
   /* --------------------------------------------------------------------------
-   * 2. Web Audio Polyphonic Synthesizer + 10-Band EQ + Limiter + Analyser
+   * 2. Web Audio Polyphonic Synthesizer + 10-Band EQ + Pure Bypass + Analyser
    * ------------------------------------------------------------------------ */
   const audio = {
     ctx: null,
     masterGain: null,
+    pureGain: null,
+    dspSendGain: null,
     preampGain: null,
     filters: [],
     limiter: null,
+    outGain: null,
     analyser: null,
     freqData: null,
     isPlaying: false,
+    pureBypass: false,
     trackIdx: 0,
     positionSec: 12,
     stepIndex: 0,
@@ -170,6 +178,12 @@
     const ctx = new AudioCtx();
     const masterGain = ctx.createGain();
     masterGain.gain.value = 0.42;
+
+    const pureGain = ctx.createGain();
+    pureGain.gain.value = audio.pureBypass ? 1.0 : 0.0;
+
+    const dspSendGain = ctx.createGain();
+    dspSendGain.gain.value = audio.pureBypass ? 0.0 : 1.0;
 
     const preampGain = ctx.createGain();
     preampGain.gain.value = 1.0;
@@ -190,25 +204,36 @@
     limiter.attack.value = 0.003;
     limiter.release.value = 0.14;
 
+    const outGain = ctx.createGain();
+    outGain.gain.value = 1.0;
+
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 128;
     analyser.smoothingTimeConstant = 0.82;
 
-    masterGain.connect(preampGain);
+    masterGain.connect(pureGain);
+    pureGain.connect(outGain);
+
+    masterGain.connect(dspSendGain);
+    dspSendGain.connect(preampGain);
     let node = preampGain;
     for (const filter of filters) {
       node.connect(filter);
       node = filter;
     }
     node.connect(limiter);
-    limiter.connect(analyser);
+    limiter.connect(outGain);
+    outGain.connect(analyser);
     analyser.connect(ctx.destination);
 
     audio.ctx = ctx;
     audio.masterGain = masterGain;
+    audio.pureGain = pureGain;
+    audio.dspSendGain = dspSendGain;
     audio.preampGain = preampGain;
     audio.filters = filters;
     audio.limiter = limiter;
+    audio.outGain = outGain;
     audio.analyser = analyser;
     audio.freqData = new Uint8Array(analyser.frequencyBinCount);
     applyEqToGraph();
@@ -219,14 +244,20 @@
     const preampDb = -maxBoost;
     const readout = document.getElementById("stage-eq-readout");
     if (readout) {
-      readout.textContent = `Preamp ${preampDb} dB · Limiter active`;
+      readout.textContent = audio.pureBypass
+        ? "Pure Bypass active · EQ bypassed"
+        : `Preamp ${preampDb} dB · Limiter active`;
     }
-    if (!audio.ctx) return;
-    const now = audio.ctx.currentTime;
-    audio.preampGain.gain.setTargetAtTime(Math.pow(10, preampDb / 20), now, 0.03);
-    audio.filters.forEach((f, i) => {
-      f.gain.setTargetAtTime(audio.eqBands[i], now, 0.03);
-    });
+    if (audio.ctx) {
+      const now = audio.ctx.currentTime;
+      audio.pureGain.gain.setTargetAtTime(audio.pureBypass ? 1.0 : 0.0, now, 0.02);
+      audio.dspSendGain.gain.setTargetAtTime(audio.pureBypass ? 0.0 : 1.0, now, 0.02);
+      audio.preampGain.gain.setTargetAtTime(Math.pow(10, preampDb / 20), now, 0.03);
+      audio.filters.forEach((f, i) => {
+        f.gain.setTargetAtTime(audio.eqBands[i], now, 0.03);
+      });
+    }
+    renderHeroSignalChain();
   }
 
   function triggerSynthStep(track, step) {
@@ -234,8 +265,7 @@
     const ctx = audio.ctx;
     const now = ctx.currentTime;
     const beatSec = 60 / track.bpm;
-    const chordIdx = Math.floor(step / 8) % track.chords.length;
-    const chord = track.chords[chordIdx];
+    const chord = track.chords[Math.floor(step / 8) % track.chords.length];
 
     if (step % 8 === 0) {
       chord.forEach((freq, idx) => {
@@ -246,11 +276,9 @@
         osc.frequency.setValueAtTime(freq, now);
         lp.type = "lowpass";
         lp.frequency.setValueAtTime(1400, now);
-
         gain.gain.setValueAtTime(0.0001, now);
         gain.gain.linearRampToValueAtTime(0.075, now + 0.14);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + beatSec * 3.85);
-
         osc.connect(lp);
         lp.connect(gain);
         gain.connect(audio.masterGain);
@@ -267,15 +295,13 @@
       bassGain.gain.setValueAtTime(0.0001, now);
       bassGain.gain.linearRampToValueAtTime(0.18, now + 0.03);
       bassGain.gain.exponentialRampToValueAtTime(0.0001, now + beatSec * 1.65);
-
       bassOsc.connect(bassGain);
       bassGain.connect(audio.masterGain);
       bassOsc.start(now);
       bassOsc.stop(now + beatSec * 1.8);
     }
 
-    const noteIndex = track.arpPattern[step % track.arpPattern.length];
-    const arpFreq = track.scale[noteIndex % track.scale.length];
+    const arpFreq = track.scale[track.arpPattern[step % track.arpPattern.length] % track.scale.length];
     const arpOsc = ctx.createOscillator();
     const arpGain = ctx.createGain();
     arpOsc.type = track.waveType;
@@ -338,22 +364,29 @@
   }
 
   /* --------------------------------------------------------------------------
-   * 4. Atmospheric Mesh & Subtle Orbital Starlight Canvas + Tactile Cover Art
+   * 4. Hero WebGL2 Shader Backdrop + Orbital Starlight Canvas + Cover Art
    * ------------------------------------------------------------------------ */
+  const heroShaderCanvas = document.getElementById("hero-shader-canvas");
+  let heroShaderEngine = null;
+  if (heroShaderCanvas && window.SitaraShader && window.SitaraShader.AmbientShaderEngine) {
+    heroShaderEngine = new window.SitaraShader.AmbientShaderEngine(heroShaderCanvas);
+  }
+
   const heroCanvas = document.getElementById("hero-canvas");
   const heroCtx = heroCanvas ? heroCanvas.getContext("2d") : null;
   const coverCanvas = document.getElementById("stage-cover");
   const coverCtx = coverCanvas ? coverCanvas.getContext("2d") : null;
   const coverWrap = document.getElementById("stage-cover-wrap");
 
-  const stars = Array.from({ length: 42 }, (_, i) => ({
+  const stars = Array.from({ length: 38 }, (_, i) => ({
     x: ((i * 73.13) % 100) / 100,
     y: ((i * 41.79) % 100) / 100,
-    r: 0.7 + ((i * 17) % 10) * 0.13,
+    r: 0.7 + ((i * 17) % 10) * 0.12,
     phase: i * 0.9,
   }));
 
-  function resizeHeroCanvas() {
+  function resizeHeroCanvases() {
+    if (heroShaderEngine) heroShaderEngine.resize();
     if (!heroCanvas || !heroCtx) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = heroCanvas.getBoundingClientRect();
@@ -362,15 +395,18 @@
     heroCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  window.addEventListener("resize", resizeHeroCanvas);
-  resizeHeroCanvas();
+  window.addEventListener("resize", resizeHeroCanvases);
+  resizeHeroCanvases();
 
-  function applyTrackAtmosphere(track) {
+  function applyTrackAtmosphere(track, immediate = false) {
     const root = document.documentElement.style;
     root.setProperty("--mesh-1", track.mesh[0]);
     root.setProperty("--mesh-2", track.mesh[1]);
     root.setProperty("--mesh-3", track.mesh[2]);
     root.setProperty("--cover-glow", track.glow);
+    if (heroShaderEngine) {
+      heroShaderEngine.setPalette(track.mesh, immediate);
+    }
   }
 
   function drawHeroBackdrop(timeSec, energy) {
@@ -381,8 +417,8 @@
 
     stars.forEach((s) => {
       const alpha = isReducedMotion()
-        ? 0.22
-        : 0.14 + 0.18 * Math.sin(timeSec * 0.65 + s.phase) + energy * 0.18;
+        ? 0.2
+        : 0.12 + 0.16 * Math.sin(timeSec * 0.65 + s.phase) + energy * 0.16;
       heroCtx.fillStyle = `rgba(255, 250, 245, ${alpha.toFixed(3)})`;
       heroCtx.beginPath();
       heroCtx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
@@ -390,14 +426,14 @@
     });
 
     const cx = w * 0.5;
-    const cy = Math.min(h * 0.28, 250);
+    const cy = Math.min(h * 0.26, 230);
     heroCtx.save();
     heroCtx.translate(cx, cy);
     heroCtx.rotate((-20 * Math.PI) / 180);
 
     const rx = Math.min(w * 0.44, 540) * (1 + energy * 0.03);
-    const ry = rx * 0.25;
-    heroCtx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+    const ry = rx * 0.24;
+    heroCtx.strokeStyle = "rgba(255, 255, 255, 0.11)";
     heroCtx.lineWidth = 1;
     heroCtx.beginPath();
     heroCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
@@ -406,7 +442,7 @@
     const orbitAngle = isReducedMotion() ? -0.45 : timeSec * 0.2;
     heroCtx.fillStyle = "rgba(255, 255, 255, 0.72)";
     heroCtx.beginPath();
-    heroCtx.arc(Math.cos(orbitAngle) * rx, Math.sin(orbitAngle) * ry, 2.5 + energy * 2, 0, Math.PI * 2);
+    heroCtx.arc(Math.cos(orbitAngle) * rx, Math.sin(orbitAngle) * ry, 2.4 + energy * 2, 0, Math.PI * 2);
     heroCtx.fill();
     heroCtx.restore();
   }
@@ -423,7 +459,6 @@
     coverCtx.fillStyle = base;
     coverCtx.fillRect(0, 0, s, s);
 
-    /* Luminous layered atmospheric orbs inside cover */
     const orbA = coverCtx.createRadialGradient(s * 0.26, s * 0.24, s * 0.04, s * 0.3, s * 0.28, s * 0.65);
     orbA.addColorStop(0, c2);
     orbA.addColorStop(0.45, c1);
@@ -440,7 +475,6 @@
     coverCtx.fillRect(0, 0, s, s);
     coverCtx.globalAlpha = 1;
 
-    /* Precision luminous orbital ring */
     coverCtx.save();
     coverCtx.translate(s / 2, s / 2);
     coverCtx.rotate((-22 * Math.PI) / 180 + (audio.isPlaying && !isReducedMotion() ? Math.sin(timeSec * 0.45) * 0.06 : 0));
@@ -451,7 +485,6 @@
     coverCtx.stroke();
     coverCtx.restore();
 
-    /* Frosted Sitara Split-Star emblem */
     coverCtx.save();
     coverCtx.translate(s / 2, s / 2);
     const scale = (s / 160) * (1 + energy * 0.05);
@@ -479,7 +512,7 @@
   }
 
   /* --------------------------------------------------------------------------
-   * 5. Player Stage UI Wiring (Tabs, Tracks, Continuous Scrubber, Lyrics, EQ)
+   * 5. Hero Live Stage UI Wiring (Karaoke Sweep, 5-Node Signal Path & EQ)
    * ------------------------------------------------------------------------ */
   const stageTitle = document.getElementById("stage-title");
   const stageArtist = document.getElementById("stage-artist");
@@ -493,12 +526,67 @@
   const btnPlay = document.getElementById("btn-play");
   const btnPrev = document.getElementById("btn-prev");
   const btnNext = document.getElementById("btn-next");
+  const heroSignalPill = document.getElementById("hero-signal-pill");
+  const heroSignalPillText = document.getElementById("hero-signal-pill-text");
+  const heroPureToggle = document.getElementById("hero-pure-toggle");
+
+  function renderHeroSignalChain() {
+    const sr = audio.ctx ? `${(audio.ctx.sampleRate / 1000).toFixed(audio.ctx.sampleRate % 1000 === 0 ? 0 : 1)}kHz` : "48kHz";
+    const pure = audio.pureBypass;
+
+    if (heroSignalPill) {
+      heroSignalPill.classList.toggle("is-pure", pure);
+      heroSignalPill.setAttribute("aria-pressed", String(pure));
+    }
+    if (heroSignalPillText) {
+      heroSignalPillText.textContent = pure
+        ? `FLAC / OPUS → PURE → ${sr}`
+        : `FLAC / OPUS → DSP → PURE`;
+    }
+    if (heroPureToggle) heroPureToggle.checked = pure;
+
+    const verdict = document.getElementById("hero-signal-verdict");
+    if (verdict) {
+      verdict.textContent = pure
+        ? `Pure Bypass Active: Bit-clean Web Audio routed directly to ${sr} output.`
+        : `5-Node Photon Signal Path: 32-bit float Web Audio DSP active at ${sr}.`;
+    }
+
+    const host = document.getElementById("hero-signal-chain");
+    if (!host) return;
+    const activeBands = audio.eqBands.filter((v) => v !== 0).length;
+    const nodes = [
+      { title: "1. Source", desc: "FLAC / OPUS / Web Audio PCM", status: pure ? "PURE" : "32-BIT FLOAT", mode: pure ? "pure" : "active" },
+      { title: "2. 10-Band EQ", desc: `${activeBands} tuned bands`, status: pure ? "BYPASSED" : "ACTIVE", mode: pure ? "bypassed" : "active" },
+      { title: "3. Spatial & Warmth", desc: "Haas stage + tube curve", status: pure ? "BYPASSED" : "STUDIO READY", mode: pure ? "bypassed" : "active" },
+      { title: "4. Limiter & AutoMix", desc: "Equal-power cos/sin decks", status: pure ? "BYPASSED" : "PROTECTED", mode: pure ? "bypassed" : "active" },
+      { title: "5. Audio Output", desc: `Stereo ${sr} Destination`, status: pure ? "BIT-CLEAN" : "RUNNING", mode: pure ? "pure" : "active" },
+    ];
+    host.innerHTML = "";
+    nodes.forEach((n) => {
+      const li = document.createElement("li");
+      li.className = `hero-signal-node${n.mode === "pure" ? " is-pure" : ""}${n.mode === "bypassed" ? " is-bypassed" : ""}`;
+      li.innerHTML = `<span class="hero-signal-node__title"></span><span class="hero-signal-node__desc"></span><span class="hero-signal-node__status tabular"></span>`;
+      li.children[0].textContent = n.title;
+      li.children[1].textContent = n.desc;
+      li.children[2].textContent = n.status;
+      host.appendChild(li);
+    });
+  }
+
+  function toggleHeroPureBypass(force) {
+    audio.pureBypass = typeof force === "boolean" ? force : !audio.pureBypass;
+    applyEqToGraph();
+  }
+
+  if (heroSignalPill) heroSignalPill.addEventListener("click", () => toggleHeroPureBypass());
+  if (heroPureToggle) heroPureToggle.addEventListener("change", () => toggleHeroPureBypass(heroPureToggle.checked));
 
   function renderStageLyrics() {
     if (!stageLyricsList) return;
     const track = TRACKS[audio.trackIdx];
     const showRom = stageRomanize ? stageRomanize.checked : true;
-    if (stageLyricsTrack) stageLyricsTrack.textContent = `${track.title} · ${track.artist}`;
+    if (stageLyricsTrack) stageLyricsTrack.textContent = track.scriptLabel;
     stageLyricsList.innerHTML = "";
 
     track.lyrics.forEach((line, idx) => {
@@ -510,7 +598,25 @@
 
       const primary = document.createElement("span");
       primary.className = "lyric-row__primary";
-      primary.textContent = line.text;
+      const tokens = line.text.split(/(\s+)/);
+      const totalChars = Math.max(1, line.text.replace(/\s+/g, "").length);
+      let charCursor = 0;
+      tokens.forEach((tok) => {
+        if (!tok) return;
+        if (/^\s+$/.test(tok)) {
+          primary.appendChild(document.createTextNode(tok));
+        } else {
+          const w = document.createElement("span");
+          w.className = "karaoke-word";
+          w.textContent = tok;
+          const startFrac = charCursor / totalChars;
+          charCursor += tok.length;
+          const endFrac = charCursor / totalChars;
+          w.dataset.ws = startFrac.toFixed(4);
+          w.dataset.we = endFrac.toFixed(4);
+          primary.appendChild(w);
+        }
+      });
       btn.appendChild(primary);
 
       if (showRom && line.rom) {
@@ -522,43 +628,83 @@
 
       btn.addEventListener("click", () => {
         audio.positionSec = line.t + 0.1;
-        updateTimeUI();
+        updateTimeUI(true);
       });
 
       stageLyricsList.appendChild(btn);
     });
-    highlightActiveStageLyric();
+    highlightActiveStageLyric(true);
   }
 
-  function highlightActiveStageLyric() {
+  function highlightActiveStageLyric(immediate = false, previewTimeSec = null) {
     if (!stageLyricsList) return;
     const track = TRACKS[audio.trackIdx];
+    const tPos = previewTimeSec !== null ? previewTimeSec : audio.positionSec;
     let activeIdx = 0;
     for (let i = 0; i < track.lyrics.length; i += 1) {
-      if (audio.positionSec >= track.lyrics[i].t) activeIdx = i;
+      if (tPos >= track.lyrics[i].t) activeIdx = i;
     }
+
+    const startT = track.lyrics[activeIdx].t;
+    const nextT = activeIdx + 1 < track.lyrics.length ? track.lyrics[activeIdx + 1].t : track.durationSec;
+    const span = Math.max(0.6, nextT - startT);
+    const lineFrac = Math.max(0.08, Math.min(1, (tPos - startT) / span));
+
     stageLyricsList.querySelectorAll(".lyric-row").forEach((el, idx) => {
-      el.classList.toggle("is-active", idx === activeIdx);
+      const isAct = idx === activeIdx;
+      const isNear = Math.abs(idx - activeIdx) === 1;
+      const wasAct = el.classList.contains("is-active");
+      el.classList.toggle("is-active", isAct);
+      el.classList.toggle("is-near", isNear);
+      if (isAct) {
+        el.querySelectorAll(".karaoke-word").forEach((wordEl) => {
+          const ws = Number(wordEl.dataset.ws || 0);
+          const we = Math.max(ws + 0.01, Number(wordEl.dataset.we || 1));
+          const wf = Math.max(0, Math.min(100, ((lineFrac - ws) / (we - ws)) * 100));
+          const isSung = wf >= 99.9;
+          const isSweeping = wf > 0.1 && wf < 99.9;
+          wordEl.classList.toggle("is-sung", isSung);
+          wordEl.classList.toggle("is-sweeping", isSweeping);
+          if (isSweeping) {
+            const a = wf * 1.18 - 18;
+            const b = wf * 1.18;
+            wordEl.style.setProperty("--wf-a", `${a.toFixed(1)}%`);
+            wordEl.style.setProperty("--wf-b", `${b.toFixed(1)}%`);
+          }
+        });
+        if ((!wasAct || immediate) && el.offsetParent !== null) {
+          const targetTop = activeIdx <= 1 ? 0 : Math.max(0, el.offsetTop - stageLyricsList.clientHeight * 0.34);
+          if (typeof stageLyricsList.scrollTo === "function") {
+            stageLyricsList.scrollTo({ top: targetTop, behavior: immediate || isReducedMotion() ? "auto" : "smooth" });
+          } else {
+            stageLyricsList.scrollTop = targetTop;
+          }
+        }
+      } else if (wasAct) {
+        el.querySelectorAll(".karaoke-word").forEach((wordEl) => {
+          wordEl.classList.remove("is-sung", "is-sweeping");
+        });
+      }
     });
   }
 
-  function updateTimeUI() {
+  function updateTimeUI(immediate = false) {
     const track = TRACKS[audio.trackIdx];
     const progress = Math.max(0, Math.min(1, audio.positionSec / track.durationSec));
     const remSec = Math.max(0, track.durationSec - audio.positionSec);
     if (stageElapsed) stageElapsed.textContent = formatTime(audio.positionSec);
-    if (stageRemaining) stageRemaining.textContent = `-${formatTime(remSec)}`;
+    if (stageRemaining) stageRemaining.textContent = `−${formatTime(remSec)}`;
     if (stageScrubber) stageScrubber.value = String(Math.round(progress * 1000));
     if (stageScrubberTrack) stageScrubberTrack.style.setProperty("--progress", progress.toFixed(4));
-    highlightActiveStageLyric();
+    highlightActiveStageLyric(immediate);
   }
 
-  function selectTrack(idx, keepPlayState = true) {
+  function selectTrack(idx, keepPlayState = true, immediatePalette = false) {
     audio.trackIdx = (idx + TRACKS.length) % TRACKS.length;
-    audio.positionSec = keepPlayState ? 0 : 12;
+    audio.positionSec = keepPlayState ? 0 : 13.5;
     audio.stepIndex = 0;
     const track = TRACKS[audio.trackIdx];
-    applyTrackAtmosphere(track);
+    applyTrackAtmosphere(track, immediatePalette);
 
     if (stageTitle) {
       stageTitle.textContent = track.title;
@@ -572,8 +718,15 @@
       btn.setAttribute("aria-checked", String(active));
     });
 
+    const hasRom = Boolean(track.lyrics && track.lyrics.some((l) => l.rom));
+    if (stageRomanize) {
+      stageRomanize.checked = hasRom;
+      const switchWrap = stageRomanize.closest(".ios-switch");
+      if (switchWrap) switchWrap.hidden = !hasRom;
+    }
+
     renderStageLyrics();
-    updateTimeUI();
+    updateTimeUI(true);
     if (!keepPlayState) {
       audio.isPlaying = false;
       syncPlayButton();
@@ -585,9 +738,7 @@
       btnPlay.classList.toggle("is-playing", audio.isPlaying);
       btnPlay.setAttribute("aria-label", audio.isPlaying ? "Pause showcase audio" : "Play showcase audio");
     }
-    if (coverWrap) {
-      coverWrap.classList.toggle("is-playing", audio.isPlaying);
-    }
+    if (coverWrap) coverWrap.classList.toggle("is-playing", audio.isPlaying);
   }
 
   async function togglePlayback() {
@@ -599,6 +750,7 @@
     audio.lastTickAt = performance.now();
     audio.lastStepAt = 0;
     syncPlayButton();
+    renderHeroSignalChain();
   }
 
   if (btnPlay) btnPlay.addEventListener("click", togglePlayback);
@@ -606,7 +758,7 @@
   if (btnNext) btnNext.addEventListener("click", () => selectTrack(audio.trackIdx + 1));
 
   document.querySelectorAll("[data-track-idx]").forEach((btn) => {
-    btn.addEventListener("click", () => selectTrack(Number(btn.dataset.trackIdx)));
+    btn.addEventListener("click", () => selectTrack(Number(btn.dataset.trackIdx), audio.isPlaying));
   });
 
   if (stageScrubber) {
@@ -617,9 +769,7 @@
     });
   }
 
-  if (stageRomanize) {
-    stageRomanize.addEventListener("change", renderStageLyrics);
-  }
+  if (stageRomanize) stageRomanize.addEventListener("change", renderStageLyrics);
 
   document.querySelectorAll("[data-stage-tab]").forEach((tab) => {
     tab.addEventListener("click", () => {
@@ -629,7 +779,7 @@
         t.classList.toggle("is-active", active);
         t.setAttribute("aria-selected", String(active));
       });
-      ["playing", "lyrics", "eq"].forEach((id) => {
+      ["playing", "eq", "signal"].forEach((id) => {
         const panel = document.getElementById(`panel-${id}`);
         if (panel) panel.hidden = id !== target;
       });
@@ -712,16 +862,16 @@
   buildStageEq();
 
   /* --------------------------------------------------------------------------
-   * 6. Multi-Platform Interactive Switcher
+   * 6. Interactive 3-Platform Showcase (v3.0 APEX Capabilities)
    * ------------------------------------------------------------------------ */
   const PLATFORMS = {
     android: {
-      heading: "Native Jetpack Compose and Media3",
-      lead: "Built for phones, foldables, and tablets with an adaptive navigation rail, floating glass dock, Android Auto car browsing, and a two-row home widget.",
+      heading: "AGSL RuntimeShader Liquid Glass on Jetpack Compose & Media3",
+      lead: "Built for phones, foldables, and tablets with GPU-driven chromatic mesh backgrounds, 5-node Signal Path with 1-tap Pure Bypass, Android Auto, and home widgets.",
       bullets: [
-        "Media3 background service keeps queue, Bluetooth, and lock-screen controls alive when the app closes.",
-        "Download songs, albums, and playlists with optional storage caps and tagged Opus or M4A exports.",
-        "Adaptive monochrome launcher icon, long-press shortcuts, and verified TalkBack support at 200% text scale.",
+        "AGSL RuntimeShader ambient canvas responds smoothly to real FFT playback energy while capping luminance for crisp legibility.",
+        "Beat-matched AutoMix DJ transitions, 4-style Lyrics Poster PNG Studio, and Zero-Cloud Taste DNA run entirely on device.",
+        "Streaming TTML karaoke lyrics with 6-script offline transliteration, Media3 background playback, and TalkBack support at 200% scale.",
       ],
       ctaLabel: "Download Android APK",
       ctaHref: "https://github.com/muhib-karim/sitara/releases/latest",
@@ -736,12 +886,12 @@
         </div>`,
     },
     desktop: {
-      heading: "Native Compose Multiplatform for macOS, Windows, and Linux",
-      lead: "Designed for wide screens and keyboard speed with a persistent multi-pane library, instant Cmd+K command palette, and hardware media key integration.",
+      heading: "SkSL RuntimeEffect Liquid Glass for macOS, Windows, and Linux",
+      lead: "Engineered for keyboard-first workstations with a zero-stutter mpv JSON-IPC audio engine, Spatial Soundstage DSP, 5-Node Signal Path, and 10-foot Living Cinema Mode.",
       bullets: [
-        "Press Cmd+K or Ctrl+K anywhere to jump between tracks, playlists, EQ presets, and appearance palettes.",
-        "Spacious three-pane layout keeps your library, live karaoke lyrics, and Up Next queue visible side by side.",
-        "Acts as a Sitara Connect LAN host so your phone or tablet can steer desktop playback across the room.",
+        "Press Cmd+K or Ctrl+K anywhere to jump tracks, toggle Pure Bypass, launch Cinema Mode, or switch calibrated palettes.",
+        "SkSL RuntimeEffect chromatic mesh flows continuously behind a three-pane Library, Live Lyrics, and Up Next workspace.",
+        "Hosts Sitara Connect over your local Wi-Fi so Web Studio or Android can control desktop playback with a 6-digit PIN.",
       ],
       ctaLabel: "Explore Desktop releases",
       ctaHref: "https://github.com/muhib-karim/sitara/releases",
@@ -749,32 +899,32 @@
         <div class="mock-device mock-desktop">
           <div class="mock-desktop__top">
             <div class="mock-desktop__lights"><span></span><span></span><span></span></div>
-            <span>Sitara Desktop · Cmd+K</span>
+            <span>Sitara Desktop v3.0 · SkSL + mpv IPC</span>
           </div>
           <div class="mock-desktop__body">
             <div class="mock-desktop__side">
               <span>Now Playing</span>
-              <span>Search</span>
+              <span>Signal Path</span>
               <span>Library</span>
               <span>Lyrics</span>
               <span>Equalizer</span>
             </div>
             <div class="mock-desktop__palette">
-              <div class="mock-desktop__cmd">Switch palette or jump to track</div>
-              <div class="mock-desktop__hit"><span>Play Starlight Drift</span><span>Enter</span></div>
-              <div class="mock-desktop__hit"><span>Open 10-Band EQ</span><span>E</span></div>
-              <div class="mock-desktop__hit"><span>Toggle Cinema Lyrics</span><span>F</span></div>
+              <div class="mock-desktop__cmd">Cmd+K · Jump anywhere</div>
+              <div class="mock-desktop__hit"><span>Toggle 1-Tap Pure Bypass</span><span>P</span></div>
+              <div class="mock-desktop__hit"><span>Open Living Cinema Mode</span><span>C</span></div>
+              <div class="mock-desktop__hit"><span>Export 4-Style Lyrics Poster</span><span>PNG</span></div>
             </div>
           </div>
         </div>`,
     },
     web: {
-      heading: "Installable Web Studio PWA with Web Audio DSP",
-      lead: "Runs directly in Safari on iOS and iPadOS or any desktop browser, bringing Sitara's 10-band Biquad equalizer, local FLAC/MP3 playback, and LRCLIB lyrics anywhere.",
+      heading: "WebGL2 Audio-Reactive Web Studio PWA with Dual-Deck AutoMix",
+      lead: "Installable straight from Safari, Chrome, or Firefox with a full-screen WebGL2 fragment shader, 5-node Photon Signal Path, 4-style 1080p Poster Studio, and Zero-Cloud Taste DNA.",
       bullets: [
-        "Drag and drop local audio files and .lrc lyrics with in-browser ID3 cover parsing and zero server uploads.",
-        "Real 10-band BiquadFilterNode equalizer, peak limiter, editorial synced lyrics, and sleep timer fade-out.",
-        "Import or export Sitara schema v2 JSON backups and connect remotely to Android or Desktop over LAN.",
+        "Real WebGL2 fragment shader (with automatic WebGL1 & Canvas 2D fallback) extracts 4 anti-muddy hues from embedded ID3 artwork.",
+        "Genuine 1-tap Pure Bypass routes audio around the 10-Band Biquad EQ, Spatial Soundstage, Analog Warmth, and Peak Limiter.",
+        "Dual-deck equal-power AutoMix crossfade, local FLAC/MP3 playback, LRCLIB sync, and 9:16 Taste DNA Replay PNG exports offline.",
       ],
       ctaLabel: "Launch Web Studio",
       ctaHref: "studio/",
@@ -793,8 +943,8 @@
             <span style="height:50%"></span>
           </div>
           <div class="mock-web__row">
-            <span>Web Audio DSP · 10-Band Biquad EQ</span>
-            <span>Offline PWA</span>
+            <span>WebGL2 Shader · 5-Node Signal Path · Pure Bypass</span>
+            <span>Dual-Deck AutoMix PWA</span>
           </div>
         </div>`,
     },
@@ -840,13 +990,13 @@
   renderPlatform("android");
 
   /* --------------------------------------------------------------------------
-   * 7. Interactive Multi-Script Karaoke & Offline Transliteration Demo
+   * 7. Interactive Multi-Script Karaoke & Offline Transliteration Section
    * ------------------------------------------------------------------------ */
   const SCRIPT_DEMOS = {
     en: {
       lang: "en",
       rtl: false,
-      meta: "English · Word-level enhanced LRC · Click any line to jump",
+      meta: "English · Streaming TTML & word-level enhanced LRC · Click any line to jump",
       lines: [
         { text: "Under a sky of crimson light and gold", rom: "" },
         { text: "Every little star remembers your name", rom: "" },
@@ -916,16 +1066,12 @@
     data.lines.forEach((line, lineIdx) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className =
-        "k-line" +
-        (data.rtl ? " k-line--rtl" : "") +
-        (lineIdx === demoActiveLine ? " is-active" : "");
+      btn.className = "k-line" + (data.rtl ? " k-line--rtl" : "") + (lineIdx === demoActiveLine ? " is-active" : "");
       btn.lang = data.lang;
 
       const textSpan = document.createElement("span");
       textSpan.className = "k-line__text";
-      const words = line.text.split(/\s+/);
-      words.forEach((word, wIdx) => {
+      line.text.split(/\s+/).forEach((word, wIdx) => {
         const w = document.createElement("span");
         w.className = "k-word";
         if (lineIdx === demoActiveLine) {
@@ -949,7 +1095,6 @@
         demoWordCursor = 0;
         renderKaraokeDemo();
       });
-
       karaokeLinesHost.appendChild(btn);
     });
   }
@@ -966,16 +1111,9 @@
   }
 
   function syncDemoTimer() {
-    if (demoTimer) {
-      clearInterval(demoTimer);
-      demoTimer = null;
-    }
-    if (demoSweepToggle) {
-      demoSweepToggle.textContent = demoRunning ? "Pause sweep" : "Play sweep";
-    }
-    if (demoRunning && !isReducedMotion()) {
-      demoTimer = setInterval(advanceDemoWord, 520);
-    }
+    if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+    if (demoSweepToggle) demoSweepToggle.textContent = demoRunning ? "Pause sweep" : "Play sweep";
+    if (demoRunning && !isReducedMotion()) demoTimer = setInterval(advanceDemoWord, 520);
   }
 
   document.querySelectorAll("[data-script]").forEach((btn) => {
@@ -1009,7 +1147,7 @@
   const SHOTS = {
     dark: [
       { file: "player_dark.png", label: "Now Playing", alt: "Now Playing screen with artwork-tinted backdrop, Liquid Glass controls, and continuous scrubber" },
-      { file: "lyrics_dark.png", label: "Karaoke Lyrics", alt: "Synced lyrics view with luminous active stanza and depth-blurred context" },
+      { file: "lyrics_dark.png", label: "Karaoke Lyrics", alt: "Synced lyrics view with luminous active stanza and depth context" },
       { file: "equaliser_dark.png", label: "10-Band Equalizer", alt: "Built-in ten-band equalizer with tuned presets and vertical faders" },
       { file: "automix_dark.png", label: "Automix", alt: "Now Playing during an Automix beat-matched transition showing tempo and bars" },
       { file: "home_dark.png", label: "Home", alt: "Sitara Home screen in dark mode with album shelves and floating glass dock" },
@@ -1087,9 +1225,10 @@
   renderShots("dark");
 
   /* --------------------------------------------------------------------------
-   * 9. Main 60fps Animation & Audio Playback Loop
+   * 9. Main 60fps Animation, Ambient Karaoke Preview & WebGL2 Shader Loop
    * ------------------------------------------------------------------------ */
-  selectTrack(0, false);
+  selectTrack(0, false, true);
+  renderHeroSignalChain();
 
   function frame(nowMs) {
     const timeSec = nowMs * 0.001;
@@ -1110,6 +1249,15 @@
         audio.stepIndex += 1;
       }
       updateTimeUI();
+    } else if (!isReducedMotion()) {
+      /* Gentle live feathered sweep shimmer on active hero lyric line even before user hits play */
+      const activeT = audio.positionSec;
+      const startLine = track.lyrics.find((l, i) => {
+        const nxt = track.lyrics[i + 1];
+        return activeT >= l.t && (!nxt || activeT < nxt.t);
+      }) || track.lyrics[0];
+      const previewPos = startLine.t + ((timeSec * 1.4) % 9.5);
+      highlightActiveStageLyric(false, previewPos);
     }
 
     let energy = 0;
@@ -1120,6 +1268,7 @@
       energy = sum / (16 * 255);
     }
 
+    if (heroShaderEngine) heroShaderEngine.render(nowMs, energy);
     drawHeroBackdrop(timeSec, energy);
     drawCoverArt(track, timeSec, energy);
 

@@ -1,9 +1,11 @@
-/* Sitara Web Studio Service Worker (Offline App Shell Cache) */
-const CACHE_NAME = "sitara-studio-v3";
+/* Sitara Web Studio v3.0 APEX Service Worker (Offline App Shell Cache) */
+const CACHE_NAME = "sitara-studio-v4";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./studio.css",
+  "./shader.js",
+  "./poster.js",
   "./studio.js",
   "./manifest.webmanifest",
   "../assets/icon.svg",
