@@ -41,6 +41,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -2011,6 +2013,45 @@ private fun EqualizerStage(
                     highlighted = false,
                     onChange = { controller.setEqualiserBand(index, it) },
                     modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        // Spatial Soundstage & Analog Warmth Studio Rack.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(chrome.cardSurface)
+                .border(0.5.dp, chrome.hairline, RoundedCornerShape(16.dp))
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Stereo Soundstage", color = chrome.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${(eq.spatialWidth * 100f).toInt()}%", color = chrome.accent, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace)
+                }
+                Slider(
+                    value = eq.spatialWidth,
+                    onValueChange = { controller.setEqualiserSpatialWidth((it * 20f).toInt() / 20f) },
+                    valueRange = 0f..1f,
+                    steps = 19,
+                    colors = SliderDefaults.colors(thumbColor = chrome.accent, activeTrackColor = chrome.accent),
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Analog Warmth", color = chrome.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${(eq.bassWarmth * 100f).toInt()}%", color = chrome.accent, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace)
+                }
+                Slider(
+                    value = eq.bassWarmth,
+                    onValueChange = { controller.setEqualiserBassWarmth((it * 20f).toInt() / 20f) },
+                    valueRange = 0f..1f,
+                    steps = 19,
+                    colors = SliderDefaults.colors(thumbColor = chrome.accent, activeTrackColor = chrome.accent),
                 )
             }
         }

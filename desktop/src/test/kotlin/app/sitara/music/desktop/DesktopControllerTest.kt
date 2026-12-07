@@ -171,6 +171,19 @@ class DesktopControllerTest {
         assertTrue(filterGraph.contains("equalizer=f=31.25:t=o:w=1:g=9"))
         assertTrue(filterGraph.contains("atempo=1.250"))
 
+        controller.setEqualiserSpatialWidth(0.6f)
+        controller.setEqualiserBassWarmth(0.5f)
+        val spatialGraph = DesktopAudioFilterBuilder.buildFilterGraph(
+            equaliser = controller.state.value.settings.equaliser,
+            tuning = PlaybackTuning(),
+        )
+        assertNotNull(spatialGraph)
+        assertTrue(spatialGraph!!.contains("extrastereo="))
+        assertTrue(spatialGraph.contains("bass=g="))
+        assertTrue(spatialGraph.contains("alimiter="))
+        assertTrue(MpvIpcCommands.setAudioFilter(spatialGraph).contains("lavfi=["))
+        assertEquals("""{"command":["set_property","volume",75]}""", MpvIpcCommands.setVolume(75))
+
         controller.resetEqualiser()
         assertEquals(EqualiserSettings().bandsDb, controller.state.value.settings.equaliser.bandsDb)
         assertEquals(0, controller.state.value.settings.equaliser.preampDb)

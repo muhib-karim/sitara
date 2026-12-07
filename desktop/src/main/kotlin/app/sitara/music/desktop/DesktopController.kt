@@ -1081,6 +1081,16 @@ class DesktopController(
         audioBackend.setEqualiser(_state.value.settings.equaliser)
     }
 
+    fun setEqualiserSpatialWidth(width: Float) {
+        updateSettings { s -> s.copy(equaliser = s.equaliser.withSpatialWidth(width)) }
+        audioBackend.setEqualiser(_state.value.settings.equaliser)
+    }
+
+    fun setEqualiserBassWarmth(warmth: Float) {
+        updateSettings { s -> s.copy(equaliser = s.equaliser.withBassWarmth(warmth)) }
+        audioBackend.setEqualiser(_state.value.settings.equaliser)
+    }
+
     fun resetEqualiser() {
         updateSettings { s -> s.copy(equaliser = s.equaliser.reset()) }
         audioBackend.setEqualiser(_state.value.settings.equaliser)
