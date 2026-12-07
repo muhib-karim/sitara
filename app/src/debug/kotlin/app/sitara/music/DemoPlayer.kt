@@ -106,6 +106,7 @@ internal class DemoPlayer(private var original: List<Track>, lyrics: Lyrics) : P
     override fun retryLyrics() = Unit
     override fun chooseLyrics(providerId: String) = Unit
     override fun toggleTranslation() = Unit
+    override fun toggleTransliteration() { state = state.copy(showTransliteration = !state.showTransliteration) }
     override fun retryTranslation() = Unit
     override fun setLyricsOffset(offsetMs: Long) {
         val limit = SitaraSettings.MAX_LYRICS_OFFSET_MS

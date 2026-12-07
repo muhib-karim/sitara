@@ -2,9 +2,11 @@ package app.sitara.music.feature.player
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -19,10 +21,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +51,7 @@ import app.sitara.music.core.designsystem.SitaraSpacing
 import app.sitara.music.core.model.Lyrics
 import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.source.lyrics.LyricsMatch
+import app.sitara.music.source.lyrics.LyricsTransliterator
 import app.sitara.music.source.lyrics.TranslationProblem
 import java.util.Locale
 
@@ -57,17 +63,52 @@ import java.util.Locale
 @Composable
 internal fun LyricsToolbar(state: PlayerUiState, actions: PlayerActions, onShare: () -> Unit, modifier: Modifier = Modifier) {
     val found = state.lyrics as? LyricsState.Found ?: return
+    val canTransliterate = remember(found.lyrics) { found.lyrics.lines.any { LyricsTransliterator.hasTransliterableScript(it.text) } }
     var picking by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SourceChip(found.lyrics, { picking = true }, Modifier.weight(1f, fill = false))
-            Spacer(Modifier.weight(0.01f))
-            TranslateToggle(state.translation != TranslationState.Off, actions::toggleTranslation)
-            GlassIconButton(SitaraIcons.Share, stringResource(R.string.player_share_lyrics), onShare, tint = SitaraColors.StageContent)
+        if (canTransliterate) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    SourceChip(found.lyrics, { picking = true }, Modifier)
+                }
+                GlassIconButton(SitaraIcons.Share, stringResource(R.string.player_share_lyrics), onShare, tint = SitaraColors.StageContent)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RomanizeToggle(state.showTransliteration, actions::toggleTransliteration)
+                TranslateToggle(state.translation != TranslationState.Off, actions::toggleTranslation)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SourceChip(found.lyrics, { picking = true }, Modifier.weight(1f, fill = false))
+                Spacer(Modifier.weight(0.01f))
+                TranslateToggle(state.translation != TranslationState.Off, actions::toggleTranslation)
+                GlassIconButton(SitaraIcons.Share, stringResource(R.string.player_share_lyrics), onShare, tint = SitaraColors.StageContent)
+            }
         }
         TranslationStatus(state.translation, actions)
     }
     if (picking) LyricsSourceSheet(state, actions) { picking = false }
+}
+
+@Composable
+private fun RomanizeToggle(on: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.defaultMinSize(minWidth = SitaraSpacing.TouchTarget, minHeight = SitaraSpacing.TouchTarget)
+            .toggleable(on, role = Role.Switch, onValueChange = { onToggle() })
+            .testTag("romanize-toggle"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlassSurface(shape = CircleShape, tint = if (on) SitaraColors.StageContent else MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Text(
+                stringResource(R.string.player_romanize),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (on) SitaraColors.Stage else SitaraColors.StageContent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+    }
 }
 
 @Composable
@@ -178,7 +219,9 @@ private fun sourceLabel(lyrics: Lyrics): String {
 
 @Composable
 private fun LyricsSourceSheet(state: PlayerUiState, actions: PlayerActions, onDismiss: () -> Unit) {
-    SitaraSheet(onDismiss) { close -> LyricsSourceList(state, actions::setLyricsOffset) { id -> close { actions.chooseLyrics(id) } } }
+    SitaraSheet(onDismiss) { close ->
+        LyricsSourceList(state, actions::setLyricsOffset, actions::toggleTransliteration) { id -> close { actions.chooseLyrics(id) } }
+    }
 }
 
 /** Every source's lyrics for the song, how they are timed, how many lines and how their length compares, with their first lines; the content of the source sheet. Synced lyrics also get a timing offset. */
@@ -186,11 +229,13 @@ private fun LyricsSourceSheet(state: PlayerUiState, actions: PlayerActions, onDi
 fun LyricsSourceList(
     state: PlayerUiState,
     onOffsetChange: (offsetMs: Long) -> Unit = {},
+    onToggleTransliteration: () -> Unit = {},
     onChoose: (providerId: String) -> Unit,
 ) {
     val found = state.lyrics as? LyricsState.Found ?: return
     val songMs = state.track?.durationMs ?: 0
     val missing = state.lyricsSources.filter { name -> found.matches.none { it.lyrics.source == name } }
+    val canTransliterate = remember(found.lyrics) { found.lyrics.lines.any { LyricsTransliterator.hasTransliterableScript(it.text) } }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
         Text(
             stringResource(R.string.player_lyrics_source), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface,
@@ -198,12 +243,35 @@ fun LyricsSourceList(
         )
         found.matches.forEach { match -> SourceRow(match, selected = match.lyrics == found.lyrics, songMs) { onChoose(match.providerId) } }
         if (found.lyrics.synced) TimingSection(state.lyricsOffsetMs, onOffsetChange)
+        if (canTransliterate) TransliterationRow(state.showTransliteration, onToggleTransliteration)
         missing.forEach { name ->
             Text(
                 stringResource(R.string.player_source_has_none, name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 12.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun TransliterationRow(on: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = { onToggle() })
+            .padding(horizontal = SitaraSpacing.Gutter, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(stringResource(R.string.player_transliteration), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(R.string.player_transliteration_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(
+            checked = on,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+        )
     }
 }
 

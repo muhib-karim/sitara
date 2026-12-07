@@ -22,9 +22,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -93,6 +96,7 @@ fun PlayerSheet(
     initialPage: Int = 0,
     haze: dev.chrisbanes.haze.HazeState? = null,
     folded: Boolean = false,
+    wide: Boolean = false,
     navigation: @Composable (accent: Color, folded: Boolean) -> Unit = { _, _ -> },
     onDockHeightChanged: (Dp) -> Unit = {},
     onArtist: (artistId: String) -> Unit = {},
@@ -180,51 +184,87 @@ fun PlayerSheet(
                     } else {
                         MaterialTheme.colorScheme.primary
                     }
-                    GlassSurface(
-                        Modifier.align(Alignment.BottomCenter).padding(horizontal = SitaraSpacing.Gutter).padding(bottom = bottomReserved).fillMaxWidth()
-                            .animateContentSize(SitaraMotion.orReduced(reduced, SitaraMotion.smooth())),
-                        haze = haze,
-                        tint = if (track != null && wash) accent.copy(alpha = 0.10f).compositeOver(glass) else glass,
-                    ) {
-                        val dock = Modifier.testTag("playback-dock").onSizeChanged { size ->
-                            onDockHeightChanged(with(density) { size.height.toDp() })
+                    val dockTint = if (track != null && wash) accent.copy(alpha = 0.10f).compositeOver(glass) else glass
+                    val mini: @Composable (Modifier) -> Unit = { placement ->
+                        if (track != null) {
+                            MiniPlayer(
+                                state, actions, coverModifier, accent, if (wide) false else folded,
+                                placement.pointerInput(track.id) {
+                                    var dx = 0f
+                                    var dy = 0f
+                                    detectDragGestures(
+                                        onDragStart = { dx = 0f; dy = 0f },
+                                        onDragEnd = {
+                                            val threshold = 48.dp.toPx()
+                                            when {
+                                                abs(dx) > threshold && abs(dx) > abs(dy) -> if (dx < 0) currentActions.next() else currentActions.previous()
+                                                dy < -threshold -> expanded = true
+                                            }
+                                        },
+                                    ) { change, drag ->
+                                        change.consume()
+                                        dx += drag.x
+                                        dy += drag.y
+                                    }
+                                },
+                                onExpand = { expanded = true },
+                            )
                         }
-                        val mini: @Composable (Modifier) -> Unit = { placement ->
-                            if (track != null) {
-                                MiniPlayer(
-                                    state, actions, coverModifier, accent, folded,
-                                    placement.pointerInput(track.id) {
-                                        var dx = 0f
-                                        var dy = 0f
-                                        detectDragGestures(
-                                            onDragStart = { dx = 0f; dy = 0f },
-                                            onDragEnd = {
-                                                val threshold = 48.dp.toPx()
-                                                when {
-                                                    abs(dx) > threshold && abs(dx) > abs(dy) -> if (dx < 0) currentActions.next() else currentActions.previous()
-                                                    dy < -threshold -> expanded = true
-                                                }
-                                            },
-                                        ) { change, drag ->
-                                            change.consume()
-                                            dx += drag.x
-                                            dy += drag.y
-                                        }
+                    }
+                    if (wide) {
+                        // Wide form factors (tablets, foldables, ChromeOS, landscape): floating glass left rail +
+                        // bottom-right Mini Player pill so vertical listening space stays open.
+                        GlassSurface(
+                            Modifier
+                                .align(Alignment.CenterStart)
+                                .statusBarsPadding()
+                                .navigationBarsPadding()
+                                .padding(start = 16.dp, top = 12.dp, bottom = 12.dp)
+                                .width(88.dp)
+                                .testTag("navigation-rail"),
+                            haze = haze,
+                            tint = dockTint,
+                        ) {
+                            navigation(accent, false)
+                        }
+                        if (track != null) {
+                            GlassSurface(
+                                Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = SitaraSpacing.Gutter, bottom = bottomReserved)
+                                    .widthIn(min = 300.dp, max = 380.dp)
+                                    .animateContentSize(SitaraMotion.orReduced(reduced, SitaraMotion.smooth())),
+                                haze = haze,
+                                tint = dockTint,
+                            ) {
+                                mini(
+                                    Modifier.testTag("playback-dock").onSizeChanged { size ->
+                                        onDockHeightChanged(with(density) { size.height.toDp() })
                                     },
-                                    onExpand = { expanded = true },
                                 )
                             }
                         }
-                        // Folded while the listener reads on: one pill row, the open tab beside the song.
-                        if (folded && track != null) {
-                            Row(dock, verticalAlignment = Alignment.CenterVertically) {
-                                navigation(accent, true)
-                                mini(Modifier.weight(1f))
+                    } else {
+                        GlassSurface(
+                            Modifier.align(Alignment.BottomCenter).padding(horizontal = SitaraSpacing.Gutter).padding(bottom = bottomReserved).fillMaxWidth()
+                                .animateContentSize(SitaraMotion.orReduced(reduced, SitaraMotion.smooth())),
+                            haze = haze,
+                            tint = dockTint,
+                        ) {
+                            val dock = Modifier.testTag("playback-dock").onSizeChanged { size ->
+                                onDockHeightChanged(with(density) { size.height.toDp() })
                             }
-                        } else {
-                            Column(dock) {
-                                mini(Modifier)
-                                navigation(accent, false)
+                            // Folded while the listener reads on: one pill row, the open tab beside the song.
+                            if (folded && track != null) {
+                                Row(dock, verticalAlignment = Alignment.CenterVertically) {
+                                    navigation(accent, true)
+                                    mini(Modifier.weight(1f))
+                                }
+                            } else {
+                                Column(dock) {
+                                    mini(Modifier)
+                                    navigation(accent, false)
+                                }
                             }
                         }
                     }

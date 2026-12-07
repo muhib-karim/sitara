@@ -202,4 +202,19 @@
     <string name="settings_language">Language</string>
     <string name="settings_language_system">Phone’s language</string>
     <string name="settings_backup_settings_failed">Library restored, but settings could not be saved. Your library has changed; try restoring again to apply the settings.</string>
+
+    <!-- Now Playing & experience and Sitara Connect -->
+    <string name="settings_experience">Now Playing &amp; experience</string>
+    <string name="settings_ambient_canvas">Living ambient canvas</string>
+    <string name="settings_ambient_canvas_description">Slow artwork-derived aurora blooms and orbital starlight behind Now Playing and Lyrics</string>
+    <string name="settings_waveform_scrubber">Waveform scrubber</string>
+    <string name="settings_waveform_scrubber_description">Replace the flat seek bar in Now Playing with a harmonic amplitude waveform</string>
+    <string name="settings_transliterate_lyrics">Romanise lyrics</string>
+    <string name="settings_transliterate_lyrics_description">Show offline phonetic reading under Bangla, Hindi, Urdu, Japanese, Korean and Cyrillic lyrics</string>
+    <string name="settings_connect_section">Connect</string>
+    <string name="settings_lan_connect">Sitara Connect</string>
+    <string name="settings_lan_connect_description">Control playback and browse the queue from another device on the same Wi-Fi network</string>
+    <string name="settings_lan_connect_running">Open %1$s on your Wi-Fi · PIN %2$s</string>
+    <string name="settings_lan_connect_starting">Starting local remote server…</string>
+    <string name="settings_lan_connect_failed">Couldn’t start local remote server. Check Wi-Fi and try again.</string>
 </resources>

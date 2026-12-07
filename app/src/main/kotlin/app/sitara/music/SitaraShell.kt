@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,14 +24,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -67,6 +72,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.sitara.music.core.common.FuzzySearch
 import app.sitara.music.core.data.local.musicPermission
 import app.sitara.music.core.designsystem.LocalCollectionPreview
 import app.sitara.music.core.designsystem.ScrollEdge
@@ -85,6 +91,7 @@ import app.sitara.music.core.model.DownloadExport
 import app.sitara.music.core.model.DownloadState
 import app.sitara.music.core.model.LibrarySort
 import app.sitara.music.core.model.LocalFolder
+import app.sitara.music.core.model.LocalSong
 import app.sitara.music.core.model.PlayCount
 import app.sitara.music.core.model.PlaylistSummary
 import app.sitara.music.core.model.SearchFilter
@@ -96,7 +103,6 @@ import app.sitara.music.core.model.StatsRange
 import app.sitara.music.core.model.StreamFormat
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.model.isLocal
-import app.sitara.music.core.model.matching
 import app.sitara.music.core.model.shareTarget
 import app.sitara.music.feature.home.HomeActions
 import app.sitara.music.feature.home.HomeFeed
@@ -138,6 +144,7 @@ import app.sitara.music.feature.search.SearchState
 import app.sitara.music.feature.settings.BackupActions
 import app.sitara.music.feature.settings.BackupScreen
 import app.sitara.music.feature.settings.BackupStatus
+import app.sitara.music.feature.settings.ConnectStatus
 import app.sitara.music.feature.settings.ScrobblingActions
 import app.sitara.music.feature.settings.ScrobblingScreen
 import app.sitara.music.feature.settings.ScrobblingState
@@ -179,6 +186,7 @@ fun SitaraRoot(vm: AppViewModel, systemReducedMotion: Boolean) {
     val local by vm.local.collectAsState()
     val backup by vm.backups.state.collectAsState()
     val export by vm.exports.state.collectAsState()
+    val connectStatus by vm.connectStatus.collectAsState()
     SitaraShell(
         settings = settings.let { if (systemReducedMotion) it.copy(reducedMotion = true) else it },
         home = home,
@@ -220,6 +228,7 @@ fun SitaraRoot(vm: AppViewModel, systemReducedMotion: Boolean) {
         backupActions = vm.backups,
         export = export,
         onExportDownloads = vm.exports::export,
+        connectStatus = connectStatus,
     )
 }
 
@@ -274,6 +283,7 @@ fun SitaraShell(
     /** Exports downloads to the folder (a tree URI) the listener picked. */
     onExportDownloads: (String) -> Unit = {},
     shareQrImage: suspend (Context, ShareTarget) -> Unit = ::shareQrCard,
+    connectStatus: ConnectStatus = ConnectStatus.Off,
 ) {
     var tab by rememberSaveable { mutableStateOf(if (initialSettingsOpen) Tab.SETTINGS else initialTab) }
     var detailStack by rememberSaveable(stateSaver = DetailStackSaver) { mutableStateOf(listOfNotNull(initialDetail)) }
@@ -360,164 +370,177 @@ fun SitaraShell(
             // The unfolded height: content pads for the dock at its tallest, so folding never moves the page.
             var measuredDockHeight by remember(player.track != null, fontScale) { mutableStateOf(0.dp) }
             val dockHeight = maxOf(minimumDockHeight, measuredDockHeight)
-            val contentPadding = PaddingValues(
-                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-                bottom = dockHeight + navBottom + SitaraSpacing.DockBottom + SitaraSpacing.Section,
-            )
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                Box(Modifier.fillMaxSize().hazeSource(haze).nestedScroll(foldOnScroll)) {
-                    val route = detailStack.lastOrNull()
-                    val openAlbum: (Album) -> Unit = { open(DetailRoute.Album(it.id)) }
-                    val openArtist: (Artist) -> Unit = { open(DetailRoute.Artist(it.id)) }
-                    // The stack depth keeps two visits to the same page apart, each with its own scroll position.
-                    browseState.SaveableStateProvider(route?.let { "${detailStack.size}-${it.encode()}" } ?: "tab-${tab.name}") {
-                        val onShelfLink: (ShelfLink) -> Unit = { link ->
-                            when (link) {
-                                is ShelfLink.ToPlaylist -> open(DetailRoute.Playlist(link.id))
-                                is ShelfLink.ToArtist -> open(DetailRoute.Artist(link.id))
+            BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                val wide = maxWidth >= WIDE_LAYOUT_BREAKPOINT
+                val stageBottomPadding = if (wide) {
+                    (if (player.track != null) miniHeight else 0.dp) + navBottom + SitaraSpacing.DockBottom + SitaraSpacing.Section
+                } else {
+                    dockHeight + navBottom + SitaraSpacing.DockBottom + SitaraSpacing.Section
+                }
+                val contentPadding = PaddingValues(
+                    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+                    bottom = stageBottomPadding,
+                )
+                Box(
+                    Modifier.fillMaxSize().hazeSource(haze).nestedScroll(foldOnScroll)
+                        .padding(start = if (wide) RAIL_START_INSET else 0.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Box(if (wide) Modifier.widthIn(max = WIDE_CONTENT_MAX_WIDTH).fillMaxSize() else Modifier.fillMaxSize()) {
+                        val route = detailStack.lastOrNull()
+                        val openAlbum: (Album) -> Unit = { open(DetailRoute.Album(it.id)) }
+                        val openArtist: (Artist) -> Unit = { open(DetailRoute.Artist(it.id)) }
+                        // The stack depth keeps two visits to the same page apart, each with its own scroll position.
+                        browseState.SaveableStateProvider(route?.let { "${detailStack.size}-${it.encode()}" } ?: "tab-${tab.name}") {
+                            val onShelfLink: (ShelfLink) -> Unit = { link ->
+                                when (link) {
+                                    is ShelfLink.ToPlaylist -> open(DetailRoute.Playlist(link.id))
+                                    is ShelfLink.ToArtist -> open(DetailRoute.Artist(link.id))
+                                }
                             }
-                        }
-                        if (route is DetailRoute.Mood) {
-                            val state by remember(details, route) { details.moodPage(route) }.collectAsState()
-                            MoodScreen(
-                                route.title, state,
-                                onBack = { detailStack = detailStack.dropLast(1) },
-                                onRetry = { details.retry(route) },
-                                onPlay = onPlay,
-                                onTrackMenu = openMenu,
-                                onAlbum = openAlbum,
-                                onPlaylist = { open(DetailRoute.Playlist(it.id)) },
-                                onArtist = openArtist,
-                                onShelfLink = onShelfLink,
-                                contentPadding = contentPadding,
-                            )
-                        } else if (route == DetailRoute.Stats) {
-                            var range by rememberSaveable { mutableStateOf(StatsRange.WEEK) }
-                            val state by remember(details, range) { details.stats(range) }.collectAsState()
-                            StatsScreen(
-                                state, range, settings.pauseListeningHistory, onRange = { range = it },
-                                onBack = { detailStack = detailStack.dropLast(1) },
-                                onPlay = onPlay,
-                                onArtist = { open(DetailRoute.Artist(it)) },
-                                contentPadding = contentPadding,
-                            )
-                        } else if (route == DetailRoute.Import) {
-                            ImportScreen(
-                                imports, importActions,
-                                onPickFile = { pickPlaylistFile.launch(PLAYLIST_FILE_TYPES) },
-                                onOpenPlaylist = { id -> importActions.close(); detailStack = detailStack.dropLast(1) + DetailRoute.UserPlaylist(id) },
-                                onBack = { detailStack = detailStack.dropLast(1) },
-                                contentPadding = contentPadding,
-                            )
-                        } else if (route == DetailRoute.Scrobbling) {
-                            // Coming back from Last.fm's page in the browser finishes its sign-in; once per return, not per state change.
-                            val inBrowser by rememberUpdatedState(scrobbling.services.any { it.signIn == SignInStep.InBrowser })
-                            LifecycleResumeEffect(Unit) {
-                                if (inBrowser) scrobblingActions.finishLastFmSignIn()
-                                onPauseOrDispose {}
-                            }
-                            ScrobblingScreen(scrobbling, scrobblingActions, onBack = { detailStack = detailStack.dropLast(1) }, contentPadding = contentPadding)
-                        } else if (route == DetailRoute.Backup) {
-                            BackupScreen(
-                                backup,
-                                onBackUp = { createBackup.launch("sitara-backup-${LocalDate.now()}.json") },
-                                // Some file apps label .json files as plain text or bytes.
-                                onRestore = { openBackup.launch(arrayOf(BACKUP_TYPE, "text/plain", "application/octet-stream")) },
-                                onBack = { detailStack = detailStack.dropLast(1) },
-                                contentPadding = contentPadding,
-                            )
-                        } else if (route == DetailRoute.OnThisPhone) {
-                            // Read again on every return too: access may just have been granted in the system's settings.
-                            LifecycleResumeEffect(Unit) {
-                                localActions.rescan()
-                                onPauseOrDispose {}
-                            }
-                            LocalScreen(
-                                local, settings.libraryLayout, settings.librarySort, (library as? LibraryState.Ready)?.library?.counts.orEmpty(),
-                                onBack = { detailStack = detailStack.dropLast(1) },
-                                onPlay = onPlay,
-                                onShuffle = onShuffle,
-                                onTrackMenu = openMenu,
-                                onGroup = { kind, group -> open(DetailRoute.LocalGroup(kind, group.key)) },
-                                onAllowAccess = { askMusicAccess.launch(musicPermission) },
-                                onChooseFolder = { pickFolder.launch(null) },
-                                onRelink = { relinking = it; pickFolder.launch(Uri.parse(it.uri)) },
-                                actions = localActions,
-                                library = libraryActions,
-                                contentPadding = contentPadding,
-                            )
-                        } else if (route is DetailRoute.LocalGroup) {
-                            val group = remember(local.songs, route) { local.songs.groups(route.kind, LibrarySort.RECENTLY_ADDED).firstOrNull { it.key == route.key } }
-                            LocalGroupScreen(group, onBack = { detailStack = detailStack.dropLast(1) }, onPlay = onPlay, onShuffle = onShuffle, onTrackMenu = openMenu, contentPadding = contentPadding)
-                        } else if (route != null) {
-                            val state by remember(details, route) { details.state(route) }.collectAsState()
-                            DetailScreen(
-                                state, settings, savedIds, libraryActions,
-                                onBack = { detailStack = detailStack.dropLast(1) },
-                                onRetry = { details.retry(route) },
-                                onPlay = onPlay,
-                                onShuffle = onShuffle,
-                                onArtist = { open(DetailRoute.Artist(it)) },
-                                onAlbum = { open(DetailRoute.Album(it)) },
-                                onTrackMenu = openMenu,
-                                contentPadding = contentPadding,
-                                onShare = { shareTarget = it },
-                            )
-                        } else {
-                            when (tab) {
-                                Tab.HOME -> HomeScreen(
-                                    greetingText, home, homeActions, onPlay, openMenu, openAlbum,
+                            if (route is DetailRoute.Mood) {
+                                val state by remember(details, route) { details.moodPage(route) }.collectAsState()
+                                MoodScreen(
+                                    route.title, state,
+                                    onBack = { detailStack = detailStack.dropLast(1) },
+                                    onRetry = { details.retry(route) },
+                                    onPlay = onPlay,
+                                    onTrackMenu = openMenu,
+                                    onAlbum = openAlbum,
                                     onPlaylist = { open(DetailRoute.Playlist(it.id)) },
                                     onArtist = openArtist,
-                                    onOwnPlaylist = { open(DetailRoute.UserPlaylist(it.id)) },
                                     onShelfLink = onShelfLink,
                                     contentPadding = contentPadding,
                                 )
-                                Tab.SEARCH -> SearchScreen(
-                                    query, onQueryChange, searchFilter, onSearchFilterChange, search, onRetrySearch, searchLanding, searchActions,
-                                    onPlay, openAlbum, openArtist, onPlaylist = { open(DetailRoute.Playlist(it.id)) },
-                                    onMood = { open(DetailRoute.Mood(it.params, it.title)) }, onTrackMenu = openMenu, contentPadding = contentPadding,
-                                    onThisPhone = remember(query, local.songs) { local.songs.matching(query) },
+                            } else if (route == DetailRoute.Stats) {
+                                var range by rememberSaveable { mutableStateOf(StatsRange.WEEK) }
+                                val state by remember(details, range) { details.stats(range) }.collectAsState()
+                                StatsScreen(
+                                    state, range, settings.pauseListeningHistory, onRange = { range = it },
+                                    onBack = { detailStack = detailStack.dropLast(1) },
+                                    onPlay = onPlay,
+                                    onArtist = { open(DetailRoute.Artist(it)) },
+                                    contentPadding = contentPadding,
                                 )
-                                Tab.LIBRARY -> LibraryScreen(
-                                    library, downloads, settings.libraryLayout, settings.librarySort, onPlay,
-                                    onLikedSongs = { open(DetailRoute.LikedSongs) },
-                                    onStats = { open(DetailRoute.Stats) },
-                                    onImport = { open(DetailRoute.Import) },
-                                    onOnThisPhone = { open(DetailRoute.OnThisPhone) },
-                                    onPlaylist = { open(DetailRoute.UserPlaylist(it.id)) },
-                                    onAlbum = openAlbum,
-                                    onArtist = openArtist,
-                                    onNewPlaylist = { libraryActions.createPlaylist(it, emptyList()) },
+                            } else if (route == DetailRoute.Import) {
+                                ImportScreen(
+                                    imports, importActions,
+                                    onPickFile = { pickPlaylistFile.launch(PLAYLIST_FILE_TYPES) },
+                                    onOpenPlaylist = { id -> importActions.close(); detailStack = detailStack.dropLast(1) + DetailRoute.UserPlaylist(id) },
+                                    onBack = { detailStack = detailStack.dropLast(1) },
+                                    contentPadding = contentPadding,
+                                )
+                            } else if (route == DetailRoute.Scrobbling) {
+                                // Coming back from Last.fm's page in the browser finishes its sign-in; once per return, not per state change.
+                                val inBrowser by rememberUpdatedState(scrobbling.services.any { it.signIn == SignInStep.InBrowser })
+                                LifecycleResumeEffect(Unit) {
+                                    if (inBrowser) scrobblingActions.finishLastFmSignIn()
+                                    onPauseOrDispose {}
+                                }
+                                ScrobblingScreen(scrobbling, scrobblingActions, onBack = { detailStack = detailStack.dropLast(1) }, contentPadding = contentPadding)
+                            } else if (route == DetailRoute.Backup) {
+                                BackupScreen(
+                                    backup,
+                                    onBackUp = { createBackup.launch("sitara-backup-${LocalDate.now()}.json") },
+                                    // Some file apps label .json files as plain text or bytes.
+                                    onRestore = { openBackup.launch(arrayOf(BACKUP_TYPE, "text/plain", "application/octet-stream")) },
+                                    onBack = { detailStack = detailStack.dropLast(1) },
+                                    contentPadding = contentPadding,
+                                )
+                            } else if (route == DetailRoute.OnThisPhone) {
+                                // Read again on every return too: access may just have been granted in the system's settings.
+                                LifecycleResumeEffect(Unit) {
+                                    localActions.rescan()
+                                    onPauseOrDispose {}
+                                }
+                                LocalScreen(
+                                    local, settings.libraryLayout, settings.librarySort, (library as? LibraryState.Ready)?.library?.counts.orEmpty(),
+                                    onBack = { detailStack = detailStack.dropLast(1) },
+                                    onPlay = onPlay,
+                                    onShuffle = onShuffle,
                                     onTrackMenu = openMenu,
-                                    onFindMusic = { tab = Tab.SEARCH },
+                                    onGroup = { kind, group -> open(DetailRoute.LocalGroup(kind, group.key)) },
+                                    onAllowAccess = { askMusicAccess.launch(musicPermission) },
+                                    onChooseFolder = { pickFolder.launch(null) },
+                                    onRelink = { relinking = it; pickFolder.launch(Uri.parse(it.uri)) },
+                                    actions = localActions,
                                     library = libraryActions,
                                     contentPadding = contentPadding,
-                                    localSongs = local.songs.size,
-                                    export = export,
-                                    onExportDownloads = { pickExportFolder.launch(null) },
                                 )
-                                Tab.SETTINGS -> if (equaliserOpen) {
-                                    EqualiserScreen(
-                                        player.equaliser, player.systemEqualiser, actions::setEqualiser, actions::openSystemEqualiser,
-                                        onBack = { equaliserOpen = false }, contentPadding = contentPadding,
+                            } else if (route is DetailRoute.LocalGroup) {
+                                val group = remember(local.songs, route) { local.songs.groups(route.kind, LibrarySort.RECENTLY_ADDED).firstOrNull { it.key == route.key } }
+                                LocalGroupScreen(group, onBack = { detailStack = detailStack.dropLast(1) }, onPlay = onPlay, onShuffle = onShuffle, onTrackMenu = openMenu, contentPadding = contentPadding)
+                            } else if (route != null) {
+                                val state by remember(details, route) { details.state(route) }.collectAsState()
+                                DetailScreen(
+                                    state, settings, savedIds, libraryActions,
+                                    onBack = { detailStack = detailStack.dropLast(1) },
+                                    onRetry = { details.retry(route) },
+                                    onPlay = onPlay,
+                                    onShuffle = onShuffle,
+                                    onArtist = { open(DetailRoute.Artist(it)) },
+                                    onAlbum = { open(DetailRoute.Album(it)) },
+                                    onTrackMenu = openMenu,
+                                    contentPadding = contentPadding,
+                                    onShare = { shareTarget = it },
+                                )
+                            } else {
+                                when (tab) {
+                                    Tab.HOME -> HomeScreen(
+                                        greetingText, home, homeActions, onPlay, openMenu, openAlbum,
+                                        onPlaylist = { open(DetailRoute.Playlist(it.id)) },
+                                        onArtist = openArtist,
+                                        onOwnPlaylist = { open(DetailRoute.UserPlaylist(it.id)) },
+                                        onShelfLink = onShelfLink,
+                                        contentPadding = contentPadding,
                                     )
-                                } else {
-                                    SettingsScreen(
-                                        settings, onSettingsChange, downloads, onRemoveAllDownloads,
-                                        onBack = { tab = Tab.HOME }, contentPadding = contentPadding,
-                                        likedIds = savedIds.tracks,
-                                        equaliserSummary = equaliserSummary(player.equaliser, player.systemEqualiser),
-                                        onOpenEqualiser = { equaliserOpen = true },
-                                        onOpenStats = { open(DetailRoute.Stats) },
-                                        onClearHistory = onClearHistory,
-                                        onImportPlaylist = { open(DetailRoute.Import) },
-                                        onOpenBackup = { open(DetailRoute.Backup) },
-                                        scrobblingSummary = scrobbling.summary,
-                                        onOpenScrobbling = { open(DetailRoute.Scrobbling) },
+                                    Tab.SEARCH -> SearchScreen(
+                                        query, onQueryChange, searchFilter, onSearchFilterChange, search, onRetrySearch, searchLanding, searchActions,
+                                        onPlay, openAlbum, openArtist, onPlaylist = { open(DetailRoute.Playlist(it.id)) },
+                                        onMood = { open(DetailRoute.Mood(it.params, it.title)) }, onTrackMenu = openMenu, contentPadding = contentPadding,
+                                        onThisPhone = remember(query, local.songs) { matchLocalSongs(local.songs, query) },
+                                    )
+                                    Tab.LIBRARY -> LibraryScreen(
+                                        library, downloads, settings.libraryLayout, settings.librarySort, onPlay,
+                                        onLikedSongs = { open(DetailRoute.LikedSongs) },
+                                        onStats = { open(DetailRoute.Stats) },
+                                        onImport = { open(DetailRoute.Import) },
+                                        onOnThisPhone = { open(DetailRoute.OnThisPhone) },
+                                        onPlaylist = { open(DetailRoute.UserPlaylist(it.id)) },
+                                        onAlbum = openAlbum,
+                                        onArtist = openArtist,
+                                        onNewPlaylist = { libraryActions.createPlaylist(it, emptyList()) },
+                                        onTrackMenu = openMenu,
+                                        onFindMusic = { tab = Tab.SEARCH },
+                                        library = libraryActions,
+                                        contentPadding = contentPadding,
+                                        localSongs = local.songs.size,
                                         export = export,
                                         onExportDownloads = { pickExportFolder.launch(null) },
                                     )
+                                    Tab.SETTINGS -> if (equaliserOpen) {
+                                        EqualiserScreen(
+                                            player.equaliser, player.systemEqualiser, actions::setEqualiser, actions::openSystemEqualiser,
+                                            onBack = { equaliserOpen = false }, contentPadding = contentPadding,
+                                        )
+                                    } else {
+                                        SettingsScreen(
+                                            settings, onSettingsChange, downloads, onRemoveAllDownloads,
+                                            onBack = { tab = Tab.HOME }, contentPadding = contentPadding,
+                                            likedIds = savedIds.tracks,
+                                            equaliserSummary = equaliserSummary(player.equaliser, player.systemEqualiser),
+                                            onOpenEqualiser = { equaliserOpen = true },
+                                            onOpenStats = { open(DetailRoute.Stats) },
+                                            onClearHistory = onClearHistory,
+                                            onImportPlaylist = { open(DetailRoute.Import) },
+                                            onOpenBackup = { open(DetailRoute.Backup) },
+                                            scrobblingSummary = scrobbling.summary,
+                                            onOpenScrobbling = { open(DetailRoute.Scrobbling) },
+                                            export = export,
+                                            onExportDownloads = { pickExportFolder.launch(null) },
+                                            connectStatus = connectStatus,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -534,11 +557,17 @@ fun SitaraShell(
                     collapseRequests = closePlayer,
                     initialPage = playerPage,
                     haze = haze,
-                    folded = dockFolded,
+                    folded = if (wide) false else dockFolded,
+                    wide = wide,
                     navigation = { accent, folded ->
-                        FloatingNav(tab, accent, folded, onSelect = { closeDetails(); equaliserOpen = false; dockFolded = false; tab = it }, onUnfold = { dockFolded = false })
+                        val onSelectTab: (Tab) -> Unit = { closeDetails(); equaliserOpen = false; dockFolded = false; tab = it }
+                        if (wide) {
+                            FloatingNavRail(tab, accent, onSelect = onSelectTab)
+                        } else {
+                            FloatingNav(tab, accent, folded, onSelect = onSelectTab, onUnfold = { dockFolded = false })
+                        }
                     },
-                    onDockHeightChanged = { measuredDockHeight = maxOf(measuredDockHeight, it) },
+                    onDockHeightChanged = { if (!wide) measuredDockHeight = maxOf(measuredDockHeight, it) },
                     onArtist = { open(DetailRoute.Artist(it)) },
                     onAddToPlaylist = { playlistTrack = it },
                     onSaveQueue = { queueToSave = it },
@@ -569,7 +598,17 @@ fun SitaraShell(
                         TrackInfoSheet(trackFacts(track, source, formats[track.id], size, plays, lastPlayed))
                     }
                 }
-                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = dockHeight + navBottom + SitaraSpacing.DockBottom))
+                SnackbarHost(
+                    snackbar,
+                    Modifier.align(Alignment.BottomCenter).padding(
+                        start = if (wide) RAIL_START_INSET else 0.dp,
+                        bottom = if (wide) {
+                            (if (player.track != null) miniHeight else 0.dp) + navBottom + SitaraSpacing.DockBottom
+                        } else {
+                            dockHeight + navBottom + SitaraSpacing.DockBottom
+                        },
+                    ),
+                )
                 previewing?.let { preview ->
                     val route = preview.route()
                     val state by remember(details, route) { details.state(route) }.collectAsState()
@@ -681,6 +720,48 @@ private fun FloatingNav(selected: Tab, accent: Color, folded: Boolean, onSelect:
     }
 }
 
+/** Vertical floating glass rail for tablets, foldables, ChromeOS and landscape screens (`maxWidth >= 600.dp`). */
+@Composable
+private fun FloatingNavRail(selected: Tab, accent: Color, onSelect: (Tab) -> Unit) {
+    val content = MaterialTheme.colorScheme.onSurface
+    val indicator = accent.copy(alpha = 0.16f)
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Tab.entries.forEach { tab ->
+            val active = tab == selected
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(20.dp))
+                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) })
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Box(
+                    Modifier.width(56.dp).height(32.dp).clip(CircleShape).background(if (active) indicator else Color.Transparent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(tab.icon, null, tint = if (active) accent else content.copy(alpha = 0.65f), modifier = Modifier.size(22.dp))
+                }
+                Text(
+                    stringResource(tab.label),
+                    color = if (active) content else content.copy(alpha = 0.65f),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+// Breakpoint and dimensions for the adaptive tablet / foldable / desktop navigation rail.
+private val WIDE_LAYOUT_BREAKPOINT = 600.dp
+private val RAIL_START_INSET = 112.dp
+private val WIDE_CONTENT_MAX_WIDTH = 960.dp
+
 // Pixels of scroll that count as reading on or going back, so a settling list does not flip the dock.
 private const val FOLD_SLOP = 2f
 
@@ -701,6 +782,12 @@ private fun greeting(): String {
         },
     )
 }
+
+/** Ranks songs on the phone against [query] using [FuzzySearch] (title weighted 2x over artist and album). */
+internal fun matchLocalSongs(songs: List<LocalSong>, query: String): List<Track> =
+    FuzzySearch.rank(query, songs) { song ->
+        listOf(song.track.title, song.track.artist, song.track.album)
+    }.map { it.item.track }
 
 /** Sitara's page in the system settings, where a permission the system no longer asks for can be granted. */
 private fun Activity.openAppSettings() = startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))

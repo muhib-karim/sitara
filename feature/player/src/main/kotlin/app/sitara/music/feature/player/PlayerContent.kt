@@ -63,6 +63,7 @@ import app.sitara.music.core.designsystem.rememberCoverLook
 import app.sitara.music.core.designsystem.sitaraColorScheme
 import app.sitara.music.core.model.Track
 import app.sitara.music.source.lyrics.LyricsCursor
+import app.sitara.music.source.lyrics.LyricsTransliterator
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
@@ -102,7 +103,14 @@ internal fun FullPlayer(
     MaterialTheme(colorScheme = if (wash) stage.copy(primary = accent, onPrimary = onAccent) else stage) {
         CompositionLocalProvider(LocalGlassHaze provides backdrop) {
             Box(modifier.fillMaxSize()) {
-                ArtworkBackdrop(track.artwork, Modifier.fillMaxSize().hazeSource(backdrop), look, theme)
+                ArtworkBackdrop(
+                    track.artwork,
+                    Modifier.fillMaxSize().hazeSource(backdrop),
+                    look,
+                    theme,
+                    ambientCanvas = state.ambientCanvas,
+                    isPlaying = state.isPlaying,
+                )
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         GlassIconButton(SitaraIcons.ChevronDown, stringResource(R.string.player_collapse), onCollapse)
@@ -250,8 +258,15 @@ private fun LyricsPanel(state: PlayerUiState, actions: PlayerActions, onMore: ()
     // Lines picked for a share card, and whether the card editor is open; both start over with other lyrics.
     var selection by remember(state.lyrics) { mutableStateOf<IntRange?>(null) }
     var sharing by remember(state.lyrics) { mutableStateOf(false) }
+    val found = state.lyrics as? LyricsState.Found
+    val transliteration = remember(found?.lyrics, state.showTransliteration) {
+        if (state.showTransliteration && found != null) {
+            found.lyrics.lines.map { LyricsTransliterator.transliterateLine(it.text) }
+        } else {
+            null
+        }
+    }
     val startSharing = {
-        val found = state.lyrics as? LyricsState.Found
         if (found != null) {
             val active = LyricsCursor.activeLineIndex(found.lyrics, LyricsCursor.offsetPosition(state.positionMs, state.lyricsOffsetMs))
             selection = active.coerceAtLeast(0)..active.coerceAtLeast(0)
@@ -260,10 +275,9 @@ private fun LyricsPanel(state: PlayerUiState, actions: PlayerActions, onMore: ()
     val lyrics: @Composable (Modifier) -> Unit = { modifier ->
         LyricsPage(
             state.lyrics, state.lyricsSources, state.positionMs, SitaraColors.StageContent, actions::seekTo, actions::retryLyrics, modifier, state.translatedLines,
-            selection, { selection = it }, { sharing = true }, state.lyricsOffsetMs,
+            selection, { selection = it }, { sharing = true }, state.lyricsOffsetMs, transliteration,
         )
     }
-    val found = state.lyrics as? LyricsState.Found
     val picked = selection
     if (sharing && found != null && picked != null && state.track != null) {
         val credit = stringResource(R.string.player_lyrics_credit, listOfNotNull(found.lyrics.source, found.lyrics.licensor).joinToString(" · "))

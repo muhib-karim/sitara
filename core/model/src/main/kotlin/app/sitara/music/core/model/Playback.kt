@@ -112,6 +112,14 @@ data class SitaraSettings(
     val translationLanguage: String? = null,
     /** How far lyrics move against the song, within ±[MAX_LYRICS_OFFSET_MS]: positive holds them back. */
     val lyricsOffsetMs: Long = 0L,
+    /** Living Star & Orbit aurora backdrop on Now Playing and Lyrics. */
+    val ambientCanvas: Boolean = false,
+    /** Harmonic waveform scrubber in place of the flat seek bar on Now Playing. */
+    val waveformScrubber: Boolean = false,
+    /** Offline phonetic Romanisation shown under non-Latin lyric lines. */
+    val showTransliteration: Boolean = false,
+    /** Sitara Connect local Wi-Fi remote control server. */
+    val lanConnectEnabled: Boolean = false,
 ) {
     init {
         require(crossfadeSeconds in 0..MAX_CROSSFADE_SECONDS) { "crossfade out of range: $crossfadeSeconds" }

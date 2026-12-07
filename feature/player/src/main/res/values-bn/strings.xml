@@ -63,6 +63,9 @@
 
     <!-- Lyrics toolbar, sources and translation -->
     <string name="player_share_lyrics">গানের কথা শেয়ার করুন</string>
+    <string name="player_romanize">উচ্চারণ</string>
+    <string name="player_transliteration">রোমান উচ্চারণ</string>
+    <string name="player_transliteration_hint">অ-ল্যাটিন গানের কথার নিচে অফলাইন ফোনেটিক উচ্চারণ দেখান।</string>
     <string name="player_translate">অনুবাদ</string>
     <string name="player_translating_to">%1$s-এ অনুবাদ হচ্ছে…</string>
     <string name="player_translated_from">MyMemory %1$s থেকে অনুবাদ করেছে</string>

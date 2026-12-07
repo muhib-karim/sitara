@@ -140,6 +140,7 @@ class SitaraApplication :
     override val downloadCache: Cache get() = songDownloads.cache
     override val playbackSettings get() = settings.settings
     val player by lazy { PlayerController(this, appScope) }
+    val connect by lazy { SitaraConnectBridge(appScope) }
 
     /** Downloads exported to a picked folder; on the app's scope so an export outlives the screen that started it. */
     val exports by lazy {

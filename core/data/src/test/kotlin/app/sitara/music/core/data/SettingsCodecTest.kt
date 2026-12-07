@@ -24,6 +24,7 @@ class SettingsCodecTest {
             searchFilter = SearchFilter.PLAYLISTS, recentSearches = listOf("lo-fi beats", "Jazz, piano"),
             libraryLayout = LibraryLayout.LIST, librarySort = LibrarySort.MOST_PLAYED, pauseListeningHistory = true,
             wifiQuality = AudioQuality.NORMAL, mobileQuality = AudioQuality.DATA_SAVER, translationLanguage = "ur", lyricsOffsetMs = -2_500,
+            ambientCanvas = true, waveformScrubber = true, showTransliteration = true, lanConnectEnabled = true,
         )
         assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
     }
@@ -181,6 +182,40 @@ class SettingsCodecTest {
         assertEquals(SearchFilter.SONGS, s.searchFilter)
         assertEquals(LibraryLayout.GRID, s.libraryLayout)
         assertEquals(LibrarySort.RECENTLY_ADDED, s.librarySort)
+    }
+
+    @Test
+    fun `flagship visual and connect settings default to off and ignore corrupt values`() {
+        val defaults = SettingsCodec.decode(emptyMap())
+        assertEquals(false, defaults.ambientCanvas)
+        assertEquals(false, defaults.waveformScrubber)
+        assertEquals(false, defaults.showTransliteration)
+        assertEquals(false, defaults.lanConnectEnabled)
+
+        val enabled = SitaraSettings(
+            ambientCanvas = true,
+            waveformScrubber = true,
+            showTransliteration = true,
+            lanConnectEnabled = true,
+        )
+        val roundTripped = SettingsCodec.decode(SettingsCodec.encode(enabled))
+        assertEquals(true, roundTripped.ambientCanvas)
+        assertEquals(true, roundTripped.waveformScrubber)
+        assertEquals(true, roundTripped.showTransliteration)
+        assertEquals(true, roundTripped.lanConnectEnabled)
+
+        val corrupt = SettingsCodec.decode(
+            mapOf(
+                SettingsCodec.AMBIENT_CANVAS to "yes",
+                SettingsCodec.WAVEFORM_SCRUBBER to "1",
+                SettingsCodec.SHOW_TRANSLITERATION to "on",
+                SettingsCodec.LAN_CONNECT_ENABLED to "",
+            ),
+        )
+        assertEquals(false, corrupt.ambientCanvas)
+        assertEquals(false, corrupt.waveformScrubber)
+        assertEquals(false, corrupt.showTransliteration)
+        assertEquals(false, corrupt.lanConnectEnabled)
     }
 
     @Test

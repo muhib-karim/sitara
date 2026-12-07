@@ -59,7 +59,7 @@ import app.sitara.music.core.model.RepeatMode
 internal fun PlayerControls(state: PlayerUiState, actions: PlayerActions, modifier: Modifier = Modifier) {
     Column(modifier) {
         // The scrubber stays where it is on a failed song, still, so the screen keeps its shape and its times.
-        Scrubber(state, actions)
+        if (state.waveformScrubber) WaveformScrubber(state, actions) else Scrubber(state, actions)
         if (state.failed) PlaybackFailed(actions)
         val shuffleState = stringResource(if (state.shuffled) R.string.player_state_on else R.string.player_state_off)
         val repeatState = stringResource(
@@ -171,6 +171,11 @@ private fun Scrubber(state: PlayerUiState, actions: PlayerActions) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(48.dp).semantics { contentDescription = seekLabel },
         )
     }
+    ScrubberTimes(state, value, duration)
+}
+
+@Composable
+internal fun ScrubberTimes(state: PlayerUiState, value: Float, duration: Long) {
     Row(Modifier.fillMaxWidth()) {
         val timeStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
         Text(formatDuration((value * duration).toLong()), color = SitaraColors.StageSecondary, style = timeStyle)

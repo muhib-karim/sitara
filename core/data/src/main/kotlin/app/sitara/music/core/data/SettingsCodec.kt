@@ -47,6 +47,10 @@ object SettingsCodec {
     const val MOBILE_QUALITY = "mobile_quality"
     const val TRANSLATION_LANGUAGE = "translation_language"
     const val LYRICS_OFFSET = "lyrics_offset_ms"
+    const val AMBIENT_CANVAS = "ambient_canvas"
+    const val WAVEFORM_SCRUBBER = "waveform_scrubber"
+    const val SHOW_TRANSLITERATION = "show_transliteration"
+    const val LAN_CONNECT_ENABLED = "lan_connect_enabled"
 
     fun encode(s: SitaraSettings): Map<String, String> = mapOf(
         DARK to s.darkMode.name,
@@ -79,6 +83,10 @@ object SettingsCodec {
         // Empty for the app's language: the store keeps strings only.
         TRANSLATION_LANGUAGE to s.translationLanguage.orEmpty(),
         LYRICS_OFFSET to s.lyricsOffsetMs.toString(),
+        AMBIENT_CANVAS to s.ambientCanvas.toString(),
+        WAVEFORM_SCRUBBER to s.waveformScrubber.toString(),
+        SHOW_TRANSLITERATION to s.showTransliteration.toString(),
+        LAN_CONNECT_ENABLED to s.lanConnectEnabled.toString(),
     )
 
     fun decode(map: Map<String, String>): SitaraSettings {
@@ -118,6 +126,10 @@ object SettingsCodec {
             lyricsOffsetMs = map[LYRICS_OFFSET]?.toLongOrNull()
                 ?.coerceIn(-SitaraSettings.MAX_LYRICS_OFFSET_MS, SitaraSettings.MAX_LYRICS_OFFSET_MS)
                 ?: d.lyricsOffsetMs,
+            ambientCanvas = map[AMBIENT_CANVAS]?.toBooleanStrictOrNull() ?: d.ambientCanvas,
+            waveformScrubber = map[WAVEFORM_SCRUBBER]?.toBooleanStrictOrNull() ?: d.waveformScrubber,
+            showTransliteration = map[SHOW_TRANSLITERATION]?.toBooleanStrictOrNull() ?: d.showTransliteration,
+            lanConnectEnabled = map[LAN_CONNECT_ENABLED]?.toBooleanStrictOrNull() ?: d.lanConnectEnabled,
         )
     }
 

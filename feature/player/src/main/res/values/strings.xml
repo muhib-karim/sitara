@@ -63,6 +63,9 @@
 
     <!-- Lyrics toolbar, sources and translation -->
     <string name="player_share_lyrics">Share lyrics</string>
+    <string name="player_romanize">Romanize</string>
+    <string name="player_transliteration">Romanised pronunciation</string>
+    <string name="player_transliteration_hint">Show offline phonetic reading beneath non-Latin lyrics.</string>
     <string name="player_translate">Translate</string>
     <string name="player_translating_to">Translating to %1$s…</string>
     <string name="player_translated_from">Translated from %1$s by MyMemory</string>

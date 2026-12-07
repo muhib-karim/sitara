@@ -47,6 +47,12 @@ data class PlayerUiState(
     val blend: AutomixBlend? = null,
     /** How far lyrics move against the song, within ±5,000 ms; positive holds them back. */
     val lyricsOffsetMs: Long = 0L,
+    /** Whether offline phonetic Romanisation is shown beneath non-Latin lyric lines. */
+    val showTransliteration: Boolean = false,
+    /** Whether the living Star & Orbit ambient backdrop animates behind Now Playing and Lyrics. */
+    val ambientCanvas: Boolean = false,
+    /** Whether Now Playing shows the harmonic waveform scrubber instead of the classic bar. */
+    val waveformScrubber: Boolean = false,
 )
 
 /** The current song's lyrics, looked up when it starts. */
@@ -143,6 +149,9 @@ interface PlayerActions {
 
     /** Turns lyric translation on or off. */
     fun toggleTranslation()
+
+    /** Turns offline phonetic Romanisation of non-Latin lyrics on or off. */
+    fun toggleTransliteration() = Unit
 
     /** Translates the lyrics again after a failure. */
     fun retryTranslation()

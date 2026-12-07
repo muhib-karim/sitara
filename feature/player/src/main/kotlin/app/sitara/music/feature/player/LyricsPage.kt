@@ -34,12 +34,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -51,6 +56,7 @@ import app.sitara.music.core.designsystem.LyricStyle
 import app.sitara.music.core.designsystem.PillButton
 import app.sitara.music.core.designsystem.SitaraMotion
 import app.sitara.music.core.model.Lyrics
+import app.sitara.music.source.lyrics.KaraokeSweep
 import app.sitara.music.source.lyrics.LyricsCursor
 import kotlin.math.abs
 import kotlinx.coroutines.flow.first
@@ -58,6 +64,14 @@ import kotlinx.coroutines.flow.first
 // Text follows the app's layout direction unless told to read it from the text: a right-to-left line must start at the right.
 private val LineStyle = LyricStyle.copy(textDirection = TextDirection.Content)
 private val PlainStyle = TextStyle(fontFamily = Inter, fontSize = 22.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, textDirection = TextDirection.Content)
+private val TransliterationStyle = TextStyle(
+    fontFamily = Inter,
+    fontSize = 16.sp,
+    lineHeight = 23.sp,
+    fontWeight = FontWeight.Medium,
+    fontStyle = FontStyle.Italic,
+    textDirection = TextDirection.Content,
+)
 private val TranslationStyle = TextStyle(fontFamily = Inter, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium, textDirection = TextDirection.Content)
 private const val LINE_CONTENT_TYPE = "lyric"
 
@@ -81,6 +95,7 @@ fun LyricsPage(
     onSelectionChange: (IntRange?) -> Unit = {},
     onShare: () -> Unit = {},
     offsetMs: Long = 0L,
+    transliteration: List<String?>? = null,
 ) {
     when (state) {
         LyricsState.Loading -> LyricsMessage(stringResource(R.string.player_lyrics_loading), contentColor, modifier)
@@ -93,9 +108,9 @@ fun LyricsPage(
         is LyricsState.Found -> Box(modifier.fillMaxSize()) {
             val picking = LinePicking(selection, onSelectionChange)
             if (state.lyrics.synced) {
-                SyncedLyrics(state.lyrics, translation, positionMs, contentColor, onSeek, picking, offsetMs)
+                SyncedLyrics(state.lyrics, transliteration, translation, positionMs, contentColor, onSeek, picking, offsetMs)
             } else {
-                PlainLyrics(state.lyrics, translation, contentColor, picking)
+                PlainLyrics(state.lyrics, transliteration, translation, contentColor, picking)
             }
             if (selection != null) {
                 Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -135,11 +150,56 @@ private class LinePicking(val selection: IntRange?, val onChange: (IntRange?) ->
     }
 }
 
+/** Phonetic Romanisation under a non-Latin line, above any translation; omitted when null or blank. */
+@Composable
+private fun TransliteratedLine(text: String?, contentColor: Color, focused: Boolean = true) {
+    if (text.isNullOrBlank()) return
+    Text(
+        text,
+        style = TransliterationStyle,
+        color = contentColor.copy(alpha = if (focused) 0.84f else 0.66f),
+        modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
+    )
+}
+
 /** A line's translation under it, smaller and dimmer; nothing for a line left untranslated. */
 @Composable
 private fun TranslatedLine(text: String?, contentColor: Color) {
     if (text.isNullOrEmpty()) return
     Text(text, style = TranslationStyle, color = contentColor.copy(alpha = 0.72f), modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+}
+
+/**
+ * Word-by-word karaoke sweep styling for an active word-synced line:
+ * `[0, sungEnd)` renders in pure [contentColor], `[activeStart, activeEnd)` smoothly illuminates from
+ * `0.65f` to `1.0f` with a warm [accentColor] highlight, and `[activeEnd, length)` sits at `0.50f` alpha.
+ */
+internal fun buildKaraokeLine(
+    text: String,
+    sweep: KaraokeSweep,
+    contentColor: Color,
+    accentColor: Color,
+): AnnotatedString {
+    val len = text.length
+    val sungEnd = sweep.sungEnd.coerceIn(0, len)
+    val activeStart = sweep.activeStart.coerceIn(sungEnd, len)
+    val activeEnd = sweep.activeEnd.coerceIn(activeStart, len)
+    val progress = sweep.activeProgress.coerceIn(0f, 1f)
+    val activeAlpha = 0.65f + 0.35f * progress
+    val activeColor = lerp(accentColor, contentColor, 0.45f + 0.55f * progress).copy(alpha = activeAlpha)
+    val unsungColor = contentColor.copy(alpha = 0.50f)
+    return buildAnnotatedString {
+        append(text)
+        if (sungEnd > 0) {
+            addStyle(SpanStyle(color = contentColor), 0, sungEnd)
+        }
+        if (activeEnd > activeStart) {
+            addStyle(SpanStyle(color = activeColor), activeStart, activeEnd)
+        }
+        if (activeEnd < len) {
+            addStyle(SpanStyle(color = unsungColor), activeEnd, len)
+        }
+    }
 }
 
 /**
@@ -169,7 +229,13 @@ private fun SourceCredit(source: String?, contentColor: Color) {
 }
 
 @Composable
-private fun PlainLyrics(lyrics: Lyrics, translation: List<String>?, contentColor: Color, picking: LinePicking) {
+private fun PlainLyrics(
+    lyrics: Lyrics,
+    transliteration: List<String?>?,
+    translation: List<String>?,
+    contentColor: Color,
+    picking: LinePicking,
+) {
     val notSynced = stringResource(R.string.player_lyrics_not_synced)
     val pickLabel = stringResource(R.string.player_pick_for_card)
     LazyColumn(Modifier.fillMaxSize().fadingEdges(), contentPadding = PaddingValues(top = 24.dp, bottom = 240.dp)) {
@@ -190,6 +256,7 @@ private fun PlainLyrics(lyrics: Lyrics, translation: List<String>?, contentColor
                     .padding(horizontal = 28.dp, vertical = 6.dp),
             ) {
                 Text(line.text, style = PlainStyle, color = contentColor, modifier = Modifier.fillMaxWidth())
+                TransliteratedLine(transliteration?.getOrNull(i), contentColor)
                 TranslatedLine(translation?.getOrNull(i), contentColor)
             }
         }
@@ -200,6 +267,7 @@ private fun PlainLyrics(lyrics: Lyrics, translation: List<String>?, contentColor
 @Composable
 private fun SyncedLyrics(
     lyrics: Lyrics,
+    transliteration: List<String?>?,
     translation: List<String>?,
     positionMs: Long,
     contentColor: Color,
@@ -209,6 +277,7 @@ private fun SyncedLyrics(
 ) {
     // The highlight and a tapped line's seek share this one offset.
     val active = LyricsCursor.activeLineIndex(lyrics, LyricsCursor.offsetPosition(positionMs, offsetMs))
+    val accentColor = MaterialTheme.colorScheme.primary
     val listState = rememberLazyListState()
     val reduced = LocalReducedMotion.current
     val pickLabel = stringResource(R.string.player_pick_for_card)
@@ -260,7 +329,17 @@ private fun SyncedLyrics(
                         .blur((distance * 1.2f).coerceAtMost(3f).dp),
                 ) {
                     Column(Modifier.fillMaxWidth()) {
-                        Text(line.text, style = LineStyle, color = contentColor, modifier = Modifier.fillMaxWidth())
+                        if (line.isWordSynced && i == active && !isPicking) {
+                            val sweep = LyricsCursor.sweep(line, positionMs, offsetMs)
+                            Text(
+                                buildKaraokeLine(line.text, sweep, contentColor, accentColor),
+                                style = LineStyle,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            Text(line.text, style = LineStyle, color = contentColor, modifier = Modifier.fillMaxWidth())
+                        }
+                        TransliteratedLine(transliteration?.getOrNull(i), contentColor, focused = focused)
                         TranslatedLine(translation?.getOrNull(i), contentColor)
                     }
                 }

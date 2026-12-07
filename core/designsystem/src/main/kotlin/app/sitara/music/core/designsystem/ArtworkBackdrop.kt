@@ -53,6 +53,8 @@ fun ArtworkBackdrop(
     modifier: Modifier = Modifier,
     look: CoverLook? = rememberCoverLook(artwork),
     theme: ArtworkTheme = rememberArtworkTheme(artwork, look = look),
+    ambientCanvas: Boolean = false,
+    isPlaying: Boolean = false,
 ) {
     val reduced = LocalReducedMotion.current
     Box(modifier.background(SitaraColors.Stage)) {
@@ -63,6 +65,7 @@ fun ArtworkBackdrop(
         val scrim = animateFloatAsState(scrimTarget, SitaraMotion.orReduced(reduced, SitaraMotion.fade(SitaraMotion.FADE_LONG_MS)), label = "backdrop scrim").value
         Box(Modifier.fillMaxSize().background(wash))
         BlurredCover(artwork, look, reduced)
+        if (ambientCanvas) AmbientOrbitalCanvas(theme = theme, isPlaying = isPlaying, modifier = Modifier.fillMaxSize())
         Box(
             Modifier.fillMaxSize().drawWithCache {
                 val shade = Brush.verticalGradient(0f to Color.Black.copy(alpha = scrim), 1f to Color.Black.copy(alpha = maxOf(scrim, ArtworkScrim.Bottom)))

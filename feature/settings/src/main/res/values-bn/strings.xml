@@ -202,4 +202,19 @@
     <string name="settings_language">ভাষা</string>
     <string name="settings_language_system">ফোনের ভাষা</string>
     <string name="settings_backup_settings_failed">লাইব্রেরি রিস্টোর হয়েছে, কিন্তু সেটিংস সেভ করা যায়নি। আপনার লাইব্রেরি বদলেছে; সেটিংস প্রয়োগ করতে আবার রিস্টোর করুন।</string>
+
+    <!-- Now Playing & experience and Sitara Connect -->
+    <string name="settings_experience">এখন বাজছে ও অভিজ্ঞতা</string>
+    <string name="settings_ambient_canvas">জীবন্ত অ্যাম্বিয়েন্ট ক্যানভাস</string>
+    <string name="settings_ambient_canvas_description">এখন বাজছে ও গানের কথার পেছনে কভারের রঙে ধীর অরোরা ও কক্ষপথের তারার আলো</string>
+    <string name="settings_waveform_scrubber">ওয়েভফর্ম স্ক্রাবার</string>
+    <string name="settings_waveform_scrubber_description">এখন বাজছে স্ক্রিনে সাধারণ সিক বারের বদলে সুরেলা ওয়েভফর্ম দেখান</string>
+    <string name="settings_transliterate_lyrics">গানের কথার রোমান উচ্চারণ</string>
+    <string name="settings_transliterate_lyrics_description">বাংলা, হিন্দি, উর্দু, জাপানি, কোরিয়ান ও সিরিলিক গানের কথার নিচে অফলাইন উচ্চারণ দেখান</string>
+    <string name="settings_connect_section">কানেক্ট</string>
+    <string name="settings_lan_connect">সিতারা কানেক্ট</string>
+    <string name="settings_lan_connect_description">একই Wi-Fi নেটওয়ার্কের অন্য ডিভাইস থেকে প্লেব্যাক নিয়ন্ত্রণ করুন ও কিউ দেখুন</string>
+    <string name="settings_lan_connect_running">আপনার Wi-Fi-এ %1$s খুলুন · পিন %2$s</string>
+    <string name="settings_lan_connect_starting">লোকাল রিমোট সার্ভার চালু হচ্ছে…</string>
+    <string name="settings_lan_connect_failed">লোকাল রিমোট সার্ভার চালু করা যায়নি। Wi-Fi দেখে আবার চেষ্টা করুন।</string>
 </resources>

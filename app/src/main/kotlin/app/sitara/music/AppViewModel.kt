@@ -61,6 +61,7 @@ import app.sitara.music.feature.search.SearchState
 import app.sitara.music.feature.search.searchStates
 import app.sitara.music.feature.search.searchSuggestions
 import app.sitara.music.feature.search.withRecentSearch
+import app.sitara.music.feature.settings.ConnectStatus
 import app.sitara.music.source.api.BrowseSource
 import app.sitara.music.source.lyrics.TranslationException
 import app.sitara.music.source.lyrics.TranslationProblem
@@ -144,6 +145,7 @@ class AppViewModel(private val app: SitaraApplication) :
     /** Settings → Backup and restore; a backup or restore under way outlives the page. */
     val backups = Backups(viewModelScope, app.library.backups, app.settings, app.contentResolver)
     val exports get() = app.exports
+    val connectStatus: StateFlow<ConnectStatus> get() = app.connect.status
 
     /** Requests to open Import playlist (a shared playlist link), buffered until the UI collects them. */
     val requestedImport: Flow<Unit> = importRequests.receiveAsFlow()
@@ -326,6 +328,7 @@ class AppViewModel(private val app: SitaraApplication) :
         ui.copy(
             equaliser = s.equaliser, systemEqualiser = systemEqualiser, trimDb = trim, stream = ui.track?.let { formats[it.id] },
             translation = translated, lyricsOffsetMs = s.lyricsOffsetMs,
+            showTransliteration = s.showTransliteration, ambientCanvas = s.ambientCanvas, waveformScrubber = s.waveformScrubber,
         )
     }.combine(PlaybackEngineRegistry.blend) { ui, blend -> ui.copy(blend = blend) }.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerUiState())
 
@@ -354,6 +357,15 @@ class AppViewModel(private val app: SitaraApplication) :
         viewModelScope.launch { queue.distinctUntilChangedBy { it.currentEntry?.uid }.collect { radio.value = RadioStatus.READY } }
         // Like a radio station, playback carries on past the end of the queue with related songs.
         viewModelScope.launch { queue.filter { it.runningOut }.distinctUntilChangedBy { it.currentEntry?.uid }.collectLatest(::extendWithRadio) }
+        app.connect.attach(
+            provider = { playerState.value.toConnectState() },
+            handler = { command -> viewModelScope.launch { dispatchConnectCommand(command, this@AppViewModel) } },
+        )
+        viewModelScope.launch {
+            settings.map { it.lanConnectEnabled }.distinctUntilChanged().collect { enabled ->
+                app.connect.setEnabled(enabled)
+            }
+        }
         rescan()
     }
 
@@ -459,6 +471,10 @@ class AppViewModel(private val app: SitaraApplication) :
 
     override fun toggleTranslation() {
         translating.value = !translating.value
+    }
+
+    override fun toggleTransliteration() {
+        viewModelScope.launch { app.settings.update { it.copy(showTransliteration = !it.showTransliteration) } }
     }
 
     override fun retryTranslation() {
@@ -707,6 +723,8 @@ class AppViewModel(private val app: SitaraApplication) :
 
     /** Drops the UI's binding only; the service keeps playing, advancing and timing. */
     override fun onCleared() {
+        app.connect.detach()
+        app.connect.stop()
         player.release()
     }
 

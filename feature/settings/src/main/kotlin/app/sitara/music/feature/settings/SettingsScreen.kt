@@ -96,6 +96,14 @@ import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.SongDownload
 import kotlin.math.roundToInt
 
+/** Status of the Sitara Connect local Wi-Fi remote control server shown in Settings. */
+sealed interface ConnectStatus {
+    data object Off : ConnectStatus
+    data object Starting : ConnectStatus
+    data class Running(val url: String, val pin: String) : ConnectStatus
+    data object Failed : ConnectStatus
+}
+
 @Composable
 fun SettingsScreen(
     settings: SitaraSettings,
@@ -116,6 +124,7 @@ fun SettingsScreen(
     contentPadding: PaddingValues = PaddingValues(),
     export: DownloadExport = DownloadExport.Idle,
     onExportDownloads: () -> Unit = {},
+    connectStatus: ConnectStatus = ConnectStatus.Off,
 ) {
     LazyColumn(modifier.fillMaxSize().testTag("settings-content"), contentPadding = contentPadding) {
         item(key = "title") {
@@ -164,6 +173,71 @@ fun SettingsScreen(
         }
         item(key = "downloads") {
             DownloadSettings(settings, onChange, downloads, likedIds, onRemoveAllDownloads, export, onExportDownloads)
+        }
+        item(key = "experience") {
+            ExperienceSettings(settings, onChange)
+        }
+        item(key = "connect") {
+            ConnectSettings(settings, onChange, connectStatus)
+        }
+    }
+}
+
+@Composable
+private fun ExperienceSettings(settings: SitaraSettings, onChange: (SitaraSettings) -> Unit) {
+    SettingsGroup(stringResource(R.string.settings_experience)) {
+        SwitchRow(
+            stringResource(R.string.settings_ambient_canvas),
+            stringResource(R.string.settings_ambient_canvas_description),
+            settings.ambientCanvas,
+            modifier = Modifier.testTag("setting-ambient-canvas"),
+        ) { onChange(settings.copy(ambientCanvas = it)) }
+        InsetDivider()
+        SwitchRow(
+            stringResource(R.string.settings_waveform_scrubber),
+            stringResource(R.string.settings_waveform_scrubber_description),
+            settings.waveformScrubber,
+            modifier = Modifier.testTag("setting-waveform-scrubber"),
+        ) { onChange(settings.copy(waveformScrubber = it)) }
+        InsetDivider()
+        SwitchRow(
+            stringResource(R.string.settings_transliterate_lyrics),
+            stringResource(R.string.settings_transliterate_lyrics_description),
+            settings.showTransliteration,
+            modifier = Modifier.testTag("setting-transliterate-lyrics"),
+        ) { onChange(settings.copy(showTransliteration = it)) }
+    }
+}
+
+@Composable
+private fun ConnectSettings(settings: SitaraSettings, onChange: (SitaraSettings) -> Unit, status: ConnectStatus) {
+    SettingsGroup(stringResource(R.string.settings_connect_section)) {
+        SwitchRow(
+            stringResource(R.string.settings_lan_connect),
+            stringResource(R.string.settings_lan_connect_description),
+            settings.lanConnectEnabled,
+            modifier = Modifier.testTag("setting-lan-connect"),
+        ) { onChange(settings.copy(lanConnectEnabled = it)) }
+        if (settings.lanConnectEnabled) {
+            val infoText = when (status) {
+                is ConnectStatus.Running -> stringResource(R.string.settings_lan_connect_running, status.url, status.pin)
+                ConnectStatus.Starting, ConnectStatus.Off -> stringResource(R.string.settings_lan_connect_starting)
+                ConnectStatus.Failed -> stringResource(R.string.settings_lan_connect_failed)
+            }
+            val infoColor = when (status) {
+                is ConnectStatus.Running -> MaterialTheme.colorScheme.primary
+                ConnectStatus.Failed -> MaterialTheme.colorScheme.error
+                ConnectStatus.Starting, ConnectStatus.Off -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            Text(
+                text = infoText,
+                style = MaterialTheme.typography.bodySmall,
+                color = infoColor,
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+                    .testTag("lan-connect-status")
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
     }
 }
