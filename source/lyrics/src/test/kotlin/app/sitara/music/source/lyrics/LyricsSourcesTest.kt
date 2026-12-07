@@ -4,10 +4,13 @@ import app.sitara.music.core.model.Artwork
 import app.sitara.music.core.model.Lyrics
 import app.sitara.music.core.model.LyricsLine
 import app.sitara.music.core.model.LyricsSong
+import app.sitara.music.core.model.LyricsWord
 import app.sitara.music.core.model.Track
 import app.sitara.music.source.api.LyricsProvider
 import java.io.IOException
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -129,5 +132,29 @@ class LyricsSourcesTest {
     @Test
     fun `the sources are named in the order they are asked`() {
         assertEquals(listOf("LRCLIB", "YOUTUBE"), sources(Source("lrclib") { null }, Source("youtube") { null }).names)
+    }
+
+    @Test
+    fun `streaming waterfall emits the fast source immediately and upgrades when word-synced arrives`() = runTest {
+        val wordSynced = Lyrics(
+            lines = listOf(LyricsLine(0, 4_000, "Paper lanterns", listOf(LyricsWord("Paper", 0, 1_500)))),
+            synced = true,
+            source = "betterlyrics",
+            matched = exact,
+        )
+        val fast = Source("lrclib") {
+            delay(50)
+            lyrics(synced = true)
+        }
+        val slowRich = Source("betterlyrics") {
+            delay(500)
+            wordSynced
+        }
+
+        val emissions = sources(fast, slowRich).lookUpStream(song).toList()
+
+        assertEquals(2, emissions.size)
+        assertEquals(listOf("lrclib"), emissions[0].map { it.providerId })
+        assertEquals(listOf("betterlyrics", "lrclib"), emissions[1].map { it.providerId })
     }
 }

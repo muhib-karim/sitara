@@ -1,6 +1,7 @@
 package app.sitara.music.core.player
 
 import androidx.media3.datasource.cache.Cache
+import app.sitara.music.core.model.AudioSignalPath
 import app.sitara.music.core.model.AutomixBlend
 import app.sitara.music.core.model.Listen
 import app.sitara.music.core.model.SavedQueue
@@ -43,6 +44,15 @@ object PlaybackEngineRegistry {
 
     /** Real-time 24-band spectrum frame from ExoPlayer's audio pipeline. */
     val spectrum: StateFlow<SpectrumFrame> get() = spectrumTap.spectrum
+
+    private val _signalPath = MutableStateFlow<AudioSignalPath?>(null)
+
+    /** Live 5-node audio signal-path snapshot published by [PlaybackService]. */
+    val signalPath: StateFlow<AudioSignalPath?> = _signalPath.asStateFlow()
+
+    internal fun updateSignalPath(path: AudioSignalPath?) {
+        _signalPath.value = path
+    }
 
     /** The running service's audio session, for the device's equaliser panel; [SystemEqualiserSession.NO_SESSION] while none runs. */
     @Volatile var audioSessionId = SystemEqualiserSession.NO_SESSION

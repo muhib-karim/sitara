@@ -24,7 +24,7 @@ class SettingsCodecTest {
             searchFilter = SearchFilter.PLAYLISTS, recentSearches = listOf("lo-fi beats", "Jazz, piano"),
             libraryLayout = LibraryLayout.LIST, librarySort = LibrarySort.MOST_PLAYED, pauseListeningHistory = true,
             wifiQuality = AudioQuality.NORMAL, mobileQuality = AudioQuality.DATA_SAVER, translationLanguage = "ur", lyricsOffsetMs = -2_500,
-            ambientCanvas = true, waveformScrubber = true, showTransliteration = true, lanConnectEnabled = true,
+            ambientCanvas = true, waveformScrubber = true, showTransliteration = true, lanConnectEnabled = true, pureBypass = true,
         )
         assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
     }
@@ -191,6 +191,7 @@ class SettingsCodecTest {
         assertEquals(false, defaults.waveformScrubber)
         assertEquals(false, defaults.showTransliteration)
         assertEquals(false, defaults.lanConnectEnabled)
+        assertEquals(false, defaults.pureBypass)
         assertEquals(0f, defaults.equaliser.spatialWidth)
         assertEquals(0f, defaults.equaliser.bassWarmth)
 
@@ -199,6 +200,7 @@ class SettingsCodecTest {
             waveformScrubber = true,
             showTransliteration = true,
             lanConnectEnabled = true,
+            pureBypass = true,
             equaliser = EqualiserSettings(enabled = true, spatialWidth = 0.7f, bassWarmth = 0.35f),
         )
         val roundTripped = SettingsCodec.decode(SettingsCodec.encode(toggled))
@@ -206,6 +208,7 @@ class SettingsCodecTest {
         assertEquals(true, roundTripped.waveformScrubber)
         assertEquals(true, roundTripped.showTransliteration)
         assertEquals(true, roundTripped.lanConnectEnabled)
+        assertEquals(true, roundTripped.pureBypass)
         assertEquals(0.7f, roundTripped.equaliser.spatialWidth)
         assertEquals(0.35f, roundTripped.equaliser.bassWarmth)
 
@@ -215,6 +218,7 @@ class SettingsCodecTest {
                 SettingsCodec.WAVEFORM_SCRUBBER to "1",
                 SettingsCodec.SHOW_TRANSLITERATION to "on",
                 SettingsCodec.LAN_CONNECT_ENABLED to "",
+                SettingsCodec.PURE_BYPASS to "yes",
                 SettingsCodec.EQ_SPATIAL_WIDTH to "NaN",
                 SettingsCodec.EQ_BASS_WARMTH to "2.5",
             ),
@@ -223,6 +227,7 @@ class SettingsCodecTest {
         assertEquals(false, corrupt.waveformScrubber)
         assertEquals(false, corrupt.showTransliteration)
         assertEquals(false, corrupt.lanConnectEnabled)
+        assertEquals(false, corrupt.pureBypass)
         assertEquals(0f, corrupt.equaliser.spatialWidth)
         assertEquals(1f, corrupt.equaliser.bassWarmth)
     }

@@ -53,6 +53,7 @@ object SettingsCodec {
     const val WAVEFORM_SCRUBBER = "waveform_scrubber"
     const val SHOW_TRANSLITERATION = "show_transliteration"
     const val LAN_CONNECT_ENABLED = "lan_connect_enabled"
+    const val PURE_BYPASS = "pure_bypass"
 
     fun encode(s: SitaraSettings): Map<String, String> = mapOf(
         DARK to s.darkMode.name,
@@ -91,6 +92,7 @@ object SettingsCodec {
         WAVEFORM_SCRUBBER to s.waveformScrubber.toString(),
         SHOW_TRANSLITERATION to s.showTransliteration.toString(),
         LAN_CONNECT_ENABLED to s.lanConnectEnabled.toString(),
+        PURE_BYPASS to s.pureBypass.toString(),
     )
 
     fun decode(map: Map<String, String>): SitaraSettings {
@@ -136,6 +138,7 @@ object SettingsCodec {
             waveformScrubber = map[WAVEFORM_SCRUBBER]?.toBooleanStrictOrNull() ?: d.waveformScrubber,
             showTransliteration = map[SHOW_TRANSLITERATION]?.toBooleanStrictOrNull() ?: d.showTransliteration,
             lanConnectEnabled = map[LAN_CONNECT_ENABLED]?.toBooleanStrictOrNull() ?: d.lanConnectEnabled,
+            pureBypass = map[PURE_BYPASS]?.toBooleanStrictOrNull() ?: d.pureBypass,
         )
     }
 

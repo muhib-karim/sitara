@@ -1,5 +1,8 @@
 package app.sitara.music.core.model
 
+/** Vocal channel for a synced lyric line, enabling Apple Music-style duet and background vocal styling. */
+enum class LyricVoice { LEAD, OPPOSITE, BACKGROUND }
+
 /** One timed word (or syllable) inside a synced line. Times are in milliseconds. */
 data class LyricsWord(
     val text: String,
@@ -12,6 +15,8 @@ data class LyricsLine(
     val endMs: Long,
     val text: String,
     val words: List<LyricsWord> = emptyList(),
+    val voice: LyricVoice = LyricVoice.LEAD,
+    val backgroundText: String? = null,
 ) {
     val isWordSynced: Boolean get() = words.isNotEmpty()
 }

@@ -31,10 +31,30 @@ class SoundAudioProcessor(
     /** Live Fletcher-Munson analog warmth depth (`0f..1f`); 0 bypasses shelving with zero overhead. */
     @Volatile var bassWarmth = 0f
 
+    /** 1-tap Pure / Bit-Exact DSP bypass: skips leveller, equaliser, and spatial DSP completely. */
+    @Volatile var pureBypass = false
+
+    /** Most recently configured input sample rate in Hz. */
+    @Volatile var lastSampleRateHz = 48_000
+        private set
+
+    /** Most recently configured input channel count. */
+    @Volatile var lastChannelCount = 2
+        private set
+
+    /** Whether the configured PCM pipeline is 32-bit float (`true`) or 16-bit integer (`false`). */
+    @Volatile var lastIsFloat = false
+        private set
+
     private var samples = FloatArray(0)
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat = when (inputAudioFormat.encoding) {
-        C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT -> inputAudioFormat
+        C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT -> {
+            lastSampleRateHz = inputAudioFormat.sampleRate.takeIf { it > 0 } ?: 48_000
+            lastChannelCount = inputAudioFormat.channelCount.takeIf { it > 0 } ?: 2
+            lastIsFloat = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
+            inputAudioFormat
+        }
         else -> AudioProcessor.AudioFormat.NOT_SET
     }
 
@@ -50,11 +70,12 @@ class SoundAudioProcessor(
         val size = inputBuffer.remaining()
         if (size == 0) return
         val output = replaceOutputBuffer(size)
-        val width = spatialWidth
-        val warmth = bassWarmth
+        val bypass = pureBypass
+        val width = if (bypass) 0f else spatialWidth
+        val warmth = if (bypass) 0f else bassWarmth
         val spatialActive = spatial != null && inputAudioFormat.channelCount == 2 && (width > 0f || warmth > 0f)
         val tapActive = spectrumTap?.hasSubscribers == true
-        if (leveller.isUnity && equaliser.isUnity && !spatialActive && !tapActive) {
+        if ((bypass || (leveller.isUnity && equaliser.isUnity && !spatialActive)) && !tapActive) {
             outputGainDb = 0f
             output.put(inputBuffer).flip()
             return
@@ -62,6 +83,17 @@ class SoundAudioProcessor(
         val isFloat = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
         val count = size / (if (isFloat) 4 else 2)
         if (samples.size < count) samples = FloatArray(count)
+        if (bypass) {
+            // Pure bypass with active UI visualizer: pass PCM straight through bit-for-bit while tapping read-only copy.
+            val readOnly = inputBuffer.duplicate()
+            for (i in 0 until count) {
+                samples[i] = if (isFloat) readOnly.getFloat() else readOnly.getShort() / 32_768f
+            }
+            spectrumTap?.feedFloat(samples, count, inputAudioFormat.channelCount, inputAudioFormat.sampleRate)
+            outputGainDb = 0f
+            output.put(inputBuffer).flip()
+            return
+        }
         var inputEnergy = 0.0
         for (i in 0 until count) {
             samples[i] = if (isFloat) inputBuffer.getFloat() else inputBuffer.getShort() / 32_768f

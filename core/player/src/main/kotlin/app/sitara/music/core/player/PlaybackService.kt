@@ -34,7 +34,9 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import app.sitara.music.core.model.AutomixBlend
 import app.sitara.music.core.model.EqualiserSettings
+import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.Track
+import app.sitara.music.core.model.isLocal
 import app.sitara.music.core.player.automix.MediaCodecRegionDecoder
 import app.sitara.music.core.player.automix.SongAnalyser
 import com.google.common.collect.ImmutableList
@@ -85,6 +87,7 @@ class PlaybackService : MediaLibraryService() {
     private val soundProcessor = SoundAudioProcessor(leveller, equaliser, spatialSoundstage, PlaybackEngineRegistry.spectrumTap)
     private val tailSoundProcessor = SoundAudioProcessor(tailLeveller, tailEqualiser, tailSpatialSoundstage)
     private var equaliserChoice = EqualiserSettings()
+    private var latestSettings = SitaraSettings()
     private var systemEqualiserAvailable = false
     private val systemEqualiser = SystemEqualiserSession { open, sessionId ->
         val action = if (open) AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION else AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION
@@ -200,8 +203,11 @@ class PlaybackService : MediaLibraryService() {
         }
         scope.launch {
             dependencies.playbackSettings.collect { settings ->
+                latestSettings = settings
+                soundProcessor.pureBypass = settings.pureBypass
+                tailSoundProcessor.pureBypass = settings.pureBypass
                 listOf(leveller, tailLeveller).forEach {
-                    it.enabled = settings.normalisation
+                    it.enabled = settings.normalisation && !settings.pureBypass
                     it.targetLufs = settings.targetLufs
                 }
                 equaliserChoice = settings.equaliser
@@ -209,10 +215,26 @@ class PlaybackService : MediaLibraryService() {
                 crossfader.windowMs = settings.crossfadeSeconds * 1_000L
                 crossfader.automix = settings.automix
                 // Turns the silence-skipping processor in each player's audio chain on or off.
-                player.skipSilenceEnabled = settings.skipSilence
-                tail.skipSilenceEnabled = settings.skipSilence
+                player.skipSilenceEnabled = settings.skipSilence && !settings.pureBypass
+                tail.skipSilenceEnabled = settings.skipSilence && !settings.pureBypass
+                publishSignalPath()
             }
         }
+    }
+
+    private fun publishSignalPath() {
+        val currentTrack = engine?.state?.value?.queue?.current
+        PlaybackEngineRegistry.updateSignalPath(
+            AudioSignalPathBuilder.build(
+                stream = null,
+                settings = latestSettings,
+                sampleRateHz = soundProcessor.lastSampleRateHz,
+                channelCount = soundProcessor.lastChannelCount,
+                isFloat = soundProcessor.lastIsFloat,
+                outputGainDb = soundProcessor.outputGainDb,
+                isLocal = currentTrack?.isLocal == true,
+            ),
+        )
     }
 
     /** Gives the sound to the built-in equaliser (each glides to new bands while playing) or to the device's, never both. */
@@ -274,6 +296,7 @@ class PlaybackService : MediaLibraryService() {
         scope.cancel()
         systemEqualiser.close()
         PlaybackEngineRegistry.audioSessionId = SystemEqualiserSession.NO_SESSION
+        PlaybackEngineRegistry.updateSignalPath(null)
         crossfader.release()
         player.release()
         session?.release()

@@ -120,6 +120,8 @@ data class SitaraSettings(
     val showTransliteration: Boolean = false,
     /** Sitara Connect local Wi-Fi remote control server. */
     val lanConnectEnabled: Boolean = false,
+    /** 1-tap Pure / Bit-Exact DSP bypass: skips EQ, spatial widening, warmth, and loudness levelling. */
+    val pureBypass: Boolean = false,
 ) {
     init {
         require(crossfadeSeconds in 0..MAX_CROSSFADE_SECONDS) { "crossfade out of range: $crossfadeSeconds" }
