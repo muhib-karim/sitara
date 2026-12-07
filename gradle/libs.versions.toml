@@ -3,6 +3,7 @@ agp = "9.4.1"
 kotlin = "2.4.20"
 coroutines = "1.11.0"
 compose = "1.12.1"
+composeMultiplatform = "1.13.0"
 material3 = "1.5.0-alpha28"
 materialIconsCore = "1.7.8"
 activity = "1.13.0"
@@ -100,6 +101,7 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
