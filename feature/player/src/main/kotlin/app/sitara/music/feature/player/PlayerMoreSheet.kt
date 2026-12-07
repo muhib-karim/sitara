@@ -31,17 +31,47 @@ import app.sitara.music.core.model.SongGain
 import kotlin.math.roundToInt
 
 @Composable
-internal fun PlayerMoreSheet(state: PlayerUiState, onAddToPlaylist: () -> Unit, onEqualiser: () -> Unit, onSongVolume: () -> Unit, onDismiss: () -> Unit) {
-    SitaraSheet(onDismiss) { close -> PlayerMoreOptions(state, { close(onAddToPlaylist) }, { close(onEqualiser) }, { close(onSongVolume) }) }
+internal fun PlayerMoreSheet(
+    state: PlayerUiState,
+    onAddToPlaylist: () -> Unit,
+    onEqualiser: () -> Unit,
+    onSongVolume: () -> Unit,
+    onSignalPath: (() -> Unit)? = null,
+    onCinemaStage: (() -> Unit)? = null,
+    onDismiss: () -> Unit,
+) {
+    SitaraSheet(onDismiss) { close ->
+        PlayerMoreOptions(
+            state = state,
+            onAddToPlaylist = { close(onAddToPlaylist) },
+            onEqualiser = { close(onEqualiser) },
+            onSongVolume = { close(onSongVolume) },
+            onSignalPath = onSignalPath?.let { action -> { close(action) } },
+            onCinemaStage = onCinemaStage?.let { action -> { close(action) } },
+        )
+    }
 }
 
-/** Now Playing's overflow: the song's playlist, the equaliser and the song's own volume; the content of [PlayerMoreSheet]. */
+/** Now Playing's overflow: the song's playlist, signal path, equaliser, song volume, and cinema stage; the content of [PlayerMoreSheet]. */
 @Composable
-fun PlayerMoreOptions(state: PlayerUiState, onAddToPlaylist: () -> Unit, onEqualiser: () -> Unit, onSongVolume: () -> Unit) {
+fun PlayerMoreOptions(
+    state: PlayerUiState,
+    onAddToPlaylist: () -> Unit,
+    onEqualiser: () -> Unit,
+    onSongVolume: () -> Unit,
+    onSignalPath: (() -> Unit)? = null,
+    onCinemaStage: (() -> Unit)? = null,
+) {
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)) {
         MoreAction(SitaraIcons.Add, stringResource(R.string.player_add_to_playlist), null, onAddToPlaylist)
+        if (onSignalPath != null) {
+            MoreAction(SitaraIcons.SignalPath, stringResource(R.string.player_signal_path), state.signalPath?.compactBadge, onSignalPath)
+        }
         MoreAction(SitaraIcons.Equaliser, stringResource(R.string.player_equaliser), equaliserSummary(state.equaliser, state.systemEqualiser), onEqualiser)
         MoreAction(SitaraIcons.Volume, stringResource(R.string.player_song_volume), decibelLabel(state.trimDb), onSongVolume)
+        if (onCinemaStage != null) {
+            MoreAction(SitaraIcons.Cinema, stringResource(R.string.player_cinema_stage), null, onCinemaStage)
+        }
     }
 }
 

@@ -55,7 +55,11 @@ internal const val WAVEFORM_BARS = 48
  * readout pill while dragging and full TalkBack / keyboard / RTL parity via the transparent [Slider] overlay.
  */
 @Composable
-internal fun WaveformScrubber(state: PlayerUiState, actions: PlayerActions) {
+internal fun WaveformScrubber(
+    state: PlayerUiState,
+    actions: PlayerActions,
+    onSignalPath: (() -> Unit)? = null,
+) {
     val trackId = state.track?.id
     var dragging by remember(trackId) { mutableStateOf(false) }
     var dragValue by remember(trackId) { mutableFloatStateOf(0f) }
@@ -172,7 +176,7 @@ internal fun WaveformScrubber(state: PlayerUiState, actions: PlayerActions) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(48.dp).semantics { contentDescription = seekLabel },
         )
     }
-    ScrubberTimes(state, value, duration)
+    ScrubberTimes(state, value, duration, onSignalPath = onSignalPath)
 }
 
 /**

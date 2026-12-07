@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
@@ -77,6 +78,7 @@ import app.sitara.music.core.designsystem.SitaraRadius
 import app.sitara.music.core.designsystem.SitaraSpacing
 import app.sitara.music.core.designsystem.animateArtworkColor
 import app.sitara.music.core.designsystem.rememberArtworkTheme
+import app.sitara.music.core.designsystem.tactilePressScale
 import app.sitara.music.core.model.Track
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
@@ -187,32 +189,93 @@ fun PlayerSheet(
                     } else {
                         MaterialTheme.colorScheme.primary
                     }
-                    val dockTint = if (track != null && wash) accent.copy(alpha = 0.10f).compositeOver(glass) else glass
+                    val baseSurface = if (dark) Color(0xFF17171D) else glass
+                    val dockTint = if (track != null && wash) {
+                        accent.copy(alpha = if (dark) 0.14f else 0.10f).compositeOver(baseSurface)
+                    } else {
+                        baseSurface
+                    }.let { if (dark) it.copy(alpha = 0.56f) else it }
+                    val navBase = if (dark) Color(0xFF131318) else MaterialTheme.colorScheme.surfaceContainer
+                    val navTint = if (track != null && wash) {
+                        accent.copy(alpha = if (dark) 0.08f else 0.06f).compositeOver(navBase)
+                    } else {
+                        navBase
+                    }.let { if (dark) it.copy(alpha = 0.58f) else it }
+                    // Draw-phase-only asymptotic rubber-band vertical lift during upward drag on the Mini-Player.
+                    val dragLiftPx = remember(track?.id) { Animatable(0f) }
+                    val maxLiftPx = with(density) { MINI_DRAG_MAX_LIFT_DP.dp.toPx() }
+                    val dragScope = rememberCoroutineScope()
                     val mini: @Composable (Modifier) -> Unit = { placement ->
                         if (track != null) {
                             MiniPlayer(
                                 state, actions, coverModifier, accent, if (wide) false else folded,
-                                placement.pointerInput(track.id) {
-                                    var dx = 0f
-                                    var dy = 0f
-                                    detectDragGestures(
-                                        onDragStart = { dx = 0f; dy = 0f },
-                                        onDragEnd = {
-                                            val threshold = 48.dp.toPx()
-                                            when {
-                                                abs(dx) > threshold && abs(dx) > abs(dy) -> if (dx < 0) currentActions.next() else currentActions.previous()
-                                                dy < -threshold -> expanded = true
+                                placement
+                                    .tactilePressScale(pressedScale = 1.02f)
+                                    .pointerInput(track.id) {
+                                        var dx = 0f
+                                        var dy = 0f
+                                        detectDragGestures(
+                                            onDragStart = { dx = 0f; dy = 0f },
+                                            onDragCancel = {
+                                                dragScope.launch {
+                                                    if (reduced) dragLiftPx.snapTo(0f) else dragLiftPx.animateTo(0f, SitaraMotion.smooth())
+                                                }
+                                            },
+                                            onDragEnd = {
+                                                val threshold = 48.dp.toPx()
+                                                when {
+                                                    abs(dx) > threshold && abs(dx) > abs(dy) -> {
+                                                        dragScope.launch {
+                                                            if (reduced) dragLiftPx.snapTo(0f) else dragLiftPx.animateTo(0f, SitaraMotion.smooth())
+                                                        }
+                                                        if (dx < 0) currentActions.next() else currentActions.previous()
+                                                    }
+                                                    dy < -threshold -> {
+                                                        dragScope.launch { dragLiftPx.snapTo(0f) }
+                                                        expanded = true
+                                                    }
+                                                    else -> dragScope.launch {
+                                                        if (reduced) dragLiftPx.snapTo(0f) else dragLiftPx.animateTo(0f, SitaraMotion.smooth())
+                                                    }
+                                                }
+                                            },
+                                        ) { change, drag ->
+                                            change.consume()
+                                            dx += drag.x
+                                            dy += drag.y
+                                            if (!reduced && dy < 0f && abs(dy) > abs(dx) * 0.5f) {
+                                                val pull = -dy
+                                                val lift = -maxLiftPx * pull / (pull + maxLiftPx * 2f)
+                                                dragScope.launch { dragLiftPx.snapTo(lift) }
                                             }
-                                        },
-                                    ) { change, drag ->
-                                        change.consume()
-                                        dx += drag.x
-                                        dy += drag.y
-                                    }
-                                },
+                                        }
+                                    },
                                 onExpand = { expanded = true },
                             )
                         }
+                    }
+                    if (!wide) {
+                        // Velvety deep bottom fade scrim sealing the Mini-Player/Tab-Bar gap and below the dock.
+                        val scrimColor = MaterialTheme.colorScheme.background
+                        val scrimHeight = bottomReserved + when {
+                            track != null && !folded -> 166.dp
+                            else -> 110.dp
+                        }
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(scrimHeight)
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.00f to Color.Transparent,
+                                        0.16f to scrimColor.copy(alpha = 0.62f),
+                                        0.38f to scrimColor.copy(alpha = 0.96f),
+                                        0.52f to scrimColor,
+                                        1.00f to scrimColor,
+                                    ),
+                                ),
+                        )
                     }
                     if (wide) {
                         // Wide form factors (tablets, foldables, ChromeOS, landscape): floating glass left rail +
@@ -226,7 +289,8 @@ fun PlayerSheet(
                                 .width(88.dp)
                                 .testTag("navigation-rail"),
                             haze = haze,
-                            tint = dockTint,
+                            tint = navTint,
+                            elevated = true,
                         ) {
                             navigation(accent, false)
                         }
@@ -236,9 +300,18 @@ fun PlayerSheet(
                                     .align(Alignment.BottomEnd)
                                     .padding(end = SitaraSpacing.Gutter, bottom = bottomReserved)
                                     .widthIn(min = 300.dp, max = 380.dp)
+                                    .graphicsLayer {
+                                        val lift = dragLiftPx.value
+                                        translationY = lift
+                                        val frac = (-lift / maxLiftPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                        val scale = 1f + 0.02f * frac
+                                        scaleX = scale
+                                        scaleY = scale
+                                    }
                                     .animateContentSize(SitaraMotion.orReduced(reduced, SitaraMotion.smooth())),
                                 haze = haze,
                                 tint = dockTint,
+                                elevated = true,
                             ) {
                                 mini(
                                     Modifier.testTag("playback-dock").onSizeChanged { size ->
@@ -256,10 +329,15 @@ fun PlayerSheet(
                         if (folded && track != null) {
                             GlassSurface(
                                 Modifier.align(Alignment.BottomCenter).padding(horizontal = SitaraSpacing.Gutter).padding(bottom = bottomReserved).fillMaxWidth()
+                                    .graphicsLayer {
+                                        val lift = dragLiftPx.value
+                                        translationY = lift
+                                    }
                                     .animateContentSize(SitaraMotion.orReduced(reduced, SitaraMotion.smooth())),
                                 haze = haze,
                                 shape = CircleShape,
                                 tint = dockTint,
+                                elevated = true,
                             ) {
                                 Row(dock, verticalAlignment = Alignment.CenterVertically) {
                                     navigation(accent, true)
@@ -278,10 +356,20 @@ fun PlayerSheet(
                             ) {
                                 if (track != null) {
                                     GlassSurface(
-                                        Modifier.fillMaxWidth(),
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .graphicsLayer {
+                                                val lift = dragLiftPx.value
+                                                translationY = lift
+                                                val frac = (-lift / maxLiftPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                                val scale = 1f + 0.02f * frac
+                                                scaleX = scale
+                                                scaleY = scale
+                                            },
                                         haze = haze,
                                         shape = RoundedCornerShape(22.dp),
                                         tint = dockTint,
+                                        elevated = true,
                                     ) {
                                         mini(Modifier)
                                     }
@@ -290,7 +378,8 @@ fun PlayerSheet(
                                     Modifier.fillMaxWidth(),
                                     haze = haze,
                                     shape = CircleShape,
-                                    tint = dockTint,
+                                    tint = navTint,
+                                    elevated = true,
                                 ) {
                                     navigation(accent, false)
                                 }
@@ -361,6 +450,9 @@ private fun MiniPlayer(
                 }
             }
         }
+        val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val barTrack = if (dark) Color.White.copy(alpha = 0.16f) else content.copy(alpha = 0.14f)
+        val barFill = if (dark) Color.White.copy(alpha = 0.94f) else content.copy(alpha = 0.88f)
         val fraction = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
         Box(
             Modifier
@@ -369,13 +461,14 @@ private fun MiniPlayer(
                 .padding(bottom = 5.dp)
                 .height(2.5.dp)
                 .clip(CircleShape)
-                .background(content.copy(alpha = 0.14f)),
+                .background(barTrack),
         ) {
-            Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(2.5.dp).clip(CircleShape).background(content.copy(alpha = 0.88f)))
+            Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(2.5.dp).clip(CircleShape).background(barFill))
         }
     }
 }
 
-// How far the stage shrinks and drops at the end of a back gesture.
+// How far the stage shrinks and drops at the end of a back gesture, and the Mini-Player's upward drag rubber-band ceiling.
 private const val BACK_SHRINK = 0.1f
 private const val BACK_DROP_DP = 96
+private const val MINI_DRAG_MAX_LIFT_DP = 28

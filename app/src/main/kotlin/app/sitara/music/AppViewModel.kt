@@ -30,6 +30,7 @@ import app.sitara.music.core.model.StreamFormat
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.model.isLocal
 import app.sitara.music.core.model.toDownload
+import app.sitara.music.core.player.AudioSignalPathBuilder
 import app.sitara.music.core.player.PlaybackEngineRegistry
 import app.sitara.music.core.player.QueueState
 import app.sitara.music.core.player.SleepTimerState
@@ -327,12 +328,31 @@ class AppViewModel(private val app: SitaraApplication) :
         .stateIn(viewModelScope, SharingStarted.Eagerly, TranslationState.Off)
 
     val playerState: StateFlow<PlayerUiState> = combine(nowPlaying, settings, trimDb, app.streamFormats, translation) { ui, s, trim, formats, translated ->
+        val stream = ui.track?.let { formats[it.id] }
+        val fallbackPath = ui.track?.let { track ->
+            AudioSignalPathBuilder.build(
+                stream = stream,
+                settings = s,
+                isLocal = track.isLocal,
+            )
+        }
         ui.copy(
-            equaliser = s.equaliser, systemEqualiser = systemEqualiser, trimDb = trim, stream = ui.track?.let { formats[it.id] },
+            equaliser = s.equaliser, systemEqualiser = systemEqualiser, trimDb = trim, stream = stream,
             translation = translated, lyricsOffsetMs = s.lyricsOffsetMs,
             showTransliteration = s.showTransliteration, ambientCanvas = s.ambientCanvas, waveformScrubber = s.waveformScrubber,
+            pureBypass = s.pureBypass,
+            signalPath = fallbackPath,
         )
-    }.combine(PlaybackEngineRegistry.blend) { ui, blend -> ui.copy(blend = blend) }.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerUiState())
+    }.combine(PlaybackEngineRegistry.blend) { ui, blend -> ui.copy(blend = blend) }
+        .combine(PlaybackEngineRegistry.signalPath) { ui, livePath ->
+            val effective = when {
+                ui.track == null -> null
+                livePath != null && livePath.pureBypass == ui.pureBypass -> livePath
+                else -> ui.signalPath
+            }
+            ui.copy(signalPath = effective)
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PlayerUiState())
 
     init {
         player.connect()
@@ -594,6 +614,10 @@ class AppViewModel(private val app: SitaraApplication) :
     override fun setTrimDb(db: Int) {
         val id = player.state.value.queue.current?.id ?: return
         app.writeLibrary { app.library.songGain.setTrimDb(id, db) }
+    }
+
+    override fun togglePureBypass() {
+        viewModelScope.launch { app.settings.update { it.copy(pureBypass = !it.pureBypass) } }
     }
 
     override fun togglePlay() = player.togglePlay()

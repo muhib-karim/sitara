@@ -174,4 +174,29 @@
     <string name="player_spatial_hint">Mid/Side widening keeps bass below 120 Hz centred; soft-knee limiting protects every peak.</string>
     <string name="player_smart_flow">Smart flow</string>
     <string name="player_smart_flow_applied">Queue smoothed for harmonic tempo flow</string>
+
+    <!-- Signal Path, Cinema Stage & Poster Studio -->
+    <string name="player_signal_path">Signal path</string>
+    <string name="player_signal_path_pill_description">Audio signal path: %1$s</string>
+    <string name="player_signal_headroom">Headroom %1$s</string>
+    <string name="player_verdict_pure">Bit-Exact Pure</string>
+    <string name="player_verdict_dsp">Studio DSP Active</string>
+    <string name="player_verdict_os_mixer">OS Mixer</string>
+    <string name="player_verdict_bluetooth">Bluetooth Lossy</string>
+    <string name="player_channels_mono">Mono</string>
+    <string name="player_channels_stereo">Stereo</string>
+    <string name="player_channels_multi">%1$dch</string>
+    <string name="player_pure_bypass_title">Pure / Bit-Exact Bypass</string>
+    <string name="player_pure_bypass_on">All Sitara DSP bypassed — direct passthrough active</string>
+    <string name="player_pure_bypass_off">Bypass EQ, warmth, spatial stage &amp; loudness in 1 tap</string>
+    <string name="player_node_status_pure">Pure</string>
+    <string name="player_node_status_enhanced">Enhanced</string>
+    <string name="player_node_status_processed">Processed</string>
+    <string name="player_node_status_bypassed">Bypassed</string>
+    <string name="player_open_equaliser">Open Equaliser</string>
+    <string name="player_cinema_stage">Cinema stage</string>
+    <string name="player_cinema_exit">Exit cinema stage</string>
+    <string name="player_card_style_vinyl">Vinyl</string>
+    <string name="player_card_aspect_post">Post 4:5</string>
+    <string name="player_card_aspect_story">Story 9:16</string>
 </resources>

@@ -1,9 +1,13 @@
 package app.sitara.music.feature.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,9 +32,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.sitara.music.core.designsystem.ArtworkTile
 import app.sitara.music.core.designsystem.EmptyCollectionArtwork
@@ -37,13 +50,13 @@ import app.sitara.music.core.designsystem.HeaderAction
 import app.sitara.music.core.designsystem.LargeTitle
 import app.sitara.music.core.designsystem.PillButton
 import app.sitara.music.core.designsystem.SectionHeader
-import app.sitara.music.core.designsystem.SelectionPill
 import app.sitara.music.core.designsystem.SitaraRadius
 import app.sitara.music.core.designsystem.SitaraSpacing
 import app.sitara.music.core.designsystem.TrackRow
 import app.sitara.music.core.designsystem.byline
 import app.sitara.music.core.designsystem.preview
 import app.sitara.music.core.designsystem.previewOnLongClick
+import app.sitara.music.core.designsystem.tactilePressScale
 import app.sitara.music.core.model.Album
 import app.sitara.music.core.model.Artist
 import app.sitara.music.core.model.HomeItem
@@ -276,7 +289,69 @@ private fun MoodChips(chips: List<MoodChip>, onSelect: (MoodChip) -> Unit) {
         contentPadding = PaddingValues(horizontal = SitaraSpacing.Gutter, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(chips, key = { it.title }) { chip -> SelectionPill(chip.title, chip.selected, { onSelect(chip) }) }
+        items(chips, key = { it.title }) { chip -> LiquidGlassMoodChip(chip.title, chip.selected) { onSelect(chip) } }
+    }
+}
+
+/** Luminous Liquid Glass mood chip with top-lit specular rim, subtle sheen, and tactile press feedback. */
+@Composable
+private fun LiquidGlassMoodChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.background.luminance() < 0.5f
+    val fill = when {
+        selected -> colors.primary
+        dark -> Color.White.copy(alpha = 0.09f)
+        else -> colors.surfaceContainerHigh.copy(alpha = 0.84f)
+    }
+    val rimTop = when {
+        selected -> 0.44f
+        dark -> 0.24f
+        else -> 0.72f
+    }
+    val rimMid = when {
+        selected -> 0.14f
+        dark -> 0.06f
+        else -> 0.24f
+    }
+    val rimBottom = when {
+        selected -> 0.22f
+        dark -> 0.14f
+        else -> 0.42f
+    }
+    val sheenTop = when {
+        selected -> 0.20f
+        dark -> 0.08f
+        else -> 0.35f
+    }
+    val rim = Brush.verticalGradient(
+        0f to Color.White.copy(alpha = rimTop),
+        0.55f to Color.White.copy(alpha = rimMid),
+        1f to Color.White.copy(alpha = rimBottom),
+    )
+    val ink = if (selected) colors.onPrimary else colors.onSurface.copy(alpha = 0.90f)
+    Box(
+        Modifier
+            .defaultMinSize(minWidth = SitaraSpacing.TouchTarget, minHeight = SitaraSpacing.TouchTarget)
+            .tactilePressScale(pressedScale = 0.95f)
+            .clip(CircleShape)
+            .background(fill)
+            .drawWithCache {
+                val sheen = Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = sheenTop),
+                    0.5f to Color.Transparent,
+                )
+                onDrawBehind { drawRect(sheen) }
+            }
+            .border(0.75.dp, rim, CircleShape)
+            .selectable(selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold),
+            color = ink,
+        )
     }
 }
 

@@ -1,5 +1,6 @@
 package app.sitara.music.feature.player
 
+import app.sitara.music.core.model.AudioSignalPath
 import app.sitara.music.core.model.AutomixBlend
 import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.Lyrics
@@ -53,6 +54,10 @@ data class PlayerUiState(
     val ambientCanvas: Boolean = true,
     /** Whether Now Playing shows the harmonic waveform scrubber instead of the Liquid Glass capsule scrubber. */
     val waveformScrubber: Boolean = false,
+    /** Live 5-node end-to-end audio signal path for the current playback session. */
+    val signalPath: AudioSignalPath? = null,
+    /** Whether 1-tap Pure / Bit-Exact DSP bypass is currently engaged. */
+    val pureBypass: Boolean = false,
 )
 
 /** The current song's lyrics, looked up when it starts. */
@@ -175,6 +180,9 @@ interface PlayerActions {
 
     /** The current song's volume trim, within ±6 dB; kept with the song. */
     fun setTrimDb(db: Int)
+
+    /** Toggles 1-tap Pure / Bit-Exact DSP bypass so listeners can A/B test Sitara DSP instantaneously. */
+    fun togglePureBypass() = Unit
 
     object None : PlayerActions {
         override fun togglePlay() = Unit

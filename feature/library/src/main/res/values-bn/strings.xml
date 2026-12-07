@@ -248,4 +248,14 @@
     <string name="library_preview_gone">এই সংগ্রহটি আর পাওয়া যাচ্ছে না।</string>
     <string name="library_phone_storage">ফোনের স্টোরেজ</string>
     <string name="library_various_artists">বিভিন্ন শিল্পী</string>
+
+    <!-- Sonic DNA -->
+    <string name="library_sonic_dna">সনিক ডিএনএ</string>
+    <string name="library_sonic_dna_local">ডিভাইসে</string>
+    <string name="library_sonic_dna_chronotype">সময়ধারা</string>
+    <string name="library_sonic_dna_peak_hour">সর্বোচ্চ সময়</string>
+    <string name="library_sonic_dna_diversity">বৈচিত্র্য</string>
+    <string name="library_sonic_dna_diversity_value">%1$d / ১০০</string>
+    <string name="library_sonic_dna_signature">শব্দের ধরন</string>
+    <string name="library_share_sonic_dna_summary">সনিক ডিএনএ: %1$s, %2$s</string>
 </resources>

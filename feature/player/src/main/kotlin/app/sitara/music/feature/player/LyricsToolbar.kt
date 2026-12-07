@@ -48,6 +48,7 @@ import app.sitara.music.core.designsystem.SitaraColors
 import app.sitara.music.core.designsystem.SitaraIcons
 import app.sitara.music.core.designsystem.SitaraSheet
 import app.sitara.music.core.designsystem.SitaraSpacing
+import app.sitara.music.core.designsystem.tactilePressScale
 import app.sitara.music.core.model.Lyrics
 import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.source.lyrics.LyricsMatch
@@ -79,8 +80,9 @@ internal fun LyricsToolbar(state: PlayerUiState, actions: PlayerActions, onShare
             }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SourceChip(found.lyrics, { picking = true }, Modifier.weight(1f, fill = false))
-                Spacer(Modifier.weight(0.01f))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    SourceChip(found.lyrics, { picking = true }, Modifier)
+                }
                 TranslateToggle(state.translation != TranslationState.Off, actions::toggleTranslation)
                 GlassIconButton(SitaraIcons.Share, stringResource(R.string.player_share_lyrics), onShare, tint = SitaraColors.StageContent)
             }
@@ -94,6 +96,7 @@ internal fun LyricsToolbar(state: PlayerUiState, actions: PlayerActions, onShare
 private fun RomanizeToggle(on: Boolean, onToggle: () -> Unit) {
     Row(
         Modifier.defaultMinSize(minWidth = SitaraSpacing.TouchTarget, minHeight = SitaraSpacing.TouchTarget)
+            .tactilePressScale(pressedScale = 0.95f)
             .toggleable(on, role = Role.Switch, onValueChange = { onToggle() })
             .testTag("romanize-toggle"),
         verticalAlignment = Alignment.CenterVertically,
@@ -105,7 +108,7 @@ private fun RomanizeToggle(on: Boolean, onToggle: () -> Unit) {
                 color = if (on) SitaraColors.Stage else SitaraColors.StageContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
     }
@@ -114,13 +117,15 @@ private fun RomanizeToggle(on: Boolean, onToggle: () -> Unit) {
 @Composable
 private fun TranslateToggle(on: Boolean, onToggle: () -> Unit) {
     Row(
-        Modifier.heightIn(min = SitaraSpacing.TouchTarget).toggleable(on, role = Role.Switch, onValueChange = { onToggle() }),
+        Modifier.heightIn(min = SitaraSpacing.TouchTarget)
+            .tactilePressScale(pressedScale = 0.95f)
+            .toggleable(on, role = Role.Switch, onValueChange = { onToggle() }),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GlassSurface(shape = CircleShape, tint = if (on) SitaraColors.StageContent else MaterialTheme.colorScheme.surfaceContainerHigh) {
             Text(
                 stringResource(R.string.player_translate), style = MaterialTheme.typography.labelLarge, color = if (on) SitaraColors.Stage else SitaraColors.StageContent,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
     }
@@ -197,7 +202,10 @@ private fun languageName(code: String): String =
 @Composable
 private fun SourceChip(lyrics: Lyrics, onClick: () -> Unit, modifier: Modifier) {
     // The touch target is the full row height; the glass pill inside stays compact.
-    Row(modifier.heightIn(min = SitaraSpacing.TouchTarget).clickable(role = Role.Button, onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier.heightIn(min = SitaraSpacing.TouchTarget).tactilePressScale(pressedScale = 0.96f).clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         GlassSurface(shape = CircleShape) {
             Text(
                 sourceLabel(lyrics),
@@ -205,7 +213,7 @@ private fun SourceChip(lyrics: Lyrics, onClick: () -> Unit, modifier: Modifier) 
                 color = SitaraColors.StageContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
     }

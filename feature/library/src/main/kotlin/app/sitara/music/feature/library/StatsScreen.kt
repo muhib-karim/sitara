@@ -2,9 +2,11 @@ package app.sitara.music.feature.library
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,19 +25,25 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -60,10 +68,13 @@ import app.sitara.music.core.designsystem.SitaraSpacing
 import app.sitara.music.core.designsystem.displayName
 import app.sitara.music.core.designsystem.rememberPlaceholderPulse
 import app.sitara.music.core.model.Artwork
+import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.ListeningStats
 import app.sitara.music.core.model.SongTotal
+import app.sitara.music.core.model.SonicDna
 import app.sitara.music.core.model.StatsRange
 import app.sitara.music.core.model.Track
+import app.sitara.music.core.model.computeSonicDna
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -92,10 +103,11 @@ fun StatsScreen(
     onPlay: (tracks: List<Track>, index: Int) -> Unit,
     onArtist: (artistId: String) -> Unit,
     contentPadding: PaddingValues,
+    equaliser: EqualiserSettings = EqualiserSettings(),
 ) {
     var sharing by rememberSaveable { mutableStateOf(false) }
     val shareable = (state as? StatsState.Ready)?.stats?.takeUnless { it.isEmpty }
-    if (sharing && shareable != null) StatsShareSheet(shareable, range) { sharing = false }
+    if (sharing && shareable != null) StatsShareSheet(shareable, range, equaliser) { sharing = false }
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("stats-content"), contentPadding = contentPadding) {
         item(key = "header") {
             Row(
@@ -113,8 +125,8 @@ fun StatsScreen(
         }
         item(key = "ranges") {
             Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp).selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 StatsRange.entries.forEach { SelectionPill(it.displayName(), it == range, { onRange(it) }) }
             }
@@ -130,7 +142,7 @@ fun StatsScreen(
             is StatsState.Ready -> if (state.stats.isEmpty) {
                 item(key = "empty") { EmptyStats(range) }
             } else {
-                statsSections(state.stats, range, onPlay, onArtist)
+                statsSections(state.stats, range, equaliser, onPlay, onArtist)
             }
         }
     }
@@ -139,9 +151,14 @@ fun StatsScreen(
 private fun LazyListScope.statsSections(
     stats: ListeningStats,
     range: StatsRange,
+    equaliser: EqualiserSettings,
     onPlay: (List<Track>, Int) -> Unit,
     onArtist: (String) -> Unit,
 ) {
+    item(key = "sonic-dna") {
+        val dna = remember(stats, equaliser) { computeSonicDna(stats, equaliser) }
+        SonicDnaHeroCard(dna)
+    }
     item(key = "totals") { Totals(stats, range) }
     item(key = "hours-heading") {
         SectionHeader(stringResource(R.string.library_stats_when), Modifier.padding(top = 12.dp), subtitle = stats.peakHour?.let { stringResource(R.string.library_stats_peak, hourLabel(it)) })
@@ -163,6 +180,121 @@ private fun LazyListScope.statsSections(
                 StatTile(album.title, stringResource(R.string.library_joined, album.artist, playsAndTime(album.plays, album.listenedMs)), album.artwork, round = false, onClick = null)
             }
         }
+    }
+}
+
+/** Zero-cloud Liquid Glass Sonic DNA hero card displaying the listener's locally computed taste identity. */
+@Composable
+private fun SonicDnaHeroCard(dna: SonicDna) {
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.background.luminance() < 0.5f
+    val primary = colors.primary
+    val secondaryAura = if (dark) Color(0xFF7C6BFF) else Color(0xFF5D4EE0)
+    val shape = RoundedCornerShape(SitaraRadius.Artwork)
+    val rim = Brush.verticalGradient(
+        0f to Color.White.copy(alpha = if (dark) 0.28f else 0.72f),
+        0.5f to primary.copy(alpha = 0.20f),
+        1f to Color.White.copy(alpha = if (dark) 0.14f else 0.42f),
+    )
+    Column(
+        Modifier
+            .padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surfaceContainerHigh)
+            .drawWithCache {
+                val primaryGlow = Brush.radialGradient(
+                    colors = listOf(primary.copy(alpha = if (dark) 0.28f else 0.16f), Color.Transparent),
+                    center = Offset(size.width * 0.18f, size.height * 0.16f),
+                    radius = size.maxDimension * 0.78f,
+                )
+                val secondGlow = Brush.radialGradient(
+                    colors = listOf(secondaryAura.copy(alpha = if (dark) 0.22f else 0.12f), Color.Transparent),
+                    center = Offset(size.width * 0.88f, size.height * 0.86f),
+                    radius = size.maxDimension * 0.68f,
+                )
+                val sheen = Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = if (dark) 0.08f else 0.32f),
+                    0.45f to Color.Transparent,
+                )
+                onDrawBehind {
+                    drawRect(primaryGlow)
+                    drawRect(secondGlow)
+                    drawRect(sheen)
+                }
+            }
+            .border(0.75.dp, rim, shape)
+            .semantics(mergeDescendants = true) {}
+            .padding(18.dp)
+            .testTag("sonic-dna-card"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(SitaraIcons.Star, null, tint = primary, modifier = Modifier.size(16.dp))
+            Text(
+                stringResource(R.string.library_sonic_dna),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = primary,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(colors.onSurface.copy(alpha = if (dark) 0.10f else 0.06f))
+                    .padding(horizontal = 9.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    stringResource(R.string.library_sonic_dna_local),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+        Text(
+            dna.archetype,
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+            color = colors.onSurface,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SonicDnaMetric(stringResource(R.string.library_sonic_dna_chronotype), dna.chronotype, Modifier.weight(1f))
+            SonicDnaMetric(stringResource(R.string.library_sonic_dna_peak_hour), dna.peakHourLabel, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SonicDnaMetric(
+                stringResource(R.string.library_sonic_dna_diversity),
+                stringResource(R.string.library_sonic_dna_diversity_value, dna.diversityScore),
+                Modifier.weight(1f),
+            )
+            SonicDnaMetric(stringResource(R.string.library_sonic_dna_signature), dna.soundSignature, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun SonicDnaMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.background.luminance() < 0.5f
+    Column(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.onSurface.copy(alpha = if (dark) 0.07f else 0.05f))
+            .border(0.75.dp, colors.onSurface.copy(alpha = if (dark) 0.12f else 0.08f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            value,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+            color = colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

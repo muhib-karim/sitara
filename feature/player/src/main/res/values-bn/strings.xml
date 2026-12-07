@@ -174,4 +174,29 @@
     <string name="player_spatial_hint">মিড/সাইড প্রসারণ ১২০ হার্জের নিচের বেস কেন্দ্রে রাখে; সফট লিমিটার প্রতিটি পিক সুরক্ষিত রাখে।</string>
     <string name="player_smart_flow">স্মার্ট ফ্লো</string>
     <string name="player_smart_flow_applied">ছন্দময় প্রবাহের জন্য কিউ সাজানো হয়েছে</string>
+
+    <!-- Signal Path, Cinema Stage & Poster Studio -->
+    <string name="player_signal_path">সিগন্যাল পাথ</string>
+    <string name="player_signal_path_pill_description">অডিও সিগন্যাল পাথ: %1$s</string>
+    <string name="player_signal_headroom">হেডরুম %1$s</string>
+    <string name="player_verdict_pure">বিট-এক্স্যাক্ট পিওর</string>
+    <string name="player_verdict_dsp">স্টুডিও DSP চালু</string>
+    <string name="player_verdict_os_mixer">সিস্টেম মিক্সার</string>
+    <string name="player_verdict_bluetooth">ব্লুটুথ লসি</string>
+    <string name="player_channels_mono">মনো</string>
+    <string name="player_channels_stereo">স্টেরিও</string>
+    <string name="player_channels_multi">%1$dch</string>
+    <string name="player_pure_bypass_title">পিওর / বিট-এক্স্যাক্ট বাইপাস</string>
+    <string name="player_pure_bypass_on">Sitara-র সব DSP বন্ধ — সরাসরি পাসথ্রু চালু</string>
+    <string name="player_pure_bypass_off">এক ট্যাপে EQ, উষ্ণতা, স্প্যাশিয়াল ও লাউডনেস বন্ধ করুন</string>
+    <string name="player_node_status_pure">পিওর</string>
+    <string name="player_node_status_enhanced">সমৃদ্ধ</string>
+    <string name="player_node_status_processed">প্রসেসড</string>
+    <string name="player_node_status_bypassed">বাইপাসড</string>
+    <string name="player_open_equaliser">ইকুয়ালাইজার খুলুন</string>
+    <string name="player_cinema_stage">সিনেমা স্টেজ</string>
+    <string name="player_cinema_exit">সিনেমা স্টেজ বন্ধ করুন</string>
+    <string name="player_card_style_vinyl">ভিনাইল</string>
+    <string name="player_card_aspect_post">পোস্ট ৪:৫</string>
+    <string name="player_card_aspect_story">স্টোরি ৯:১৬</string>
 </resources>

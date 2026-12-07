@@ -248,4 +248,14 @@
     <string name="library_preview_gone">This collection is no longer available.</string>
     <string name="library_phone_storage">Phone storage</string>
     <string name="library_various_artists">Various artists</string>
+
+    <!-- Sonic DNA -->
+    <string name="library_sonic_dna">Sonic DNA</string>
+    <string name="library_sonic_dna_local">On-device</string>
+    <string name="library_sonic_dna_chronotype">Chronotype</string>
+    <string name="library_sonic_dna_peak_hour">Peak hour</string>
+    <string name="library_sonic_dna_diversity">Diversity</string>
+    <string name="library_sonic_dna_diversity_value">%1$d / 100</string>
+    <string name="library_sonic_dna_signature">Sound signature</string>
+    <string name="library_share_sonic_dna_summary">Sonic DNA: %1$s, %2$s</string>
 </resources>

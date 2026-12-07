@@ -10,7 +10,10 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,32 +65,40 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.sitara.music.core.common.FuzzySearch
 import app.sitara.music.core.data.local.musicPermission
 import app.sitara.music.core.designsystem.LocalAudioEnergy
 import app.sitara.music.core.designsystem.LocalCollectionPreview
+import app.sitara.music.core.designsystem.LocalReducedMotion
 import app.sitara.music.core.designsystem.ScrollEdge
 import app.sitara.music.core.designsystem.ShareSheetContent
 import app.sitara.music.core.designsystem.SitaraIcons
+import app.sitara.music.core.designsystem.SitaraMotion
 import app.sitara.music.core.designsystem.SitaraSheet
 import app.sitara.music.core.designsystem.SitaraSpacing
 import app.sitara.music.core.designsystem.SitaraTheme
 import app.sitara.music.core.designsystem.exportSummary
 import app.sitara.music.core.designsystem.shareQrCard
 import app.sitara.music.core.designsystem.shareText
+import app.sitara.music.core.designsystem.tactilePressScale
 import app.sitara.music.core.model.Album
 import app.sitara.music.core.model.Artist
 import app.sitara.music.core.model.CollectionPreview
@@ -108,6 +119,7 @@ import app.sitara.music.core.model.StreamFormat
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.model.isLocal
 import app.sitara.music.core.model.shareTarget
+import app.sitara.music.core.player.AudioSignalPathBuilder
 import app.sitara.music.core.player.PlaybackEngineRegistry
 import app.sitara.music.feature.home.HomeActions
 import app.sitara.music.feature.home.HomeFeed
@@ -384,16 +396,32 @@ fun SitaraShell(
             val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val fontScale = LocalDensity.current.fontScale
             val miniHeight = SitaraSpacing.MiniPlayerHeight * fontScale.coerceAtLeast(1f)
-            val minimumDockHeight = SitaraSpacing.NavigationHeight + (if (player.track != null) miniHeight else 0.dp)
+            val minimumDockHeight = SitaraSpacing.NavigationHeight + (if (player.track != null) miniHeight + 8.dp else 0.dp)
             // The unfolded height: content pads for the dock at its tallest, so folding never moves the page.
             var measuredDockHeight by remember(player.track != null, fontScale) { mutableStateOf(0.dp) }
             val dockHeight = maxOf(minimumDockHeight, measuredDockHeight)
+            val effectivePlayer = remember(player, settings) {
+                val currentTrack = player.track
+                if (currentTrack != null && player.signalPath == null) {
+                    val bypass = player.pureBypass || settings.pureBypass
+                    player.copy(
+                        pureBypass = bypass,
+                        signalPath = AudioSignalPathBuilder.build(
+                            stream = player.stream,
+                            settings = settings.copy(pureBypass = bypass, equaliser = player.equaliser),
+                            isLocal = currentTrack.isLocal,
+                        ),
+                    )
+                } else {
+                    player
+                }
+            }
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 val wide = maxWidth >= WIDE_LAYOUT_BREAKPOINT
                 val stageBottomPadding = if (wide) {
-                    (if (player.track != null) miniHeight else 0.dp) + navBottom + SitaraSpacing.DockBottom + SitaraSpacing.Section
+                    (if (player.track != null) miniHeight else 0.dp) + navBottom + SitaraSpacing.DockBottom + SitaraSpacing.Section + 12.dp
                 } else {
-                    dockHeight + navBottom + SitaraSpacing.DockBottom + SitaraSpacing.Section
+                    dockHeight + navBottom + SitaraSpacing.DockBottom + SitaraSpacing.Section + 16.dp
                 }
                 val contentPadding = PaddingValues(
                     top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
@@ -452,6 +480,7 @@ fun SitaraShell(
                                     onPlay = onPlay,
                                     onArtist = { open(DetailRoute.Artist(it)) },
                                     contentPadding = contentPadding,
+                                    equaliser = effectivePlayer.equaliser,
                                 )
                             } else if (route == DetailRoute.Import) {
                                 ImportScreen(
@@ -578,9 +607,11 @@ fun SitaraShell(
                     }
                 }
                 ScrollEdge(haze, Modifier.align(Alignment.TopCenter).fillMaxWidth().height(contentPadding.calculateTopPadding() + 16.dp))
-                ScrollEdge(haze, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(navBottom + 16.dp), top = false)
+                if (wide) {
+                    ScrollEdge(haze, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(navBottom + 20.dp), top = false)
+                }
                 PlayerSheet(
-                    player,
+                    effectivePlayer,
                     actions,
                     bottomReserved = navBottom + SitaraSpacing.DockBottom,
                     initiallyExpanded = playerExpanded,
@@ -708,43 +739,83 @@ private val DetailStackSaver = listSaver<List<DetailRoute>, String>(
     restore = { saved -> saved.mapNotNull(::decodeDetailRoute) },
 )
 
-/** The tabs, the open one in the cover's [accent] on a glass indicator. [folded]: only the open tab, which unfolds the rest. */
+/** The tabs, the open one in the cover's [accent] over a spring-driven travelling Liquid Glass lens. [folded]: only the open tab, which unfolds the rest. */
 @Composable
 private fun FloatingNav(selected: Tab, accent: Color, folded: Boolean, onSelect: (Tab) -> Unit, onUnfold: () -> Unit) {
     val content = MaterialTheme.colorScheme.onSurface
-    val indicator = content.copy(alpha = 0.10f)
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val reduced = LocalReducedMotion.current
+    val lensFill = if (dark) {
+        accent.copy(alpha = 0.16f).compositeOver(Color.White.copy(alpha = 0.10f))
+    } else {
+        accent.copy(alpha = 0.14f).compositeOver(Color.Black.copy(alpha = 0.05f))
+    }
+    val lensRim = Brush.verticalGradient(
+        0f to Color.White.copy(alpha = if (dark) 0.34f else 0.78f),
+        0.5f to Color.White.copy(alpha = if (dark) 0.08f else 0.24f),
+        1f to Color.White.copy(alpha = if (dark) 0.18f else 0.42f),
+    )
     if (folded) {
         val unfoldLabel = stringResource(R.string.app_tab_show_all, stringResource(selected.label))
         Box(
-            Modifier.padding(start = 8.dp).size(SitaraSpacing.TouchTarget).clip(CircleShape).background(indicator)
-                .clickable(role = Role.Button, onClick = onUnfold).semantics { contentDescription = unfoldLabel },
+            Modifier.padding(start = 8.dp).size(SitaraSpacing.TouchTarget)
+                .tactilePressScale(pressedScale = 0.94f)
+                .clip(CircleShape)
+                .background(lensFill)
+                .border(0.75.dp, lensRim, CircleShape)
+                .clickable(role = Role.Button, onClick = onUnfold)
+                .semantics { contentDescription = unfoldLabel },
             contentAlignment = Alignment.Center,
         ) {
             Icon(selected.icon, null, tint = accent, modifier = Modifier.size(22.dp))
         }
         return
     }
-    Row(Modifier.fillMaxWidth().height(SitaraSpacing.NavigationHeight).padding(horizontal = 6.dp, vertical = 5.dp)) {
-        Tab.entries.forEach { tab ->
-            val active = tab == selected
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(CircleShape)
-                    .background(if (active) content.copy(alpha = 0.11f) else Color.Transparent)
-                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) }),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Icon(tab.icon, null, tint = if (active) accent else content.copy(alpha = 0.62f), modifier = Modifier.size(21.dp))
-                Text(
-                    stringResource(tab.label),
-                    color = if (active) content else content.copy(alpha = 0.62f),
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    val tabs = Tab.entries
+    val selectedIndex = tabs.indexOf(selected).coerceAtLeast(0)
+    val lensFraction by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = SitaraMotion.orReduced(reduced, spring(dampingRatio = 0.78f, stiffness = 420f)),
+        label = "floating nav glass lens",
+    )
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    BoxWithConstraints(Modifier.fillMaxWidth().height(SitaraSpacing.NavigationHeight).padding(horizontal = 6.dp, vertical = 5.dp)) {
+        val slotWidth = maxWidth / tabs.size
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .width(slotWidth)
+                .fillMaxHeight()
+                .graphicsLayer {
+                    val offsetPx = slotWidth.toPx() * lensFraction
+                    translationX = if (rtl) -offsetPx else offsetPx
+                }
+                .clip(CircleShape)
+                .background(lensFill)
+                .border(0.75.dp, lensRim, CircleShape),
+        )
+        Row(Modifier.fillMaxSize()) {
+            tabs.forEach { tab ->
+                val active = tab == selected
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .tactilePressScale(pressedScale = 0.96f)
+                        .clip(CircleShape)
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) }),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(tab.icon, null, tint = if (active) accent else content.copy(alpha = 0.62f), modifier = Modifier.size(21.dp))
+                    Text(
+                        stringResource(tab.label),
+                        color = if (active) content else content.copy(alpha = 0.62f),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

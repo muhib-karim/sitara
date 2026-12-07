@@ -65,6 +65,7 @@ import app.sitara.music.core.model.Track
 import app.sitara.music.core.model.UserPlaylist
 import app.sitara.music.core.model.localTrackId
 import app.sitara.music.core.model.shareTarget
+import app.sitara.music.core.player.AudioSignalPathBuilder
 import app.sitara.music.feature.home.FeedState
 import app.sitara.music.feature.home.HomeFeed
 import app.sitara.music.feature.home.OnlineHome
@@ -83,6 +84,7 @@ import app.sitara.music.feature.library.StatsShareCard
 import app.sitara.music.feature.library.StatsState
 import app.sitara.music.feature.library.TrackInfoSheet
 import app.sitara.music.feature.library.trackFacts
+import app.sitara.music.feature.player.AudioPipelineContent
 import app.sitara.music.feature.player.EqualiserPanel
 import app.sitara.music.feature.player.LyricCardStyle
 import app.sitara.music.feature.player.LyricShareCard
@@ -403,6 +405,18 @@ class ScreenshotTest {
     @Test fun lyricCardArtwork() = sheet("lyric_card_artwork") { LyricShareCard(LyricCardStyle.ARTWORK, cardLines, track, "Lyrics from LRCLIB") }
     @Test fun lyricCardColour() = sheet("lyric_card_colour") { LyricShareCard(LyricCardStyle.COLOUR, cardLines, track, "Lyrics from LRCLIB") }
     @Test fun lyricCardLight() = sheet("lyric_card_light") { LyricShareCard(LyricCardStyle.LIGHT, cardLines, track, "Lyrics from YouTube Music · Musixmatch") }
+    @Test fun lyricCardVinyl() = sheet("lyric_card_vinyl") { LyricShareCard(LyricCardStyle.VINYL, cardLines, track, "Lyrics from LRCLIB") }
+    @Test fun audioPipeline() = sheet("audio_pipeline") {
+        val samplePath = AudioSignalPathBuilder.build(
+            stream = StreamFormat("OPUS", 160),
+            settings = SitaraSettings(
+                normalisation = true,
+                equaliser = EqualiserSettings(enabled = true, bandsDb = EqualiserPreset.BASS_BOOST.bandsDb, preampDb = EqualiserPreset.BASS_BOOST.preampDb, spatialWidth = 0.35f, bassWarmth = 0.45f),
+            ),
+            outputGainDb = -1.4f,
+        )
+        AudioPipelineContent(samplePath, {}, {})
+    }
     @Test fun lyricCardFiveLines() = sheet("lyric_card_five_lines") { LyricShareCard(LyricCardStyle.ARTWORK, sampleLyrics.lines.take(5).map { it.text }, track, "Lyrics from LRCLIB") }
     @Test fun lyricsBangla() = shot("lyrics_bangla", dark = true, expanded = true, page = 1, playerState = lyricsIn(bangla))
     @Test fun lyricsHindi() = shot("lyrics_hindi", dark = true, expanded = true, page = 1, playerState = lyricsIn(hindi))

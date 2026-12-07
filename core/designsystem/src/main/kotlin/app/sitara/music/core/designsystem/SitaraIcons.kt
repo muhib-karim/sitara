@@ -218,4 +218,30 @@ object SitaraIcons {
         curveTo(11.2f, 16f, 8f, 12.8f, 2f, 12f)
         curveTo(8f, 11.2f, 11.2f, 8f, 12f, 2f); close()
     }
+    // Audiophile lossless waveform / signal bus across a balanced center line.
+    val SignalPath = icon("signal_path", filled = false) {
+        moveTo(3f, 12f); lineTo(5.5f, 12f)
+        lineTo(7.5f, 15.5f); lineTo(10.5f, 5f); lineTo(14f, 19f); lineTo(16.8f, 9f)
+        lineTo(18.5f, 12f); lineTo(21f, 12f)
+    }
+    // 10-foot cinema expand viewfinder brackets in widescreen proportion.
+    val Cinema = icon("cinema", filled = false) {
+        moveTo(3.5f, 9.5f); lineTo(3.5f, 6.5f); quadTo(3.5f, 5f, 5f, 5f); lineTo(8.5f, 5f)
+        moveTo(15.5f, 5f); lineTo(19f, 5f); quadTo(20.5f, 5f, 20.5f, 6.5f); lineTo(20.5f, 9.5f)
+        moveTo(20.5f, 14.5f); lineTo(20.5f, 17.5f); quadTo(20.5f, 19f, 19f, 19f); lineTo(15.5f, 19f)
+        moveTo(8.5f, 19f); lineTo(5f, 19f); quadTo(3.5f, 19f, 3.5f, 17.5f); lineTo(3.5f, 14.5f)
+    }
+    // Vinyl record disc with center label spindle and opposing groove sheen arcs.
+    val Vinyl = icon("vinyl", filled = false) {
+        moveTo(20.5f, 12f)
+        arcTo(8.5f, 8.5f, 0f, true, true, 3.5f, 12f)
+        arcTo(8.5f, 8.5f, 0f, true, true, 20.5f, 12f)
+        moveTo(14.5f, 12f)
+        arcTo(2.5f, 2.5f, 0f, true, true, 9.5f, 12f)
+        arcTo(2.5f, 2.5f, 0f, true, true, 14.5f, 12f)
+        moveTo(6.5f, 12f)
+        arcTo(5.5f, 5.5f, 0f, false, true, 10.58f, 6.69f)
+        moveTo(17.5f, 12f)
+        arcTo(5.5f, 5.5f, 0f, false, true, 13.42f, 17.31f)
+    }
 }

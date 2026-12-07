@@ -69,6 +69,7 @@ internal fun UpNextPage(
     onSaveQueue: (List<Track>) -> Unit,
     onTuning: (() -> Unit)? = null,
     onSleepTimer: (() -> Unit)? = null,
+    onSignalPath: (() -> Unit)? = null,
 ) {
     val track = state.track ?: return
     val scope = rememberCoroutineScope()
@@ -141,6 +142,7 @@ internal fun UpNextPage(
             Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
             onTuning = onTuning,
             onSleepTimer = onSleepTimer,
+            onSignalPath = onSignalPath,
         )
     }
 }
