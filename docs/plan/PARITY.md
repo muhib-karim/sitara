@@ -2,7 +2,7 @@
 
 How Sitara compares with the four apps it is measured against, updated with every release. Competitor columns come from their public documentation and release notes; **Y** = has it, **~** = partial or depends on version or setup, **—** = not offered, **?** = not documented. A Sitara entry says the release that shipped it, or the Phase C slice planned for it ([PHASE_C_PLAN.md](PHASE_C_PLAN.md)).
 
-Last updated: 1.0.0 candidate (pass 3 in progress, on `main`; the owner tags). Every Phase C slice is in; rows that permitted access cannot reach say **not supported**.
+Last updated: **v3.0.0 APEX** (`v3.0.0` tagged on `main`). Every Phase C slice plus multi-platform Desktop, WebGL2 Web Studio PWA, AGSL/SkSL/WebGL2 Liquid Glass optics, 5-node Signal Path + Pure Bypass, TTML word/duet karaoke, 10-foot Cinema Mode, 4-style Poster Studio, and Zero-Cloud Sonic DNA are in; rows that permitted access cannot reach say **not supported**.
 
 | Capability | BitChord | Metrolist | Meld | ReVanced | Sitara |
 |---|:---:|:---:|:---:|:---:|---|
@@ -16,7 +16,7 @@ Last updated: 1.0.0 candidate (pass 3 in progress, on `main`; the owner tags). E
 | Background playback and system media controls | Y | Y | Y | Y | v0.5.0 |
 | Queue restored after the app is killed | ? | ? | ? | ? | v0.5.0 |
 | Likes, playlists and history on the device | Y | Y | Y | Y | v0.4.0; plays counted after 30 s heard, kept with the time listened, Pause and Clear history in v0.9.5 |
-| Listening stats (top songs, artists, time listened) and a share card | ? | Y | ? | ? | v0.9.5 (week, month, year, all time; on the phone only) |
+| Listening stats (top songs, artists, time listened) & Sonic DNA | ? | Y | ? | ? | v0.9.5 stats (week/month/year/all time, on device only); Zero-Cloud **Sonic DNA** listening archetypes, circadian histogram & top loyalty card in **v3.0.0** (Android, Desktop, Web Studio) |
 | Queue reorder, play next, remove | Y | Y | Y | Y | v0.4.0; Undo, swipe to remove, haptic reorder, Save as playlist and radio's own section in v0.9.4; shuffle remaining and remove duplicates, with an Undo that restores order and position, in 1.0.0 |
 | Offline downloads | Y | Y | Y | ~ | v0.6.0; storage cap with oldest-first eviction, a kept current song and no deletion when off; opt-in download of liked songs (backfill on enable, later likes download themselves, unlike keeps the file) in 1.0.0 |
 | Synced lyrics | Y | Y | Y | Y | v0.5.0 (LRCLIB); YouTube Music's plain lyrics as a second source in v0.9.9 |
@@ -29,14 +29,18 @@ Last updated: 1.0.0 candidate (pass 3 in progress, on `main`; the owner tags). E
 | Speed and independent pitch | Y/— | Y/Y | Y/Y | ? | v0.8.0 (0.5× to 2×, ±6 semitones) |
 | Skip silence | Y | Y | Y | — | v0.8.0 |
 | Sleep timer with custom time | Y | Y | Y | Y | v0.8.0 (any minutes up to 3 h, extend, end of song; presets since v0.1.0); 1.0.0 (the last 8 s fade to silence before one pause, also through a crossfade) |
-| Equaliser (built-in or system) | Y | Y | Y | system | v0.9.0 (10 bands, presets, preamp, limiter; or the phone's own equaliser) |
+| Equaliser, Spatial Soundstage & Pure Bypass | Y | Y | Y | system | v0.9.0 10-band EQ + preamp + limiter; Mid/Side **Spatial Soundstage** (120 Hz bass mono-lock) & **5-Node Audiophile Signal Path + 1-Tap Pure Bypass** in **v3.0.0** across Android, Desktop & Web Studio |
 | Per-song volume trim | ? | ? | ? | — | v0.9.0 (±6 dB, kept with the song) |
 | Local audio files | Y | — | — | ~ | v0.10.0 (the phone's music through MediaStore and picked folders through the system folder picker; songs, albums, artists and folders; in Search with a badge; indexed on the CI emulator, not yet on a phone with a real collection) |
 | Downloads exported as tagged files with lyrics | — | ? | ? | — | 1.0.0 (Opus as `.opus`, AAC as `.m4a`, tagged with title, artist, album, cover and plain lyrics, `.lrc` beside synced lyrics, to any folder you pick; not yet tried on a phone) |
 | Backup and restore | Y | Y | Y | — | v0.10.0 (likes, saved albums and artists, playlists, history, per-song volume and lyric source, settings; versioned JSON, preserves ordered repeated songs, checked whole before one transaction replaces the library; no audio, no scrobbling sign-ins) |
-| Several lyric sources with a picker | Y | Y | ? | — | v0.9.9 (LRCLIB and YouTube Music); KuGou as a third, synced source in 1.0.0 (no key) |
+| Several lyric sources, TTML karaoke & offline transliteration | Y | Y | ? | — | LRCLIB, YouTube Music, KuGou, **SimpMusic**, and **BetterLyrics** concurrent waterfall + **TTML syllable/word & duet parser** + **offline 6-script transliteration** (বাংলা, हिन्दी, اردو RTL, 日本語, 한국어, Cyrillic) in **v3.0.0** |
 | Lyric translation | Y | Y | ~ | — | v0.9.9 (MyMemory, free daily limit; not yet checked on a phone) |
-| Lyric share cards | Y | — | — | — | v0.9.9 (three styles, 1080 × 1350 PNG) |
+| Lyric share cards / Poster Studio | Y | — | — | — | v0.9.9 (three styles); **4-style Lyrics Poster PNG Studio** (`Artwork`/`Liquid Glass`, `Colour`, `Light`/`Editorial`, `Vinyl`) across Android, Desktop (pure-Skia 1080×1920/4:5), and Web Studio in **v3.0.0** |
+| Native Desktop app (macOS, Windows, Linux) | — | — | — | — | **v3.0.0** (`:desktop` Compose Multiplatform with SkSL shaders, `mpv` JSON-IPC + fallback, `.dmg`/`.msi`/`.deb` & portable JAR) |
+| Installable WebGL2 Web Studio PWA | — | — | — | — | **v3.0.0** (`site/studio/` with WebGL2 `#version 300 es`, Web Audio 10-band EQ & Dual-Deck AutoMix, local audio + `.lrc`, offline SW) |
+| 10-Foot Living Cinema Mode | — | — | — | — | **v3.0.0** (Android `CinemaStage`, Desktop Cinema stage, and Web Studio isolated Cinema Mode with auto-hiding glass HUD) |
+| Sitara Connect LAN Wi-Fi remote & Smart Queue DJ | — | — | — | — | **v3.0.0** (`SitaraConnectServer` 6-digit PIN zero-cloud LAN controller + `SmartQueueDj` harmonic BPM queue flow) |
 | Beat-aware automix | ~ | — | — | — | 1.0.0 (tempo, beats and bar lines found on the phone and kept per song; blends start on a bar line over whole bars, tempo matched within 8 % and held on the beat, levels matched; plain crossfade without a clear beat; decoding and advancing-transport alignment checked on the CI emulator; bounded fallback when alignment cannot settle; not yet listened to on a phone) |
 | Widgets | Y | Y | Y | Y | v0.9.6 (one now-playing widget, 4 × 1 resizable to 4 × 2 with the heart and progress; not yet checked on a real launcher) |
 | Launcher shortcuts and themed icon | Y | Y | Y | ~ | 1.0.0 (long-press Search, Liked songs, Now Playing; a shortcut closes Now Playing or an open detail page; the adaptive icon has a monochrome layer for Android 13+ themed icons; not yet checked on a real launcher) |

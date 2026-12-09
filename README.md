@@ -30,6 +30,8 @@
 [Nightly Builds](https://github.com/muhib-karim/sitara/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess) ·
 [Architecture](docs/ARCHITECTURE.md) ·
 [Design Spec](docs/design/DESIGN_SPEC.md) ·
+[v3.0 Report](docs/reports/REPORT_v300.md) ·
+[Project Brain](docs/PROJECT_BRAIN.md) ·
 [Changelog](CHANGELOG.md)
 
 </div>
