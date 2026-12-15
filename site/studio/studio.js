@@ -294,7 +294,15 @@
   /* --------------------------------------------------------------------------
    * 3. LRC Parser + ID3v2 Pure-JS Metadata & Cover Art Extractor
    * ------------------------------------------------------------------------ */
-  function parseLrc(rawText) {
+  const coreBridge = window.SitaraCore || null;
+  if (coreBridge && typeof coreBridge.initWasm === "function") {
+    coreBridge.initWasm().catch(() => {});
+  }
+
+  function parseLrc(rawText, durationSec = 0) {
+    if (coreBridge && typeof coreBridge.parseLrc === "function") {
+      return coreBridge.parseLrc(rawText, transliterateText, durationSec ? durationSec * 1000 : 0);
+    }
     const lines = [];
     let offsetMs = 0;
     const rawLines = String(rawText || "").split(/\r?\n/);
@@ -302,21 +310,28 @@
     for (const raw of rawLines) {
       const offMatch = raw.match(/\[offset:\s*(-?\d+)\]/i);
       if (offMatch) { offsetMs = Number(offMatch[1]) || 0; continue; }
-      const stamps = [...raw.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)];
+      const stamps = [...raw.matchAll(/\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g)];
       if (!stamps.length) continue;
-      let body = raw.replace(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g, "").trim();
-      body = body.replace(/<\d{1,2}:\d{2}(?:\.\d{1,3})?>/g, "").replace(/\s+/g, " ").trim();
+      let body = raw.replace(/\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g, "").trim();
+      body = body.replace(/<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/g, "").replace(/\s+/g, " ").trim();
       if (!body) continue;
       for (const m of stamps) {
         const min = Number(m[1]);
         const sec = Number(m[2]);
         const frac = m[3] ? Number(m[3].padEnd(3, "0")) / 1000 : 0;
-        const timeSec = Math.max(0, min * 60 + sec + frac + offsetMs / 1000);
+        const timeSec = Math.max(0, min * 60 + sec + frac - offsetMs / 1000);
         lines.push({ t: timeSec, text: body, rom: transliterateText(body) });
       }
     }
     lines.sort((a, b) => a.t - b.t);
     return lines;
+  }
+
+  function parseTtml(rawXml) {
+    if (coreBridge && typeof coreBridge.parseTtml === "function") {
+      return coreBridge.parseTtml(rawXml, transliterateText);
+    }
+    return [];
   }
 
   function decodeId3Text(bytes, encoding) {
@@ -1156,8 +1171,21 @@
   /* --------------------------------------------------------------------------
    * 8. Helpers, Track Resolution & Shader Atmosphere Sync
    * ------------------------------------------------------------------------ */
+  const trackIndexById = new Map();
+  let trackIndexLen = -1;
+
+  function ensureTrackIndex() {
+    if (trackIndexLen === state.tracks.length) return;
+    trackIndexById.clear();
+    for (let i = 0; i < state.tracks.length; i += 1) {
+      trackIndexById.set(state.tracks[i].id, state.tracks[i]);
+    }
+    trackIndexLen = state.tracks.length;
+  }
+
   function getTrackById(id) {
-    return state.tracks.find((t) => t.id === id) || state.tracks[0];
+    ensureTrackIndex();
+    return trackIndexById.get(id) || state.tracks[0];
   }
 
   function currentTrack() {
@@ -1751,8 +1779,8 @@
 
   async function handleFiles(fileList) {
     const files = Array.from(fileList || []);
-    const lrcFiles = files.filter((f) => /\.lrc$/i.test(f.name));
-    const audioFiles = files.filter((f) => !/\.lrc$/i.test(f.name));
+    const lrcFiles = files.filter((f) => /\.(lrc|ttml)$/i.test(f.name));
+    const audioFiles = files.filter((f) => !/\.(lrc|ttml)$/i.test(f.name));
     let firstAddedIdx = -1;
 
     for (const file of audioFiles) {
@@ -1804,15 +1832,24 @@
       if (firstAddedIdx === -1) firstAddedIdx = state.queue.length - 1;
     }
 
-    for (const lrc of lrcFiles) {
-      const text = await lrc.text();
-      const parsed = parseLrc(text);
-      if (!parsed.length) continue;
-      const base = lrc.name.replace(/\.lrc$/i, "").toLowerCase();
-      const target = state.tracks.find((tr) => tr.fileNameKey === base || tr.title.toLowerCase() === base) || currentTrack();
-      target.lyrics = parsed;
-      target.rtl = parsed.some((l) => isRtlText(l.text));
-      target.lyricsSource = `Loaded from ${lrc.name}`;
+    if (lrcFiles.length) {
+      const byBase = new Map();
+      for (let i = 0; i < state.tracks.length; i += 1) {
+        const tr = state.tracks[i];
+        if (tr.fileNameKey) byBase.set(tr.fileNameKey, tr);
+        if (tr.title) byBase.set(tr.title.toLowerCase(), tr);
+      }
+      for (const lrc of lrcFiles) {
+        const text = await lrc.text();
+        const isTtml = /\.ttml$/i.test(lrc.name);
+        const parsed = isTtml ? parseTtml(text) : parseLrc(text);
+        if (!parsed.length) continue;
+        const base = lrc.name.replace(/\.(lrc|ttml)$/i, "").toLowerCase();
+        const target = byBase.get(base) || currentTrack();
+        target.lyrics = parsed;
+        target.rtl = parsed.some((l) => isRtlText(l.text));
+        target.lyricsSource = `Loaded from ${lrc.name}`;
+      }
     }
 
     if (firstAddedIdx !== -1) {
@@ -2049,6 +2086,7 @@
         const res = await fetch(`${url}/api/state`, { headers: { "X-Sitara-Pin": pin } });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json().catch(() => ({}));
+        if (state.connect.pollId) { clearInterval(state.connect.pollId); }
         state.connect = { active: true, url, pin, pollId: null };
         applyRemoteState(data);
         if (btnDisconnect) btnDisconnect.hidden = false;
@@ -2191,11 +2229,17 @@
   function getActiveLyricIndex(track) {
     if (!track || !track.lyrics || !track.lyrics.length) return 0;
     const effectiveSec = state.positionSec + state.lyricsOffsetMs / 1000;
-    let activeIdx = 0;
-    for (let i = 0; i < track.lyrics.length; i += 1) {
-      if (effectiveSec >= track.lyrics[i].t) activeIdx = i;
+    if (coreBridge && typeof coreBridge.findActiveLyricIndex === "function") {
+      return Math.max(0, coreBridge.findActiveLyricIndex(track.lyrics, effectiveSec));
     }
-    return activeIdx;
+    let lo = 0;
+    let hi = track.lyrics.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (track.lyrics[mid].t <= effectiveSec) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo === 0 ? 0 : lo - 1;
   }
 
   function buildPosterPayload() {
@@ -2719,23 +2763,39 @@
     highlightActiveLyrics();
   }
 
+  const lyricsDomCache = {
+    "drawer-lyrics-list": { host: null, rows: [], lastActive: -1 },
+    "cinema-lines": { host: null, rows: [], lastActive: -1 },
+  };
+  let lastInlineLyricKey = "";
+
   function renderLyricsUI() {
     const track = currentTrack();
     const drawerHost = document.getElementById("drawer-lyrics-list");
     const cinemaHost = document.getElementById("cinema-lines");
     if (lyricsStatus) lyricsStatus.textContent = track.lyricsSource || "No lyrics loaded";
+    lastInlineLyricKey = "";
 
-    const buildInto = (host, cls) => {
+    if (track.lyrics && track.lyrics.length && coreBridge && typeof coreBridge.attachLyricsIndex === "function") {
+      coreBridge.attachLyricsIndex(track.lyrics);
+    }
+
+    const buildInto = (hostId, host, cls) => {
+      const slot = lyricsDomCache[hostId];
+      slot.host = host;
+      slot.rows = [];
+      slot.lastActive = -1;
       if (!host) return;
       host.innerHTML = "";
       if (!track.lyrics || !track.lyrics.length) {
         const p = document.createElement("p");
         p.className = "panel-note";
         p.style.padding = "1.5rem 0";
-        p.textContent = "Open the options menu to fetch LRCLIB or drop a matching .lrc file for synced lyrics.";
+        p.textContent = "Open the options menu to fetch LRCLIB or drop a matching .lrc/.ttml file for synced lyrics.";
         host.appendChild(p);
         return;
       }
+      const frag = document.createDocumentFragment();
       track.lyrics.forEach((line, idx) => {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -2747,6 +2807,7 @@
         const tokens = line.text.split(/(\s+)/);
         const totalChars = Math.max(1, line.text.replace(/\s+/g, "").length);
         let charCursor = 0;
+        const wordsMeta = [];
         tokens.forEach((tok) => {
           if (!tok) return;
           if (/^\s+$/.test(tok)) {
@@ -2760,6 +2821,7 @@
             const endFrac = charCursor / totalChars;
             w.dataset.ws = startFrac.toFixed(4);
             w.dataset.we = endFrac.toFixed(4);
+            wordsMeta.push({ el: w, ws: startFrac, we: Math.max(startFrac + 0.01, endFrac) });
             main.appendChild(w);
           }
         });
@@ -2776,12 +2838,14 @@
         btn.addEventListener("click", () => {
           seekTo(Math.max(0, line.t - state.lyricsOffsetMs / 1000 + 0.05));
         });
-        host.appendChild(btn);
+        slot.rows.push({ btn, words: wordsMeta });
+        frag.appendChild(btn);
       });
+      host.appendChild(frag);
     };
 
-    buildInto(drawerHost, "d-lyric");
-    buildInto(cinemaHost, "c-line");
+    buildInto("drawer-lyrics-list", drawerHost, "d-lyric");
+    buildInto("cinema-lines", cinemaHost, "c-line");
     highlightActiveLyrics(true);
   }
 
@@ -2791,16 +2855,13 @@
     const inlineRom = document.getElementById("inline-lyric-rom");
 
     if (!track.lyrics || !track.lyrics.length) {
-      if (inlineLine) inlineLine.textContent = "Drop an .lrc file or fetch synced lyrics via LRCLIB";
+      if (inlineLine) inlineLine.textContent = "Drop an .lrc/.ttml file or fetch synced lyrics via LRCLIB";
       if (inlineRom) inlineRom.hidden = true;
       return;
     }
 
     const effectiveSec = state.positionSec + state.lyricsOffsetMs / 1000;
-    let activeIdx = 0;
-    for (let i = 0; i < track.lyrics.length; i += 1) {
-      if (effectiveSec >= track.lyrics[i].t) activeIdx = i;
-    }
+    const activeIdx = getActiveLyricIndex(track);
 
     /* Smooth per-word sequential sweep progress 0..1 across active line */
     const startT = track.lyrics[activeIdx].t;
@@ -2808,59 +2869,75 @@
     const span = Math.max(0.6, nextT - startT);
     const lineFrac = Math.max(0.06, Math.min(1, (effectiveSec - startT) / span));
 
-    /* Update 1-line inline live lyric preview in Center Stage */
+    /* Update 1-line inline live lyric preview only when active line or translit mode changes */
     const curLine = track.lyrics[activeIdx];
-    if (inlineLine) inlineLine.textContent = curLine.text;
-    if (inlineRom) {
-      const rom = curLine.rom || transliterateText(curLine.text);
-      if (state.showTranslit && rom) {
-        inlineRom.textContent = rom;
-        inlineRom.hidden = false;
-      } else {
-        inlineRom.hidden = true;
+    const inlineKey = `${track.id}:${activeIdx}:${state.showTranslit ? 1 : 0}`;
+    if (inlineKey !== lastInlineLyricKey) {
+      lastInlineLyricKey = inlineKey;
+      if (inlineLine) inlineLine.textContent = curLine.text;
+      if (inlineRom) {
+        const rom = curLine.rom || transliterateText(curLine.text);
+        if (state.showTranslit && rom) {
+          inlineRom.textContent = rom;
+          inlineRom.hidden = false;
+        } else {
+          inlineRom.hidden = true;
+        }
       }
     }
 
-    ["drawer-lyrics-list", "cinema-lines"].forEach((id) => {
-      const host = document.getElementById(id);
-      if (!host) return;
-      host.querySelectorAll("button[data-idx]").forEach((btn, idx) => {
-        const isAct = idx === activeIdx;
-        const isNear = Math.abs(idx - activeIdx) === 1;
-        const wasAct = btn.classList.contains("is-active");
-        btn.classList.toggle("is-active", isAct);
-        btn.classList.toggle("is-near", isNear);
-        if (isAct) {
-          btn.querySelectorAll(".karaoke-word").forEach((wordEl) => {
-            const ws = Number(wordEl.dataset.ws || 0);
-            const we = Math.max(ws + 0.01, Number(wordEl.dataset.we || 1));
-            const wf = Math.max(0, Math.min(100, ((lineFrac - ws) / (we - ws)) * 100));
-            const isSung = wf >= 99.9;
-            const isSweeping = wf > 0.1 && wf < 99.9;
-            wordEl.classList.toggle("is-sung", isSung);
-            wordEl.classList.toggle("is-sweeping", isSweeping);
-            if (isSweeping) {
-              const a = wf * 1.18 - 18;
-              const b = wf * 1.18;
-              wordEl.style.setProperty("--wf-a", `${a.toFixed(1)}%`);
-              wordEl.style.setProperty("--wf-b", `${b.toFixed(1)}%`);
-            }
-          });
-          if ((!wasAct || immediate) && host.offsetParent !== null) {
-            const targetTop = Math.max(0, btn.offsetTop - host.clientHeight * 0.38);
-            if (typeof host.scrollTo === "function") {
-              host.scrollTo({ top: targetTop, behavior: immediate || isReducedMotion() ? "auto" : "smooth" });
-            } else {
-              host.scrollTop = targetTop;
-            }
+    /* O(1) DOM delta updates via cached row & word references (zero per-frame querySelectorAll) */
+    const hostIds = ["drawer-lyrics-list", "cinema-lines"];
+    for (let h = 0; h < hostIds.length; h += 1) {
+      const slot = lyricsDomCache[hostIds[h]];
+      const host = slot.host;
+      const rows = slot.rows;
+      if (!host || !rows.length) continue;
+
+      const prevIdx = slot.lastActive;
+      const changed = prevIdx !== activeIdx;
+      if (changed) {
+        if (prevIdx >= 0 && prevIdx < rows.length) {
+          const prevRow = rows[prevIdx];
+          prevRow.btn.classList.remove("is-active");
+          for (let w = 0; w < prevRow.words.length; w += 1) {
+            prevRow.words[w].el.classList.remove("is-sung", "is-sweeping");
           }
-        } else if (wasAct) {
-          btn.querySelectorAll(".karaoke-word").forEach((wordEl) => {
-            wordEl.classList.remove("is-sung", "is-sweeping");
-          });
+          if (prevIdx > 0) rows[prevIdx - 1].btn.classList.remove("is-near");
+          if (prevIdx + 1 < rows.length) rows[prevIdx + 1].btn.classList.remove("is-near");
         }
-      });
-    });
+        if (activeIdx > 0) rows[activeIdx - 1].btn.classList.add("is-near");
+        if (activeIdx + 1 < rows.length) rows[activeIdx + 1].btn.classList.add("is-near");
+        rows[activeIdx].btn.classList.remove("is-near");
+        rows[activeIdx].btn.classList.add("is-active");
+        slot.lastActive = activeIdx;
+      }
+
+      const actRow = rows[activeIdx];
+      for (let w = 0; w < actRow.words.length; w += 1) {
+        const wm = actRow.words[w];
+        const wf = Math.max(0, Math.min(100, ((lineFrac - wm.ws) / (wm.we - wm.ws)) * 100));
+        const isSung = wf >= 99.9;
+        const isSweeping = wf > 0.1 && wf < 99.9;
+        wm.el.classList.toggle("is-sung", isSung);
+        wm.el.classList.toggle("is-sweeping", isSweeping);
+        if (isSweeping) {
+          const a = wf * 1.18 - 18;
+          const b = wf * 1.18;
+          wm.el.style.setProperty("--wf-a", `${a.toFixed(1)}%`);
+          wm.el.style.setProperty("--wf-b", `${b.toFixed(1)}%`);
+        }
+      }
+
+      if ((changed || immediate) && host.offsetParent !== null) {
+        const targetTop = Math.max(0, actRow.btn.offsetTop - host.clientHeight * 0.38);
+        if (typeof host.scrollTo === "function") {
+          host.scrollTo({ top: targetTop, behavior: immediate || isReducedMotion() ? "auto" : "smooth" });
+        } else {
+          host.scrollTop = targetTop;
+        }
+      }
+    }
   }
 
   function renderQueueUI() {
@@ -3024,11 +3101,15 @@
     return row;
   }
 
-  function renderTrackLists() {
-    const stageHost = document.getElementById("stage-track-list");
-    if (stageHost) {
-      stageHost.innerHTML = "";
-      state.tracks.forEach((tr) => stageHost.appendChild(buildTrackRow(tr)));
+  function renderTrackLists(libraryOnly = false) {
+    if (!libraryOnly) {
+      const stageHost = document.getElementById("stage-track-list");
+      if (stageHost) {
+        const frag = document.createDocumentFragment();
+        state.tracks.forEach((tr) => frag.appendChild(buildTrackRow(tr)));
+        stageHost.innerHTML = "";
+        stageHost.appendChild(frag);
+      }
     }
 
     const libHost = document.getElementById("library-track-list");
@@ -3048,12 +3129,16 @@
     if (state.libFilter !== "playlist" && plHeader) plHeader.hidden = true;
 
     if (state.libQuery.trim()) {
-      const q = state.libQuery.trim().toLowerCase();
-      list = list.filter((tr) =>
-        tr.title.toLowerCase().includes(q) ||
-        tr.artist.toLowerCase().includes(q) ||
-        (tr.album || "").toLowerCase().includes(q)
-      );
+      if (coreBridge && typeof coreBridge.searchTracks === "function") {
+        list = coreBridge.searchTracks(state.libQuery, list, 0);
+      } else {
+        const q = state.libQuery.trim().toLowerCase();
+        list = list.filter((tr) =>
+          tr.title.toLowerCase().includes(q) ||
+          tr.artist.toLowerCase().includes(q) ||
+          (tr.album || "").toLowerCase().includes(q)
+        );
+      }
     }
 
     libHost.innerHTML = "";
@@ -3065,7 +3150,9 @@
       libHost.appendChild(empty);
       return;
     }
-    list.forEach((tr) => libHost.appendChild(buildTrackRow(tr)));
+    const libFrag = document.createDocumentFragment();
+    list.forEach((tr) => libFrag.appendChild(buildTrackRow(tr)));
+    libHost.appendChild(libFrag);
   }
 
   function renderPlaylistsSidebar() {
@@ -3678,7 +3765,7 @@
   if (libSearch) {
     libSearch.addEventListener("input", (e) => {
       state.libQuery = e.target.value;
-      renderTrackLists();
+      renderTrackLists(true);
     });
   }
 
@@ -3995,7 +4082,10 @@
       energy = total / (24 * 255);
     }
 
-    document.documentElement.style.setProperty("--audio-energy", energy.toFixed(3));
+    if (Math.abs(energy - lastCssAudioEnergy) >= 0.002) {
+      lastCssAudioEnergy = energy;
+      document.documentElement.style.setProperty("--audio-energy", energy.toFixed(3));
+    }
     if (shaderEngine) shaderEngine.render(nowMs, energy);
 
     drawAmbientVisualizer(timeSec, energy);
@@ -4004,8 +4094,22 @@
       drawCoverIntoCanvas(cinemaCoverCanvas, cinemaCoverCtx, track, energy);
     }
 
-    requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick);
   }
 
-  requestAnimationFrame(tick);
+  let lastCssAudioEnergy = -1;
+  let rafId = requestAnimationFrame(tick);
+
+  window.addEventListener("beforeunload", () => {
+    if (rafId) cancelAnimationFrame(rafId);
+    disconnectLan();
+    if (shaderEngine && typeof shaderEngine.dispose === "function") {
+      shaderEngine.dispose();
+    }
+    for (let i = 0; i < state.tracks.length; i += 1) {
+      const tr = state.tracks[i];
+      if (tr.objectUrl && tr.objectUrl.startsWith("blob:")) URL.revokeObjectURL(tr.objectUrl);
+      if (tr.coverUrl && tr.coverUrl.startsWith("blob:")) URL.revokeObjectURL(tr.coverUrl);
+    }
+  });
 })();

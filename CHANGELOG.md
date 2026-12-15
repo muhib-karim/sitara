@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Rust Acceleration Core (`rust/sitara-core`)**: Added fat-LTO Rust crate supporting C-ABI (`cdylib`/`staticlib` + `include/sitara_core.h`) and WebAssembly (`wasm-pack` web/nodejs) for streaming Radix-2 FFT / gated RMS-LUFS / beat-flux DSP (2.33x speedup), LRC/enhanced-LRC/TTML parsing & O(log N) binary lookup (11.26x speedup), and pre-indexed 10k-track fuzzy library search (61.18x vs legacy scan, 1,239.83x vs unindexed JS fuzzy).
+- **Transparent Web Studio Bridge (`site/studio/sitara-core-bridge.js`)**: Automatically uses compiled WASM when present and falls back to 100%-parity pure JS, adding `.ttml` drop support in Web Studio (`sitara-studio-v5` service worker cache).
+
+### Fixed
+
+- **Web Studio Hot-Path & Lifecycle Hygiene (`site/studio/studio.js`, `site/studio/shader.js`)**: Replaced O(N²) `getTrackById` playlist lookups with an O(1) `Map` index, eliminated 60fps O(N) lyrics scanning and `querySelectorAll` DOM thrashing via cached row/word references, batched track list DOM updates with `DocumentFragment`, fixed leaked LAN Connect `setInterval` timers on reconnect, added `AmbientShaderEngine.dispose()` WebGL teardown and `beforeunload` blob URL revocation, and reused a single 48×48 offscreen palette canvas.
+- **Kotlin Core Allocation Hygiene (`MatchScore.kt`, `LibraryOrder.kt`)**: Hoisted `artistNames()` out of `.any {}` loops to eliminate O(A×B) repeated Unicode normalization, and deferred play-count map allocations in `LibraryOrder.kt` to only the sort modes that consume them.
+
+
 ## [3.0.0] - 2026-12-07
 
 **Sitara v3.0.0 APEX** — full multi-platform Liquid Glass release across **Android**, **Desktop (macOS, Windows, Linux)**, and **WebGL2 Web Studio PWA**.

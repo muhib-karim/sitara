@@ -101,12 +101,18 @@
    * Samples 24 swatches (6x4 grid), filters grey-brown muddy drift, boosts
    * saturation by 1.25x, and deduplicates 4 distinct luminous hues.
    */
+  let _sharedSampleCanvas = null;
+  let _sharedSampleCtx = null;
+
   function extractPaletteFromPixels(imageSource) {
     try {
-      const sampleCanvas = document.createElement("canvas");
-      sampleCanvas.width = 48;
-      sampleCanvas.height = 48;
-      const ctx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+      if (!_sharedSampleCanvas) {
+        _sharedSampleCanvas = document.createElement("canvas");
+        _sharedSampleCanvas.width = 48;
+        _sharedSampleCanvas.height = 48;
+        _sharedSampleCtx = _sharedSampleCanvas.getContext("2d", { willReadFrequently: true });
+      }
+      const ctx = _sharedSampleCtx;
       if (!ctx) return null;
       ctx.drawImage(imageSource, 0, 0, 48, 48);
       const imgData = ctx.getImageData(0, 0, 48, 48).data;
@@ -565,16 +571,42 @@ void main() {
 
     _bindEvents() {
       if (!this.canvas) return;
-      this.canvas.addEventListener("webglcontextlost", (e) => {
+      this._onContextLost = (e) => {
         e.preventDefault();
         this.gl = null;
-        this.ctx2d = this.canvas.getContext("2d");
+        this.program = null;
+        this.vbo = null;
+        this.vao = null;
+        this.ctx2d = this.canvas ? this.canvas.getContext("2d") : null;
         this.renderer = "Canvas 2D";
-      });
-      this.canvas.addEventListener("webglcontextrestored", () => {
+      };
+      this._onContextRestored = () => {
         this._initContext();
         this.resize();
-      });
+      };
+      this.canvas.addEventListener("webglcontextlost", this._onContextLost);
+      this.canvas.addEventListener("webglcontextrestored", this._onContextRestored);
+    }
+
+    dispose() {
+      if (this.canvas) {
+        if (this._onContextLost) this.canvas.removeEventListener("webglcontextlost", this._onContextLost);
+        if (this._onContextRestored) this.canvas.removeEventListener("webglcontextrestored", this._onContextRestored);
+      }
+      if (this.gl) {
+        try {
+          if (this.isWebGL2 && this.vao) this.gl.deleteVertexArray(this.vao);
+          if (this.vbo) this.gl.deleteBuffer(this.vbo);
+          if (this.program) this.gl.deleteProgram(this.program);
+        } catch {
+          /* Ignore context-already-lost cleanup errors */
+        }
+      }
+      this.gl = null;
+      this.ctx2d = null;
+      this.program = null;
+      this.vbo = null;
+      this.vao = null;
     }
 
     resize() {

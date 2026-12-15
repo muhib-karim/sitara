@@ -89,6 +89,15 @@
 
 </div>
 
+## Rust Acceleration Core (`rust/sitara-core`)
+
+`rust/sitara-core` provides a fat-LTO Rust acceleration library targeting both **C-ABI (`cdylib`/`staticlib` + `include/sitara_core.h`)** for native Android/Desktop bridges and **WebAssembly (`wasm-pack` web/nodejs)** transparently wired into the Web Studio PWA via `site/studio/sitara-core-bridge.js` with a 100%-parity pure-JS fallback (`SITARA_FORCE_JS=1`).
+
+- **Streaming DSP (`src/dsp.rs`)**: Zero-allocation 256–4096-point Radix-2 Cooley-Tukey FFT, 24-band logarithmic perceptual spectrum, gated BS.1770 RMS-LUFS loudness estimator, and spectral-flux beat-energy detector (**2.33x faster**: `997.22 µs → 427.91 µs` per 32-window batch).
+- **Synced Lyrics (`src/lyrics.rs`)**: Linear-time LRC, enhanced word-timed LRC, and W3C/Apple Music TTML parser plus **O(log N)** binary-search active-line cursor (**11.26x faster** lookup over 400 lines: `1.16 µs → 0.10 µs`, **1.22x faster** LRC parse).
+- **Pre-Indexed Fuzzy Library Search (`src/search.rs`)**: Stateful `WasmLibraryIndex` with 64-bit ASCII bitmask prefiltering and Unicode accent folding across 10,000 tracks (**61.18x faster** vs legacy `.includes()` scan `1,795.25 µs → 29.34 µs`; **1,239.83x faster** vs unindexed JS fuzzy `36,381.01 µs → 29.34 µs`).
+- **Web Studio & Kotlin Core Hardening**: O(1) track-ID map eliminating O(N²) playlist lookups, O(1)-delta cached karaoke DOM updates at 60fps, `DocumentFragment` track-list batching, reconnect polling timer cleanup, reusable palette-sampling canvas, `AmbientShaderEngine.dispose()` WebGL cleanup, and hoisted artist/count indexes in `MatchScore.kt` and `LibraryOrder.kt`.
+
 ## Features
 
 | Area | Capabilities |

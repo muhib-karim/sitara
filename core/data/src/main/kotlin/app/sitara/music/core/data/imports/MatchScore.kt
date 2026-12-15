@@ -50,7 +50,8 @@ private fun withoutArtistPrefix(title: String, artist: String): String {
     val at = title.indexOf(" - ")
     if (at < 0 || artist.isBlank()) return title
     val prefix = artistNames(title.substring(0, at))
-    return if (prefix.any { it in artistNames(artist) }) title.substring(at + 3) else title
+    val targetArtists = artistNames(artist)
+    return if (prefix.any { it in targetArtists }) title.substring(at + 3) else title
 }
 
 /** Sørensen–Dice overlap of two word sets. */
@@ -63,8 +64,10 @@ private fun artistNames(credit: String): Set<String> = credit.split(ARTIST_SEPAR
     .toSet()
 
 /** 1 when the two credits share an artist, else the overlap of their words. */
-private fun artistSimilarity(source: String, candidate: String): Double =
-    if (artistNames(source).any { it in artistNames(candidate) }) 1.0 else overlap(words(source), words(candidate))
+private fun artistSimilarity(source: String, candidate: String): Double {
+    val candidateArtists = artistNames(candidate)
+    return if (artistNames(source).any { it in candidateArtists }) 1.0 else overlap(words(source), words(candidate))
+}
 
 /** 1 within 3 s, falling to 0 at 30 s apart. */
 private fun durationSimilarity(aMs: Long, bMs: Long): Double = (1.0 - (abs(aMs - bMs) / 1_000.0 - 3.0) / 27.0).coerceIn(0.0, 1.0)

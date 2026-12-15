@@ -32,25 +32,31 @@ fun LibraryKind.sortFor(chosen: LibrarySort): LibrarySort = chosen.takeIf { it i
 private fun <T> byName(name: (T) -> String): Comparator<T> = compareBy(Collator.getInstance(), name)
 
 /** Liked songs, which come newest first. Songs never played keep that order after the played ones. */
-fun List<Track>.inOrder(sort: LibrarySort, counts: List<PlayCount>): List<Track> {
-    val byId = counts.associateBy { it.trackId }
-    return when (sort) {
-        LibrarySort.RECENTLY_ADDED -> this
-        LibrarySort.RECENTLY_PLAYED -> sortedByDescending { byId[it.id]?.lastPlayedAt ?: Long.MIN_VALUE }
-        LibrarySort.A_TO_Z -> sortedWith(byName { it.title })
-        LibrarySort.MOST_PLAYED -> sortedByDescending { byId[it.id]?.plays ?: 0 }
+fun List<Track>.inOrder(sort: LibrarySort, counts: List<PlayCount>): List<Track> = when (sort) {
+    LibrarySort.RECENTLY_ADDED -> this
+    LibrarySort.A_TO_Z -> sortedWith(byName { it.title })
+    LibrarySort.RECENTLY_PLAYED -> {
+        val byId = counts.associateBy { it.trackId }
+        sortedByDescending { byId[it.id]?.lastPlayedAt ?: Long.MIN_VALUE }
+    }
+    LibrarySort.MOST_PLAYED -> {
+        val byId = counts.associateBy { it.trackId }
+        sortedByDescending { byId[it.id]?.plays ?: 0 }
     }
 }
 
 /** Saved artists, which come newest first, by the plays of all their songs. */
 @JvmName("artistsInOrder")
-fun List<Artist>.inOrder(sort: LibrarySort, counts: List<PlayCount>): List<Artist> {
-    val byArtist = counts.groupBy { it.artistId }
-    return when (sort) {
-        LibrarySort.RECENTLY_ADDED -> this
-        LibrarySort.RECENTLY_PLAYED -> sortedByDescending { artist -> byArtist[artist.id]?.maxOf { it.lastPlayedAt } ?: Long.MIN_VALUE }
-        LibrarySort.A_TO_Z -> sortedWith(byName { it.name })
-        LibrarySort.MOST_PLAYED -> sortedByDescending { artist -> byArtist[artist.id]?.sumOf { it.plays } ?: 0 }
+fun List<Artist>.inOrder(sort: LibrarySort, counts: List<PlayCount>): List<Artist> = when (sort) {
+    LibrarySort.RECENTLY_ADDED -> this
+    LibrarySort.A_TO_Z -> sortedWith(byName { it.name })
+    LibrarySort.RECENTLY_PLAYED -> {
+        val byArtist = counts.groupBy { it.artistId }
+        sortedByDescending { artist -> byArtist[artist.id]?.maxOf { it.lastPlayedAt } ?: Long.MIN_VALUE }
+    }
+    LibrarySort.MOST_PLAYED -> {
+        val byArtist = counts.groupBy { it.artistId }
+        sortedByDescending { artist -> byArtist[artist.id]?.sumOf { it.plays } ?: 0 }
     }
 }
 

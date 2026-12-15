@@ -16,3 +16,12 @@ local.properties
 /.ui1-handoff/
 /artifacts/
 __pycache__/
+
+# Rust / WASM / native build artifacts
+target/
+rust/*/target/
+*.node
+*.so
+*.dylib
+*.dll
+pkg-*/
