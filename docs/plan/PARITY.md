@@ -1,6 +1,6 @@
 # Feature parity
 
-How Sitara compares with the four apps it is measured against, updated with every release. Competitor columns come from their public documentation and release notes; **Y** = has it, **~** = partial or depends on version or setup, **—** = not offered, **?** = not documented. A Sitara entry says the release that shipped it, or the Phase C slice planned for it ([PHASE_C_PLAN.md](PHASE_C_PLAN.md)).
+How Sitara compares with the four apps it is measured against, updated with every release. Competitor columns come from their public documentation and release notes; **Y** = has it, **~** = partial or depends on version or setup, **—** = not offered, **?** = not documented. Each Sitara entry names the release that shipped it.
 
 Last updated: **v3.0.0 APEX** (`v3.0.0` tagged on `main`). Every Phase C slice plus multi-platform Desktop, WebGL2 Web Studio PWA, AGSL/SkSL/WebGL2 Liquid Glass optics, 5-node Signal Path + Pure Bypass, TTML word/duet karaoke, 10-foot Cinema Mode, 4-style Poster Studio, and Zero-Cloud Sonic DNA are in; rows that permitted access cannot reach say **not supported**.
 

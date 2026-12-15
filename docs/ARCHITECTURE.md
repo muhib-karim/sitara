@@ -2,7 +2,7 @@
 
 This document describes how Sitara is put together: the module map, how data moves from a music source to the screen, how playback is wired to Media3, how stream lookups fall back, and how the code is tested and shipped.
 
-> Status: **v3.0.0 APEX** (multi-platform: Android, Desktop, Web Studio PWA; tagged `v3.0.0` on `main`). Shared pure-Kotlin core & source modules power Android (`:app`), Compose Multiplatform Desktop (`:desktop` for macOS/Windows/Linux with `mpv` JSON-IPC + fallback), and a static WebGL2 / Web Audio API Studio PWA (`site/studio/`). Features include API 33+ AGSL / Desktop SkSL / WebGL2 Liquid Glass shaders, 5-node Audiophile Signal Path with 1-tap Pure Bypass, 10-band EQ + Mid/Side Spatial Soundstage + Automix + Smart Queue DJ + zero-permission FFT spectrum tap, streaming TTML word/duet lyrics waterfall (LRCLIB, SimpMusic, BetterLyrics, KuGou, YouTube Music) with offline 6-script transliteration, 10-foot Living Cinema Mode, 4-style Lyrics Poster PNG Studio, Zero-Cloud Sonic DNA, Sitara Connect LAN remote control, local files & backups, Android Auto, Glance widget, and full English & বাংলা parity. For live session continuity and pending ops items, see [PROJECT_BRAIN.md](PROJECT_BRAIN.md) and [REPORT_v300.md](reports/REPORT_v300.md).
+> Status: **v3.0.0 APEX + Extreme Optimization Pass (`-52.9%` production LOC, live compiled Rust WASM)**. Shared pure-Kotlin core & source modules plus a fat-LTO Rust/WASM acceleration core (`rust/sitara-core`) power Android (`:app`, `6.3 MB` R8 release APK), Compose Multiplatform Desktop (`:desktop` for macOS/Windows/Linux with `mpv` JSON-IPC + fallback), and a static WebGL2 / Web Audio API Studio PWA (`site/studio/` with live `194 KB` `sitara_core_bg.wasm` + shared `site/glass.css` & `site/shared.js`). Features include API 33+ AGSL / Desktop SkSL / WebGL2 Liquid Glass shaders, 5-node Audiophile Signal Path with 1-tap Pure Bypass, 10-band EQ + Mid/Side Spatial Soundstage + Automix + Smart Queue DJ + zero-permission FFT spectrum tap, streaming TTML word/duet lyrics waterfall (LRCLIB, SimpMusic, BetterLyrics, KuGou, YouTube Music) with offline 6-script transliteration, 10-foot Living Cinema Mode, 4-style Lyrics Poster PNG Studio, Zero-Cloud Sonic DNA, Sitara Connect LAN remote control, local files & backups, Android Auto, Glance widget, and full English & বাংলা parity. For live session continuity and pending ops items, see [PROJECT_BRAIN.md](PROJECT_BRAIN.md) and [REPORT_v300.md](reports/REPORT_v300.md).
 
 ## Goals
 
@@ -17,7 +17,8 @@ This document describes how Sitara is put together: the module map, how data mov
 | --- | --- | --- |
 | `:app` | Android application | Activity, adaptive app shell (floating glass pill dock on phones, left glass navigation rail on tablets/foldables, detail back stack of typed `DetailRoute`s), dependency wiring (`LibraryContent` for Android Auto, imports, stream quality & signal path synthesis), Glance home-screen widget (`widget/`) |
 | `:desktop` | Compose Multiplatform Desktop (JVM 17) | Native macOS / Windows / Linux 3-pane Liquid Glass app (`SitaraDesktopMain`, `DesktopUi`, `DesktopStage`, `DesktopTheme`), SkSL 4-node shader & Fresnel optics (`DesktopShaders`), `mpv` JSON-IPC + `ffplay`/`vlc` audio bridge (`DesktopAudioBridge`), pure-Skia high-DPI Poster & Taste DNA exporter (`DesktopPosterExporter`), `Cmd/Ctrl+K` fuzzy command palette, deterministic 2x Retina headless renderer (`DesktopScreenshotHarness`) |
-| `site/` & `site/studio/` | Static Homepage & Web Studio PWA | GitHub Pages showcase (`site/`) and installable WebGL2 (`#version 300 es`, `shader.js`) + Web Audio API Studio PWA (`studio.js`, `poster.js`, `sw.js`) with unified floating Liquid Glass dock, 5-node Signal Path + live Pure Bypass, Dual-Deck Equal-Power AutoMix, 10-band EQ, 4-style Poster & Taste DNA studio, 10-foot Cinema Mode, sequential per-word karaoke sweep, and Sitara Connect LAN client |
+| `site/` & `site/studio/` | Static Homepage & Web Studio PWA | GitHub Pages showcase (`site/`) and installable WebGL2 (`#version 300 es`, `shader.js`) + Web Audio API Studio PWA (`studio.js`, `poster.js`, `sitara-core-bridge.js`, `pkg/sitara_core_bg.wasm`, `sw.js` `sitara-studio-v5`) sharing `site/glass.css` & `site/shared.js`, with unified floating Liquid Glass dock, 5-node Signal Path + live Pure Bypass, Dual-Deck Equal-Power AutoMix, 10-band EQ, 4-style Poster & Taste DNA studio, 10-foot Cinema Mode, sequential per-word karaoke sweep, and Sitara Connect LAN client |
+| `rust/sitara-core` | Fat-LTO Rust (C-ABI + WebAssembly) | Native & WASM acceleration core (`194 KB` `sitara_core_bg.wasm` + C header `include/sitara_core.h`) for Radix-2 FFT + gated RMS-LUFS + beat-flux DSP, LRC/TTML parsing, O(log N) binary lyric cursor, and pre-indexed 10k-track fuzzy library search with 100%-parity JS fallback |
 | `:core:model` | Pure Kotlin | Domain types: `Track`, `Album`, `Artist`, `Playlist`, `Queue`, `LyricsLine`, `LyricsWord`, duet alignment; `AudioSignalPath`, `SignalNode`, `BitExactVerdict`; `SonicDna` (zero-cloud listening archetypes, circadian buckets, loyalty); `Listen`, `StatsRange`, `ListeningStats` |
 | `:core:common` | Pure Kotlin | Result types, coroutine dispatchers, time/formatting helpers, `FuzzySearch` (Unicode NFD weighted matcher), `InstantCatalogueCache` (single-flight LRU + SWR) |
 | `:core:data` | Android library | DataStore-backed settings (theme, motion, sound, `pureBypass`, Wi-Fi-only downloads, search/library prefs); `LibraryStore` (Room, schema exported to `core/data/schemas`) for likes, history, stats, saved albums/artists, playlists, queue, lyrics cache, volume trims, scrobble outbox with Keystore-sealed tokens (`scrobble/`), resumable playlist imports (`imports/`), local audio index (`local/`), versioned JSON backups (`backup/`), tagged Opus/MP4 + `.lrc` export (`export/`), and automix beats (`beats/`) |
@@ -44,6 +45,7 @@ graph TD
     app[":app (Android)"]
     desktop[":desktop (macOS / Windows / Linux)"]
     web["site/studio (WebGL2 PWA)"]
+    rust["rust/sitara-core (C-ABI + WASM)"]
 
     subgraph feature
         home[":feature:home"]
@@ -74,6 +76,7 @@ graph TD
     app --> cplayer & data & youtube & lyrics & scrobble & spotify & common
     app -. debug and tests .-> fake
     desktop --> model & common & api & youtube & lyrics & scrobble & spotify & fake
+    web --> rust
     home & search & library & fplayer & settings --> designsystem
     home & search & library & fplayer & settings --> model
     fplayer --> lyrics

@@ -45,4 +45,19 @@ All automated verification gates ran cleanly on an ephemeral T4 GPU cloud runner
 
 - **GitHub Pages & `v3.0.0` GitHub Release workflows**: Both `main` (`44fd534`) and tag `v3.0.0` are pushed, **but** as of `2026-12-09`, live GitHub Pages (`https://muhib-karim.github.io/sitara/`) still serves the earlier `2026-12-07 12:09 GMT` build and GitHub Releases still stops at `v1.0.0`. Check private-repo Actions minutes/billing or runner logs on `pages.yml` and `release.yml`, then re-run both workflows to publish v3.0.0 Pages and signed multi-platform release binaries.
 - **Physical devices & residential IP**: Live YouTube Music playback/bot-check recovery on residential networks, Android Auto head unit, Glance widget on Pixel/Samsung launchers, Bluetooth/lock-screen controls, native `.dmg`/`.msi`/`.deb` desktop installation with `mpv`, and native Bangla wording review remain unchecked on physical hardware.
-- **Minor non-blocking visual polish**: `stats_dark.png` `All time` chip right pill cap (~2px from edge); `desktop_poster_studio.png` ~5–8% backdrop tint ghosting outside inner cards; softer inline track-row heart/`+` contrast over the brightest coral shader lobe on `web_studio_desktop.png`.
+
+## Post-v3.0.0 Extreme Optimization & Live Rust WASM Pass (2026-12-15)
+
+Following `8035c58` (`rust/sitara-core` crate + hot-path fixes), a full-stack optimization and production-hardening pass reduced production source code by **52.9%** (`-33,861` lines) with zero features or tests removed:
+
+| Component | Before (`8035c58`) | After | Delta |
+| --- | ---: | ---: | ---: |
+| Core & Sources (`core/*/src/main`, `source/*/src/main`) | `20,080` (`146` files) | `12,397` (`146` files) | `-38.3%` (`-7,683`) |
+| Android UI (`app/src/main`, `feature/*/src/main`) | `14,465` (`58` files) | `8,381` (`18` files) | `-42.1%` (`-6,084`) |
+| Desktop (`desktop/src/main`) | `14,929` (`10` files) | `4,864` (`10` files) | `-67.4%` (`-10,065`) |
+| Web (`site/`, excl. `pkg/`) | `14,493` (`10` files) | `4,464` (`12` files) | `-69.2%` (`-10,029`) |
+| **Total Production (`.kt/.js/.css/.html`)** | **`63,967`** (`224` files) | **`30,106`** (`186` files) | **`-52.9%` (`-33,861`)** |
+
+- **Live Compiled Rust WebAssembly**: Built `site/studio/pkg/sitara_core_bg.wasm` (`194 KB` fat-LTO) + `sitara_core.js` (`18 KB`), cached in `sitara-studio-v5`, and verified `backend === "wasm-web"` inside headless Chromium Web Studio (`1,785.8×` faster 10k fuzzy search vs JS / `65.7×` vs legacy; `2.50×` faster 32×256-pt FFT+LUFS+beat DSP; 100% parity against `SITARA_FORCE_JS=1`).
+- **All Visual Polish Resolved (14/14 PASS · 0 POLISH · 0 FAIL)**: Fixed `stats_dark.png` `All time` chip clipping (`91 px` right margin), Desktop frame-1 `Lyrics` active lens pill (`drawBehind`), Desktop Signal Path / Poster Studio modal opacity (`0.84f`/`0.97f`), and Web Studio active track-row + inline Heart contrast.
+- **Full 7-Gate Verification**: `ktlint 1.8.0` clean; `cargo test --release` (7/7) + `bench_parity.mjs` + `node --check`; all 17 Gradle module/Desktop suites; all 508 Android `:app:testDebugUnitTest` + 200+ Roborazzi baselines; `app-debug.apk` (`25 MB`), R8 `app-release-unsigned.apk` (`6.3 MB`), and `Sitara-linux-x64-3.0.0.jar` (`42 MB`); 5× 2× Retina Desktop renders + 8× 2× Retina Playwright Chromium renders; `gitleaks` (`0` leaks); 34 stale internal scratchpads pruned and `README.md` upgraded.

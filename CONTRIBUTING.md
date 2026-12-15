@@ -29,20 +29,24 @@ gradle assembleDebug
 Before opening a pull request, run:
 
 ```sh
-gradle testDebugUnitTest        # unit tests
-gradle verifyRoborazziDebug     # screenshot tests
-gradle assembleDebug            # the app builds
+gradle test --continue                    # Android, core, source, and Desktop unit tests
+gradle :app:verifyRoborazziDebug          # Android screenshot baselines
+gradle :app:assembleDebug                 # Android APK build
+gradle :desktop:packageUberJarForCurrentOS # Desktop JAR build
+cargo test --manifest-path rust/sitara-core/Cargo.toml --release
+node --check site/shared.js site/app.js site/studio/*.js
 ```
 
-CI also runs ktlint. If your change alters the UI on purpose, re-record screenshots with `gradle recordRoborazziDebug` and commit the updated images, or ask a maintainer to run the manual screenshots workflow.
+CI also runs ktlint (`1.8.0`). If your change alters the UI on purpose, re-record screenshots with `gradle :app:recordRoborazziDebug` (or `:desktop:renderDesktopScreenshots`) and commit the updated images, or run the manual screenshots workflow.
 
 ## Project layout
 
-Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module map and data flow, and [docs/DESIGN.md](docs/DESIGN.md) for motion, colour, type and accessibility rules. In short:
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module map and data flow, and [docs/design/DESIGN_SPEC.md](docs/design/DESIGN_SPEC.md) for motion, colour, type and accessibility rules. In short:
 
-- Pure logic goes in `:core:model`, `:core:common`, `:source:*` or the pure parts of `:core:player`, with no Android types.
-- UI goes in a `:feature:*` module and takes every colour, spring, duration and shape from `:core:designsystem`.
-- Feature modules never depend on each other.
+- Pure Kotlin logic goes in `:core:model`, `:core:common`, `:source:*`, or the pure parts of `:core:player`, with no Android types.
+- High-throughput DSP, LRC/TTML parsing, and indexed fuzzy search live in `rust/sitara-core` (C-ABI + WebAssembly).
+- Platform shells live in `:app` / `:feature:*` (Android), `:desktop` (macOS/Windows/Linux), and `site/` + `site/studio/` (Homepage & WebGL2 Studio PWA).
+- Feature modules never depend on each other and source every visual token from `:core:designsystem`.
 
 ## Coding guidelines
 

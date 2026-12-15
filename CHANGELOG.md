@@ -8,11 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- **Rust Acceleration Core (`rust/sitara-core`)**: Added fat-LTO Rust crate supporting C-ABI (`cdylib`/`staticlib` + `include/sitara_core.h`) and WebAssembly (`wasm-pack` web/nodejs) for streaming Radix-2 FFT / gated RMS-LUFS / beat-flux DSP (2.33x speedup), LRC/enhanced-LRC/TTML parsing & O(log N) binary lookup (11.26x speedup), and pre-indexed 10k-track fuzzy library search (61.18x vs legacy scan, 1,239.83x vs unindexed JS fuzzy).
-- **Transparent Web Studio Bridge (`site/studio/sitara-core-bridge.js`)**: Automatically uses compiled WASM when present and falls back to 100%-parity pure JS, adding `.ttml` drop support in Web Studio (`sitara-studio-v5` service worker cache).
+- **Rust Acceleration Core (`rust/sitara-core`) & Live WebAssembly Runtime (`site/studio/pkg/`)**: Added fat-LTO Rust crate supporting C-ABI (`cdylib`/`staticlib` + `include/sitara_core.h`) and compiled production WebAssembly (`194 KB` `sitara_core_bg.wasm` + `18 KB` `sitara_core.js`, cached in `sitara-studio-v5`) for streaming Radix-2 FFT / gated RMS-LUFS / beat-flux DSP (`2.50×` speedup), LRC/enhanced-LRC/TTML parsing & O(log N) binary lookup (`3.7×–5.2×` speedup), and pre-indexed 10k-track fuzzy library search (`65.7×` vs legacy scan, `1,785.8×` vs unindexed JS fuzzy). Verified live (`backend: "wasm-web"`) in Chromium Web Studio.
+- **Transparent Web Studio Bridge (`site/studio/sitara-core-bridge.js`)**: Automatically uses compiled WASM when present and falls back to 100%-parity pure JS (`SITARA_FORCE_JS=1`), adding `.ttml` drop support in Web Studio.
+- **Shared Web Design Primitives (`site/glass.css`, `site/shared.js`)**: Extracted unified Liquid Glass optical tokens, theme/accent engine, SVG symbol sprite, and offline 6-script transliterator shared across Homepage and Web Studio.
+
+### Changed
+
+- **52.9% Production Codebase Reduction (`-33,861` lines, zero features or tests removed)**: Consolidated and deduplicated production code across every platform (`63,967 → 30,106` lines across `.kt/.js/.css/.html`, `-51.0%` including `.xml/.kts`; all `22,104` Kotlin test lines intact): Core & Sources (`20,080 → 12,397`, `-38.3%`), Android UI (`14,465 → 8,381`, `-42.1%`, `58 → 18` files), Desktop (`14,929 → 4,864`, `-67.4%`), and Web (`14,493 → 4,464`, `-69.2%`).
+- **Production Repo Hygiene & Flagship Homepage**: Upgraded `README.md` with verified Rust WASM benchmarks, architecture diagram, and showcase gallery; pruned 34 obsolete internal development scratchpads/plans while preserving all ADRs, design specs, parity matrix, and release reports.
 
 ### Fixed
 
+- **Final Multi-Platform Visual Polish (14/14 Visual QA PASS, 0 POLISH, 0 FAIL)**: Tightened `StatsScreen` range pill horizontal padding (`14.dp`) so `All time` clears the right viewport edge with a 91 px pure-black margin; switched Desktop `DesktopGlassSegmentedTabs` active pill to zero-recomposition `drawBehind` so `Lyrics` illuminates on frame 1; raised `PhotonSignalPathModal` & `LyricsPosterStudioModal` backdrop/tint opacity (`0.84f` / `0.97f`) to eliminate modal ghosting; darkened active Web Studio track rows and switched active inline Heart buttons to high-contrast white/crimson matching the Hero Heart.
 - **Web Studio Hot-Path & Lifecycle Hygiene (`site/studio/studio.js`, `site/studio/shader.js`)**: Replaced O(N²) `getTrackById` playlist lookups with an O(1) `Map` index, eliminated 60fps O(N) lyrics scanning and `querySelectorAll` DOM thrashing via cached row/word references, batched track list DOM updates with `DocumentFragment`, fixed leaked LAN Connect `setInterval` timers on reconnect, added `AmbientShaderEngine.dispose()` WebGL teardown and `beforeunload` blob URL revocation, and reused a single 48×48 offscreen palette canvas.
 - **Kotlin Core Allocation Hygiene (`MatchScore.kt`, `LibraryOrder.kt`)**: Hoisted `artistNames()` out of `.any {}` loops to eliminate O(A×B) repeated Unicode normalization, and deferred play-count map allocations in `LibraryOrder.kt` to only the sort modes that consume them.
 
