@@ -4,27 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sitara v3.0 APEX: Your music, effortlessly alive.</title>
-  <meta name="description" content="Sitara v3.0 APEX is a free, open-source music player for Android, Desktop, and Web Studio PWA with AGSL/SkSL/WebGL2 Liquid Glass, 5-node Signal Path with Pure Bypass, AutoMix DJ, 4-style Lyrics Poster Studio, and Zero-Cloud Taste DNA.">
+  <meta name="description" content="Sitara v3.0 APEX is a free, open-source music player for Android, Desktop, and Web Studio PWA with WebGL2/AGSL/SkSL Liquid Glass, Rust + WASM Acceleration Core, 5-node Signal Path with Pure Bypass, AutoMix DJ, 4-style Lyrics Poster Studio, and Zero-Cloud Taste DNA.">
   <meta name="theme-color" content="#08080C">
   <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://muhib-karim.github.io/sitara/">
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link rel="apple-touch-icon" href="assets/icon-512.png">
-
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sitara">
   <meta property="og:title" content="Sitara v3.0 APEX: Your music, effortlessly alive.">
-  <meta property="og:description" content="Open-source listening for Android, Desktop, and Web Studio with WebGL2 Liquid Glass, 5-Node Signal Path, AutoMix DJ, 4-Style Lyrics Posters, and Zero-Cloud Taste DNA.">
+  <meta property="og:description" content="Open-source listening for Android, Desktop, and Web Studio with WebGL2 Liquid Glass, Rust + WASM Core, 5-Node Signal Path, AutoMix DJ, 4-Style Lyrics Posters, and Zero-Cloud Taste DNA.">
   <meta property="og:url" content="https://muhib-karim.github.io/sitara/">
   <meta property="og:image" content="https://muhib-karim.github.io/sitara/assets/banner.png">
   <meta property="og:image:width" content="1600">
   <meta property="og:image:height" content="480">
   <meta property="og:image:alt" content="Sitara Split Four-Point Star and Precision Orbit mark in saffron gold on deep obsidian.">
   <meta name="twitter:card" content="summary_large_image">
-
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="glass.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -35,40 +34,20 @@
       <a class="brand" href="#top" aria-label="Sitara home">
         <svg class="brand__mark" viewBox="0 0 108 108" width="32" height="32" aria-hidden="true" focusable="false">
           <defs>
-            <linearGradient id="nav-star-u" x1="22" y1="22" x2="65" y2="58" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#FFD166"/>
-              <stop offset="55%" stop-color="#FF9F1C"/>
-              <stop offset="100%" stop-color="#E6840A"/>
-            </linearGradient>
-            <linearGradient id="nav-star-l" x1="43" y1="50" x2="86" y2="86" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#FFB63D"/>
-              <stop offset="55%" stop-color="#FF9F1C"/>
-              <stop offset="100%" stop-color="#D97706"/>
-            </linearGradient>
+            <linearGradient id="nav-star-u" x1="22" y1="22" x2="65" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFD166"/><stop offset="55%" stop-color="#FF9F1C"/><stop offset="100%" stop-color="#E6840A"/></linearGradient>
+            <linearGradient id="nav-star-l" x1="43" y1="50" x2="86" y2="86" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFB63D"/><stop offset="55%" stop-color="#FF9F1C"/><stop offset="100%" stop-color="#D97706"/></linearGradient>
           </defs>
-          <rect width="108" height="108" rx="26" fill="#12121A"/>
-          <g transform="rotate(-22 54 54)">
-            <ellipse cx="54" cy="54" rx="43" ry="14" fill="none" stroke="#FFD166" stroke-opacity="0.45" stroke-width="1.8"/>
-          </g>
-          <path d="M54.00,22.00 Q55.00,38.74 64.72,46.76 Q51.65,53.33 37.67,57.69 Q31.13,54.54 22.00,54.00 Q52.20,52.20 54.00,22.00 Z" fill="url(#nav-star-u)"/>
-          <path d="M70.33,50.31 Q76.87,53.46 86.00,54.00 Q55.80,55.80 54.00,86.00 Q53.00,69.26 43.28,61.24 Q57.25,56.89 70.33,50.31 Z" fill="url(#nav-star-l)"/>
-          <circle cx="77.4" cy="40.9" r="2.6" fill="#FFF2C2"/>
+          <rect width="108" height="108" rx="26" fill="#12121A"/><ellipse cx="54" cy="54" rx="43" ry="14" transform="rotate(-22 54 54)" fill="none" stroke="#FFD166" stroke-opacity="0.45" stroke-width="1.8"/>
+          <path d="M54,22 Q55,38.74 64.72,46.76 Q51.65,53.33 37.67,57.69 Q31.13,54.54 22,54 Q52.2,52.2 54,22 Z" fill="url(#nav-star-u)"/>
+          <path d="M70.33,50.31 Q76.87,53.46 86,54 Q55.8,55.8 54,86 Q53,69.26 43.28,61.24 Q57.25,56.89 70.33,50.31 Z" fill="url(#nav-star-l)"/><circle cx="77.4" cy="40.9" r="2.6" fill="#FFF2C2"/>
         </svg>
         <span class="brand__name">Sitara</span>
       </a>
-
-      <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </button>
-
+      <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <nav class="primary-nav" id="primary-nav" aria-label="Primary">
         <ul class="nav-list">
-          <li><a href="#screens">Screens</a></li>
-          <li><a href="#features">Lyrics</a></li>
-          <li><a href="#platforms">Platforms</a></li>
-          <li><a href="#compare">Compare</a></li>
-          <li><a href="studio/">Web Studio</a></li>
-          <li><a href="https://github.com/muhib-karim/sitara" rel="noopener noreferrer">GitHub</a></li>
+          <li><a href="#screens">Screens</a></li><li><a href="#features">Lyrics</a></li><li><a href="#platforms">Platforms</a></li>
+          <li><a href="#compare">Compare</a></li><li><a href="studio/">Web Studio</a></li><li><a href="https://github.com/muhib-karim/sitara" rel="noopener noreferrer">GitHub</a></li>
         </ul>
       </nav>
     </div>
@@ -81,15 +60,11 @@
 
       <div class="wrap hero__inner">
         <h1 class="hero__title" id="hero-title">Your music,<br>effortlessly alive.</h1>
-        <p class="hero__sub">Open-source listening for Android, Desktop, and Web Studio with shader Liquid Glass, 5-Node Signal Path, AutoMix DJ, and offline synced lyrics.</p>
+        <p class="hero__sub">Open-source listening for Android, Desktop, and Web Studio with shader Liquid Glass, a Rust + WASM Acceleration Core, 5-Node Signal Path, AutoMix DJ, and offline synced lyrics.</p>
         <div class="hero__action">
-          <a class="cta-primary" href="studio/">
-            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M7.5 4.8a1.2 1.2 0 0 1 1.8-1l11.2 6.7a1.2 1.2 0 0 1 0 2.1L9.3 19.3a1.2 1.2 0 0 1-1.8-1V4.8z" fill="currentColor"/></svg>
-            Launch Web Studio
-          </a>
+          <a class="cta-primary" href="studio/"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M7.5 4.8a1.2 1.2 0 0 1 1.8-1l11.2 6.7a1.2 1.2 0 0 1 0 2.1L9.3 19.3a1.2 1.2 0 0 1-1.8-1V4.8z" fill="currentColor"/></svg>Launch Web Studio</a>
         </div>
 
-        <!-- Upgraded Apple Music / BitChord Liquid Glass Stage Preview (Zero Dead Space) -->
         <section class="stage" aria-label="Interactive Sitara v3.0 APEX player preview">
           <div class="stage__bar">
             <div class="segmented" role="tablist" aria-label="Stage view">
@@ -97,7 +72,6 @@
               <button class="segmented__item" type="button" role="tab" aria-selected="false" data-stage-tab="eq" id="tab-eq">10-Band EQ</button>
               <button class="segmented__item" type="button" role="tab" aria-selected="false" data-stage-tab="signal" id="tab-signal">Signal Path</button>
             </div>
-
             <div class="track-picker" role="radiogroup" aria-label="Showcase track and lyric script">
               <button class="track-tab is-active" type="button" role="radio" aria-checked="true" data-track-idx="0">English</button>
               <button class="track-tab" type="button" role="radio" aria-checked="false" data-track-idx="1" lang="bn">বাংলা</button>
@@ -107,68 +81,32 @@
           </div>
 
           <div class="stage__body">
-            <!-- Panel 1: Unified Liquid Glass Art + Signal Telemetry + Feathered Karaoke Stage -->
             <div class="stage__panel is-active" id="panel-playing" role="tabpanel" aria-labelledby="tab-playing">
               <div class="hero-stage-grid">
                 <div class="hero-deck-col">
-                  <div class="cover-wrap" id="stage-cover-wrap">
-                    <canvas class="cover-canvas" id="stage-cover" width="480" height="480" aria-hidden="true"></canvas>
-                  </div>
-
-                  <div class="now-titles">
-                    <h2 class="now-title" id="stage-title">Starlight Drift</h2>
-                    <p class="now-artist" id="stage-artist">Orchid Lane · Nocturne Sessions</p>
-                  </div>
-
-                  <!-- Compact Live 5-Node Signal Path Telemetry Pill -->
-                  <button class="hero-signal-pill" type="button" id="hero-signal-pill" aria-pressed="false" title="Toggle live Pure Bypass on showcase audio">
-                    <span class="hero-signal-pill__dot" aria-hidden="true"></span>
-                    <span class="tabular" id="hero-signal-pill-text">FLAC / OPUS &rarr; DSP &rarr; 48kHz</span>
-                  </button>
-
+                  <div class="cover-wrap" id="stage-cover-wrap"><canvas class="cover-canvas" id="stage-cover" width="480" height="480" aria-hidden="true"></canvas></div>
+                  <div class="now-titles"><h2 class="now-title" id="stage-title">Starlight Drift</h2><p class="now-artist" id="stage-artist">Orchid Lane · Nocturne Sessions</p></div>
+                  <button class="hero-signal-pill" type="button" id="hero-signal-pill" aria-pressed="false" title="Toggle live Pure Bypass on showcase audio"><span class="hero-signal-pill__dot" aria-hidden="true"></span><span class="tabular" id="hero-signal-pill-text">FLAC / OPUS &rarr; DSP &rarr; 48kHz</span></button>
                   <div class="scrubber-block">
-                    <div class="glass-scrubber" id="stage-scrubber-track" style="--progress: 0.125">
-                      <div class="glass-scrubber__rail">
-                        <div class="glass-scrubber__fill"></div>
-                      </div>
-                      <input class="glass-scrubber__input" id="stage-scrubber" type="range" min="0" max="1000" value="125" aria-label="Seek track position">
-                    </div>
-                    <div class="time-row">
-                      <span class="tabular" id="stage-elapsed">0:12</span>
-                      <span class="tabular" id="stage-remaining">&minus;1:24</span>
-                    </div>
+                    <div class="glass-scrubber" id="stage-scrubber-track" style="--progress: 0.125"><div class="glass-scrubber__rail"><div class="glass-scrubber__fill"></div></div><input class="glass-scrubber__input" id="stage-scrubber" type="range" min="0" max="1000" value="125" aria-label="Seek track position"></div>
+                    <div class="time-row"><span class="tabular" id="stage-elapsed">0:12</span><span class="tabular" id="stage-remaining">&minus;1:24</span></div>
                   </div>
-
                   <div class="transport">
-                    <button class="glyph-btn" type="button" id="btn-prev" aria-label="Previous track">
-                      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5.5 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm4.2 6.6a1.1 1.1 0 0 1 0-1.8l8-5.2a1.1 1.1 0 0 1 1.7.9v10.6a1.1 1.1 0 0 1-1.7.9l-8-5.4z" fill="currentColor"/></svg>
-                    </button>
-                    <button class="glyph-btn glyph-btn--play" type="button" id="btn-play" aria-label="Play showcase audio">
-                      <svg class="icon-play" viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M7 4.9a1.4 1.4 0 0 1 2.1-1.2l11.6 7a1.4 1.4 0 0 1 0 2.4l-11.6 7A1.4 1.4 0 0 1 7 18.9V4.9z" fill="currentColor"/></svg>
-                      <svg class="icon-pause" viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/><rect x="14" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/></svg>
-                    </button>
-                    <button class="glyph-btn" type="button" id="btn-next" aria-label="Next track">
-                      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M16.3 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm-2 4.8a1.1 1.1 0 0 1 0 1.8l-8 5.4a1.1 1.1 0 0 1-1.7-.9V6.7a1.1 1.1 0 0 1 1.7-.9l8 5.2z" fill="currentColor"/></svg>
-                    </button>
+                    <button class="glyph-btn" type="button" id="btn-prev" aria-label="Previous track"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5.5 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm4.2 6.6a1.1 1.1 0 0 1 0-1.8l8-5.2a1.1 1.1 0 0 1 1.7.9v10.6a1.1 1.1 0 0 1-1.7.9l-8-5.4z" fill="currentColor"/></svg></button>
+                    <button class="glyph-btn glyph-btn--play" type="button" id="btn-play" aria-label="Play showcase audio"><svg class="icon-play" viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M7 4.9a1.4 1.4 0 0 1 2.1-1.2l11.6 7a1.4 1.4 0 0 1 0 2.4l-11.6 7A1.4 1.4 0 0 1 7 18.9V4.9z" fill="currentColor"/></svg><svg class="icon-pause" viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/><rect x="14" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/></svg></button>
+                    <button class="glyph-btn" type="button" id="btn-next" aria-label="Next track"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M16.3 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm-2 4.8a1.1 1.1 0 0 1 0 1.8l-8 5.4a1.1 1.1 0 0 1-1.7-.9V6.7a1.1 1.1 0 0 1 1.7-.9l8 5.2z" fill="currentColor"/></svg></button>
                   </div>
                 </div>
-
-                <!-- Right Column: Live Feathered-Sweep Synced Karaoke Preview -->
                 <div class="hero-lyrics-pane">
                   <div class="stage-lyrics__header">
                     <p class="stage-lyrics__track" id="stage-lyrics-track">Streaming TTML · Feathered karaoke sweep</p>
-                    <label class="ios-switch">
-                      <input type="checkbox" id="stage-romanize">
-                      <span class="ios-switch__track" aria-hidden="true"></span>
-                      <span>Transliterate</span>
-                    </label>
+                    <label class="ios-switch"><input type="checkbox" id="stage-romanize"><span class="ios-switch__track" aria-hidden="true"></span><span>Transliterate</span></label>
                   </div>
                   <div class="stage-lyrics__viewport" id="stage-lyrics-list" aria-live="polite"></div>
                 </div>
               </div>
             </div>
 
-            <!-- Panel 2: 10-Band Web Audio EQ -->
             <div class="stage__panel" id="panel-eq" role="tabpanel" aria-labelledby="tab-eq" hidden>
               <div class="stage-eq__header">
                 <div class="segmented segmented--compact" role="radiogroup" aria-label="Equalizer preset" id="stage-eq-presets">
@@ -183,15 +121,10 @@
               <div class="eq-bands" id="stage-eq-bands" aria-label="Ten band equalizer sliders"></div>
             </div>
 
-            <!-- Panel 3: Interactive 5-Node Signal Path Preview -->
             <div class="stage__panel" id="panel-signal" role="tabpanel" aria-labelledby="tab-signal" hidden>
               <div class="hero-signal-head">
                 <p class="stage-lyrics__track" id="hero-signal-verdict">5-Node Photon Signal Path · Toggle Pure Bypass to audition bit-clean Web Audio output.</p>
-                <label class="ios-switch">
-                  <input type="checkbox" id="hero-pure-toggle">
-                  <span class="ios-switch__track" aria-hidden="true"></span>
-                  <span>1-Tap Pure Bypass</span>
-                </label>
+                <label class="ios-switch"><input type="checkbox" id="hero-pure-toggle"><span class="ios-switch__track" aria-hidden="true"></span><span>1-Tap Pure Bypass</span></label>
               </div>
               <ol class="hero-signal-chain" id="hero-signal-chain"></ol>
             </div>
@@ -200,41 +133,32 @@
       </div>
     </section>
 
-    <!-- Verified App Screenshots Gallery -->
     <section class="section" id="screens" aria-labelledby="screens-title">
       <div class="wrap screens-head">
         <div class="section-head">
           <h2 class="section-title" id="screens-title">Liquid Glass craft across every screen</h2>
           <p class="section-body">Every screen is captured directly from Sitara's automated Android builds, covering Now Playing, Karaoke Lyrics, Automix, 10-Band Equalizer, Bangla, and right-to-left layouts.</p>
         </div>
-
         <div class="screens-toolbar">
           <div class="segmented" role="radiogroup" aria-label="Screenshot theme" id="shots-theme">
             <button class="segmented__item is-active" type="button" role="radio" aria-checked="true" data-shots-mode="dark">Dark screens</button>
             <button class="segmented__item" type="button" role="radio" aria-checked="false" data-shots-mode="light">Light screens</button>
           </div>
           <div class="scroll-arrows" aria-label="Gallery navigation">
-            <button class="glass-circle" type="button" id="shots-prev" aria-label="Scroll screenshots left">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-            <button class="glass-circle" type="button" id="shots-next" aria-label="Scroll screenshots right">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
+            <button class="glass-circle" type="button" id="shots-prev" aria-label="Scroll screenshots left"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="glass-circle" type="button" id="shots-next" aria-label="Scroll screenshots right"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           </div>
         </div>
       </div>
-
       <div class="shots-rail" id="shots-rail" tabindex="0" aria-label="Sitara app screenshots"></div>
     </section>
 
-    <!-- Interactive Karaoke & 6-Script Offline Transliteration Section -->
     <section class="section section--tinted" id="features" aria-labelledby="lyrics-title">
       <div class="wrap">
         <div class="section-head">
           <h2 class="section-title" id="lyrics-title">Sing along in any script, completely offline</h2>
           <p class="section-body">Streaming TTML and word-level enhanced LRC timing pair with offline 6-script transliteration across Bangla, Hindi, Urdu right-to-left, Japanese, Korean, and Cyrillic.</p>
         </div>
-
         <div class="karaoke-controls">
           <div class="segmented" role="radiogroup" aria-label="Lyric script showcase" id="script-selector">
             <button class="segmented__item is-active" type="button" role="radio" aria-checked="true" data-script="en">English</button>
@@ -243,34 +167,24 @@
             <button class="segmented__item" type="button" role="radio" aria-checked="false" data-script="ur" lang="ur">اردو Urdu</button>
             <button class="segmented__item" type="button" role="radio" aria-checked="false" data-script="ja" lang="ja">日本語 Japanese</button>
           </div>
-
           <div class="karaoke-options">
-            <label class="ios-switch">
-              <input type="checkbox" id="demo-romanize" checked>
-              <span class="ios-switch__track" aria-hidden="true"></span>
-              <span>Offline transliteration</span>
-            </label>
+            <label class="ios-switch"><input type="checkbox" id="demo-romanize" checked><span class="ios-switch__track" aria-hidden="true"></span><span>Offline transliteration</span></label>
             <button class="glass-pill" type="button" id="demo-sweep-toggle">Pause sweep</button>
           </div>
         </div>
-
         <div class="karaoke-stage" id="karaoke-stage">
           <div class="karaoke-stage__lines" id="karaoke-lines"></div>
-          <div class="karaoke-stage__footer">
-            <p class="karaoke-stage__meta" id="karaoke-meta">English · Streaming TTML &amp; word-level enhanced LRC · Click any line to jump</p>
-          </div>
+          <div class="karaoke-stage__footer"><p class="karaoke-stage__meta" id="karaoke-meta">English · Streaming TTML &amp; word-level enhanced LRC · Click any line to jump</p></div>
         </div>
       </div>
     </section>
 
-    <!-- Interactive 3-Platform Showcase Tabs (Real v3.0 APEX Capabilities) -->
     <section class="section" id="platforms" aria-labelledby="platforms-title">
       <div class="wrap">
         <div class="section-head">
           <h2 class="section-title" id="platforms-title">One flagship engine across every screen</h2>
-          <p class="section-body">Sitara v3.0 APEX brings custom GPU shaders, honest signal telemetry, AutoMix DJ blending, and offline lyrics craft natively to Android, Desktop, and Web Studio.</p>
+          <p class="section-body">Sitara v3.0 APEX brings custom GPU shaders, a shared Rust + WASM core, honest signal telemetry, AutoMix DJ blending, and offline lyrics craft natively to Android, Desktop, and Web Studio.</p>
         </div>
-
         <div class="platform-bar">
           <div class="segmented" role="tablist" aria-label="Sitara platforms">
             <button class="segmented__item is-active" type="button" role="tab" aria-selected="true" data-platform-tab="android" id="ptab-android">Android</button>
@@ -278,140 +192,56 @@
             <button class="segmented__item" type="button" role="tab" aria-selected="false" data-platform-tab="web" id="ptab-web">Web Studio PWA</button>
           </div>
         </div>
-
         <div class="platform-stage" id="platform-stage" role="tabpanel" aria-labelledby="ptab-android">
           <div class="platform-copy">
             <h3 class="platform-copy__heading" id="platform-heading">AGSL RuntimeShader Liquid Glass on Jetpack Compose &amp; Media3</h3>
             <p class="platform-copy__lead" id="platform-lead">Built for phones, foldables, and tablets with GPU-driven chromatic mesh backgrounds, 5-node Signal Path with 1-tap Pure Bypass, Android Auto, and home widgets.</p>
-            <ul class="detail-list" id="platform-bullets">
-              <li>AGSL RuntimeShader ambient canvas responds smoothly to real FFT playback energy while capping luminance for crisp legibility.</li>
-              <li>Beat-matched AutoMix DJ transitions, 4-style Lyrics Poster PNG Studio, and Zero-Cloud Taste DNA run entirely on device.</li>
-              <li>Streaming TTML karaoke lyrics with 6-script offline transliteration, Media3 background playback, and TalkBack support at 200% scale.</li>
-            </ul>
-            <div class="platform-cta">
-              <a class="cta-primary" id="platform-action" href="https://github.com/muhib-karim/sitara/releases/latest">Download Android APK</a>
-            </div>
+            <ul class="detail-list" id="platform-bullets"></ul>
+            <div class="platform-cta"><a class="cta-primary" id="platform-action" href="https://github.com/muhib-karim/sitara/releases/latest">Download Android APK</a></div>
           </div>
-
           <div class="platform-visual" id="platform-visual" aria-hidden="true"></div>
         </div>
       </div>
     </section>
 
-    <!-- v3.0 APEX Craft & Engineering Pillars -->
     <section class="section section--tinted" id="craft" aria-labelledby="craft-title">
       <div class="wrap craft-layout">
         <div class="craft-intro">
           <h2 class="section-title" id="craft-title">Engineered for listeners who notice every frame and decibel</h2>
-          <p class="section-body">Every shader, DSP module, lyric parser, and Replay card runs transparently on your hardware, without accounts, cloud tracking, or closed-source walls.</p>
+          <p class="section-body">Every shader, Rust/WASM kernel, DSP module, lyric parser, and Replay card runs transparently on your hardware, without accounts, cloud tracking, or closed-source walls.</p>
         </div>
-
         <dl class="craft-list">
-          <div class="craft-row">
-            <dt>AGSL, SkSL, and WebGL2 Liquid Glass Shaders</dt>
-            <dd>Custom fragment shaders blend four orbiting artwork color pools and a luminous diagonal ribbon with Rec.709 soft-knee luma capping so white Liquid Glass typography stays razor-sharp.</dd>
-          </div>
-          <div class="craft-row">
-            <dt>5-Node Photon Signal Path and 1-Tap Pure Bypass</dt>
-            <dd>Inspect live sample rate, codec, base latency, EQ bands, Spatial Soundstage, Analog Warmth, and peak limiter in real time, or tap Pure Bypass to route bit-clean audio straight to output.</dd>
-          </div>
-          <div class="craft-row">
-            <dt>Dual-Deck Equal-Power AutoMix DJ</dt>
-            <dd>Analyzes transitions and ramps outgoing and incoming decks on a smooth equal-power cosine and sine curve so mixes glide effortlessly while full albums play gaplessly.</dd>
-          </div>
-          <div class="craft-row">
-            <dt>4-Style High-DPI Lyrics Poster PNG Studio</dt>
-            <dd>Render deterministic 1080×1350 and 1080×1920 posters in Liquid Glass, Vinyl, Editorial Poster, and Neon Mesh styles with 1 to 4 synced lyric lines and optional transliteration.</dd>
-          </div>
-          <div class="craft-row">
-            <dt>Streaming TTML and 6-Script Offline Transliteration</dt>
-            <dd>Feathered-sweep karaoke timing supports Bangla, Hindi, Urdu RTL, Japanese Kana, Korean Hangul, and Cyrillic with zero network lookups required for romanized sing-along.</dd>
-          </div>
-          <div class="craft-row">
-            <dt>Zero-Cloud Taste DNA and 10-Foot Living Cinema Mode</dt>
-            <dd>Computes your Sonic Aura archetype, chronotype, top tracks, and EQ bias locally with 9:16 Replay PNG export, paired with a full-screen Living Cinema stage and 5-second auto-hiding HUD.</dd>
-          </div>
+          <div class="craft-row"><dt>Rust + WASM Acceleration Core (61&times; Search · 11&times; Lyrics · 2.3&times; DSP)</dt><dd>A zero-dependency Rust core compiles to WebAssembly and native JNI/FFI libraries, accelerating 10,000-track fuzzy search by 61&times;, O(log N) synced lyric lookups by 11&times;, and radix-2 FFT/LUFS/beat DSP by 2.3&times; with a bit-exact JS fallback.</dd></div>
+          <div class="craft-row"><dt>AGSL, SkSL, and WebGL2 Liquid Glass Shaders</dt><dd>Custom fragment shaders blend four orbiting artwork color pools and a luminous diagonal ribbon with Rec.709 soft-knee luma capping so white Liquid Glass typography stays razor-sharp.</dd></div>
+          <div class="craft-row"><dt>5-Node Photon Signal Path and 1-Tap Pure Bypass</dt><dd>Inspect live sample rate, codec, base latency, EQ bands, Spatial Soundstage, Analog Warmth, and peak limiter in real time, or tap Pure Bypass to route bit-clean audio straight to output.</dd></div>
+          <div class="craft-row"><dt>Dual-Deck Equal-Power AutoMix DJ</dt><dd>Analyzes transitions and ramps outgoing and incoming decks on a smooth equal-power cosine and sine curve so mixes glide effortlessly while full albums play gaplessly.</dd></div>
+          <div class="craft-row"><dt>4-Style High-DPI Lyrics Poster PNG Studio</dt><dd>Render deterministic 1080&times;1350 and 1080&times;1920 posters in Liquid Glass, Vinyl, Editorial Poster, and Neon Mesh styles with 1 to 4 synced lyric lines and optional transliteration.</dd></div>
+          <div class="craft-row"><dt>Streaming TTML and 6-Script Offline Transliteration</dt><dd>Feathered-sweep karaoke timing supports Bangla, Hindi, Urdu RTL, Japanese Kana, Korean Hangul, and Cyrillic with zero network lookups required for romanized sing-along.</dd></div>
+          <div class="craft-row"><dt>Zero-Cloud Taste DNA and 10-Foot Living Cinema Mode</dt><dd>Computes your Sonic Aura archetype, chronotype, top tracks, and EQ bias locally with 9:16 Replay PNG export, paired with a full-screen Living Cinema stage and 5-second auto-hiding HUD.</dd></div>
         </dl>
       </div>
     </section>
 
-    <!-- v3.0 APEX Comparison Matrix -->
     <section class="section" id="compare" aria-labelledby="compare-title">
       <div class="wrap">
         <div class="section-head">
           <h2 class="section-title" id="compare-title">Built to outclass web players from the signal chain up</h2>
-          <p class="section-body">A direct look at how Sitara v3.0 APEX compares against mainstream streaming web apps across shaders, transparent audio telemetry, offline lyrics, and privacy.</p>
+          <p class="section-body">A direct look at how Sitara v3.0 APEX compares against mainstream streaming web apps across shaders, Rust/WASM performance, transparent telemetry, offline lyrics, and privacy.</p>
         </div>
-
         <div class="matrix-shell">
           <div class="matrix-scroll" tabindex="0" aria-label="Feature comparison matrix">
             <table class="compare-table">
-              <thead>
-                <tr>
-                  <th scope="col">Capability</th>
-                  <th scope="col" class="col-sitara">Sitara v3.0 APEX</th>
-                  <th scope="col">Apple Music Web</th>
-                  <th scope="col">Spotify Web</th>
-                  <th scope="col">BitChord Web</th>
-                </tr>
-              </thead>
+              <thead><tr><th scope="col">Capability</th><th scope="col" class="col-sitara">Sitara v3.0 APEX</th><th scope="col">Apple Music Web</th><th scope="col">Spotify Web</th><th scope="col">BitChord Web</th></tr></thead>
               <tbody>
-                <tr>
-                  <th scope="row">GPU Shader Liquid Glass (AGSL / SkSL / WebGL2)</th>
-                  <td class="col-sitara"><span class="cell-yes">Audio-reactive + Rec.709 cap</span></td>
-                  <td>Static gradient</td>
-                  <td>Flat dark cards</td>
-                  <td>CSS blur wash</td>
-                </tr>
-                <tr>
-                  <th scope="row">5-Node Signal Path &amp; 1-Tap Pure Bypass</th>
-                  <td class="col-sitara"><span class="cell-yes">Live telemetry + real bypass</span></td>
-                  <td>No</td>
-                  <td>No</td>
-                  <td>Badge only</td>
-                </tr>
-                <tr>
-                  <th scope="row">Dual-Deck Equal-Power AutoMix DJ</th>
-                  <td class="col-sitara"><span class="cell-yes">Real cos/sin Web Audio decks</span></td>
-                  <td>App only</td>
-                  <td>Basic fade</td>
-                  <td>No</td>
-                </tr>
-                <tr>
-                  <th scope="row">4-Style High-DPI Lyrics Poster PNG Studio</th>
-                  <td class="col-sitara"><span class="cell-yes">1080×1350 &amp; 1080×1920 PNG</span></td>
-                  <td>Mobile share only</td>
-                  <td>1 basic card</td>
-                  <td>No</td>
-                </tr>
-                <tr>
-                  <th scope="row">Streaming TTML + 6-Script Offline Transliteration</th>
-                  <td class="col-sitara"><span class="cell-yes">Rust/WASM + 6 scripts offline + RTL</span></td>
-                  <td>Limited scripts</td>
-                  <td>No offline engine</td>
-                  <td>Plain LRC only</td>
-                </tr>
-                <tr>
-                  <th scope="row">Zero-Cloud Taste DNA / Replay PNG</th>
-                  <td class="col-sitara"><span class="cell-yes">100% local + 9:16 PNG</span></td>
-                  <td>Cloud Replay</td>
-                  <td>Annual cloud only</td>
-                  <td>No</td>
-                </tr>
-                <tr>
-                  <th scope="row">10-Foot Living Cinema Mode (Auto-Hide HUD)</th>
-                  <td class="col-sitara"><span class="cell-yes">WebGL2 + 34px + 5s HUD</span></td>
-                  <td>Partial lyrics pane</td>
-                  <td>Basic fullscreen</td>
-                  <td>No</td>
-                </tr>
-                <tr>
-                  <th scope="row">Local FLAC/MP3 + 10-Band EQ + Open Source</th>
-                  <td class="col-sitara"><span class="cell-yes">GPL-3.0 · Zero account</span></td>
-                  <td>Closed · Account</td>
-                  <td>Closed · Account</td>
-                  <td>Proprietary</td>
-                </tr>
+                <tr><th scope="row">Rust + WASM Acceleration Core</th><td class="col-sitara"><span class="cell-yes">61&times; search · 11&times; lyrics · 2.3&times; DSP</span></td><td>JS only</td><td>Cloud search</td><td>JS only</td></tr>
+                <tr><th scope="row">GPU Shader Liquid Glass (AGSL / SkSL / WebGL2)</th><td class="col-sitara"><span class="cell-yes">Audio-reactive + Rec.709 cap</span></td><td>Static gradient</td><td>Flat dark cards</td><td>CSS blur wash</td></tr>
+                <tr><th scope="row">5-Node Signal Path &amp; 1-Tap Pure Bypass</th><td class="col-sitara"><span class="cell-yes">Live telemetry + real bypass</span></td><td>No</td><td>No</td><td>Badge only</td></tr>
+                <tr><th scope="row">Dual-Deck Equal-Power AutoMix DJ</th><td class="col-sitara"><span class="cell-yes">Real cos/sin Web Audio decks</span></td><td>App only</td><td>Basic fade</td><td>No</td></tr>
+                <tr><th scope="row">4-Style High-DPI Lyrics Poster PNG Studio</th><td class="col-sitara"><span class="cell-yes">1080&times;1350 &amp; 1080&times;1920 PNG</span></td><td>Mobile share only</td><td>1 basic card</td><td>No</td></tr>
+                <tr><th scope="row">Streaming TTML + 6-Script Offline Transliteration</th><td class="col-sitara"><span class="cell-yes">Rust/WASM + 6 scripts offline + RTL</span></td><td>Limited scripts</td><td>No offline engine</td><td>Plain LRC only</td></tr>
+                <tr><th scope="row">Zero-Cloud Taste DNA / Replay PNG</th><td class="col-sitara"><span class="cell-yes">100% local + 9:16 PNG</span></td><td>Cloud Replay</td><td>Annual cloud only</td><td>No</td></tr>
+                <tr><th scope="row">10-Foot Living Cinema Mode (Auto-Hide HUD)</th><td class="col-sitara"><span class="cell-yes">WebGL2 + 34px + 5s HUD</span></td><td>Partial lyrics pane</td><td>Basic fullscreen</td><td>No</td></tr>
+                <tr><th scope="row">Local FLAC/MP3 + 10-Band EQ + Open Source</th><td class="col-sitara"><span class="cell-yes">GPL-3.0 · Zero account</span></td><td>Closed · Account</td><td>Closed · Account</td><td>Proprietary</td></tr>
               </tbody>
             </table>
           </div>
@@ -419,12 +249,11 @@
       </div>
     </section>
 
-    <!-- Closing Section -->
     <section class="section closing" aria-labelledby="closing-title">
       <div class="closing__aura" aria-hidden="true"></div>
       <div class="wrap closing__inner">
         <h2 class="closing__title" id="closing-title">Press play in seconds.</h2>
-        <p class="section-body closing__body">Open Web Studio straight in your browser with real WebGL2 shaders and Web Audio DSP, or install Sitara natively on Android and Desktop.</p>
+        <p class="section-body closing__body">Open Web Studio straight in your browser with real WebGL2 shaders, Rust/WASM acceleration, and Web Audio DSP, or install Sitara natively on Android and Desktop.</p>
         <a class="cta-primary" href="studio/">Launch Web Studio</a>
       </div>
     </section>
@@ -435,18 +264,16 @@
       <div class="footer__top">
         <p class="footer__brand">Sitara <span lang="bn">সিতারা</span> · <span lang="ur">ستارہ</span></p>
         <ul class="footer__links">
-          <li><a href="studio/">Web Studio</a></li>
-          <li><a href="https://github.com/muhib-karim/sitara/releases" rel="noopener noreferrer">Releases</a></li>
-          <li><a href="https://github.com/muhib-karim/sitara" rel="noopener noreferrer">Source</a></li>
-          <li><a href="https://github.com/muhib-karim/sitara/blob/main/docs/ARCHITECTURE.md" rel="noopener noreferrer">Architecture</a></li>
-          <li><a href="https://github.com/muhib-karim/sitara/blob/main/docs/design/DESIGN_SPEC.md" rel="noopener noreferrer">Design spec</a></li>
-          <li><a href="https://github.com/muhib-karim/sitara/blob/main/SECURITY.md" rel="noopener noreferrer">Security</a></li>
+          <li><a href="studio/">Web Studio</a></li><li><a href="https://github.com/muhib-karim/sitara/releases" rel="noopener noreferrer">Releases</a></li>
+          <li><a href="https://github.com/muhib-karim/sitara" rel="noopener noreferrer">Source</a></li><li><a href="https://github.com/muhib-karim/sitara/blob/main/docs/ARCHITECTURE.md" rel="noopener noreferrer">Architecture</a></li>
+          <li><a href="https://github.com/muhib-karim/sitara/blob/main/docs/design/DESIGN_SPEC.md" rel="noopener noreferrer">Design spec</a></li><li><a href="https://github.com/muhib-karim/sitara/blob/main/SECURITY.md" rel="noopener noreferrer">Security</a></li>
         </ul>
       </div>
       <p class="footer__legal">Sitara is an independent open-source project released under the <a href="https://github.com/muhib-karim/sitara/blob/main/LICENSE" rel="noopener noreferrer">GNU General Public License v3.0</a>. Not affiliated with, endorsed by, or connected to YouTube or Google.</p>
     </div>
   </footer>
 
+  <script src="shared.js" defer></script>
   <script src="studio/shader.js" defer></script>
   <script src="app.js" defer></script>
 </body>

@@ -10,34 +10,12 @@
   "theme_color": "#09090D",
   "categories": ["music", "entertainment", "utilities"],
   "icons": [
-    {
-      "src": "../assets/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "../assets/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "../assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "../assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ],
   "shortcuts": [
-    {
-      "name": "Open Stage",
-      "short_name": "Stage",
-      "url": "./#stage"
-    },
-    {
-      "name": "10-Band Equalizer",
-      "short_name": "Equalizer",
-      "url": "./#eq"
-    },
-    {
-      "name": "Local Library",
-      "short_name": "Library",
-      "url": "./#library"
-    }
+    { "name": "Open Stage", "short_name": "Stage", "url": "./#stage" },
+    { "name": "10-Band Equalizer", "short_name": "Equalizer", "url": "./#eq" },
+    { "name": "Local Library", "short_name": "Library", "url": "./#library" }
   ]
 }
