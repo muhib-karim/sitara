@@ -16,15 +16,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
-/**
- * Prefetches upcoming non-local streams ahead of playback and retains a bounded, thread-safe
- * LRU cache (capacity [CACHE_CAPACITY], TTL [MAX_AGE]) of recently resolved streams so gapless
- * transitions, Up Next jumps, and back-skips resolve in sub-millisecond time.
- *
- * Concurrent lookups for the same [Track.id] share a single in-flight upstream call so rapid
- * taps never query the source twice. Optional [healthTracker] receives cache-hit, latency,
- * success, and failure telemetry without changing the signature for existing callers.
- */
 class PrefetchingStreamResolver(
     private val upstream: StreamResolver,
     private val scope: CoroutineScope,
@@ -33,185 +24,103 @@ class PrefetchingStreamResolver(
 ) : StreamResolver {
     override val id: String get() = upstream.id
 
-    private class CachedStream(
-        val stream: ResolvedStream,
-        val resolvedAt: TimeMark,
-    ) {
-        val fresh: Boolean get() = resolvedAt.elapsedNow() < MAX_AGE
+    private class CachedStream(val stream: ResolvedStream, val resolvedAt: TimeMark) {
+        val fresh get() = resolvedAt.elapsedNow() < MAX_AGE
     }
 
     private class InFlight(
-        val trackId: String,
-        val startedAt: TimeMark,
-        val deferred: CompletableDeferred<ResolvedStream>,
-        val job: Job,
-        var isPrefetch: Boolean,
-        var waiters: Int = 0,
+        val trackId: String, val startedAt: TimeMark, val deferred: CompletableDeferred<ResolvedStream>,
+        val job: Job, var isPrefetch: Boolean, var waiters: Int = 0,
     ) {
-        val fresh: Boolean get() = startedAt.elapsedNow() < MAX_AGE
-        val alive: Boolean get() = !job.isCompleted && !job.isCancelled
+        val fresh get() = startedAt.elapsedNow() < MAX_AGE
+        val alive get() = !job.isCompleted && !job.isCancelled
     }
 
-    // Access-ordered LinkedHashMap implements O(1) LRU eviction; guarded by [lock].
     private val lock = Any()
     private val cache = LinkedHashMap<String, CachedStream>(CACHE_CAPACITY + 2, 0.75f, true)
     private val inFlight = HashMap<String, InFlight>()
 
-    /** Prefetches a single upcoming [track], cancelling any other unawaited in-flight prefetch. */
-    fun prepare(track: Track) {
-        if (track.isLocal) return
-        prepareAhead(listOf(track))
-    }
+    fun prepare(track: Track) { if (!track.isLocal) prepareAhead(listOf(track)) }
 
-    /**
-     * Concurrently prefetches up to [MAX_PREFETCH] upcoming non-local [tracks].
-     *
-     * Tracks already fresh in the LRU cache or already being looked up are reused without
-     * duplicate upstream requests. Unawaited in-flight prefetches outside the new window
-     * are cancelled, while already-resolved entries remain in the LRU cache.
-     */
     fun prepareAhead(tracks: List<Track>) {
-        val targets = tracks
-            .asSequence()
-            .filterNot { it.isLocal }
-            .distinctBy { it.id }
-            .take(MAX_PREFETCH)
-            .toList()
+        val targets = tracks.asSequence().filterNot { it.isLocal }.distinctBy { it.id }.take(MAX_PREFETCH).toList()
         val targetIds = targets.mapTo(HashSet(targets.size)) { it.id }
-        val toCancel = ArrayList<Job>()
-        val toStart = ArrayList<Job>()
-
+        val toCancel = ArrayList<Job>(); val toStart = ArrayList<Job>()
         synchronized(lock) {
-            val iterator = inFlight.entries.iterator()
-            while (iterator.hasNext()) {
-                val (trackId, entry) = iterator.next()
-                if (entry.isPrefetch && entry.waiters == 0 && trackId !in targetIds) {
-                    toCancel.add(entry.job)
-                    iterator.remove()
-                }
-            }
-            for (track in targets) {
-                if (getCachedLocked(track.id) != null) continue
-                val existing = inFlight[track.id]
+            inFlight.entries.removeIf { (id, e) -> (e.isPrefetch && e.waiters == 0 && id !in targetIds).also { if (it) toCancel.add(e.job) } }
+            for (t in targets) {
+                if (getCachedLocked(t.id) != null) continue
+                val existing = inFlight[t.id]
                 if (existing != null && existing.alive && existing.fresh) continue
-                if (existing != null && existing.alive && existing.waiters == 0) {
-                    toCancel.add(existing.job)
-                }
-                val created = createInFlightLocked(track, isPrefetch = true, initialWaiters = 0)
-                toStart.add(created.job)
+                if (existing != null && existing.alive && existing.waiters == 0) toCancel.add(existing.job)
+                toStart.add(createInFlightLocked(t, isPrefetch = true, initialWaiters = 0).job)
             }
         }
-
-        toCancel.forEach { it.cancel() }
-        toStart.forEach { it.start() }
+        toCancel.forEach(Job::cancel); toStart.forEach(Job::start)
     }
 
     override suspend fun resolve(track: Track): ResolvedStream {
         while (true) {
-            var jobToStart: Job? = null
-            var joined: InFlight? = null
+            var jobToStart: Job? = null; var joined: InFlight? = null
             val cached = synchronized(lock) {
                 getCachedLocked(track.id) ?: run {
                     val existing = inFlight[track.id]
                     if (existing != null && existing.alive && existing.fresh) {
-                        existing.isPrefetch = false
-                        existing.waiters++
-                        joined = existing
+                        existing.isPrefetch = false; existing.waiters++; joined = existing
                     } else {
-                        val created = createInFlightLocked(track, isPrefetch = false, initialWaiters = 1)
-                        joined = created
-                        jobToStart = created.job
+                        createInFlightLocked(track, false, 1).also { joined = it; jobToStart = it.job }
                     }
                     null
                 }
             }
-
-            if (cached != null) {
-                healthTracker?.recordCacheHit(upstream.id)
-                return cached
-            }
-
+            if (cached != null) { healthTracker?.recordCacheHit(upstream.id); return cached }
             jobToStart?.start()
             val entry = checkNotNull(joined)
             try {
                 return entry.deferred.await()
-            } catch (e: CancellationException) {
-                // If our caller is still active, only an older prefetch was cancelled; retry cleanly.
+            } catch (_: CancellationException) {
                 currentCoroutineContext().ensureActive()
             } finally {
-                var cancelOrphan: Job? = null
                 synchronized(lock) {
                     entry.waiters = (entry.waiters - 1).coerceAtLeast(0)
                     if (entry.waiters == 0 && !entry.isPrefetch && entry.alive && !entry.deferred.isCompleted) {
-                        cancelOrphan = entry.job
-                        if (inFlight[track.id] === entry) inFlight.remove(track.id)
+                        if (inFlight[track.id] === entry) inFlight.remove(track.id); entry.job
+                    } else {
+                        null
                     }
-                }
-                cancelOrphan?.cancel()
+                }?.cancel()
             }
         }
     }
 
-    private fun getCachedLocked(trackId: String): ResolvedStream? {
-        val entry = cache[trackId] ?: return null
-        if (!entry.fresh) {
-            cache.remove(trackId)
-            return null
-        }
-        return entry.stream
-    }
-
-    private fun putCacheLocked(trackId: String, entry: CachedStream) {
-        cache[trackId] = entry
-        while (cache.size > CACHE_CAPACITY) {
-            val eldestKey = cache.entries.iterator().next().key
-            cache.remove(eldestKey)
-        }
-    }
+    private fun getCachedLocked(trackId: String): ResolvedStream? =
+        cache[trackId]?.let { if (it.fresh) it.stream else { cache.remove(trackId); null } }
 
     private fun createInFlightLocked(track: Track, isPrefetch: Boolean, initialWaiters: Int): InFlight {
-        val deferred = CompletableDeferred<ResolvedStream>()
-        val startedAt = timeSource.markNow()
-        lateinit var entry: InFlight
+        val deferred = CompletableDeferred<ResolvedStream>(); lateinit var entry: InFlight
         val job = scope.launch(start = CoroutineStart.LAZY) {
-            val lookupStart = timeSource.markNow()
+            val t0 = timeSource.markNow()
             try {
-                val resolved = upstream.resolve(track)
-                val elapsedMs = lookupStart.elapsedNow().inWholeMilliseconds
-                val completedAt = timeSource.markNow()
-                healthTracker?.recordSuccess(upstream.id, elapsedMs)
+                val resolved = upstream.resolve(track); val done = timeSource.markNow()
+                healthTracker?.recordSuccess(upstream.id, t0.elapsedNow().inWholeMilliseconds)
                 synchronized(lock) {
                     if (!track.isLocal) {
-                        putCacheLocked(track.id, CachedStream(resolved, completedAt))
+                        cache[track.id] = CachedStream(resolved, done)
+                        while (cache.size > CACHE_CAPACITY) cache.remove(cache.entries.iterator().next().key)
                     }
                     if (inFlight[track.id] === entry) inFlight.remove(track.id)
                 }
                 deferred.complete(resolved)
             } catch (e: CancellationException) {
-                synchronized(lock) {
-                    if (inFlight[track.id] === entry) inFlight.remove(track.id)
-                }
-                deferred.cancel(e)
-                throw e
+                synchronized(lock) { if (inFlight[track.id] === entry) inFlight.remove(track.id) }
+                deferred.cancel(e); throw e
             } catch (e: Exception) {
-                val elapsedMs = lookupStart.elapsedNow().inWholeMilliseconds
-                healthTracker?.recordFailure(upstream.id, elapsedMs, e)
-                synchronized(lock) {
-                    if (inFlight[track.id] === entry) inFlight.remove(track.id)
-                }
+                healthTracker?.recordFailure(upstream.id, t0.elapsedNow().inWholeMilliseconds, e)
+                synchronized(lock) { if (inFlight[track.id] === entry) inFlight.remove(track.id) }
                 deferred.completeExceptionally(e)
             }
         }
-        entry = InFlight(
-            trackId = track.id,
-            startedAt = startedAt,
-            deferred = deferred,
-            job = job,
-            isPrefetch = isPrefetch,
-            waiters = initialWaiters,
-        )
-        inFlight[track.id] = entry
-        return entry
+        return InFlight(track.id, timeSource.markNow(), deferred, job, isPrefetch, initialWaiters).also { entry = it; inFlight[track.id] = it }
     }
 
     companion object {

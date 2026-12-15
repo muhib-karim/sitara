@@ -11,7 +11,6 @@ abstract class LocalDao {
     @Query("SELECT * FROM local_songs ORDER BY added_at DESC, uri")
     abstract fun songs(): Flow<List<LocalSongEntity>>
 
-    /** The songs found in one place: a picked folder, or the phone's music when [folder] is null. */
     @Query("SELECT * FROM local_songs WHERE folder IS :folder")
     abstract suspend fun songsIn(folder: String?): List<LocalSongEntity>
 
@@ -21,11 +20,9 @@ abstract class LocalDao {
     @Query("DELETE FROM local_songs WHERE uri IN (:uris)")
     abstract suspend fun delete(uris: List<String>)
 
-    /** One scan's result for one place, all or nothing. */
     @Transaction
     open suspend fun applyScan(found: List<LocalSongEntity>, gone: List<String>) {
         upsert(found)
-        // Older SQLite allows 999 bound values a statement.
         gone.chunked(500).forEach { delete(it) }
     }
 

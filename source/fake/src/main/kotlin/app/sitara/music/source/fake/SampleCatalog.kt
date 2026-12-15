@@ -6,11 +6,6 @@ import app.sitara.music.core.model.Artwork
 import app.sitara.music.core.model.Playlist
 import app.sitara.music.core.model.Track
 
-/**
- * Invented artists, albums and songs used by the fake source, previews and screenshot tests.
- * Covers are colour specs; their `sample:cover/` URLs are drawn from those colours by the debug image loader,
- * so nothing here is copyrighted and nothing goes over the network.
- */
 object SampleCatalog {
     private fun art(vararg argb: Long) = Artwork(argb.map { it.toInt() }, imageUrl = "sample:cover/" + argb.joinToString("-") { "%08X".format(it) })
 
@@ -24,57 +19,19 @@ object SampleCatalog {
 
     private var trackCounter = 0
 
-    private fun track(title: String, artist: Artist, album: String, seconds: Int, vararg argb: Long): Track {
-        trackCounter++
-        return Track(
-            id = "tr-%02d".format(trackCounter),
-            title = title,
-            artist = artist.name,
-            album = album,
-            durationMs = seconds * 1_000L,
-            artwork = art(*argb),
-            artistId = artist.id,
-        )
-    }
+    private fun album(id: String, title: String, artist: Artist, year: Int, artwork: Artwork, vararg songs: Pair<String, Int>) = Album(
+        id, title, artist.name, year, artwork,
+        songs.map { (name, sec) -> Track("tr-%02d".format(++trackCounter), name, artist.name, title, sec * 1_000L, artwork, artistId = artist.id) },
+        artistId = artist.id,
+    )
 
     val albums: List<Album> = listOf(
-        Album(
-            "al-afterglow", "Afterglow Atlas", "Lumen Drift", 2025, art(0xFF6C5CE7, 0xFF00CEC9, 0xFF0B0B14),
-            listOf(
-                track("Starlit Avenue", artists[0], "Afterglow Atlas", 372, 0xFF6C5CE7, 0xFF00CEC9, 0xFF0B0B14),
-                track("Glass Horizon", artists[0], "Afterglow Atlas", 425, 0xFF6C5CE7, 0xFF00CEC9, 0xFF0B0B14),
-                track("Low Orbit Lullaby", artists[0], "Afterglow Atlas", 344, 0xFF6C5CE7, 0xFF00CEC9, 0xFF0B0B14),
-            ),
-        ),
-        Album(
-            "al-saltwater", "Saltwater Letters", "Ondine Vale", 2024, art(0xFFFF6B9A, 0xFFFFC371),
-            listOf(
-                track("Paper Boats", artists[1], "Saltwater Letters", 302, 0xFFFF6B9A, 0xFFFFC371),
-                track("Tidepool Hearts", artists[1], "Saltwater Letters", 361, 0xFFFF6B9A, 0xFFFFC371),
-            ),
-        ),
-        Album(
-            "al-deepwater", "Deep Water Radio", "Kestrel & The Tide", 2023, art(0xFF0F2027, 0xFF2C5364, 0xFF4CA1AF),
-            listOf(
-                track("Lighthouse Frequency", artists[2], "Deep Water Radio", 290, 0xFF0F2027, 0xFF2C5364, 0xFF4CA1AF),
-                track("Undertow", artists[2], "Deep Water Radio", 333, 0xFF0F2027, 0xFF2C5364, 0xFF4CA1AF),
-            ),
-        ),
-        Album(
-            "al-goldhour", "Gold Hour", "Mira Sol", 2026, art(0xFFF5C451, 0xFFE17055),
-            listOf(
-                track("Marigold", artists[3], "Gold Hour", 318, 0xFFF5C451, 0xFFE17055),
-                track("Sunroom", artists[3], "Gold Hour", 275, 0xFFF5C451, 0xFFE17055),
-            ),
-        ),
-        Album(
-            "al-signal", "Signal / Noise", "Northbound Static", 2025, art(0xFF8B7CFF, 0xFF1E1B4B),
-            listOf(
-                track("Night Bus Static", artists[4], "Signal / Noise", 401, 0xFF8B7CFF, 0xFF1E1B4B),
-                track("Neon Transit", artists[4], "Signal / Noise", 356, 0xFF8B7CFF, 0xFF1E1B4B),
-            ),
-        ),
-    ).map { album -> album.copy(artistId = artists.single { it.name == album.artist }.id) }
+        album("al-afterglow", "Afterglow Atlas", artists[0], 2025, art(0xFF6C5CE7, 0xFF00CEC9, 0xFF0B0B14), "Starlit Avenue" to 372, "Glass Horizon" to 425, "Low Orbit Lullaby" to 344),
+        album("al-saltwater", "Saltwater Letters", artists[1], 2024, art(0xFFFF6B9A, 0xFFFFC371), "Paper Boats" to 302, "Tidepool Hearts" to 361),
+        album("al-deepwater", "Deep Water Radio", artists[2], 2023, art(0xFF0F2027, 0xFF2C5364, 0xFF4CA1AF), "Lighthouse Frequency" to 290, "Undertow" to 333),
+        album("al-goldhour", "Gold Hour", artists[3], 2026, art(0xFFF5C451, 0xFFE17055), "Marigold" to 318, "Sunroom" to 275),
+        album("al-signal", "Signal / Noise", artists[4], 2025, art(0xFF8B7CFF, 0xFF1E1B4B), "Night Bus Static" to 401, "Neon Transit" to 356),
+    )
 
     val tracks: List<Track> = albums.flatMap { it.tracks }
 
@@ -84,7 +41,6 @@ object SampleCatalog {
         Playlist("pl-sun", "Sunday Gold", "Warm, bright, unhurried", art(0xFFF5C451, 0xFFFF6B9A), tracks.takeLast(5)),
     )
 
-    /** Original sample lyrics with word timings, written for the demo. */
     val demoLyricsLrc: String = """
         [ti:Starlit Avenue]
         [00:04.00]<00:04.00>Streetlights <00:04.80>hum <00:05.30>a <00:05.60>quiet <00:06.20>tune
@@ -99,6 +55,5 @@ object SampleCatalog {
         [00:37.40]<00:37.40>Turn <00:37.90>the <00:38.20>whole <00:38.70>night <00:39.20>into <00:39.70>a <00:40.00>smile
     """.trimIndent()
 
-    /** Royalty-free algorithmic demo tracks (SoundHelix examples). */
     fun demoStreamUrl(index: Int): String = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-${(index % 16) + 1}.mp3"
 }

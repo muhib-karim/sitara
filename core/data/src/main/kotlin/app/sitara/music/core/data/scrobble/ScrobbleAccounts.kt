@@ -26,17 +26,12 @@ import kotlinx.coroutines.flow.map
 private val Context.scrobblingStore: DataStore<Preferences> by preferencesDataStore(name = "sitara_scrobbling")
 private val PAUSED = booleanPreferencesKey("paused")
 
-/** Seals and opens a credential; [decrypt] is null for anything it cannot open. */
 interface SecretCipher {
     fun encrypt(plain: String): String
 
     fun decrypt(sealed: String): String?
 }
 
-/**
- * The scrobbling services the listener connected: user names and settings in a DataStore of their own, each token or
- * session key sealed by [cipher] (an Android Keystore key in the app) before it is written.
- */
 class ScrobbleAccounts(private val store: DataStore<Preferences>, private val cipher: SecretCipher) {
     constructor(context: Context) : this(context.applicationContext.scrobblingStore, KeystoreCipher())
 
@@ -44,32 +39,29 @@ class ScrobbleAccounts(private val store: DataStore<Preferences>, private val ci
         ScrobbleSetup(
             paused = prefs[PAUSED] ?: false,
             accounts = ScrobbleService.entries.mapNotNull { service ->
-                val keys = Keys(service)
-                prefs[keys.user]?.let { ScrobbleAccount(service, it, prefs[keys.libraryOnly] ?: false, prefs[keys.signInNeeded] ?: false) }
+                val k = Keys(service)
+                prefs[k.user]?.let { ScrobbleAccount(service, it, prefs[k.libraryOnly] ?: false, prefs[k.signInNeeded] ?: false) }
             },
         )
     }
 
-    /** [service]'s token or session key; null when it is not connected or the sealed copy cannot be opened. */
     suspend fun secret(service: ScrobbleService): String? = store.data.first()[Keys(service).secret]?.let(cipher::decrypt)
 
-    /** Connects [service] as [userName], or signs it in again, clearing an ended session. */
     suspend fun connect(service: ScrobbleService, userName: String, secret: String) {
         val sealed = cipher.encrypt(secret)
-        val keys = Keys(service)
+        val k = Keys(service)
         store.edit {
-            it[keys.user] = userName
-            it[keys.secret] = sealed
-            it.remove(keys.signInNeeded)
+            it[k.user] = userName
+            it[k.secret] = sealed
+            it.remove(k.signInNeeded)
         }
     }
 
     suspend fun disconnect(service: ScrobbleService) {
-        val keys = Keys(service)
-        store.edit { prefs -> listOf(keys.user, keys.secret, keys.libraryOnly, keys.signInNeeded).forEach { prefs.remove(it) } }
+        val k = Keys(service)
+        store.edit { prefs -> listOf(k.user, k.secret, k.libraryOnly, k.signInNeeded).forEach { prefs.remove(it) } }
     }
 
-    /** The service ended the session; plays keep waiting for a new sign-in. */
     suspend fun signInNeeded(service: ScrobbleService) {
         store.edit { it[Keys(service).signInNeeded] = true }
     }
@@ -91,31 +83,27 @@ class ScrobbleAccounts(private val store: DataStore<Preferences>, private val ci
     }
 }
 
-/** AES-GCM with a key that never leaves the Android Keystore; a sealed value is the IV and the ciphertext in Base64. */
 internal class KeystoreCipher : SecretCipher {
     override fun encrypt(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
         return Base64.encodeToString(cipher.iv + cipher.doFinal(plain.encodeToByteArray()), Base64.NO_WRAP)
     }
 
-    // A sealed value from another phone (a restored backup) or a cleared Keystore cannot be opened: the listener signs in again.
     override fun decrypt(sealed: String): String? = try {
         val bytes = Base64.decode(sealed, Base64.NO_WRAP)
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES)) }
         cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES).decodeToString()
-    } catch (e: GeneralSecurityException) {
+    } catch (_: GeneralSecurityException) {
         null
-    } catch (e: IllegalArgumentException) {
+    } catch (_: IllegalArgumentException) {
         null
     }
 
     private fun key(): SecretKey {
-        val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-        (keyStore.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        val ks = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
         val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .build()
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build()
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply { init(spec) }.generateKey()
     }
 

@@ -15,14 +15,11 @@ private val Context.settingsStore: DataStore<Preferences> by preferencesDataStor
 class SettingsRepository(context: Context) {
     private val store = context.applicationContext.settingsStore
 
-    val settings: Flow<SitaraSettings> = store.data.map { prefs ->
-        SettingsCodec.decode(prefs.asMap().entries.associate { (k, v) -> k.name to v.toString() })
-    }
+    val settings: Flow<SitaraSettings> = store.data.map { it.decode() }
 
     suspend fun update(transform: (SitaraSettings) -> SitaraSettings) {
-        store.edit { prefs ->
-            val current = SettingsCodec.decode(prefs.asMap().entries.associate { (k, v) -> k.name to v.toString() })
-            SettingsCodec.encode(transform(current)).forEach { (k, v) -> prefs[stringPreferencesKey(k)] = v }
-        }
+        store.edit { prefs -> SettingsCodec.encode(transform(prefs.decode())).forEach { (k, v) -> prefs[stringPreferencesKey(k)] = v } }
     }
+
+    private fun Preferences.decode() = SettingsCodec.decode(asMap().entries.associate { (k, v) -> k.name to v.toString() })
 }

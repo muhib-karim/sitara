@@ -7,18 +7,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val Inter = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_bold, FontWeight.Bold),
-)
-
-val InterDisplay = FontFamily(
-    Font(R.font.inter_display_bold, FontWeight.Bold),
-    Font(R.font.inter_display_extrabold, FontWeight.ExtraBold),
-)
-
+val Inter = FontFamily(Font(R.font.inter_regular, FontWeight.Normal), Font(R.font.inter_medium, FontWeight.Medium), Font(R.font.inter_semibold, FontWeight.SemiBold), Font(R.font.inter_bold, FontWeight.Bold))
+val InterDisplay = FontFamily(Font(R.font.inter_display_bold, FontWeight.Bold), Font(R.font.inter_display_extrabold, FontWeight.ExtraBold))
 val LyricStyle = TextStyle(fontFamily = InterDisplay, fontSize = 32.sp, lineHeight = 37.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
 val SectionStyle = TextStyle(fontFamily = InterDisplay, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
 

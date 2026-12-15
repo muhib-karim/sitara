@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.text.TextPaint
 import android.text.TextUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -47,28 +48,18 @@ import androidx.compose.ui.unit.dp
 import app.sitara.music.core.common.QrCode
 import app.sitara.music.core.model.ShareTarget
 
-/**
- * A QR code for [text], dark on white with the four-module quiet zone scanners need, whatever the theme: a camera
- * pointed at the screen opens the link.
- */
 @Composable
 fun QrCodeImage(text: String, modifier: Modifier = Modifier) {
     val code = remember(text) { QrCode.encode(text) }
-    val description = stringResource(R.string.ds_qr_code_for, text)
-    Canvas(
-        modifier.aspectRatio(1f).clip(RoundedCornerShape(SitaraRadius.Cover)).background(Color.White).testTag("qr-code")
-            .semantics { contentDescription = description },
-    ) {
-        val cell = size.minDimension / (code.size + 2 * QUIET_ZONE)
+    val desc = stringResource(R.string.ds_qr_code_for, text)
+    Canvas(modifier.aspectRatio(1f).clip(RoundedCornerShape(SitaraRadius.Cover)).background(Color.White).testTag("qr-code").semantics { contentDescription = desc }) {
+        val cell = size.minDimension / (code.size + 8)
         for (y in 0 until code.size) {
-            for (x in 0 until code.size) {
-                if (code[x, y]) drawRect(Color.Black, Offset((x + QUIET_ZONE) * cell, (y + QUIET_ZONE) * cell), Size(cell + 0.5f, cell + 0.5f))
-            }
+            for (x in 0 until code.size) if (code[x, y]) drawRect(Color.Black, Offset((x + 4) * cell, (y + 4) * cell), Size(cell + 0.5f, cell + 0.5f))
         }
     }
 }
 
-/** Share: the link as text, its QR code to scan from the screen, or the code as an image. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShareSheetContent(target: ShareTarget, onSendLink: () -> Unit, onShareImage: () -> Unit) {
@@ -77,16 +68,14 @@ fun ShareSheetContent(target: ShareTarget, onSendLink: () -> Unit, onShareImage:
             ArtworkImage(target.artwork, Modifier.size(48.dp), cornerRadius = SitaraRadius.Cover)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(target.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(target.title, Modifier.semantics { heading() }, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                 if (target.artist || target.subtitle.isNotBlank()) {
-                    Text(if (target.artist) stringResource(R.string.ds_artist) else target.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (target.artist) stringResource(R.string.ds_artist) else target.subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
         QrCodeImage(target.link, Modifier.padding(vertical = 16.dp).widthIn(max = 280.dp).fillMaxWidth())
-        SelectionContainer {
-            Text(target.link, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
+        SelectionContainer { Text(target.link, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
         FlowRow(Modifier.padding(top = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton(stringResource(R.string.ds_send_link), onSendLink)
             PillButton(stringResource(R.string.ds_share_qr_image), onShareImage, primary = false)
@@ -94,56 +83,25 @@ fun ShareSheetContent(target: ShareTarget, onSendLink: () -> Unit, onShareImage:
     }
 }
 
-/** Offers [text] to the share sheet titled [title]. */
-fun shareText(context: Context, text: String, title: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    context.startActivity(Intent.createChooser(send, title))
-}
+fun shareText(context: Context, text: String, title: String) =
+    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), title))
 
-/** A 1080 × 1280 card with [target]'s QR code and name, offered to the share sheet as a PNG. */
-suspend fun shareQrCard(context: Context, target: ShareTarget) {
+suspend fun shareQrCard(context: Context, target: ShareTarget) =
     shareImage(context, qrCard(if (target.artist) target.copy(subtitle = context.getString(R.string.ds_artist)) else target), "sitara-qr.png", context.getString(R.string.ds_share_qr_code))
-}
 
-/** The shared card: white, the code with its quiet zone, then the title and subtitle under it. */
 fun qrCard(target: ShareTarget, width: Int = 1080, height: Int = 1280): Bitmap {
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    canvas.drawColor(AndroidColor.WHITE)
+    val canvas = Canvas(bitmap).apply { drawColor(AndroidColor.WHITE) }
     val code = QrCode.encode(target.link)
-    val side = width * 0.8f
-    val cell = side / (code.size + 2 * QUIET_ZONE)
-    val left = (width - side) / 2
-    val top = width * 0.08f
+    val side = width * 0.8f; val cell = side / (code.size + 8); val left = (width - side) / 2; val top = width * 0.08f
     val dark = Paint().apply { color = AndroidColor.BLACK }
     for (y in 0 until code.size) {
-        for (x in 0 until code.size) {
-            if (code[x, y]) {
-                val l = left + (x + QUIET_ZONE) * cell
-                val t = top + (y + QUIET_ZONE) * cell
-                canvas.drawRect(l, t, l + cell + 0.5f, t + cell + 0.5f, dark)
-            }
-        }
+        for (x in 0 until code.size) if (code[x, y]) { val l = left + (x + 4) * cell; val t = top + (y + 4) * cell; canvas.drawRect(l, t, l + cell + 0.5f, t + cell + 0.5f, dark) }
     }
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.BLACK
-        textSize = width * 0.05f
-        typeface = Typeface.DEFAULT_BOLD
-        textAlign = Paint.Align.CENTER
-    }
-    val subtitlePaint = Paint(titlePaint).apply {
-        color = AndroidColor.DKGRAY
-        textSize = width * 0.038f
-        typeface = Typeface.DEFAULT
-    }
-    val textWidth = width * 0.86f
-    val baseline = top + side + width * 0.08f
-    canvas.drawText(TextUtils.ellipsize(target.title, android.text.TextPaint(titlePaint), textWidth, TextUtils.TruncateAt.END).toString(), width / 2f, baseline, titlePaint)
-    if (target.subtitle.isNotBlank()) {
-        val line = TextUtils.ellipsize(target.subtitle, android.text.TextPaint(subtitlePaint), textWidth, TextUtils.TruncateAt.END).toString()
-        canvas.drawText(line, width / 2f, baseline + width * 0.06f, subtitlePaint)
-    }
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.BLACK; textSize = width * 0.05f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+    val subPaint = Paint(titlePaint).apply { color = AndroidColor.DKGRAY; textSize = width * 0.038f; typeface = Typeface.DEFAULT }
+    val tw = width * 0.86f; val baseline = top + side + width * 0.08f
+    canvas.drawText(TextUtils.ellipsize(target.title, TextPaint(titlePaint), tw, TextUtils.TruncateAt.END).toString(), width / 2f, baseline, titlePaint)
+    if (target.subtitle.isNotBlank()) canvas.drawText(TextUtils.ellipsize(target.subtitle, TextPaint(subPaint), tw, TextUtils.TruncateAt.END).toString(), width / 2f, baseline + width * 0.06f, subPaint)
     return bitmap
 }
-
-private const val QUIET_ZONE = 4

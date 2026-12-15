@@ -24,10 +24,8 @@ internal val SearchFilter.extractorFilter: String
         SearchFilter.PLAYLISTS -> MUSIC_PLAYLISTS
     }
 
-/** One YouTube Music search page as results of the kind [filter] asked for; rows are keyed by id, so repeats are dropped. */
-internal fun musicResults(query: String, filter: SearchFilter, items: List<InfoItem>): SearchResults {
-    val empty = SearchResults.empty(query)
-    return when (filter) {
+internal fun musicResults(query: String, filter: SearchFilter, items: List<InfoItem>): SearchResults = SearchResults.empty(query).let { empty ->
+    when (filter) {
         SearchFilter.SONGS -> empty.copy(tracks = items.filterIsInstance<StreamInfoItem>().tracks())
         SearchFilter.ALBUMS -> empty.copy(albums = items.filterIsInstance<PlaylistInfoItem>().mapNotNull { it.toAlbum() }.distinctBy { it.id })
         SearchFilter.ARTISTS -> empty.copy(artists = items.filterIsInstance<ChannelInfoItem>().mapNotNull { it.toArtist() }.distinctBy { it.id })
@@ -35,42 +33,21 @@ internal fun musicResults(query: String, filter: SearchFilter, items: List<InfoI
     }
 }
 
-/**
- * A YouTube Music album, which is an auto-generated `OLAK5uy…` playlist. YouTube titles those "Album - <title>" and
- * credits the artist's topic channel; when no uploader is given, the first track's artist stands in.
- */
 internal fun albumPage(id: String, title: String, uploaderName: String?, uploaderUrl: String?, thumbnails: List<Image>, items: List<StreamInfoItem>): Album {
     val albumTitle = title.removePrefix("Album - ")
     val tracks = items.tracks().map { it.copy(album = albumTitle) }
     return Album(
-        id = id,
-        title = albumTitle,
-        artist = artistName(uploaderName).ifEmpty { tracks.firstOrNull()?.artist.orEmpty() },
-        year = null,
-        artwork = artwork(id, thumbnails),
-        tracks = tracks,
-        artistId = channelIdFromUrl(uploaderUrl) ?: tracks.firstOrNull()?.artistId,
+        id, albumTitle, artistName(uploaderName).ifEmpty { tracks.firstOrNull()?.artist.orEmpty() }, null,
+        artwork(id, thumbnails), tracks, channelIdFromUrl(uploaderUrl) ?: tracks.firstOrNull()?.artistId,
     )
 }
 
-internal fun playlistPage(id: String, title: String, uploaderName: String?, thumbnails: List<Image>, items: List<StreamInfoItem>) = Playlist(
-    id = id,
-    title = title,
-    description = "",
-    artwork = artwork(id, thumbnails),
-    tracks = items.tracks(),
-    curator = artistName(uploaderName),
-)
+internal fun playlistPage(id: String, title: String, uploaderName: String?, thumbnails: List<Image>, items: List<StreamInfoItem>) =
+    Playlist(id, title, "", artwork(id, thumbnails), items.tracks(), curator = artistName(uploaderName))
 
 private fun List<StreamInfoItem>.tracks(): List<Track> = mapNotNull { it.toTrack() }.distinctBy { it.id }
 
-private fun ChannelInfoItem.toArtist(): Artist? {
-    val id = channelIdFromUrl(url) ?: return null
-    return Artist(id, artistName(name), artwork(id, thumbnails))
-}
+private fun ChannelInfoItem.toArtist(): Artist? = channelIdFromUrl(url)?.let { Artist(it, artistName(name), artwork(it, thumbnails)) }
 
-/** A playlist preview from a search item; its tracks load on its own page. */
-private fun PlaylistInfoItem.toPlaylist(): Playlist? {
-    val id = playlistIdFromUrl(url) ?: return null
-    return Playlist(id = id, title = name, description = "", artwork = artwork(id, thumbnails), tracks = emptyList(), curator = artistName(uploaderName))
-}
+private fun PlaylistInfoItem.toPlaylist(): Playlist? =
+    playlistIdFromUrl(url)?.let { Playlist(it, name, "", artwork(it, thumbnails), emptyList(), curator = artistName(uploaderName)) }

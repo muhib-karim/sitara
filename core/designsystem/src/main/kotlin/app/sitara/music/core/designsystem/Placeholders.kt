@@ -19,26 +19,13 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
-// Placeholders are drawn in a screen's own layout while it loads, so the page keeps its shape. They pulse gently
-// between full and 45 % opacity; with reduced motion they hold still.
-
-/** One pulse for a group of placeholders. */
 @Composable
-fun rememberPlaceholderPulse(): State<Float> {
-    if (LocalReducedMotion.current) return remember { mutableFloatStateOf(STILL_ALPHA) }
-    return rememberInfiniteTransition(label = "placeholder").animateFloat(
-        initialValue = STILL_ALPHA,
-        targetValue = 0.45f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 900), RepeatMode.Reverse),
-        label = "placeholder pulse",
-    )
+fun rememberPlaceholderPulse(): State<Float> = if (LocalReducedMotion.current) {
+    remember { mutableFloatStateOf(1f) }
+} else {
+    rememberInfiniteTransition(label = "placeholder").animateFloat(1f, 0.45f, infiniteRepeatable(tween(900), RepeatMode.Reverse), "placeholder pulse")
 }
 
-/** A block standing in for content that is loading. */
 @Composable
-fun PlaceholderBlock(pulse: State<Float>, modifier: Modifier, shape: Shape = RoundedCornerShape(6.dp)) {
-    // The alpha is read while drawing, so the pulse redraws without recomposing.
+fun PlaceholderBlock(pulse: State<Float>, modifier: Modifier, shape: Shape = RoundedCornerShape(6.dp)) =
     Box(modifier.graphicsLayer { alpha = pulse.value }.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest))
-}
-
-private const val STILL_ALPHA = 1f

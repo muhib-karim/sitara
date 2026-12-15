@@ -9,28 +9,19 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaConstants
 
-/** How a car lays out the tree unless a folder says otherwise: everything as a list. */
 @OptIn(UnstableApi::class)
 internal fun defaultContentStyle(): Bundle = bundleOf(
     MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE to MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM,
     MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE to MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM,
 )
 
-/** [node] as a Media3 item: a song is playable, everything else browsable, each typed and styled so cars can lay it out. */
+@OptIn(UnstableApi::class)
 internal fun BrowseNode.toMediaItem(): MediaItem = MediaItem.Builder()
     .setMediaId(id.mediaId)
     .setMediaMetadata(
-        MediaMetadata.Builder()
-            .setTitle(title)
-            .setArtist(subtitle)
-            .setArtworkUri(artworkUrl?.toUri())
-            .setIsPlayable(playable)
-            .setIsBrowsable(!playable)
-            .setMediaType(mediaType(id))
-            .setExtras(contentStyle(id))
-            .build(),
-    )
-    .build()
+        MediaMetadata.Builder().setTitle(title).setArtist(subtitle).setArtworkUri(artworkUrl?.toUri())
+            .setIsPlayable(playable).setIsBrowsable(!playable).setMediaType(mediaType(id)).setExtras(contentStyle(id)).build(),
+    ).build()
 
 private fun mediaType(id: BrowseId): Int = when (id) {
     BrowseId.Root, BrowseId.Library -> MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
@@ -43,7 +34,6 @@ private fun mediaType(id: BrowseId): Int = when (id) {
     is BrowseId.Song -> MediaMetadata.MEDIA_TYPE_MUSIC
 }
 
-/** Covers read best as a grid (playlists, albums, artists), songs as a list. */
 @OptIn(UnstableApi::class)
 private fun contentStyle(id: BrowseId): Bundle? = when (id) {
     BrowseId.Playlists, BrowseId.Albums, BrowseId.Artists -> bundleOf(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE to MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)

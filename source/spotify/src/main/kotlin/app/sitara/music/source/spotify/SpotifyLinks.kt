@@ -3,15 +3,9 @@ package app.sitara.music.source.spotify
 import app.sitara.music.core.model.SpotifyLink
 import java.net.URI
 
-/**
- * The Spotify playlist or album [text] links to: `open.spotify.com/playlist/<id>` (also with a language path such as
- * `/intl-de/` and with share parameters), `spotify:playlist:<id>`, and the same for albums. Null for anything else,
- * including a link to one song (see [isSpotifySongLink]).
- */
-fun spotifyLinkFrom(text: String): SpotifyLink? = text.trim().split(Regex("\\s+")).firstNotNullOfOrNull(::fromToken)
+fun spotifyLinkFrom(text: String): SpotifyLink? = text.trim().split(SPACES).firstNotNullOfOrNull(::fromToken)
 
-/** Whether [text] holds a Spotify link to one song (which an import cannot take as a list). */
-fun isSpotifySongLink(text: String): Boolean = text.trim().split(Regex("\\s+")).any { token ->
+fun isSpotifySongLink(text: String): Boolean = text.trim().split(SPACES).any { token ->
     token.startsWith("spotify:track:") || pathOf(token)?.let { kindAndId(it)?.first == "track" } == true
 }
 
@@ -20,8 +14,7 @@ private fun fromToken(token: String): SpotifyLink? {
         val parts = token.split(':')
         return if (parts.size == 3) link(parts[1], parts[2]) else null
     }
-    val (kind, id) = pathOf(token)?.let(::kindAndId) ?: return null
-    return link(kind, id)
+    return pathOf(token)?.let(::kindAndId)?.let { (k, id) -> link(k, id) }
 }
 
 private fun pathOf(token: String): List<String>? {
@@ -30,19 +23,15 @@ private fun pathOf(token: String): List<String>? {
     return uri.path.orEmpty().split('/').filter(String::isNotEmpty)
 }
 
-// "/intl-xx/" and "/embed/" come before the kind.
-private fun kindAndId(path: List<String>): Pair<String, String>? {
-    val rest = path.dropWhile { it.startsWith("intl-") || it == "embed" }
-    return if (rest.size >= 2) rest[0] to rest[1] else null
-}
+private fun kindAndId(path: List<String>): Pair<String, String>? =
+    path.dropWhile { it.startsWith("intl-") || it == "embed" }.takeIf { it.size >= 2 }?.let { it[0] to it[1] }
 
-private fun link(kind: String, id: String): SpotifyLink? {
-    if (!ID.matches(id)) return null
-    return when (kind) {
-        "playlist" -> SpotifyLink(SpotifyLink.Kind.PLAYLIST, id)
-        "album" -> SpotifyLink(SpotifyLink.Kind.ALBUM, id)
-        else -> null
-    }
+private fun link(kind: String, id: String): SpotifyLink? = when {
+    !ID.matches(id) -> null
+    kind == "playlist" -> SpotifyLink(SpotifyLink.Kind.PLAYLIST, id)
+    kind == "album" -> SpotifyLink(SpotifyLink.Kind.ALBUM, id)
+    else -> null
 }
 
 private val ID = Regex("[A-Za-z0-9]{22}")
+private val SPACES = Regex("\\s+")

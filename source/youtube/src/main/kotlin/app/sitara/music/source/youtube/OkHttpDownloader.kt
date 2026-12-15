@@ -7,16 +7,12 @@ import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 
-// YouTube serves its regular web responses, which the extractor parses, only to browser user agents.
 internal const val BROWSER_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
 
-/** NewPipeExtractor's HTTP layer on OkHttp. HTTP 429 becomes [ReCaptchaException], which the extractor expects for rate limiting. */
 class OkHttpDownloader(private val client: OkHttpClient) : Downloader() {
-    override fun execute(request: Request): Response {
-        client.newCall(request.toOkHttp()).execute().use { response ->
-            if (response.code == 429) throw ReCaptchaException("Rate limited by ${response.request.url.host}", request.url())
-            return Response(response.code, response.message, response.headers.toMultimap(), response.body.string(), response.request.url.toString())
-        }
+    override fun execute(request: Request): Response = client.newCall(request.toOkHttp()).execute().use { res ->
+        if (res.code == 429) throw ReCaptchaException("Rate limited by ${res.request.url.host}", request.url())
+        Response(res.code, res.message, res.headers.toMultimap(), res.body.string(), res.request.url.toString())
     }
 }
 

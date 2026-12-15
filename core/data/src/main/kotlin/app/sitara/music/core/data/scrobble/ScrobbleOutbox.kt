@@ -12,13 +12,9 @@ import app.sitara.music.source.api.ScrobbleClient
 import app.sitara.music.source.api.SendOutcome
 import kotlinx.coroutines.flow.Flow
 
-/** Last.fm's limit per scrobble call; ListenBrainz takes more but gains nothing from bigger batches. */
 private const val BATCH = 50
-
-// A sent play is kept this long, so a play still reporting more time heard is recognised and not sent twice.
 private const val KEEP_SENT_MS = 30L * 24 * 60 * 60 * 1_000
 
-/** A play waiting for, or already taken by, one service; the service, song and start name it, so a play is kept once. */
 @Entity(tableName = "scrobble_outbox", primaryKeys = ["service", "track_id", "started_at"])
 data class ScrobbleEntity(
     val service: String,
@@ -28,7 +24,6 @@ data class ScrobbleEntity(
     val album: String,
     @ColumnInfo(name = "duration_ms") val durationMs: Long,
     @ColumnInfo(name = "started_at") val startedAtMs: Long,
-    /** When the service took it; null while it waits. */
     @ColumnInfo(name = "sent_at") val sentAtMs: Long? = null,
 )
 
@@ -59,37 +54,23 @@ interface ScrobbleDao {
     suspend fun deleteAll(service: String)
 }
 
-/**
- * Plays waiting to be scrobbled, kept in Room across restarts and while offline. Each play is kept once per service
- * and marked sent once its service took it, so it goes out once; a send cut off before the mark resends it with the
- * same start time, which the services are expected to keep as one listen.
- */
 class ScrobbleOutbox internal constructor(private val dao: ScrobbleDao, private val clock: () -> Long = System::currentTimeMillis) {
-    /** Keeps [scrobble] for each of [services]; one already kept (the same play reported again) stays as it is. True when anything new was kept. */
     suspend fun add(scrobble: Scrobble, services: Collection<ScrobbleService>): Boolean {
         dao.deleteSentBefore(clock() - KEEP_SENT_MS)
-        // Room answers -1 for each row the conflict strategy ignored.
         return dao.insert(services.map { scrobble.toEntity(it) }).any { it != -1L }
     }
 
     fun pendingCount(service: ScrobbleService): Flow<Int> = dao.pendingCount(service.name)
 
-    /** When [service] last took a play this month; null when it has not. */
     fun lastSentAt(service: ScrobbleService): Flow<Long?> = dao.lastSentAt(service.name)
 
-    /**
-     * Sends [service]'s waiting plays through [client], oldest first, 50 at a time, until none wait ([SendOutcome.SENT])
-     * or the service stops taking them (try later, sign in again). A refused batch is sent again play by play, and only
-     * a play refused on its own is dropped.
-     */
     suspend fun send(service: ScrobbleService, client: ScrobbleClient): SendOutcome {
         while (true) {
             val batch = dao.pending(service.name, BATCH).ifEmpty { return SendOutcome.SENT }
             when (val outcome = client.submit(batch.map { it.toScrobble() })) {
                 SendOutcome.SENT -> for (row in batch) markSent(row)
                 SendOutcome.REFUSED -> for (row in batch) {
-                    val alone = if (batch.size == 1) outcome else client.submit(listOf(row.toScrobble()))
-                    when (alone) {
+                    when (val alone = if (batch.size == 1) outcome else client.submit(listOf(row.toScrobble()))) {
                         SendOutcome.SENT -> markSent(row)
                         SendOutcome.REFUSED -> dao.delete(row.service, row.trackId, row.startedAtMs)
                         else -> return alone
@@ -100,7 +81,6 @@ class ScrobbleOutbox internal constructor(private val dao: ScrobbleDao, private 
         }
     }
 
-    /** Drops [service]'s plays, for when the listener disconnects it. */
     suspend fun forget(service: ScrobbleService) = dao.deleteAll(service.name)
 
     private suspend fun markSent(row: ScrobbleEntity) = dao.markSent(row.service, row.trackId, row.startedAtMs, clock())

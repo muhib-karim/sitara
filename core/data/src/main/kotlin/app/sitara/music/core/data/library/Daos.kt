@@ -15,7 +15,6 @@ interface LikedSongsDao {
     @Query("SELECT track_id FROM liked_songs")
     fun ids(): Flow<List<String>>
 
-    /** Liking a liked song keeps its first like time. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(song: LikedSongEntity)
 
@@ -25,7 +24,6 @@ interface LikedSongsDao {
 
 @Dao
 abstract class PlayHistoryDao {
-    /** Each song once, by its latest play; ids grow with every play, so the newest play has the largest id. */
     @Query("SELECT * FROM play_history WHERE id IN (SELECT MAX(id) FROM play_history GROUP BY track_id) ORDER BY id DESC LIMIT :limit")
     abstract fun recent(limit: Int): Flow<List<PlayEntity>>
 
@@ -35,14 +33,10 @@ abstract class PlayHistoryDao {
     @Query("SELECT track_id, track_artist_id AS artist_id, MAX(played_at) AS last_played_at, COUNT(*) AS plays FROM play_history GROUP BY track_id")
     abstract fun counts(): Flow<List<PlayCountRow>>
 
-    // Plays kept before 0.9.5 have no time heard and are left out of stats. The bare track columns come from the play
-    // with MAX(played_at), so each song shows its latest details.
     @Query(
-        """
-        SELECT track_id, track_title, track_artist, track_album, track_duration_ms, track_artwork_colors, track_artwork_url, track_explicit,
-            track_artist_id, COUNT(*) AS plays, SUM(listened_ms) AS listened_ms, MAX(played_at) AS last_played_at
-        FROM play_history WHERE listened_ms IS NOT NULL AND played_at >= :since GROUP BY track_id
-        """,
+        "SELECT track_id, track_title, track_artist, track_album, track_duration_ms, track_artwork_colors, track_artwork_url, " +
+            "track_explicit, track_artist_id, COUNT(*) AS plays, SUM(listened_ms) AS listened_ms, MAX(played_at) AS last_played_at " +
+            "FROM play_history WHERE listened_ms IS NOT NULL AND played_at >= :since GROUP BY track_id",
     )
     abstract fun songTotals(since: Long): Flow<List<SongTotalRow>>
 
@@ -52,11 +46,9 @@ abstract class PlayHistoryDao {
     @Query("DELETE FROM play_history")
     abstract suspend fun clear()
 
-    /** Returns how many plays it changed: 0 or 1. */
     @Query("UPDATE play_history SET listened_ms = :listenedMs WHERE track_id = :trackId AND played_at = :playedAt")
     abstract suspend fun updateListened(trackId: String, playedAt: Long, listenedMs: Long?): Int
 
-    /** Keeps a play, or updates the time heard of the same play (song and start) when it is kept already. */
     @Transaction
     open suspend fun record(play: PlayEntity) {
         if (updateListened(play.track.id, play.playedAt, play.listenedMs) == 0) insert(play)
@@ -96,15 +88,11 @@ abstract class PlaylistDao {
     abstract suspend fun inAnyPlaylist(trackId: String): Boolean
 
     @Query(
-        """
-        SELECT p.id, p.name,
-            (SELECT COUNT(*) FROM playlist_entries e WHERE e.playlist_id = p.id) AS song_count
-        FROM playlists p ORDER BY p.updated_at DESC, p.id DESC
-        """,
+        "SELECT p.id, p.name, (SELECT COUNT(*) FROM playlist_entries e WHERE e.playlist_id = p.id) AS song_count " +
+            "FROM playlists p ORDER BY p.updated_at DESC, p.id DESC",
     )
     abstract fun summaries(): Flow<List<PlaylistSummaryRow>>
 
-    // shortcut: reads every entry's cover for the library list; take the first few per playlist in SQL if playlists grow to thousands of songs.
     @Query("SELECT playlist_id, track_artwork_colors AS colors, track_artwork_url AS url FROM playlist_entries ORDER BY playlist_id, position")
     abstract fun covers(): Flow<List<PlaylistCoverRow>>
 
@@ -175,7 +163,7 @@ abstract class PlaylistDao {
         touch(id, at)
     }
 
-    private suspend fun renumber(id: Long, order: List<Long>) = order.forEachIndexed { position, entryId -> setPosition(id, entryId, position) }
+    private suspend fun renumber(id: Long, order: List<Long>) = order.forEachIndexed { pos, entryId -> setPosition(id, entryId, pos) }
 }
 
 @Dao
@@ -198,7 +186,6 @@ abstract class PlaybackQueueDao {
     @Query("DELETE FROM queue_state")
     abstract suspend fun clearState()
 
-    /** Replaces the saved queue in one transaction, so a crash mid-save never leaves half a queue. */
     @Transaction
     open suspend fun replace(entries: List<QueueEntryEntity>, state: QueueStateEntity?) {
         clearEntries()

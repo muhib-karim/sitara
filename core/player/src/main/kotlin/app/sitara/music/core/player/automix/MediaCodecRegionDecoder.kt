@@ -20,16 +20,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 
-/**
- * Decodes one side of a song with the platform's extractor and decoders: a song on the phone from its content URI, a
- * download from the cache, anything else from its stream (the extractor asks only for the byte ranges it needs).
- */
 @OptIn(UnstableApi::class)
 class MediaCodecRegionDecoder(
     private val context: Context,
     private val streams: StreamResolver,
     private val cache: Cache,
-    /** Whether streams may be read now (the service says no on metered networks); songs on the phone and downloads always may. */
     private val streamsAllowed: () -> Boolean = { true },
 ) : RegionDecoder {
     override suspend fun decode(track: Track, side: SongSide): Pcm? {
@@ -41,10 +36,7 @@ class MediaCodecRegionDecoder(
             val extractor = MediaExtractor()
             val source = download ?: url?.let { RemoteAnalysisSource(it, streamsAllowed) }
             try {
-                when {
-                    local != null -> extractor.setDataSource(context, Uri.parse(local), null)
-                    else -> extractor.setDataSource(checkNotNull(source))
-                }
+                if (local != null) extractor.setDataSource(context, Uri.parse(local), null) else extractor.setDataSource(checkNotNull(source))
                 decodeSide(extractor, side, track.durationMs)
             } finally {
                 try { extractor.release() } finally { source?.close() }
@@ -53,10 +45,10 @@ class MediaCodecRegionDecoder(
     }
 }
 
-/** Decodes [REGION_MS] from the start or the end of the selected file to mono floats. */
 fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Long): Pcm? {
-    val index = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
-        ?: return null
+    val index = (0 until extractor.trackCount).firstOrNull {
+        extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+    } ?: return null
     extractor.selectTrack(index)
     val format = extractor.getTrackFormat(index)
     val mime = format.getString(MediaFormat.KEY_MIME) ?: return null
@@ -89,11 +81,9 @@ fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Lo
                     val buffer = codec.getInputBuffer(slot) ?: break
                     val size = extractor.readSampleData(buffer, 0)
                     if (size < 0 || extractor.sampleTime > endUs) {
-                        codec.queueInputBuffer(slot, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                        inputDone = true
+                        codec.queueInputBuffer(slot, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true
                     } else {
-                        codec.queueInputBuffer(slot, 0, size, extractor.sampleTime, 0)
-                        extractor.advance()
+                        codec.queueInputBuffer(slot, 0, size, extractor.sampleTime, 0); extractor.advance()
                     }
                 }
             }
@@ -110,8 +100,7 @@ fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Lo
                     try {
                         val buffer = codec.getOutputBuffer(out)
                         if (buffer != null && info.size > 0) {
-                            buffer.position(info.offset)
-                            buffer.limit(info.offset + info.size)
+                            buffer.position(info.offset).limit(info.offset + info.size)
                             buffer.order(ByteOrder.nativeOrder())
                             val frames = info.size / ((if (float) 4 else 2) * channels)
                             for (frame in 0 until frames) {
@@ -132,8 +121,7 @@ fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Lo
         runCatching { codec.stop() }
         codec.release()
     }
-    if (mono.size < rate) return null
-    return Pcm(mono.toArray(), rate, firstUs / 1_000)
+    return if (mono.size < rate) null else Pcm(mono.toArray(), rate, firstUs / 1_000)
 }
 
 private class FloatList {
@@ -150,6 +138,5 @@ private class FloatList {
 }
 
 private const val TIMEOUT_US = 10_000L
-
 private const val STALL_TIMEOUT_MS = 3_000L
 private const val TOTAL_TIMEOUT_MS = 10_000L

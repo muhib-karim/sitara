@@ -8,7 +8,6 @@ import app.sitara.music.core.model.ExportFailure
 import app.sitara.music.core.model.ExportProblem
 import app.sitara.music.core.model.ExportSkipReason
 
-/** What an export of downloads has done, as one line; null before the first export. */
 @Composable
 fun exportSummary(export: DownloadExport): String? = when (export) {
     DownloadExport.Idle -> null
@@ -23,10 +22,7 @@ fun exportSummary(export: DownloadExport): String? = when (export) {
         if (export.untagged > 0) stringResource(R.string.ds_export_without_tags, export.untagged) else null,
         if (export.skipped > 0) stringResource(R.string.ds_export_skipped, export.skipped) else null,
     ).joinToString(" · ")
-    is DownloadExport.Failed -> when (export.problem) {
-        ExportProblem.NOTHING_DOWNLOADED -> stringResource(R.string.ds_export_nothing_downloaded)
-        ExportProblem.FOLDER_UNWRITABLE -> stringResource(R.string.ds_export_folder_unwritable)
-    }
+    is DownloadExport.Failed -> stringResource(if (export.problem == ExportProblem.NOTHING_DOWNLOADED) R.string.ds_export_nothing_downloaded else R.string.ds_export_folder_unwritable)
 }
 
 @Composable

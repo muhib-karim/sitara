@@ -24,7 +24,6 @@ abstract class ImportDao {
     @Query("SELECT * FROM import_jobs WHERE id = :id")
     abstract suspend fun job(id: Long): ImportJobEntity?
 
-    /** Newest first. */
     @Query("SELECT * FROM import_jobs WHERE source_key = :key ORDER BY id DESC")
     abstract suspend fun jobs(key: String): List<ImportJobEntity>
 
@@ -82,7 +81,6 @@ abstract class ImportDao {
     @Query("UPDATE playlists SET updated_at = :at WHERE id = :id")
     abstract suspend fun touch(id: Long, at: Long)
 
-    /** Writes the job and its rows together, so a job never exists half read. */
     @Transaction
     open suspend fun create(job: ImportJobEntity, rows: List<ImportRowEntity>): Long {
         val id = insert(job)
@@ -90,34 +88,30 @@ abstract class ImportDao {
         return id
     }
 
-    /** A looked-up row and its candidates together, so a resumed import never looks a row up twice or half. */
     @Transaction
     open suspend fun record(row: ImportRowEntity, candidates: List<ImportCandidateEntity>) {
         update(row)
         insertCandidates(candidates)
     }
 
-    /** Reads progress and playlist identity inside the write transaction; repeated finishes never replace a playlist. */
     @Transaction
     open suspend fun finish(id: Long, at: Long): ImportResult {
         val current = checkNotNull(job(id)) { "No import $id" }
         val rows = rows(id)
         check(rows.none { it.state == MatchState.PENDING.name }) { "Import $id is still looking songs up" }
         val tracks = rows.filter { it.state == MatchState.MATCHED.name }.mapNotNull { it.match }
+        val truncatedSpotify = current.truncated && current.sourceKey.startsWith(SPOTIFY_KEY_PREFIX)
+        if (current.finished) return ImportResult(checkNotNull(current.playlistId), current.name, tracks.size, true, truncatedSpotify)
         val existing = current.playlistId?.takeIf { playlistExists(it) }
-        if (current.finished) {
-            return ImportResult(checkNotNull(current.playlistId), current.name, tracks.size, true, current.truncated && current.sourceKey.startsWith(SPOTIFY_KEY_PREFIX))
-        }
         val playlistId = existing ?: insert(PlaylistEntity(name = current.name, createdAt = at, updatedAt = at))
         clearEntries(playlistId)
-        insertEntries(tracks.mapIndexed { position, track -> PlaylistEntryEntity(playlistId, position, track, at) })
+        insertEntries(tracks.mapIndexed { pos, track -> PlaylistEntryEntity(playlistId, pos, track, at) })
         touch(playlistId, at)
         markFinished(id, playlistId)
         deleteOthers(current.sourceKey, id)
-        return ImportResult(playlistId, current.name, tracks.size, existing != null, current.truncated && current.sourceKey.startsWith(SPOTIFY_KEY_PREFIX))
+        return ImportResult(playlistId, current.name, tracks.size, existing != null, truncatedSpotify)
     }
 
-    /** Review actions cannot mutate a completed import, including an action racing completion. */
     @Transaction
     open suspend fun choose(id: Long, position: Int, track: TrackColumns?) {
         if (job(id)?.finished != false) return

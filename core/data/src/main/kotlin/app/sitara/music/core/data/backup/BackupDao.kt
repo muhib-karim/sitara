@@ -13,7 +13,6 @@ import app.sitara.music.core.data.library.SavedAlbumEntity
 import app.sitara.music.core.data.library.SavedArtistEntity
 import app.sitara.music.core.data.library.SongGainEntity
 
-/** Everything a backup holds, as stored: playlists with their songs in order, plays in the order they were kept. */
 data class BackupSnapshot(
     val liked: List<LikedSongEntity>,
     val albums: List<SavedAlbumEntity>,
@@ -50,7 +49,6 @@ abstract class BackupDao {
     @Query("SELECT * FROM lyrics_choice ORDER BY track_id")
     abstract suspend fun lyricsChoices(): List<LyricsChoiceEntity>
 
-    /** One consistent read of everything a backup holds. */
     @Transaction
     open suspend fun snapshot(): BackupSnapshot {
         val entries = playlistEntries().groupBy { it.playlistId }
@@ -105,7 +103,6 @@ abstract class BackupDao {
     @Insert
     abstract suspend fun insertLyricsChoices(rows: List<LyricsChoiceEntity>)
 
-    /** Replaces the library with [snapshot] in one transaction: all of it, or, if anything fails, none of it. */
     @Transaction
     open suspend fun replaceAll(snapshot: BackupSnapshot) {
         clearLiked()
@@ -119,10 +116,9 @@ abstract class BackupDao {
         insertLiked(snapshot.liked)
         insertAlbums(snapshot.albums)
         insertArtists(snapshot.artists)
-        // Playlists get new ids in the backup's order, so newest first still holds.
         snapshot.playlists.forEach { (playlist, entries) ->
             val id = insertPlaylist(playlist.copy(id = 0))
-            insertPlaylistEntries(entries.mapIndexed { position, entry -> entry.copy(playlistId = id, position = position, entryId = 0) })
+            insertPlaylistEntries(entries.mapIndexed { pos, e -> e.copy(playlistId = id, position = pos, entryId = 0) })
         }
         insertHistory(snapshot.history.map { it.copy(id = 0) })
         insertGains(snapshot.gains)

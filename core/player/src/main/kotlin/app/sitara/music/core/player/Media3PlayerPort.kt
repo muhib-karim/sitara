@@ -13,21 +13,14 @@ import app.sitara.music.core.model.PlaybackTuning
 import app.sitara.music.core.model.RepeatMode
 import app.sitara.music.core.model.Track
 
-/**
- * [PlayerPort] over ExoPlayer. Items carry a `sitara://track/<id>` URI that [StreamUriResolver]
- * resolves when the player loads them, so stream URLs are fetched lazily and never go stale in the
- * playlist. The media id is the queue entry uid, which is how transitions map back to the queue.
- */
 @OptIn(UnstableApi::class)
 class Media3PlayerPort(private val player: ExoPlayer) : PlayerPort {
-    /** Shared with the [Crossfader] so a sleep fade and a blend multiply instead of overwriting each other. */
     internal val sleepGain = SleepGain()
     internal val gain = PlayerGain(sleepGain) { player.volume = it }
 
     @Volatile
     private var tracks: Map<String, Track> = emptyMap()
 
-    /** Called from the loader thread by [StreamUriResolver]. */
     fun track(id: String): Track? = tracks[id]
 
     override val isPlaying: Boolean get() = player.isPlaying
@@ -35,14 +28,13 @@ class Media3PlayerPort(private val player: ExoPlayer) : PlayerPort {
     override val durationMs: Long get() = player.duration.takeIf { it != C.TIME_UNSET } ?: 0
 
     override fun setQueue(entries: List<QueueEntry>, index: Int, play: Boolean) {
-        remember(entries)
+        tracks = entries.associate { it.track.id to it.track }
         player.setMediaItems(entries.map(::toMediaItem), index, 0)
         player.prepare()
         player.playWhenReady = play
     }
 
     override fun reorder(entries: List<QueueEntry>, index: Int) {
-        // Membership is unchanged; keep the same snapshot visible to in-flight loaders.
         val current = player.currentMediaItemIndex
         val count = player.mediaItemCount
         if (current + 1 < count) player.removeMediaItems(current + 1, count)
@@ -52,17 +44,13 @@ class Media3PlayerPort(private val player: ExoPlayer) : PlayerPort {
     }
 
     override fun insert(index: Int, entries: List<QueueEntry>) {
-        // Publish the grown membership before the player can ask for the new items.
         tracks = tracks + entries.associate { it.track.id to it.track }
         player.addMediaItems(index, entries.map(::toMediaItem))
     }
 
     override fun move(from: Int, to: Int) = player.moveMediaItem(from, to)
-
     override fun remove(index: Int) = player.removeMediaItem(index)
-
     override fun seekToItem(index: Int, positionMs: Long) = player.seekTo(index, positionMs)
-
     override fun seekTo(positionMs: Long) = player.seekTo(positionMs)
 
     override fun play() {
@@ -80,34 +68,15 @@ class Media3PlayerPort(private val player: ExoPlayer) : PlayerPort {
         }
     }
 
-    override fun setPauseAtEndOfItem(enabled: Boolean) {
-        player.pauseAtEndOfMediaItems = enabled
-    }
-
-    override fun setTuning(tuning: PlaybackTuning) {
-        player.playbackParameters = PlaybackParameters(tuning.speed, tuning.pitch)
-    }
-
-    override fun setSleepGain(gain: Float) {
-        sleepGain.set(gain)
-    }
-
-    private fun remember(entries: List<QueueEntry>) {
-        // Build privately, then publish once. Published maps are never mutated.
-        tracks = entries.associate { it.track.id to it.track }
-    }
+    override fun setPauseAtEndOfItem(enabled: Boolean) { player.pauseAtEndOfMediaItems = enabled }
+    override fun setTuning(tuning: PlaybackTuning) { player.playbackParameters = PlaybackParameters(tuning.speed, tuning.pitch) }
+    override fun setSleepGain(gain: Float) = sleepGain.set(gain)
 
     private fun toMediaItem(entry: QueueEntry): MediaItem = MediaItem.Builder()
         .setMediaId(entry.uid.toString())
         .setUri(StreamUriResolver.uriFor(entry.track.id))
         .setMediaMetadata(
-            MediaMetadata.Builder()
-                .setTitle(entry.track.title)
-                .setArtist(entry.track.artist)
-                .setAlbumTitle(entry.track.album)
-                // The session's bitmap loader fetches it for the notification, lock screen and Bluetooth displays.
-                .setArtworkUri(entry.track.artwork.imageUrl?.toUri())
-                .build(),
-        )
-        .build()
+            MediaMetadata.Builder().setTitle(entry.track.title).setArtist(entry.track.artist)
+                .setAlbumTitle(entry.track.album).setArtworkUri(entry.track.artwork.imageUrl?.toUri()).build(),
+        ).build()
 }

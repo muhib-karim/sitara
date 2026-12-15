@@ -19,10 +19,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 private val LISTENBRAINZ = "https://api.listenbrainz.org/".toHttpUrl()
 private val JSON = "application/json".toMediaType()
 
-/** Asks ListenBrainz whose [token] it is (https://listenbrainz.org/settings/ shows a listener's token). */
 suspend fun checkListenBrainzToken(token: String, http: OkHttpClient = scrobbleHttp, baseUrl: HttpUrl = LISTENBRAINZ): SignIn {
-    val request = Request.Builder().url(baseUrl.resolve("1/validate-token")!!).header("Authorization", "Token $token").build()
-    val answer = http.call(request) ?: return SignIn.Unreachable
+    val answer = http.call(Request.Builder().url(baseUrl.resolve("1/validate-token")!!).header("Authorization", "Token $token").build()) ?: return SignIn.Unreachable
     if (answer.code == 401) return SignIn.Refused
     if (answer.code != 200) return SignIn.Unreachable
     val reply = answer.body.asJsonObject() ?: return SignIn.Unreachable
@@ -30,10 +28,9 @@ suspend fun checkListenBrainzToken(token: String, http: OkHttpClient = scrobbleH
     return if (reply.getBoolean("valid") && !user.isNullOrBlank()) SignIn.Done(user, token) else SignIn.Refused
 }
 
-/** Scrobbles to ListenBrainz with a listener's user token (submit-listens API). */
 class ListenBrainzClient(private val token: String, private val http: OkHttpClient = scrobbleHttp, private val baseUrl: HttpUrl = LISTENBRAINZ) : ScrobbleClient {
     override suspend fun nowPlaying(track: Track) =
-        submit("playing_now", listOf(Scrobble(track.id, track.title, track.artist, track.album, track.durationMs, startedAtMs = 0)), timed = false)
+        submit("playing_now", listOf(Scrobble(track.id, track.title, track.artist, track.album, track.durationMs, 0)), timed = false)
 
     override suspend fun submit(scrobbles: List<Scrobble>) = submit(if (scrobbles.size == 1) "single" else "import", scrobbles, timed = true)
 
@@ -45,19 +42,14 @@ class ListenBrainzClient(private val token: String, private val http: OkHttpClie
             writer.`object`("track_metadata").value("artist_name", play.artist).value("track_name", play.title)
             if (play.album.isNotBlank()) writer.value("release_name", play.album)
             writer.`object`("additional_info").value("duration_ms", play.durationMs)
-            // A song on the phone played from a file, not from a page anyone else can open.
             if (localUriOf(play.trackId) == null) writer.value("origin_url", "https://music.youtube.com/watch?v=${play.trackId}")
-            writer.value("media_player", "Sitara")
-                .value("submission_client", "Sitara")
-                .end().end().end()
+            writer.value("media_player", "Sitara").value("submission_client", "Sitara").end().end().end()
         }
-        val body = writer.end().end().done()
-        val request = Request.Builder().url(baseUrl.resolve("1/submit-listens")!!).header("Authorization", "Token $token").post(body.toRequestBody(JSON)).build()
-        val answer = http.call(request) ?: return SendOutcome.TRY_LATER
-        return when (answer.code) {
+        val req = Request.Builder().url(baseUrl.resolve("1/submit-listens")!!).header("Authorization", "Token $token").post(writer.end().end().done().toRequestBody(JSON)).build()
+        return when (http.call(req)?.code) {
+            null, 429, in 500..599 -> SendOutcome.TRY_LATER
             200 -> SendOutcome.SENT
             401 -> SendOutcome.SIGN_IN_AGAIN
-            429, in 500..599 -> SendOutcome.TRY_LATER
             else -> SendOutcome.REFUSED
         }
     }
@@ -65,6 +57,6 @@ class ListenBrainzClient(private val token: String, private val http: OkHttpClie
 
 internal fun String.asJsonObject(): JsonObject? = try {
     JsonParser.`object`().from(this)
-} catch (e: JsonParserException) {
+} catch (_: JsonParserException) {
     null
 }
