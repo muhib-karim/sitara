@@ -10,6 +10,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -58,39 +59,68 @@ import androidx.media3.session.MediaButtonReceiver
 import app.sitara.music.MainActivity
 import app.sitara.music.R
 import app.sitara.music.SitaraApplication
+import app.sitara.music.core.designsystem.ArtworkPalette
 import app.sitara.music.core.designsystem.CoverArt
+import app.sitara.music.core.designsystem.CoverColors
+import app.sitara.music.core.designsystem.SitaraColors
 import app.sitara.music.core.designsystem.loadCoverArt
+import app.sitara.music.core.model.Artwork
+import app.sitara.music.core.model.Track
 import app.sitara.music.core.player.PlaybackEngine
 import app.sitara.music.core.player.PlaybackEngineRegistry
+import app.sitara.music.core.player.PlaybackSnapshot
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Now playing on the home screen: one row with the transport, or, two rows tall, the heart and a progress line as well.
- * It is drawn from [SitaraApplication.widgetStates], so it changes only when what it shows does.
- */
+internal const val PROGRESS_STEP_MS = 15_000L
+private val TALL_MIN_HEIGHT = 120.dp
+internal val OpenPlayer = ActionParameters.Key<Boolean>(MainActivity.EXTRA_OPEN_PLAYER)
+internal val brandArtwork = Artwork(listOf(SitaraColors.Saffron.toArgb()))
+
+sealed interface WidgetState {
+    data class Idle(val canResume: Boolean) : WidgetState
+    data class NowPlaying(val track: Track, val playing: Boolean, val liked: Boolean, val failed: Boolean, val positionMs: Long, val durationMs: Long) : WidgetState {
+        val progress: Float get() = if (durationMs <= 0) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+    }
+}
+
+fun widgetState(snapshot: PlaybackSnapshot?, liked: Boolean, canResume: Boolean): WidgetState =
+    snapshot?.queue?.current?.let { WidgetState.NowPlaying(it, snapshot.isPlaying, liked, snapshot.failed, snapshot.positionMs, snapshot.durationMs) } ?: WidgetState.Idle(canResume)
+
+internal fun shownWidgetStates(states: StateFlow<WidgetState>, refresh: () -> Unit): Flow<WidgetState> = channelFlow {
+    launch { states.map { it is WidgetState.NowPlaying && it.playing }.distinctUntilChanged().collectLatest { playing -> while (playing) { delay(PROGRESS_STEP_MS); refresh() } } }
+    states.distinctUntilChanged { old, new -> old.drawn() == new.drawn() }.collect { send(it) }
+}
+
+private fun WidgetState.drawn() = if (this is WidgetState.NowPlaying) copy(positionMs = positionMs / PROGRESS_STEP_MS) else this
+
+data class WidgetColors(val background: Int, val content: Int, val accent: Int, val onAccent: Int)
+
+fun widgetColors(artwork: Artwork, cover: CoverColors?): WidgetColors =
+    ArtworkPalette.coverTheme(artwork, cover, dark = true).run { WidgetColors(backdropTop, ArtworkPalette.inkOn(backdropTop), accent, onAccent) }
+
 class SitaraWidget : GlanceAppWidget() {
-    // Drawn for the size the launcher gives it, without a copy per size held in the launcher's memory.
-    override val sizeMode: SizeMode = SizeMode.Exact
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as SitaraApplication
         app.followPlayerOnWidgets()
-        // Wallpaper colours replace the cover's, as they do in the app.
         val dynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && app.settings.settings.first().dynamicColor
         provideContent {
             val state by app.widgetStates.collectAsState()
             val artwork = (state as? WidgetState.NowPlaying)?.track?.artwork
-            val art by produceState<CoverArt?>(null, artwork) { value = artwork?.let { loadCoverArt(context, it, COVER_PX) } }
-            GlanceTheme {
-                SitaraWidgetContent(state, art?.bitmap, if (dynamic) null else widgetColors(artwork ?: brandArtwork, art?.colors))
-            }
+            val art by produceState<CoverArt?>(null, artwork) { value = artwork?.let { loadCoverArt(context, it, 192) } }
+            GlanceTheme { SitaraWidgetContent(state, art?.bitmap, if (dynamic) null else widgetColors(artwork ?: brandArtwork, art?.colors)) }
         }
-    }
-
-    private companion object {
-        const val COVER_PX = 192
     }
 }
 
@@ -98,10 +128,6 @@ class SitaraWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = SitaraWidget()
 }
 
-/** Asks MainActivity to open Now Playing. */
-internal val OpenPlayer = ActionParameters.Key<Boolean>(MainActivity.EXTRA_OPEN_PLAYER)
-
-/** The widget for [state]; [colors] null draws it in the wallpaper's colours. */
 @Composable
 fun SitaraWidgetContent(state: WidgetState, cover: Bitmap?, colors: WidgetColors?) {
     val context = LocalContext.current
@@ -110,15 +136,14 @@ fun SitaraWidgetContent(state: WidgetState, cover: Bitmap?, colors: WidgetColors
     val surface = GlanceModifier.fillMaxSize().appWidgetBackground().background(ink.background).cornerRadius(24.dp)
     when (state) {
         is WidgetState.Idle -> Row(surface.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(ImageProvider(R.mipmap.ic_launcher), contentDescription = null, modifier = GlanceModifier.size(48.dp))
+            Image(ImageProvider(R.mipmap.ic_launcher), null, GlanceModifier.size(48.dp))
             Spacer(GlanceModifier.width(12.dp))
-            Text(context.getString(R.string.app_name), GlanceModifier.defaultWeight(), style = TextStyle(ink.content, fontSize = 16.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+            Text(context.getString(R.string.app_name), GlanceModifier.defaultWeight(), TextStyle(ink.content, fontSize = 16.sp, fontWeight = FontWeight.Medium), maxLines = 1)
             val start = if (state.canResume) actionSendBroadcast(resumeIntent(context)) else actionStartActivity<MainActivity>()
             Text(
                 context.getString(R.string.app_widget_play_something),
                 GlanceModifier.height(48.dp).background(ink.accent).cornerRadius(24.dp).padding(horizontal = 20.dp, vertical = 14.dp).clickable(start),
-                style = TextStyle(ink.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                maxLines = 1,
+                TextStyle(ink.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = 1,
             )
         }
         is WidgetState.NowPlaying -> {
@@ -129,42 +154,27 @@ fun SitaraWidgetContent(state: WidgetState, cover: Bitmap?, colors: WidgetColors
                         Cover(cover, ink)
                         Spacer(GlanceModifier.width(12.dp))
                         Titles(state, ink, GlanceModifier.defaultWeight())
-                        if (state.liked) {
-                            Control(R.drawable.widget_heart_filled, context.getString(R.string.app_widget_unlike), actionRunCallback<ToggleLike>(), ink.accent)
-                        } else {
-                            Control(R.drawable.widget_heart, context.getString(R.string.app_widget_like), actionRunCallback<ToggleLike>(), ink.content)
-                        }
+                        Control(if (state.liked) R.drawable.widget_heart_filled else R.drawable.widget_heart, context.getString(if (state.liked) R.string.app_widget_unlike else R.string.app_widget_like), actionRunCallback<ToggleLike>(), if (state.liked) ink.accent else ink.content)
                     }
                     Spacer(GlanceModifier.defaultWeight())
-                    LinearProgressIndicator(state.progress, GlanceModifier.fillMaxWidth().height(4.dp).cornerRadius(2.dp), color = ink.accent, backgroundColor = ink.track)
+                    LinearProgressIndicator(state.progress, GlanceModifier.fillMaxWidth().height(4.dp).cornerRadius(2.dp), ink.accent, ink.track)
                     Spacer(GlanceModifier.defaultWeight())
-                    Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
-                        Transport(state, ink, gap = 24)
-                    }
+                    Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) { Transport(state, ink, 24) }
                 }
             } else {
                 Row(surface.padding(horizontal = 12.dp, vertical = 8.dp).clickable(openPlayer), verticalAlignment = Alignment.CenterVertically) {
                     Cover(cover, ink)
                     Spacer(GlanceModifier.width(12.dp))
                     Titles(state, ink, GlanceModifier.defaultWeight())
-                    Transport(state, ink, gap = 0)
+                    Transport(state, ink, 0)
                 }
             }
         }
     }
 }
 
-private val TALL_MIN_HEIGHT = 120.dp
-
-/** The widget's colours as Glance draws them: from the cover, or the wallpaper's (Material You) roles. */
 private class Ink(val background: ColorProvider, val content: ColorProvider, val accent: ColorProvider, val onAccent: ColorProvider, val track: ColorProvider) {
-    constructor(colors: WidgetColors) : this(
-        ColorProvider(Color(colors.background)),
-        ColorProvider(Color(colors.content)),
-        ColorProvider(Color(colors.accent)),
-        ColorProvider(Color(colors.onAccent)),
-        ColorProvider(Color(colors.content).copy(alpha = 0.24f)),
-    )
+    constructor(c: WidgetColors) : this(ColorProvider(Color(c.background)), ColorProvider(Color(c.content)), ColorProvider(Color(c.accent)), ColorProvider(Color(c.onAccent)), ColorProvider(Color(c.content).copy(0.24f)))
 
     companion object {
         @Composable
@@ -174,80 +184,51 @@ private class Ink(val background: ColorProvider, val content: ColorProvider, val
 
 @Composable
 private fun Cover(cover: Bitmap?, ink: Ink) {
-    val modifier = GlanceModifier.size(48.dp).cornerRadius(12.dp)
-    if (cover == null) {
-        Box(modifier.background(ink.track)) {}
-    } else {
-        Image(ImageProvider(cover), contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop)
-    }
+    val mod = GlanceModifier.size(48.dp).cornerRadius(12.dp)
+    if (cover == null) Box(mod.background(ink.track)) {} else Image(ImageProvider(cover), null, mod, ContentScale.Crop)
 }
 
 @Composable
-private fun Titles(state: WidgetState.NowPlaying, ink: Ink, modifier: GlanceModifier) {
-    Column(modifier) {
-        Text(state.track.title, style = TextStyle(ink.content, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1)
-        Text(if (state.failed) LocalContext.current.getString(R.string.app_widget_song_failed) else state.track.artist, style = TextStyle(ink.content, fontSize = 13.sp), maxLines = 1)
-    }
+private fun Titles(state: WidgetState.NowPlaying, ink: Ink, modifier: GlanceModifier) = Column(modifier) {
+    Text(state.track.title, style = TextStyle(ink.content, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+    Text(if (state.failed) LocalContext.current.getString(R.string.app_widget_song_failed) else state.track.artist, style = TextStyle(ink.content, fontSize = 13.sp), maxLines = 1)
 }
 
-/** Previous, play or pause (Try again after a failure) on the accent, and next; [gap] dp between them. */
 @Composable
 private fun Transport(state: WidgetState.NowPlaying, ink: Ink, gap: Int) {
     val context = LocalContext.current
     Control(R.drawable.widget_previous, context.getString(R.string.app_widget_previous), actionRunCallback<SkipPrevious>(), ink.content)
     Spacer(GlanceModifier.width(gap.dp))
-    val (icon, label) = when {
-        state.failed -> R.drawable.widget_retry to R.string.app_widget_try_again
-        state.playing -> R.drawable.widget_pause to R.string.app_widget_pause
-        else -> R.drawable.widget_play to R.string.app_widget_play
-    }
+    val (icon, label) = when { state.failed -> R.drawable.widget_retry to R.string.app_widget_try_again; state.playing -> R.drawable.widget_pause to R.string.app_widget_pause; else -> R.drawable.widget_play to R.string.app_widget_play }
     Control(icon, context.getString(label), actionRunCallback<TogglePlayback>(), ink.onAccent, GlanceModifier.background(ink.accent).cornerRadius(24.dp))
     Spacer(GlanceModifier.width(gap.dp))
     Control(R.drawable.widget_next, context.getString(R.string.app_widget_next), actionRunCallback<SkipNext>(), ink.content)
 }
 
-/** A 48 dp icon button whose name TalkBack reads. */
 @Composable
-private fun Control(icon: Int, label: String, action: Action, tint: ColorProvider, modifier: GlanceModifier = GlanceModifier) {
-    Box(modifier.size(48.dp).semantics { contentDescription = label }.clickable(action), contentAlignment = Alignment.Center) {
-        Image(ImageProvider(icon), contentDescription = null, modifier = GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(tint))
+private fun Control(icon: Int, label: String, action: Action, tint: ColorProvider, modifier: GlanceModifier = GlanceModifier) =
+    Box(modifier.size(48.dp).semantics { contentDescription = label }.clickable(action), Alignment.Center) {
+        Image(ImageProvider(icon), null, GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(tint))
     }
-}
 
-/**
- * Wakes the player through Media3's media button receiver, which starts it in the foreground (allowed after a widget tap
- * on Android 12 and later) and resumes the saved queue, as a headset's play button does.
- */
 internal fun resumeIntent(context: Context): Intent = Intent(Intent.ACTION_MEDIA_BUTTON)
     .setClass(context, MediaButtonReceiver::class.java)
     .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
 
-/** Runs [command] on the running player, on the main thread as the engine requires; false when the player is not running. */
-private suspend fun onEngine(command: (PlaybackEngine) -> Unit): Boolean = withContext(Dispatchers.Main) {
-    PlaybackEngineRegistry.engine.value?.also(command) != null
-}
+private suspend fun onEngine(command: (PlaybackEngine) -> Unit) = withContext(Dispatchers.Main) { PlaybackEngineRegistry.engine.value?.also(command) != null }
 
-/** Play, pause or try again; with the player not running (the process had ended), it starts and resumes the saved queue. */
 class TogglePlayback : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        if (!onEngine { it.togglePlay() }) context.sendBroadcast(resumeIntent(context))
-    }
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) { if (!onEngine { it.togglePlay() }) context.sendBroadcast(resumeIntent(context)) }
 }
 
-// Without a running player, skips do nothing: the widget redraws as idle once the app's process is up.
 class SkipNext : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        onEngine { it.next() }
-    }
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) { onEngine { it.next() } }
 }
 
 class SkipPrevious : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        onEngine { it.previous() }
-    }
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) { onEngine { it.previous() } }
 }
 
-/** Likes the song that plays, or unlikes it. */
 class ToggleLike : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val track = withContext(Dispatchers.Main) { PlaybackEngineRegistry.engine.value?.state?.value?.queue?.current } ?: return
