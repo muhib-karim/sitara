@@ -199,4 +199,18 @@
     <string name="player_card_style_vinyl">ভিনাইল</string>
     <string name="player_card_aspect_post">পোস্ট ৪:৫</string>
     <string name="player_card_aspect_story">স্টোরি ৯:১৬</string>
+    <string name="player_quality_pure">পিওর</string>
+    <string name="player_quality_dsp">DSP</string>
+    <string name="player_quality_badge">%1$s · %2$s</string>
+    <string name="player_signal_step">0%1$d  %2$s</string>
+    <string name="player_signal_key">কি %1$s</string>
+    <string name="player_vocal_cut">সিতারা সিং · ভোকাল কাট</string>
+    <string name="player_vocal_cut_description">একসঙ্গে গাওয়ার অনুশীলনের জন্য মূল গানের কণ্ঠ রিয়েল-টাইমে কমায়</string>
+    <string name="player_crossfeed">বাউয়ার ক্রসফিড</string>
+    <string name="player_crossfeed_description">হেডফোনে শোনার ক্লান্তি কমাতে স্বাভাবিক অ্যাকুস্টিক ব্লেন্ড</string>
+    <string name="player_loop_ab">A–B অনুশীলন লুপ</string>
+    <string name="player_loop_set_a">A নির্ধারণ</string>
+    <string name="player_loop_set_b">B নির্ধারণ</string>
+    <string name="player_loop_clear">লুপ মুছুন</string>
+    <string name="player_loop_active">লুপ %1$s – %2$s</string>
 </resources>

@@ -207,6 +207,9 @@
     <string name="settings_experience">এখন বাজছে ও অভিজ্ঞতা</string>
     <string name="settings_ambient_canvas">জীবন্ত অ্যাম্বিয়েন্ট ক্যানভাস</string>
     <string name="settings_ambient_canvas_description">এখন বাজছে ও গানের কথার পেছনে কভারের রঙে ধীর অরোরা ও কক্ষপথের তারার আলো</string>
+    <string name="settings_material">সারফেস ম্যাটেরিয়াল</string>
+    <string name="settings_ambient_intensity">অ্যাম্বিয়েন্ট আভার তীব্রতা</string>
+    <string name="settings_preview_mini_dock">অপটিক্যাল ডক</string>
     <string name="settings_waveform_scrubber">ওয়েভফর্ম স্ক্রাবার</string>
     <string name="settings_waveform_scrubber_description">এখন বাজছে স্ক্রিনে সাধারণ সিক বারের বদলে সুরেলা ওয়েভফর্ম দেখান</string>
     <string name="settings_transliterate_lyrics">গানের কথার রোমান উচ্চারণ</string>

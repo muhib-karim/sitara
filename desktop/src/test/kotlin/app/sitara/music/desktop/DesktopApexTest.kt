@@ -1,13 +1,16 @@
 package app.sitara.music.desktop
 
+import app.sitara.music.core.model.CrossfeedMode
 import app.sitara.music.core.model.EqualiserPreset
 import app.sitara.music.core.model.ListeningStats
+import app.sitara.music.core.model.LoopRange
 import app.sitara.music.core.model.PlaybackTuning
 import app.sitara.music.core.model.SignalNodeKind
 import app.sitara.music.core.model.SignalNodeStatus
 import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.SongTotal
 import app.sitara.music.core.model.StreamFormat
+import app.sitara.music.core.model.SurfaceMaterial
 import app.sitara.music.core.model.TimedListen
 import app.sitara.music.core.model.computeSonicDna
 import app.sitara.music.source.fake.FakeMusicSource
@@ -238,8 +241,66 @@ class DesktopApexTest {
             c3 = DesktopColors.CrimsonBright,
             c4 = DesktopColors.GlassSurface,
         )
+        assertEquals(DesktopColors.StarlightGold, DesktopColors.Saffron)
         // Verify SitaraSettings default remains pureBypass = false.
         assertFalse(SitaraSettings().pureBypass)
+    }
+
+    @Test
+    fun `Sitara v4 NOVA settings, Sing vocal cut, bs2b crossfeed, A-B loop, and harmonic queue persist cleanly`(@TempDir tempDir: Path) = runTest {
+        val (controller, backend) = createController(tempDir)
+        advanceUntilIdle()
+        val tracks = SampleCatalog.tracks.take(4)
+        controller.playTracks(tracks, 0)
+        advanceUntilIdle()
+
+        controller.setSurfaceMaterial(SurfaceMaterial.STUDIO_MINIMAL)
+        controller.setAmbientIntensity(0.95f)
+        controller.setVocalCut(0.65f)
+        controller.setCrossfeed(CrossfeedMode.STUDIO)
+
+        val st = controller.state.value
+        assertEquals(SurfaceMaterial.STUDIO_MINIMAL, st.settings.surfaceMaterial)
+        assertEquals(0.95f, st.settings.ambientIntensity, 1e-3f)
+        assertEquals(0.65f, st.settings.vocalCut, 1e-3f)
+        assertEquals(CrossfeedMode.STUDIO, st.settings.crossfeed)
+        assertNotNull(st.currentCamelotKey)
+
+        val af = DesktopAudioFilterBuilder.buildFilterGraph(
+            equaliser = st.settings.equaliser,
+            tuning = PlaybackTuning(),
+            pureBypass = false,
+            vocalCut = st.settings.vocalCut,
+            crossfeed = st.settings.crossfeed,
+        )
+        assertNotNull(af)
+        assertTrue(af!!.contains("stereotools="))
+        assertTrue(af.contains("bs2b=profile=cmoy"))
+
+        // Practice A-B Loop seeks back cleanly to startMs on passing endMs.
+        controller.setLoopRange(LoopRange(4_000L, 9_000L))
+        assertEquals(LoopRange(4_000L, 9_000L), controller.state.value.loopRange)
+        backend.seekTo(8_900L)
+        backend.advanceBy(250L)
+        advanceUntilIdle()
+        assertEquals(4_000L, controller.state.value.positionMs)
+
+        controller.clearLoopRange()
+        assertNull(controller.state.value.loopRange)
+
+        // Harmonic queue reorder preserves current track and all up-next entries.
+        controller.sortQueueHarmonically()
+        assertEquals(tracks[0].id, controller.state.value.currentTrack?.id)
+        assertEquals(tracks.size, controller.state.value.queue.entries.size)
+
+        // Verify store persistence round-trip for v4 settings.
+        val reloaded = DesktopStore(configDir = tempDir).load()
+        assertEquals(SurfaceMaterial.STUDIO_MINIMAL, reloaded.settings.surfaceMaterial)
+        assertEquals(0.95f, reloaded.settings.ambientIntensity, 1e-3f)
+        assertEquals(0.65f, reloaded.settings.vocalCut, 1e-3f)
+        assertEquals(CrossfeedMode.STUDIO, reloaded.settings.crossfeed)
+
+        controller.shutdown()
     }
 
     private fun assertValidPng(bytes: ByteArray, expectedWidth: Int, expectedHeight: Int) {

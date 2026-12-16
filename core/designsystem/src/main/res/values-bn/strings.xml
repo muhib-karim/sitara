@@ -94,4 +94,15 @@
     <string name="ds_export_damaged">%1$s: অডিও ফাইলটি ক্ষতিগ্রস্ত</string>
     <string name="ds_export_unsupported">%1$s: অডিও ফরম্যাট সমর্থিত নয়</string>
     <string name="ds_export_too_large">%1$s: ফাইলটি এক্সপোর্ট করার জন্য অতিরিক্ত বড়</string>
+
+    <!-- SurfaceMaterial -->
+    <string name="ds_label_material_liquid_glass">তরল কাঁচ</string>
+    <string name="ds_label_material_studio_minimal">স্টুডিও মিনিমাল</string>
+    <string name="ds_label_material_pure_oled">পিওর OLED</string>
+
+    <!-- CrossfeedMode -->
+    <string name="ds_label_crossfeed_off">বন্ধ</string>
+    <string name="ds_label_crossfeed_natural">স্বাভাবিক</string>
+    <string name="ds_label_crossfeed_studio">স্টুডিও মনিটর</string>
+    <string name="ds_label_crossfeed_open_back">ওপেন-ব্যাক</string>
 </resources>

@@ -30,7 +30,7 @@ class ThemeContractTest {
     fun `brand chrome has neutral bases and readable foregrounds`() {
         for (dark in listOf(true, false)) {
             val base = sitaraColorScheme(dark)
-            assertEquals(if (dark) Color.Black else Color.White, base.background)
+            assertEquals(if (dark) SitaraColors.Obsidian else SitaraColors.Alabaster, base.background)
             assertReadable(base, "brand dark=$dark")
         }
     }

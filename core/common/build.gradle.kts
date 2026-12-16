@@ -18,6 +18,7 @@ tasks.test {
 }
 
 dependencies {
+    api(project(":core:model"))
     api(libs.kotlinx.coroutines.core)
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)

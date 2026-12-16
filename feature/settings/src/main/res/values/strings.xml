@@ -207,6 +207,9 @@
     <string name="settings_experience">Now Playing &amp; experience</string>
     <string name="settings_ambient_canvas">Living ambient canvas</string>
     <string name="settings_ambient_canvas_description">Slow artwork-derived aurora blooms and orbital starlight behind Now Playing and Lyrics</string>
+    <string name="settings_material">Surface material</string>
+    <string name="settings_ambient_intensity">Ambient glow intensity</string>
+    <string name="settings_preview_mini_dock">Optical dock</string>
     <string name="settings_waveform_scrubber">Waveform scrubber</string>
     <string name="settings_waveform_scrubber_description">Replace the flat seek bar in Now Playing with a harmonic amplitude waveform</string>
     <string name="settings_transliterate_lyrics">Romanise lyrics</string>

@@ -27,53 +27,34 @@ interface LibraryActions {
     object None : LibraryActions
 }
 
-data class SavedIds(
-    val tracks: Set<String> = emptySet(), val albums: Set<String> = emptySet(),
-    val artists: Set<String> = emptySet(), val downloads: Map<String, DownloadState> = emptyMap(),
-)
-
-data class SavedLibrary(
-    val liked: List<Track>, val recent: List<Track>, val playlists: List<PlaylistSummary>,
-    val albums: List<Album>, val artists: List<Artist>, val counts: List<PlayCount> = emptyList(),
-)
-
-sealed interface LibraryState {
-    data object Loading : LibraryState
-    data object Failed : LibraryState
-    data class Ready(val library: SavedLibrary) : LibraryState
-}
-
+data class SavedIds(val tracks: Set<String> = emptySet(), val albums: Set<String> = emptySet(), val artists: Set<String> = emptySet(), val downloads: Map<String, DownloadState> = emptyMap())
+data class SavedLibrary(val liked: List<Track>, val recent: List<Track>, val playlists: List<PlaylistSummary>, val albums: List<Album>, val artists: List<Artist>, val counts: List<PlayCount> = emptyList())
+sealed interface LibraryState { data object Loading : LibraryState; data object Failed : LibraryState; data class Ready(val library: SavedLibrary) : LibraryState }
 enum class LibraryKind(val label: String) { PLAYLISTS("Playlists"), SONGS("Songs"), ALBUMS("Albums"), ARTISTS("Artists"), DOWNLOADS("Downloads") }
 
-val LibraryKind.sorts: List<LibrarySort>
-    get() = when (this) {
-        LibraryKind.SONGS, LibraryKind.ARTISTS -> LibrarySort.entries
-        LibraryKind.PLAYLISTS, LibraryKind.ALBUMS -> listOf(LibrarySort.RECENTLY_ADDED, LibrarySort.A_TO_Z)
-        LibraryKind.DOWNLOADS -> emptyList()
-    }
+val LibraryKind.sorts: List<LibrarySort> get() = when (this) {
+    LibraryKind.SONGS, LibraryKind.ARTISTS -> LibrarySort.entries
+    LibraryKind.PLAYLISTS, LibraryKind.ALBUMS -> listOf(LibrarySort.RECENTLY_ADDED, LibrarySort.A_TO_Z)
+    LibraryKind.DOWNLOADS -> emptyList()
+}
 
 fun LibraryKind.sortFor(chosen: LibrarySort): LibrarySort = chosen.takeIf { it in sorts } ?: LibrarySort.RECENTLY_ADDED
-
 private fun <T> byName(name: (T) -> String): Comparator<T> = compareBy(Collator.getInstance(), name)
 
 fun List<Track>.inOrder(sort: LibrarySort, counts: List<PlayCount>): List<Track> = when (sort) {
     LibrarySort.RECENTLY_ADDED -> this
     LibrarySort.A_TO_Z -> sortedWith(byName { it.title })
-    LibrarySort.RECENTLY_PLAYED -> counts.associateBy { it.trackId }.let { byId -> sortedByDescending { byId[it.id]?.lastPlayedAt ?: Long.MIN_VALUE } }
-    LibrarySort.MOST_PLAYED -> counts.associateBy { it.trackId }.let { byId -> sortedByDescending { byId[it.id]?.plays ?: 0 } }
+    LibrarySort.RECENTLY_PLAYED -> counts.associateBy { it.trackId }.let { by -> sortedByDescending { by[it.id]?.lastPlayedAt ?: Long.MIN_VALUE } }
+    LibrarySort.MOST_PLAYED -> counts.associateBy { it.trackId }.let { by -> sortedByDescending { by[it.id]?.plays ?: 0 } }
 }
 
 @JvmName("artistsInOrder")
 fun List<Artist>.inOrder(sort: LibrarySort, counts: List<PlayCount>): List<Artist> = when (sort) {
     LibrarySort.RECENTLY_ADDED -> this
     LibrarySort.A_TO_Z -> sortedWith(byName { it.name })
-    LibrarySort.RECENTLY_PLAYED -> counts.groupBy { it.artistId }.let { byArtist -> sortedByDescending { byArtist[it.id]?.maxOf { c -> c.lastPlayedAt } ?: Long.MIN_VALUE } }
-    LibrarySort.MOST_PLAYED -> counts.groupBy { it.artistId }.let { byArtist -> sortedByDescending { byArtist[it.id]?.sumOf { c -> c.plays } ?: 0 } }
+    LibrarySort.RECENTLY_PLAYED -> counts.groupBy { it.artistId }.let { by -> sortedByDescending { by[it.id]?.maxOf { c -> c.lastPlayedAt } ?: Long.MIN_VALUE } }
+    LibrarySort.MOST_PLAYED -> counts.groupBy { it.artistId }.let { by -> sortedByDescending { by[it.id]?.sumOf { c -> c.plays } ?: 0 } }
 }
 
-@JvmName("playlistsInOrder")
-fun List<PlaylistSummary>.inOrder(sort: LibrarySort): List<PlaylistSummary> =
-    if (sort == LibrarySort.A_TO_Z) sortedWith(byName { it.name }) else sortedByDescending { it.id }
-
-@JvmName("albumsInOrder")
-fun List<Album>.inOrder(sort: LibrarySort): List<Album> = if (sort == LibrarySort.A_TO_Z) sortedWith(byName { it.title }) else this
+@JvmName("playlistsInOrder") fun List<PlaylistSummary>.inOrder(sort: LibrarySort): List<PlaylistSummary> = if (sort == LibrarySort.A_TO_Z) sortedWith(byName { it.name }) else sortedByDescending { it.id }
+@JvmName("albumsInOrder") fun List<Album>.inOrder(sort: LibrarySort): List<Album> = if (sort == LibrarySort.A_TO_Z) sortedWith(byName { it.title }) else this

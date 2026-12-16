@@ -416,7 +416,7 @@ class PlayerInteractionTest {
             override fun chooseLyrics(providerId: String) { picked += providerId }
         })
 
-        compose.onNodeWithText("Source: LRCLIB, synced").performClick()
+        compose.onNodeWithContentDescription("Lyrics source").performClick()
 
         compose.onNodeWithText("Synced · ${synced.lines.size} lines · 3 s longer").assertIsDisplayed()
         compose.onNodeWithText("Plain · 3 lines · same length").assertIsDisplayed()
@@ -431,7 +431,7 @@ class PlayerInteractionTest {
     fun thePickerNamesASourceWithNoLyricsForTheSong() {
         render(expanded = true, page = 1, lyricsSources = lyricsSources, lyricsState = LyricsState.Found(synced, listOf(LyricsMatch("lrclib", synced))))
 
-        compose.onNodeWithText("Source: LRCLIB, synced").performClick()
+        compose.onNodeWithContentDescription("Lyrics source").performClick()
 
         compose.onNodeWithText("YouTube Music has no lyrics for this song").assertIsDisplayed()
     }

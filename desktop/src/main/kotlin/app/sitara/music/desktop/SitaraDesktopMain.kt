@@ -28,26 +28,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
-/** Entry point for Sitara Desktop across macOS, Windows, and Linux. */
 fun main() = application {
-    val appScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
-    val controller = remember { DesktopController.createLive(appScope) }
-    val shutdownHook = remember { Thread { controller.shutdown(); appScope.cancel() }.also { runCatching { Runtime.getRuntime().addShutdownHook(it) } } }
-    val state by controller.state.collectAsState()
-    val windowState = rememberWindowState(size = DpSize(1380.dp, 880.dp), position = WindowPosition.Aligned(Alignment.Center))
+    val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+    val ctrl = remember { DesktopController.createLive(scope) }
+    val hook = remember { Thread { ctrl.shutdown(); scope.cancel() }.also { runCatching { Runtime.getRuntime().addShutdownHook(it) } } }
+    val state by ctrl.state.collectAsState()
+    val winState = rememberWindowState(size = DpSize(1380.dp, 880.dp), position = WindowPosition.Aligned(Alignment.Center))
     val title = state.currentTrack?.takeIf { state.isPlaying }?.let { "${it.title} — ${it.artist} · Sitara" } ?: "Sitara"
-    val icon = remember {
-        runCatching { Thread.currentThread().contextClassLoader?.getResourceAsStream("icons/sitara.png")?.use { ImageIO.read(it)?.toComposeImageBitmap()?.let(::BitmapPainter) } }.getOrNull()
-    }
-
-    Window(
-        onCloseRequest = { runCatching { Runtime.getRuntime().removeShutdownHook(shutdownHook) }; controller.shutdown(); appScope.cancel(); exitApplication() },
-        state = windowState, title = title, icon = icon,
-        onPreviewKeyEvent = { handleGlobalPreviewKey(it, controller) },
-        onKeyEvent = { handleGlobalShortcutKey(it, controller) },
-    ) {
-        LaunchedEffect(window) { window.minimumSize = Dimension(960, 640) }
-        SitaraDesktopApp(controller)
+    val icon = remember { runCatching { Thread.currentThread().contextClassLoader?.getResourceAsStream("icons/sitara.png")?.use { ImageIO.read(it)?.toComposeImageBitmap()?.let(::BitmapPainter) } }.getOrNull() }
+    Window({ runCatching { Runtime.getRuntime().removeShutdownHook(hook) }; ctrl.shutdown(); scope.cancel(); exitApplication() }, winState, title = title, icon = icon, onPreviewKeyEvent = { handleGlobalPreviewKey(it, ctrl) }, onKeyEvent = { handleGlobalShortcutKey(it, ctrl) }) {
+        LaunchedEffect(window) { window.minimumSize = Dimension(960, 640) }; SitaraDesktopApp(ctrl)
     }
 }
 
@@ -56,32 +46,18 @@ internal fun handleGlobalPreviewKey(event: KeyEvent, controller: DesktopControll
     if ((event.isCtrlPressed || event.isMetaPressed) && event.key == Key.K) { controller.toggleCommandPalette(); return true }
     if (event.key != Key.Escape) return false
     val s = controller.state.value
-    val handler: (() -> Unit)? = when {
-        s.isCommandPaletteOpen -> controller::closeCommandPalette
-        s.isSignalPathOpen -> controller::closeSignalPath
-        s.isPosterStudioOpen -> controller::closePosterStudio
-        s.isCinemaStageOpen -> { { controller.setCinemaStageOpen(false) } }
-        s.openCollection != null -> controller::closeCollection
-        else -> null
-    }
-    return handler?.also { it() } != null
+    val act: (() -> Unit)? = when { s.isCommandPaletteOpen -> controller::closeCommandPalette; s.isSignalPathOpen -> controller::closeSignalPath; s.isPosterStudioOpen -> controller::closePosterStudio; s.isCinemaStageOpen -> { { controller.setCinemaStageOpen(false) } }; s.openCollection != null -> controller::closeCollection; else -> null }
+    return act?.also { it() } != null
 }
 
 internal fun handleGlobalShortcutKey(event: KeyEvent, controller: DesktopController): Boolean {
     if (event.type != KeyEventType.KeyDown || event.isCtrlPressed || event.isMetaPressed || event.isAltPressed || controller.state.value.isCommandPaletteOpen) return false
     fun toggleTab(tab: RightPanelTab) = with(controller.state.value) { if (isRightPanelOpen && rightPanelTab == tab) controller.toggleRightPanel() else controller.selectRightPanelTab(tab) }
-    val action: (() -> Unit)? = when (event.key) {
-        Key.Spacebar -> controller::togglePlayPause
-        Key.DirectionLeft -> { { controller.seekBy(-5_000L) } }
-        Key.DirectionRight -> { { controller.seekBy(5_000L) } }
-        Key.L -> { { toggleTab(RightPanelTab.LYRICS) } }
-        Key.Q -> { { toggleTab(RightPanelTab.QUEUE) } }
+    val act: (() -> Unit)? = when (event.key) {
+        Key.Spacebar -> controller::togglePlayPause; Key.DirectionLeft -> { { controller.seekBy(-5_000L) } }; Key.DirectionRight -> { { controller.seekBy(5_000L) } }
+        Key.L -> { { toggleTab(RightPanelTab.LYRICS) } }; Key.Q -> { { toggleTab(RightPanelTab.QUEUE) } }
         Key.E -> { { controller.navigate(if (controller.state.value.destination == DesktopDestination.EQUALIZER) DesktopDestination.HOME else DesktopDestination.EQUALIZER) } }
-        Key.F -> controller::toggleCinemaStage
-        Key.S -> { { controller.toggleShuffle() } }
-        Key.R -> controller::cycleRepeatMode
-        Key.M -> controller::toggleMute
-        else -> null
+        Key.F -> controller::toggleCinemaStage; Key.S -> { { controller.toggleShuffle() } }; Key.R -> controller::cycleRepeatMode; Key.M -> controller::toggleMute; else -> null
     }
-    return action?.also { it() } != null
+    return act?.also { it() } != null
 }

@@ -17,6 +17,7 @@ android {
 dependencies {
     api(project(":core:model"))
     api(project(":source:api"))
+    implementation(project(":core:common"))
     api(libs.media3.exoplayer)
     api(libs.media3.session)
     implementation(libs.androidx.core.ktx)

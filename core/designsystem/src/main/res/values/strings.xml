@@ -94,4 +94,15 @@
     <string name="ds_export_damaged">%1$s: audio file is damaged</string>
     <string name="ds_export_unsupported">%1$s: audio format is not supported</string>
     <string name="ds_export_too_large">%1$s: file is too large to export</string>
+
+    <!-- SurfaceMaterial -->
+    <string name="ds_label_material_liquid_glass">Liquid glass</string>
+    <string name="ds_label_material_studio_minimal">Studio minimal</string>
+    <string name="ds_label_material_pure_oled">Pure OLED</string>
+
+    <!-- CrossfeedMode -->
+    <string name="ds_label_crossfeed_off">Off</string>
+    <string name="ds_label_crossfeed_natural">Natural</string>
+    <string name="ds_label_crossfeed_studio">Studio monitor</string>
+    <string name="ds_label_crossfeed_open_back">Open-back</string>
 </resources>

@@ -199,4 +199,18 @@
     <string name="player_card_style_vinyl">Vinyl</string>
     <string name="player_card_aspect_post">Post 4:5</string>
     <string name="player_card_aspect_story">Story 9:16</string>
+    <string name="player_quality_pure">PURE</string>
+    <string name="player_quality_dsp">DSP</string>
+    <string name="player_quality_badge">%1$s · %2$s</string>
+    <string name="player_signal_step">0%1$d  %2$s</string>
+    <string name="player_signal_key">Key %1$s</string>
+    <string name="player_vocal_cut">Sitara Sing · Vocal cut</string>
+    <string name="player_vocal_cut_description">Attenuate centre-channel lead vocals in real time for sing-along practice</string>
+    <string name="player_crossfeed">Bauer Crossfeed</string>
+    <string name="player_crossfeed_description">Natural headphone acoustic blend to reduce listening fatigue</string>
+    <string name="player_loop_ab">A–B Practice Loop</string>
+    <string name="player_loop_set_a">Set A</string>
+    <string name="player_loop_set_b">Set B</string>
+    <string name="player_loop_clear">Clear loop</string>
+    <string name="player_loop_active">Loop %1$s – %2$s</string>
 </resources>

@@ -1,245 +1,104 @@
 <!doctype html>
-<html lang="en" data-palette="sitara" data-amoled="false">
+<html lang="en" data-theme="dark" data-material="glass" data-palette="sitara" data-amoled="false">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Sitara Web Studio</title>
-  <meta name="description" content="Sitara v3.0 APEX Web Studio PWA: WebGL2 audio-reactive Liquid Glass shader, Rust + WASM core, 5-node Photon Signal Path with Pure Bypass, Dual-Deck AutoMix, 4-style Lyrics Poster PNG Studio, Zero-Cloud Taste DNA, and 10-foot Living Cinema Mode.">
-  <meta name="theme-color" content="#08080C">
-  <meta name="color-scheme" content="dark">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
-  <link rel="apple-touch-icon" href="../assets/icon-512.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Sitara Web Studio</title>
+  <meta name="description" content="Sitara v4.0 NOVA Web Studio PWA: OKLCH Liquid Glass shader, Rust SIMD128 core, Continuous Signal Path with Pure Bypass, Sitara Sing, Bauer Crossfeed, A-B Practice Loop, Dual-Deck AutoMix, Poster Studio, and Taste DNA.">
+  <meta name="theme-color" content="#090A0D" id="meta-theme-color"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="../assets/icon.svg"><link rel="apple-touch-icon" href="../assets/icon-512.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../glass.css">
-  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="../glass.css"><link rel="stylesheet" href="studio.css">
 </head>
 <body>
-  <!-- Shared Inline SVG Icon Sprite (visually hidden, never display:none so SVG linearGradients render) -->
-  <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
-    <defs>
-      <linearGradient id="st-u" x1="22" y1="22" x2="65" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFD166"/><stop offset="55%" stop-color="#FF9F1C"/><stop offset="100%" stop-color="#E6840A"/></linearGradient>
-      <linearGradient id="st-l" x1="43" y1="50" x2="86" y2="86" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFB63D"/><stop offset="55%" stop-color="#FF9F1C"/><stop offset="100%" stop-color="#D97706"/></linearGradient>
-    </defs>
-    <symbol id="i-brand" viewBox="0 0 108 108"><rect width="108" height="108" rx="26" fill="#12121A"/><ellipse cx="54" cy="54" rx="43" ry="14" transform="rotate(-22 54 54)" fill="none" stroke="#FFD166" stroke-opacity="0.45" stroke-width="1.8"/><path d="M54,22 Q55,38.74 64.72,46.76 Q51.65,53.33 37.67,57.69 Q31.13,54.54 22,54 Q52.2,52.2 54,22 Z" fill="url(#st-u)"/><path d="M70.33,50.31 Q76.87,53.46 86,54 Q55.8,55.8 54,86 Q53,69.26 43.28,61.24 Q57.25,56.89 70.33,50.31 Z" fill="url(#st-l)"/><circle cx="77.4" cy="40.9" r="2.6" fill="#FFF2C2"/></symbol>
-    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.5 19.5l-3.6-3.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-    <symbol id="i-stage" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.2 8.7a.7.7 0 0 1 1-.6l5.2 3.3a.7.7 0 0 1 0 1.2l-5.2 3.3a.7.7 0 0 1-1-.6V8.7z" fill="currentColor"/></symbol>
-    <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
-    <symbol id="i-eq" viewBox="0 0 24 24"><path d="M5 19V9M12 19V5M19 19v-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="5" cy="9" r="2.1" fill="currentColor"/><circle cx="12" cy="5" r="2.1" fill="currentColor"/><circle cx="19" cy="12" r="2.1" fill="currentColor"/></symbol>
-    <symbol id="i-connect" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/></symbol>
-    <symbol id="i-signal" viewBox="0 0 24 24"><path d="M12 3v18M12 6l4 2.5M12 12l-4 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></symbol>
-    <symbol id="i-poster" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 9h8M8 13h5M8 17h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
-    <symbol id="i-dna" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="10" ry="3.5" transform="rotate(-24 12 12)" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
-    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-cinema" viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M5 7h14M5 12h10M5 17h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
-    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18" cy="12" r="1.7" fill="currentColor"/></symbol>
-    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M5.5 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm4.2 6.6a1.1 1.1 0 0 1 0-1.8l8-5.2a1.1 1.1 0 0 1 1.7.9v10.6a1.1 1.1 0 0 1-1.7.9l-8-5.4z" fill="currentColor"/></symbol>
-    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.9a1.4 1.4 0 0 1 2.1-1.2l11.6 7a1.4 1.4 0 0 1 0 2.4l-11.6 7A1.4 1.4 0 0 1 7 18.9V4.9z" fill="currentColor"/></symbol>
-    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/><rect x="14" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/></symbol>
-    <symbol id="i-next" viewBox="0 0 24 24"><path d="M16.3 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm-2 4.8a1.1 1.1 0 0 1 0 1.8l-8 5.4a1.1 1.1 0 0 1-1.7-.9V6.7a1.1 1.1 0 0 1 1.7-.9l8 5.2z" fill="currentColor"/></symbol>
-    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-vol" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  </svg>
-
-  <div class="ambient-stage" id="ambient-stage" aria-hidden="true">
-    <canvas class="shader-canvas" id="shader-canvas"></canvas>
-    <canvas class="ambient-vis" id="studio-visualizer" width="1280" height="720"></canvas>
-  </div>
+  <svg id="sitara-sprite" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"></svg>
+  <div class="ambient-stage" id="ambient-stage" aria-hidden="true"><canvas class="shader-canvas" id="shader-canvas"></canvas><canvas class="ambient-vis" id="studio-visualizer" width="1280" height="720"></canvas></div>
 
   <div class="studio-app" id="studio-app">
     <aside class="sidebar" aria-label="Studio navigation">
-      <div class="sidebar__brand">
-        <a class="brand" href="../" title="Back to Sitara homepage"><svg class="brand__mark" width="30" height="30" aria-hidden="true"><use href="#i-brand"/></svg><span class="brand__name">Sitara</span></a>
-        <button class="glass-circle" type="button" id="btn-cmd-open" title="Search or command (Ctrl+K)" aria-label="Open command palette"><svg width="16" height="16" aria-hidden="true"><use href="#i-search"/></svg></button>
-      </div>
-      <nav class="side-nav" aria-label="Primary views">
-        <button class="nav-item is-active" type="button" data-view="stage"><svg width="18" height="18" aria-hidden="true"><use href="#i-stage"/></svg><span data-i18n="navStage">Now Playing</span></button>
-        <button class="nav-item" type="button" data-view="library"><svg width="18" height="18" aria-hidden="true"><use href="#i-library"/></svg><span data-i18n="navLibrary">Library</span></button>
-        <button class="nav-item" type="button" data-view="eq"><svg width="18" height="18" aria-hidden="true"><use href="#i-eq"/></svg><span data-i18n="navEq">Equalizer</span></button>
-        <button class="nav-item" type="button" data-view="connect"><svg width="18" height="18" aria-hidden="true"><use href="#i-connect"/></svg><span data-i18n="navConnect">Connect &amp; Settings</span></button>
-      </nav>
-      <div class="sidebar__tools" aria-label="Studio tools">
-        <button class="nav-item nav-item--tool" type="button" id="side-btn-signal"><svg width="17" height="17" aria-hidden="true"><use href="#i-signal"/></svg><span>Signal Path</span></button>
-        <button class="nav-item nav-item--tool" type="button" id="side-btn-poster"><svg width="17" height="17" aria-hidden="true"><use href="#i-poster"/></svg><span>Poster Studio</span></button>
-        <button class="nav-item nav-item--tool" type="button" id="side-btn-dna"><svg width="17" height="17" aria-hidden="true"><use href="#i-dna"/></svg><span>Taste DNA</span></button>
-      </div>
-      <div class="sidebar__section">
-        <div class="sidebar__head"><span data-i18n="playlistsTitle">Playlists</span><button class="glass-circle glass-circle--xs" type="button" id="btn-new-playlist" aria-label="Create playlist"><svg width="14" height="14" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
-        <ul class="playlist-nav" id="sidebar-playlists"></ul>
-      </div>
-      <div class="sidebar__footer">
-        <label class="upload-cta" for="file-picker"><svg width="16" height="16" aria-hidden="true"><use href="#i-upload"/></svg><span data-i18n="addFiles">Add audio or LRC</span></label>
-        <input id="file-picker" type="file" accept="audio/*,.lrc,.ttml,.mp3,.flac,.ogg,.wav,.m4a,.opus,.webm" multiple hidden>
-      </div>
+      <div class="sidebar__brand"><a class="brand" href="../" title="Back to Sitara homepage"><svg class="brand__mark" width="30" height="30" aria-hidden="true"><use href="#i-brand"/></svg><span class="brand__name">Sitara</span></a><button class="glass-circle" type="button" id="btn-cmd-open" title="Command palette (Ctrl+K)" aria-label="Command palette"><svg width="16" height="16"><use href="#i-search"/></svg></button></div>
+      <nav class="side-nav" aria-label="Primary views"><button class="nav-item is-active" type="button" data-view="stage"><svg width="18" height="18"><use href="#i-stage"/></svg><span data-i18n="navStage">Now Playing</span></button><button class="nav-item" type="button" data-view="library"><svg width="18" height="18"><use href="#i-library"/></svg><span data-i18n="navLibrary">Library</span></button><button class="nav-item" type="button" data-view="eq"><svg width="18" height="18"><use href="#i-eq"/></svg><span data-i18n="navEq">Equalizer</span></button><button class="nav-item" type="button" data-view="connect"><svg width="18" height="18"><use href="#i-connect"/></svg><span data-i18n="navConnect">Connect &amp; Settings</span></button></nav>
+      <div class="sidebar__tools" aria-label="Studio tools"><button class="nav-item" type="button" id="side-btn-signal"><svg width="17" height="17"><use href="#i-signal"/></svg><span>Signal Path</span></button><button class="nav-item" type="button" id="side-btn-poster"><svg width="17" height="17"><use href="#i-poster"/></svg><span>Poster Studio</span></button><button class="nav-item" type="button" id="side-btn-dna"><svg width="17" height="17"><use href="#i-dna"/></svg><span>Taste DNA</span></button></div>
+      <div class="sidebar__section"><div class="sidebar__head"><span data-i18n="playlistsTitle">Playlists</span><button class="glass-circle glass-circle--xs" type="button" id="btn-new-playlist" aria-label="Create playlist"><svg width="14" height="14"><use href="#i-plus"/></svg></button></div><ul class="playlist-nav" id="sidebar-playlists"></ul></div>
+      <div class="sidebar__footer"><label class="upload-cta" for="file-picker"><svg width="16" height="16"><use href="#i-upload"/></svg><span data-i18n="addFiles">Add audio or LRC</span></label><input id="file-picker" type="file" accept="audio/*,.lrc,.ttml,.mp3,.flac,.ogg,.wav,.m4a,.opus,.webm" multiple hidden></div>
     </aside>
 
     <main class="workspace" id="workspace">
       <header class="workspace__bar">
-        <div class="workspace__brand-mobile"><a class="brand brand--compact" href="../" title="Back to Sitara homepage" aria-label="Sitara home"><svg class="brand__mark" width="26" height="26" aria-hidden="true"><use href="#i-brand"/></svg></a><h1 class="workspace__title" id="workspace-title" data-i18n="navStage">Now Playing</h1></div>
-        <div class="workspace__actions">
-          <button class="glass-circle workspace__mobile-search" type="button" id="btn-mobile-cmd" title="Search or command" aria-label="Open command palette"><svg width="15" height="15" aria-hidden="true"><use href="#i-search"/></svg></button>
-          <button class="glass-pill" type="button" id="btn-cinema" title="10-Foot Living Cinema Mode (C)"><svg width="15" height="15" aria-hidden="true"><use href="#i-cinema"/></svg><span data-i18n="cinemaBtn">Cinema</span></button>
-          <button class="glass-pill" type="button" id="btn-drawer-toggle" aria-expanded="true" aria-controls="right-drawer"><svg width="15" height="15" aria-hidden="true"><use href="#i-lyrics"/></svg><span data-i18n="drawerBtn">Lyrics</span></button>
-        </div>
+        <div class="workspace__brand-mobile"><a class="brand brand--compact" href="../" aria-label="Sitara home"><svg class="brand__mark" width="26" height="26"><use href="#i-brand"/></svg></a><h1 class="workspace__title" id="workspace-title" data-i18n="navStage">Now Playing</h1></div>
+        <div class="workspace__actions"><button class="glass-circle workspace__mobile-search" type="button" id="btn-mobile-cmd" aria-label="Search"><svg width="15" height="15"><use href="#i-search"/></svg></button><button class="glass-pill" type="button" id="btn-cinema" title="Living Cinema Mode (C)"><svg width="15" height="15"><use href="#i-cinema"/></svg><span data-i18n="cinemaBtn">Cinema</span></button><button class="glass-pill" type="button" id="btn-drawer-toggle" aria-expanded="true" aria-controls="right-drawer"><svg width="15" height="15"><use href="#i-lyrics"/></svg><span data-i18n="drawerBtn">Lyrics</span></button></div>
       </header>
 
       <section class="view is-active" id="view-stage" aria-label="Now playing stage">
         <div class="stage-centerpiece">
-          <div class="stage-cover-stage">
-            <div class="stage-cover" id="stage-cover-wrap"><img class="stage-cover__img" id="stage-cover-img" alt="" hidden><canvas class="stage-cover__canvas" id="stage-cover-canvas" width="600" height="600" aria-hidden="true"></canvas><div class="stage-cover__glare" aria-hidden="true"></div></div>
-          </div>
+          <div class="stage-cover-stage"><div class="stage-cover" id="stage-cover-wrap"><img class="stage-cover__img" id="stage-cover-img" alt="" hidden><canvas class="stage-cover__canvas" id="stage-cover-canvas" width="600" height="600" aria-hidden="true"></canvas><div class="stage-cover__glare" aria-hidden="true"></div></div></div>
           <div class="stage-meta-row">
             <div class="stage-meta-text"><h2 class="stage-info__title" id="now-title">Starlight Drift</h2><p class="stage-info__artist" id="now-artist">Orchid Lane · Nocturne Sessions</p></div>
             <div class="stage-meta-actions">
-              <button class="glass-circle" type="button" id="btn-stage-like" aria-pressed="false" aria-label="Like track" title="Like track"><svg class="heart-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20.4 4.8 13.7a4.9 4.9 0 0 1 6.9-7l.3.3.3-.3a4.9 4.9 0 0 1 6.9 7L12 20.4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></button>
+              <button class="glass-circle" type="button" id="btn-stage-like" aria-pressed="false" aria-label="Like track"><svg class="heart-icon" viewBox="0 0 24 24" width="18" height="18"><path d="M12 20.4 4.8 13.7a4.9 4.9 0 0 1 6.9-7l.3.3.3-.3a4.9 4.9 0 0 1 6.9 7L12 20.4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></button>
               <div class="popover-anchor">
-                <button class="glass-circle" type="button" id="btn-stage-more" aria-haspopup="true" aria-expanded="false" aria-controls="stage-more-popover" aria-label="More playback options" title="Studio options"><svg width="18" height="18" aria-hidden="true"><use href="#i-more"/></svg></button>
-                <div class="glass-popover" id="stage-more-popover" role="menu" aria-label="Studio options" hidden>
-                  <div class="popover-row"><label class="popover-label" for="select-speed" data-i18n="speedLabel">Speed</label><select class="popover-select" id="select-speed" aria-label="Playback speed"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="0.85">0.85x</option><option value="1" selected>1.0x</option><option value="1.15">1.15x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="1.75">1.75x</option><option value="2">2.0x</option></select></div>
-                  <div class="popover-row"><label class="popover-label" for="select-automix">AutoMix fade</label><select class="popover-select" id="select-automix" aria-label="AutoMix crossfade duration"><option value="0">Off</option><option value="4">4 sec</option><option value="6" selected>6 sec</option><option value="8">8 sec</option></select></div>
-                  <div class="popover-row"><label class="popover-label" for="select-sleep" data-i18n="sleepLabel">Sleep timer</label><select class="popover-select" id="select-sleep" aria-label="Sleep timer"><option value="0" selected>Off</option><option value="1">1 min (fade)</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="end">End of track</option></select></div>
-                  <button class="popover-action" type="button" id="btn-sleep-extend" hidden>+5 min sleep timer</button>
-                  <div class="popover-divider"></div>
-                  <div class="popover-row popover-row--stack">
-                    <span class="popover-label" data-i18n="ambientVisLabel">Ambient visualizer</span>
-                    <div class="segmented segmented--compact" role="radiogroup" aria-label="Ambient visualizer mode">
-                      <button class="segmented__item is-active" type="button" role="radio" aria-checked="true" data-vis-mode="off" data-i18n="visOff">Off</button>
-                      <button class="segmented__item" type="button" role="radio" aria-checked="false" data-vis-mode="orbital" data-i18n="visOrbital">Orbital</button>
-                      <button class="segmented__item" type="button" role="radio" aria-checked="false" data-vis-mode="bars" data-i18n="visBars">Spectrum</button>
-                    </div>
-                  </div>
-                  <div class="popover-divider"></div>
-                  <button class="popover-action" type="button" id="btn-stage-poster"><svg width="16" height="16" aria-hidden="true"><use href="#i-poster"/></svg><span>Lyrics Poster Studio</span></button>
-                  <button class="popover-action" type="button" id="btn-stage-dna"><svg width="16" height="16" aria-hidden="true"><use href="#i-dna"/></svg><span>Taste DNA Replay</span></button>
-                  <button class="popover-action" type="button" id="btn-stage-add-pl"><svg width="16" height="16" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="addToPlaylist">Add to active playlist</span></button>
-                  <button class="popover-action" type="button" id="btn-stage-cinema"><svg width="16" height="16" aria-hidden="true"><use href="#i-cinema"/></svg><span data-i18n="cinemaBtnFull">Cinema Mode (C)</span></button>
+                <button class="glass-circle" type="button" id="btn-stage-more" aria-haspopup="true" aria-expanded="false" aria-controls="stage-more-popover" aria-label="Studio options"><svg width="18" height="18"><use href="#i-more"/></svg></button>
+                <div class="glass-popover" id="stage-more-popover" role="menu" hidden>
+                  <div class="popover-row"><label class="popover-label" for="select-speed" data-i18n="speedLabel">Speed</label><select class="popover-select" id="select-speed"></select></div><div class="popover-row"><label class="popover-label" for="select-automix">AutoMix</label><select class="popover-select" id="select-automix"></select></div><div class="popover-row"><label class="popover-label" for="select-sleep" data-i18n="sleepLabel">Sleep timer</label><select class="popover-select" id="select-sleep"></select></div>
+                  <button class="popover-action" type="button" id="btn-sleep-extend" hidden>+5 min sleep timer</button><div class="popover-divider"></div>
+                  <div class="popover-row popover-row--stack"><span class="popover-label" data-i18n="ambientVisLabel">Visualizer</span><div class="segmented segmented--compact" id="vis-mode-seg" role="radiogroup"></div></div><div class="popover-divider"></div>
+                  <button class="popover-action" type="button" id="btn-stage-poster"><svg width="16" height="16"><use href="#i-poster"/></svg><span>Lyrics Poster Studio</span></button><button class="popover-action" type="button" id="btn-stage-dna"><svg width="16" height="16"><use href="#i-dna"/></svg><span>Taste DNA Replay</span></button><button class="popover-action" type="button" id="btn-stage-add-pl"><svg width="16" height="16"><use href="#i-plus"/></svg><span data-i18n="addToPlaylist">Add to active playlist</span></button><button class="popover-action" type="button" id="btn-stage-cinema"><svg width="16" height="16"><use href="#i-cinema"/></svg><span data-i18n="cinemaBtnFull">Cinema Mode (C)</span></button>
                   <p class="popover-footnote tabular" id="dsp-status">10-Band EQ · Limiter · 1.0x</p>
                 </div>
               </div>
             </div>
           </div>
-          <div class="stage-signal-row"><button class="signal-pill" type="button" id="btn-signal-pill" title="Inspect 5-Node Photon Signal Path and Pure Bypass"><span class="signal-pill__dot" id="signal-pill-dot" aria-hidden="true"></span><span class="signal-pill__text tabular" id="signal-pill-text">WEB AUDIO 48kHz · DSP</span><svg width="14" height="14" aria-hidden="true"><use href="#i-chev"/></svg></button></div>
+          <div class="stage-mobile-transport">
+            <div class="glass-scrubber" id="stage-mobile-scrubber-track" style="--progress: 0.13"><div class="glass-scrubber__rail"><div class="scrubber-ab-band" id="stage-mobile-ab-band" hidden></div><div class="glass-scrubber__fill"></div></div><input class="glass-scrubber__input" id="stage-mobile-scrubber" type="range" min="0" max="1000" value="130" aria-label="Playback progress"></div>
+            <div class="stage-mobile-times tabular"><span id="stage-mobile-elapsed">0:15</span><span id="stage-mobile-remaining">&minus;1:21</span></div>
+            <div class="stage-mobile-controls"><button class="glyph-btn" type="button" id="stage-mobile-prev" aria-label="Previous"><svg width="24" height="24"><use href="#i-prev"/></svg></button><button class="glyph-btn glyph-btn--play" type="button" id="stage-mobile-play" aria-label="Play"><svg class="icon-play" width="32" height="32"><use href="#i-play"/></svg><svg class="icon-pause" width="32" height="32"><use href="#i-pause"/></svg></button><button class="glyph-btn" type="button" id="stage-mobile-next" aria-label="Next"><svg width="24" height="24"><use href="#i-next"/></svg></button></div>
+            <div class="stage-mobile-cues"><button class="glass-pill glass-pill--xs" type="button" id="btn-mobile-upnext">Up Next &rarr;</button><button class="glass-pill glass-pill--xs" type="button" id="btn-mobile-library">Library</button></div>
+          </div>
+          <div class="stage-signal-row"><button class="signal-pill" type="button" id="btn-signal-pill"><span class="signal-pill__dot" id="signal-pill-dot"></span><span class="signal-pill__text tabular" id="signal-pill-text">OPUS 160K 48kHz · DSP</span><svg width="14" height="14"><use href="#i-chev"/></svg></button></div>
           <p class="sleep-readout tabular" id="sleep-readout" hidden></p>
-          <button class="inline-lyric" type="button" id="btn-inline-lyric" title="Open synced lyrics"><span class="inline-lyric__line" id="inline-lyric-text">Every little star remembers how the chorus rose</span><span class="inline-lyric__rom" id="inline-lyric-rom" hidden></span></button>
+          <button class="inline-lyric" type="button" id="btn-inline-lyric"><span class="inline-lyric__line" id="inline-lyric-text">Every little star remembers how the chorus rose</span><span class="inline-lyric__rom" id="inline-lyric-rom" hidden></span></button>
         </div>
-        <div class="stage-quick-list">
-          <div class="section-bar"><h3 data-i18n="quickQueueHeading">Tracks ready to play</h3><label class="link-action" for="file-picker" data-i18n="importLocalShort">Drop or pick local audio</label></div>
-          <div class="track-list" id="stage-track-list"></div>
-        </div>
+        <div class="stage-quick-list"><div class="section-bar"><h3 data-i18n="quickQueueHeading">Tracks ready to play</h3><label class="link-action" for="file-picker" data-i18n="importLocalShort">Drop or pick local audio</label></div><div class="track-list" id="stage-track-list"></div></div>
       </section>
 
-      <section class="view" id="view-library" aria-label="Music library" hidden>
-        <div class="dropzone" id="dropzone">
-          <p class="dropzone__title" data-i18n="dropTitle">Drop MP3, FLAC, OGG, WAV, M4A, Opus, or LRC files here</p>
-          <p class="dropzone__sub" data-i18n="dropSub">Audio plays locally through Web Audio DSP with in-browser ID3 tag and cover extraction. Nothing is uploaded.</p>
-          <label class="cta-btn" for="file-picker" data-i18n="chooseFiles">Choose local files</label>
-        </div>
-        <div class="library-toolbar">
-          <div class="segmented" role="tablist" aria-label="Library filter" id="library-tabs">
-            <button class="segmented__item is-active" type="button" role="tab" aria-selected="true" data-lib-filter="all" data-i18n="libAll">All tracks</button>
-            <button class="segmented__item" type="button" role="tab" aria-selected="false" data-lib-filter="liked" data-i18n="libLiked">Liked</button>
-            <button class="segmented__item" type="button" role="tab" aria-selected="false" data-lib-filter="local" data-i18n="libLocal">Local files</button>
-            <button class="segmented__item" type="button" role="tab" aria-selected="false" data-lib-filter="playlist" data-i18n="libPlaylists">Playlists</button>
-          </div>
-          <input class="search-field" type="search" id="library-search" placeholder="Filter songs, artists, or albums" aria-label="Filter library">
-        </div>
-        <div class="playlist-header" id="playlist-header" hidden><p id="active-playlist-title"></p><button class="glass-pill" type="button" id="btn-create-playlist-inline" data-i18n="newPlaylist">New playlist</button></div>
-        <div class="track-list" id="library-track-list"></div>
+      <section class="view" id="view-library" hidden>
+        <div class="dropzone" id="dropzone"><p class="dropzone__title" data-i18n="dropTitle">Drop MP3, FLAC, OGG, WAV, M4A, Opus, or LRC files here</p><p class="dropzone__sub" data-i18n="dropSub">Audio plays locally through Web Audio DSP. Nothing is uploaded.</p><label class="cta-btn" for="file-picker" data-i18n="chooseFiles">Choose local files</label></div>
+        <div class="library-toolbar"><div class="segmented" role="tablist" id="library-tabs"></div><input class="search-field" type="search" id="library-search" placeholder="Filter songs, artists, or albums" aria-label="Filter library"></div>
+        <div class="playlist-header" id="playlist-header" hidden><p id="active-playlist-title"></p><button class="glass-pill" type="button" id="btn-create-playlist-inline" data-i18n="newPlaylist">New playlist</button></div><div class="track-list" id="library-track-list"></div>
       </section>
 
-      <section class="view" id="view-eq" aria-label="Ten band equalizer" hidden>
-        <div class="pure-notice" id="eq-pure-notice" hidden><span>Pure Bypass is active. All EQ, Spatial, Warmth, and Limiter nodes are bypassed.</span><button class="glass-pill glass-pill--xs" type="button" id="btn-eq-exit-pure">Enable DSP</button></div>
-        <div class="eq-top">
-          <div class="eq-switches">
-            <label class="ios-switch"><input type="checkbox" id="eq-enabled" checked><span class="ios-switch__track" aria-hidden="true"></span><span data-i18n="eqEnable">10-band EQ</span></label>
-            <label class="ios-switch"><input type="checkbox" id="dsp-spatial"><span class="ios-switch__track" aria-hidden="true"></span><span>Spatial Soundstage</span></label>
-            <label class="ios-switch"><input type="checkbox" id="dsp-warmth"><span class="ios-switch__track" aria-hidden="true"></span><span>Analog Warmth</span></label>
-            <label class="ios-switch"><input type="checkbox" id="eq-limiter" checked><span class="ios-switch__track" aria-hidden="true"></span><span data-i18n="eqLimiter">Peak limiter</span></label>
-          </div>
-          <div class="eq-preamp"><label for="eq-preamp-slider"><span data-i18n="preampLabel">Preamp</span> <strong class="tabular" id="eq-preamp-val">0 dB</strong></label><input type="range" id="eq-preamp-slider" min="-12" max="12" step="1" value="0"><button class="glass-pill" type="button" id="eq-reset" data-i18n="resetBtn">Reset flat</button></div>
-        </div>
-        <div class="preset-strip" id="eq-presets" role="radiogroup" aria-label="Equalizer presets"></div>
-        <div class="eq-console"><canvas class="eq-curve" id="eq-curve-canvas" width="840" height="128" aria-hidden="true"></canvas><div class="eq-faders" id="eq-faders"></div></div>
+      <section class="view" id="view-eq" hidden>
+        <div class="pure-notice" id="eq-pure-notice" hidden><span>Pure Bypass is active. EQ, Sing, Crossfeed, Spatial, Warmth, and Limiter are bypassed.</span><button class="glass-pill glass-pill--xs" type="button" id="btn-eq-exit-pure">Enable DSP</button></div>
+        <div class="eq-top"><div class="eq-switches"><label class="ios-switch"><input type="checkbox" id="eq-enabled" checked><span class="ios-switch__track"></span><span data-i18n="eqEnable">10-band EQ</span></label><label class="ios-switch"><input type="checkbox" id="dsp-spatial"><span class="ios-switch__track"></span><span>Spatial</span></label><label class="ios-switch"><input type="checkbox" id="dsp-warmth"><span class="ios-switch__track"></span><span>Warmth</span></label><label class="ios-switch"><input type="checkbox" id="eq-limiter" checked><span class="ios-switch__track"></span><span data-i18n="eqLimiter">Limiter</span></label></div><div class="eq-preamp"><label for="eq-preamp-slider"><span data-i18n="preampLabel">Preamp</span> <strong class="tabular" id="eq-preamp-val">0 dB</strong></label><input type="range" id="eq-preamp-slider" min="-12" max="12" step="1" value="0"><button class="glass-pill" type="button" id="eq-reset" data-i18n="resetBtn">Reset flat</button></div></div>
+        <div class="preset-strip" id="eq-presets" role="radiogroup"></div><div class="eq-console"><canvas class="eq-curve" id="eq-curve-canvas" width="840" height="124"></canvas><div class="eq-faders" id="eq-faders"></div></div>
       </section>
 
-      <section class="view" id="view-connect" aria-label="Connect, backups, and settings" hidden>
+      <section class="view" id="view-connect" hidden>
         <div class="settings-grid">
-          <section class="panel-block" aria-labelledby="connect-h">
-            <h2 class="panel-block__title" id="connect-h" data-i18n="connectHeading">Sitara Connect LAN Remote</h2>
-            <p class="panel-block__desc" data-i18n="connectDesc">Control a running Sitara Android or Desktop SitaraConnectServer on your local Wi-Fi network with its six-digit pairing PIN.</p>
-            <form class="connect-form" id="connect-form">
-              <label class="field"><span data-i18n="connectUrlLabel">Host address</span><input type="url" id="connect-url" placeholder="http://192.168.1.42:8742" autocomplete="off"></label>
-              <label class="field"><span data-i18n="connectPinLabel">Six-digit PIN</span><input type="text" id="connect-pin" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="482910" autocomplete="off"></label>
-              <div class="form-actions"><button class="cta-btn" type="submit" id="btn-connect" data-i18n="connectBtn">Pair and connect</button><button class="glass-pill" type="button" id="btn-disconnect" hidden data-i18n="disconnectBtn">Disconnect</button></div>
-            </form>
-            <p class="status-line" id="connect-status" aria-live="polite" data-i18n="connectIdle">Local Web Audio engine active.</p>
-          </section>
-          <section class="panel-block" aria-labelledby="backup-h">
-            <h2 class="panel-block__title" id="backup-h" data-i18n="backupHeading">Sitara Library Backup (JSON)</h2>
-            <p class="panel-block__desc" data-i18n="backupDesc">Export and restore likes, playlists, play history, and settings using Sitara's schema version 2 JSON format.</p>
-            <div class="form-actions"><button class="cta-btn" type="button" id="btn-backup-export" data-i18n="exportBackup">Export backup JSON</button><label class="glass-pill" for="backup-import-input" data-i18n="importBackup">Restore backup JSON</label><input id="backup-import-input" type="file" accept="application/json,.json" hidden></div>
-            <p class="status-line" id="backup-status" aria-live="polite"></p>
-          </section>
-          <section class="panel-block panel-block--wide" aria-labelledby="appear-h">
-            <h2 class="panel-block__title" id="appear-h" data-i18n="appearHeading">Appearance and Language</h2>
-            <p class="panel-block__desc" data-i18n="appearDesc">Pick any of Sitara's seven calibrated palettes, enable pure AMOLED black, or switch interface language between English and Bangla.</p>
-            <div class="palette-picker" id="studio-palettes" role="radiogroup" aria-label="Sitara palettes"></div>
-            <div class="appear-toggles">
-              <label class="ios-switch"><input type="checkbox" id="toggle-amoled"><span class="ios-switch__track" aria-hidden="true"></span><span data-i18n="amoledLabel">Pure Black AMOLED (suppress shader backdrop)</span></label>
-              <div class="segmented segmented--compact" role="radiogroup" aria-label="Interface language">
-                <button class="segmented__item is-active" type="button" role="radio" aria-checked="true" data-set-lang="en">English</button>
-                <button class="segmented__item" type="button" role="radio" aria-checked="false" data-set-lang="bn" lang="bn">বাংলা</button>
-              </div>
-            </div>
-          </section>
+          <section class="panel-block"><h2 class="panel-block__title" data-i18n="connectHeading">Sitara Connect LAN Remote</h2><p class="panel-block__desc" data-i18n="connectDesc">Control a running Sitara host over local Wi-Fi with its 6-digit PIN.</p><form class="connect-form" id="connect-form"><label class="field"><span data-i18n="connectUrlLabel">Host address</span><input type="url" id="connect-url" placeholder="http://192.168.1.42:8742" autocomplete="off"></label><label class="field"><span data-i18n="connectPinLabel">Six-digit PIN</span><input type="text" id="connect-pin" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="482910" autocomplete="off"></label><div class="form-actions"><button class="cta-btn" type="submit" id="btn-connect" data-i18n="connectBtn">Pair and connect</button><button class="glass-pill" type="button" id="btn-disconnect" hidden data-i18n="disconnectBtn">Disconnect</button></div></form><p class="status-line" id="connect-status" aria-live="polite" data-i18n="connectIdle">Local Web Audio engine active.</p></section>
+          <section class="panel-block"><h2 class="panel-block__title" data-i18n="backupHeading">Sitara Library Backup (JSON)</h2><p class="panel-block__desc" data-i18n="backupDesc">Export and restore likes, playlists, play history, and settings in schema v2 JSON.</p><div class="form-actions"><button class="cta-btn" type="button" id="btn-backup-export" data-i18n="exportBackup">Export backup JSON</button><label class="glass-pill" for="backup-import-input" data-i18n="importBackup">Restore backup JSON</label><input id="backup-import-input" type="file" accept="application/json,.json" hidden></div><p class="status-line" id="backup-status" aria-live="polite"></p></section>
+          <section class="panel-block panel-block--wide"><h2 class="panel-block__title" data-i18n="appearHeading">Appearance, Material and Language</h2><p class="panel-block__desc" data-i18n="appearDesc">Choose Obsidian Dark or Warm Alabaster Light, Optical Glass / Studio Minimal / Pure OLED materials, 7 OKLCH palettes, and English or Bangla.</p><div class="palette-picker" id="studio-palettes" role="radiogroup"></div><div class="appear-toggles"><div class="segmented segmented--compact" id="theme-seg" role="radiogroup" aria-label="Color theme"></div><div class="segmented segmented--compact" id="material-seg" role="radiogroup" aria-label="Surface material"></div><div class="segmented segmented--compact" id="lang-seg" role="radiogroup" aria-label="Language"></div></div></section>
         </div>
       </section>
     </main>
 
-    <aside class="drawer" id="right-drawer" aria-label="Lyrics and Queue">
+    <aside class="drawer" id="right-drawer" aria-label="Lyrics, Queue and Sing & DJ">
       <div class="drawer__head">
-        <div class="segmented segmented--compact" role="tablist" aria-label="Right panel tabs">
-          <button class="segmented__item is-active" type="button" role="tab" aria-selected="true" data-drawer-tab="lyrics" data-i18n="tabLyrics">Lyrics</button>
-          <button class="segmented__item" type="button" role="tab" aria-selected="false" data-drawer-tab="queue" data-i18n="tabQueue">Up Next</button>
-          <button class="segmented__item" type="button" role="tab" aria-selected="false" data-drawer-tab="qeq" data-i18n="tabQuickEq">EQ</button>
-        </div>
+        <div class="segmented segmented--compact" id="drawer-tabs-seg" role="tablist"></div>
         <div class="drawer__head-actions">
           <div class="popover-anchor" id="lyrics-more-anchor">
-            <button class="glass-circle glass-circle--sm" type="button" id="btn-lyrics-more" aria-haspopup="true" aria-expanded="false" aria-controls="lyrics-more-popover" aria-label="Lyrics tools" title="Lyrics options"><svg width="16" height="16" aria-hidden="true"><use href="#i-more"/></svg></button>
-            <div class="glass-popover glass-popover--right" id="lyrics-more-popover" role="menu" aria-label="Lyrics options" hidden>
-              <label class="ios-switch ios-switch--popover"><input type="checkbox" id="lyrics-translit" checked><span class="ios-switch__track" aria-hidden="true"></span><span data-i18n="translitToggle">Offline transliteration</span></label>
-              <button class="popover-action" type="button" id="btn-lrclib"><svg width="16" height="16" aria-hidden="true"><use href="#i-refresh"/></svg><span data-i18n="lrclibBtn">Fetch LRCLIB</span></button>
-              <button class="popover-action" type="button" id="btn-lyrics-poster"><svg width="16" height="16" aria-hidden="true"><use href="#i-poster"/></svg><span>Share Lyrics Poster</span></button>
-              <div class="popover-divider"></div>
-              <div class="popover-row popover-row--stack">
-                <span class="popover-label" data-i18n="timingLabel">Timing</span>
-                <div class="offset-controls"><button class="glass-pill glass-pill--xs" type="button" id="offset-minus">-0.5s</button><button class="glass-pill glass-pill--xs tabular" type="button" id="offset-reset">0.0s</button><button class="glass-pill glass-pill--xs" type="button" id="offset-plus">+0.5s</button></div>
-              </div>
-              <p class="popover-footnote" id="lyrics-status" aria-live="polite">Built-in enhanced LRC</p>
-            </div>
+            <button class="glass-circle glass-circle--sm" type="button" id="btn-lyrics-more" aria-haspopup="true" aria-expanded="false" aria-controls="lyrics-more-popover" aria-label="Lyrics options"><svg width="16" height="16"><use href="#i-more"/></svg></button>
+            <div class="glass-popover glass-popover--right" id="lyrics-more-popover" role="menu" hidden><label class="ios-switch ios-switch--popover"><input type="checkbox" id="lyrics-translit" checked><span class="ios-switch__track"></span><span data-i18n="translitToggle">Offline transliteration</span></label><button class="popover-action" type="button" id="btn-lrclib"><svg width="16" height="16"><use href="#i-refresh"/></svg><span data-i18n="lrclibBtn">Fetch LRCLIB</span></button><button class="popover-action" type="button" id="btn-lyrics-poster"><svg width="16" height="16"><use href="#i-poster"/></svg><span>Share Lyrics Poster</span></button><div class="popover-divider"></div><div class="popover-row popover-row--stack"><span class="popover-label" data-i18n="timingLabel">Timing</span><div class="offset-controls"><button class="glass-pill glass-pill--xs" type="button" id="offset-minus">-0.5s</button><button class="glass-pill glass-pill--xs tabular" type="button" id="offset-reset">0.0s</button><button class="glass-pill glass-pill--xs" type="button" id="offset-plus">+0.5s</button></div></div><p class="popover-footnote" id="lyrics-status" aria-live="polite">Built-in enhanced LRC</p></div>
           </div>
-          <button class="glass-circle glass-circle--sm drawer__close" type="button" id="btn-drawer-close" aria-label="Close side panel"><svg width="16" height="16" aria-hidden="true"><use href="#i-close"/></svg></button>
+          <button class="glass-circle glass-circle--sm drawer__close" type="button" id="btn-drawer-close" aria-label="Collapse side panel"><svg width="16" height="16"><use href="#i-close"/></svg></button>
         </div>
       </div>
       <div class="drawer__panel drawer__panel--lyrics" id="dpanel-lyrics"><div class="lyrics-scroll" id="drawer-lyrics-list"></div></div>
-      <div class="drawer__panel" id="dpanel-queue" hidden>
-        <div class="queue-tools"><span class="queue-count tabular" id="queue-count">4 tracks</span><button class="glass-pill glass-pill--xs" type="button" id="btn-queue-shuffle" data-i18n="shuffleRemaining">Shuffle remaining</button></div>
-        <div class="queue-list" id="drawer-queue-list"></div>
-      </div>
-      <div class="drawer__panel" id="dpanel-qeq" hidden>
-        <p class="panel-note" id="quick-eq-summary">Preset: Flat · Preamp 0 dB</p>
-        <div class="quick-eq-grid" id="quick-eq-presets"></div>
-        <button class="glass-pill" type="button" id="btn-open-full-eq" data-i18n="openFullEq">Open 10-band faders</button>
+      <div class="drawer__panel" id="dpanel-queue" hidden><div class="queue-tools"><span class="queue-count tabular" id="queue-count">4 tracks</span><button class="glass-pill glass-pill--xs" type="button" id="btn-queue-shuffle" data-i18n="shuffleRemaining">Shuffle remaining</button></div><div class="queue-list" id="drawer-queue-list"></div></div>
+      <div class="drawer__panel" id="dpanel-sing" hidden>
+        <div class="sing-card"><div class="sing-card__head"><strong>Sitara Sing Vocal Fader</strong><span class="tabular sing-val" id="sing-vocal-val">0%</span></div><input type="range" class="sing-slider" id="sing-vocal-slider" min="0" max="100" step="1" value="0" aria-label="Vocal attenuation"><p class="panel-note">Mid-Side vocal reduction preserving sub-180Hz bass mono.</p></div>
+        <div class="sing-card"><div class="sing-card__head"><strong>A-B Practice Loop</strong><span class="tabular sing-val" id="ab-loop-readout">Off</span></div><div class="ab-actions"><button class="glass-pill glass-pill--xs" type="button" id="btn-ab-set-a">Set A</button><button class="glass-pill glass-pill--xs" type="button" id="btn-ab-set-b">Set B</button><button class="glass-pill glass-pill--xs" type="button" id="btn-ab-clear">Clear</button></div></div>
+        <div class="sing-card"><div class="sing-card__head"><strong>Bauer Crossfeed</strong><span class="tabular sing-val" id="crossfeed-val">Off</span></div><div class="segmented segmented--compact" id="crossfeed-seg" role="radiogroup"></div></div>
+        <div class="sing-card"><div class="sing-card__head"><strong>Camelot Harmonic Mix</strong><span class="tabular sing-val" id="sing-camelot-badge">8A · 118 BPM</span></div><button class="glass-pill glass-pill--xs" type="button" id="btn-harmonic-sort">Harmonic Queue Order</button><div class="harmonic-list" id="sing-harmonic-list"></div></div>
       </div>
     </aside>
   </div>
@@ -247,136 +106,27 @@
   <footer class="dock-shell" aria-label="Playback transport">
     <div class="transport-dock" id="transport-dock">
       <div class="dock-grid">
-        <button class="dock-track" type="button" id="dock-track-btn" title="Show Now Playing stage"><div class="dock-thumb" id="dock-thumb" aria-hidden="true"></div><div class="dock-meta"><p class="dock-title" id="dock-title">Starlight Drift</p><p class="dock-artist" id="dock-artist">Orchid Lane</p></div></button>
-        <div class="dock-center">
-          <div class="dock-controls">
-            <button class="glyph-btn glyph-btn--sm glyph-btn--aux" type="button" id="dock-shuffle" aria-pressed="false" title="Shuffle (S)" aria-label="Toggle shuffle"><svg width="16" height="16" aria-hidden="true"><use href="#i-shuffle"/></svg></button>
-            <button class="glyph-btn glyph-btn--sm" type="button" id="dock-prev" title="Previous (Left arrow)" aria-label="Previous track"><svg width="21" height="21" aria-hidden="true"><use href="#i-prev"/></svg></button>
-            <button class="glyph-btn glyph-btn--dock-play" type="button" id="dock-play" title="Play or pause (Space)" aria-label="Play"><svg class="icon-play" width="28" height="28" aria-hidden="true"><use href="#i-play"/></svg><svg class="icon-pause" width="28" height="28" aria-hidden="true"><use href="#i-pause"/></svg></button>
-            <button class="glyph-btn glyph-btn--sm" type="button" id="dock-next" title="Next (Right arrow)" aria-label="Next track"><svg width="21" height="21" aria-hidden="true"><use href="#i-next"/></svg></button>
-            <button class="glyph-btn glyph-btn--sm glyph-btn--aux" type="button" id="dock-repeat" title="Repeat (R)" aria-label="Repeat off"><svg width="16" height="16" aria-hidden="true"><use href="#i-repeat"/></svg></button>
-          </div>
-          <div class="dock-scrubber-row">
-            <span class="tabular dock-time" id="dock-elapsed">0:15</span>
-            <div class="glass-scrubber glass-scrubber--dock" id="dock-scrubber-track" style="--progress: 0.13"><div class="glass-scrubber__rail"><div class="glass-scrubber__fill"></div></div><input class="glass-scrubber__input" id="dock-scrubber" type="range" min="0" max="1000" value="130" aria-label="Playback progress"></div>
-            <span class="tabular dock-time" id="dock-duration">&minus;1:37</span>
-            <button class="automix-pill is-armed" type="button" id="btn-automix-pill" aria-pressed="true" title="Toggle Dual-Deck Equal-Power AutoMix crossfade"><span class="automix-pill__fill" id="automix-pill-fill"></span><span class="automix-pill__label tabular" id="automix-pill-label">AutoMix 6s</span></button>
-          </div>
-        </div>
-        <div class="dock-right">
-          <div class="dock-quick-actions">
-            <button class="dock-tool-btn" type="button" id="dock-btn-signal" title="5-Node Signal Path &amp; Pure Bypass" aria-label="Open Signal Path"><span class="dock-tool-dot" id="dock-signal-dot" aria-hidden="true"></span><svg width="16" height="16" aria-hidden="true"><use href="#i-signal"/></svg></button>
-            <button class="dock-tool-btn" type="button" id="dock-btn-eq" title="10-Band Equalizer (E)" aria-label="Open Equalizer"><svg width="16" height="16" aria-hidden="true"><use href="#i-eq"/></svg></button>
-            <button class="dock-tool-btn" type="button" id="dock-btn-poster" title="4-Style Lyrics Poster Studio" aria-label="Open Lyrics Poster Studio"><svg width="16" height="16" aria-hidden="true"><use href="#i-poster"/></svg></button>
-            <button class="dock-tool-btn" type="button" id="dock-btn-dna" title="Zero-Cloud Taste DNA Replay" aria-label="Open Taste DNA Replay"><svg width="16" height="16" aria-hidden="true"><use href="#i-dna"/></svg></button>
-            <button class="dock-tool-btn" type="button" id="dock-btn-cinema" title="10-Foot Living Cinema Mode (C)" aria-label="Open Living Cinema Mode"><svg width="16" height="16" aria-hidden="true"><use href="#i-cinema"/></svg></button>
-          </div>
-          <div class="volume-wrap">
-            <button class="glyph-btn glyph-btn--xs" type="button" id="dock-mute" aria-label="Mute or unmute" title="Mute"><svg width="16" height="16" aria-hidden="true"><use href="#i-vol"/></svg></button>
-            <div class="glass-scrubber glass-scrubber--vol" id="dock-vol-track" style="--progress: 0.8"><div class="glass-scrubber__rail"><div class="glass-scrubber__fill"></div></div><input class="glass-scrubber__input" id="dock-volume" type="range" min="0" max="100" value="80" aria-label="Master volume"></div>
-          </div>
-        </div>
+        <button class="dock-track" type="button" id="dock-track-btn"><div class="dock-thumb" id="dock-thumb"></div><div class="dock-meta"><p class="dock-title" id="dock-title">Starlight Drift</p><p class="dock-artist" id="dock-artist">Orchid Lane</p></div></button>
+        <div class="dock-center"><div class="dock-controls"><button class="glyph-btn glyph-btn--sm glyph-btn--aux" type="button" id="dock-shuffle" aria-pressed="false" aria-label="Shuffle"><svg width="16" height="16"><use href="#i-shuffle"/></svg></button><button class="glyph-btn glyph-btn--sm" type="button" id="dock-prev" aria-label="Previous"><svg width="21" height="21"><use href="#i-prev"/></svg></button><button class="glyph-btn glyph-btn--dock-play" type="button" id="dock-play" aria-label="Play"><svg class="icon-play" width="28" height="28"><use href="#i-play"/></svg><svg class="icon-pause" width="28" height="28"><use href="#i-pause"/></svg></button><button class="glyph-btn glyph-btn--sm" type="button" id="dock-next" aria-label="Next"><svg width="21" height="21"><use href="#i-next"/></svg></button><button class="glyph-btn glyph-btn--sm glyph-btn--aux" type="button" id="dock-repeat" aria-label="Repeat"><svg width="16" height="16"><use href="#i-repeat"/></svg></button></div><div class="dock-scrubber-row"><span class="tabular dock-time" id="dock-elapsed">0:15</span><div class="glass-scrubber glass-scrubber--dock" id="dock-scrubber-track" style="--progress: 0.13"><div class="glass-scrubber__rail"><div class="scrubber-ab-band" id="dock-ab-band" hidden></div><div class="glass-scrubber__fill"></div></div><input class="glass-scrubber__input" id="dock-scrubber" type="range" min="0" max="1000" value="130" aria-label="Playback progress"></div><span class="tabular dock-time" id="dock-duration">&minus;1:37</span><button class="automix-pill is-armed" type="button" id="btn-automix-pill" aria-pressed="true"><span class="automix-pill__fill" id="automix-pill-fill"></span><span class="automix-pill__label tabular" id="automix-pill-label">AutoMix 6s</span></button></div></div>
+        <div class="dock-right"><div class="dock-quick-actions"><button class="dock-tool-btn" type="button" id="dock-btn-signal" aria-label="Signal Path"><span class="dock-tool-dot" id="dock-signal-dot"></span><svg width="16" height="16"><use href="#i-signal"/></svg></button><button class="dock-tool-btn" type="button" id="dock-btn-eq" aria-label="Equalizer"><svg width="16" height="16"><use href="#i-eq"/></svg></button><button class="dock-tool-btn" type="button" id="dock-btn-poster" aria-label="Poster Studio"><svg width="16" height="16"><use href="#i-poster"/></svg></button><button class="dock-tool-btn" type="button" id="dock-btn-dna" aria-label="Taste DNA"><svg width="16" height="16"><use href="#i-dna"/></svg></button><button class="dock-tool-btn" type="button" id="dock-btn-cinema" aria-label="Cinema Mode"><svg width="16" height="16"><use href="#i-cinema"/></svg></button></div><div class="volume-wrap"><button class="glyph-btn glyph-btn--xs" type="button" id="dock-mute" aria-label="Mute"><svg width="16" height="16"><use href="#i-vol"/></svg></button><div class="glass-scrubber glass-scrubber--vol" id="dock-vol-track" style="--progress: 0.8"><div class="glass-scrubber__rail"><div class="glass-scrubber__fill"></div></div><input class="glass-scrubber__input" id="dock-volume" type="range" min="0" max="100" value="80" aria-label="Master volume"></div></div></div>
       </div>
-      <div class="dock-mobile-progress" id="dock-mobile-progress" style="--progress: 0.13" aria-hidden="true"><div class="dock-mobile-progress__fill"></div></div>
+      <div class="dock-mobile-progress" id="dock-mobile-progress" style="--progress: 0.13"><div class="dock-mobile-progress__fill"></div></div>
     </div>
-    <nav class="mobile-nav" aria-label="Mobile navigation">
-      <button class="mobile-nav__btn is-active" type="button" data-view="stage"><svg width="18" height="18" aria-hidden="true"><use href="#i-stage"/></svg><span data-i18n="navStageShort">Playing</span></button>
-      <button class="mobile-nav__btn" type="button" data-view="library"><svg width="18" height="18" aria-hidden="true"><use href="#i-library"/></svg><span data-i18n="navLibrary">Library</span></button>
-      <button class="mobile-nav__btn" type="button" data-view="eq"><svg width="18" height="18" aria-hidden="true"><use href="#i-eq"/></svg><span data-i18n="navEqShort">EQ</span></button>
-      <button class="mobile-nav__btn" type="button" data-view="connect"><svg width="18" height="18" aria-hidden="true"><use href="#i-connect"/></svg><span data-i18n="navSettingsShort">Settings</span></button>
-    </nav>
+    <nav class="mobile-nav" aria-label="Mobile navigation"><button class="mobile-nav__btn is-active" type="button" data-view="stage"><svg width="18" height="18"><use href="#i-stage"/></svg><span data-i18n="navStageShort">Playing</span></button><button class="mobile-nav__btn" type="button" data-view="library"><svg width="18" height="18"><use href="#i-library"/></svg><span data-i18n="navLibrary">Library</span></button><button class="mobile-nav__btn" type="button" data-view="eq"><svg width="18" height="18"><use href="#i-eq"/></svg><span data-i18n="navEqShort">EQ</span></button><button class="mobile-nav__btn" type="button" data-view="connect"><svg width="18" height="18"><use href="#i-connect"/></svg><span data-i18n="navSettingsShort">Settings</span></button></nav>
   </footer>
 
-  <div class="modal-backdrop" id="signal-modal" hidden>
-    <div class="studio-modal studio-modal--signal" role="dialog" aria-modal="true" aria-labelledby="signal-modal-title">
-      <div class="studio-modal__head"><div><h2 class="studio-modal__title" id="signal-modal-title">Photon Signal Path</h2><p class="studio-modal__sub tabular" id="signal-modal-telemetry">Web Audio 48,000 Hz · 32-bit Float</p></div><button class="glass-circle glass-circle--sm" type="button" data-close-modal="signal-modal" aria-label="Close signal path"><svg width="16" height="16" aria-hidden="true"><use href="#i-close"/></svg></button></div>
-      <div class="pure-bypass-bar" id="pure-bypass-bar"><div class="pure-bypass-bar__copy"><strong>1-Tap Pure Bypass</strong><span>Route source straight to output, bypassing EQ, Spatial, Warmth, and Limiter.</span></div><label class="ios-switch"><input type="checkbox" id="toggle-pure-bypass"><span class="ios-switch__track" aria-hidden="true"></span></label></div>
-      <div class="signal-verdict" id="signal-verdict"><span class="signal-verdict__dot" aria-hidden="true"></span><p id="signal-verdict-text">Studio DSP chain active in 32-bit float Web Audio.</p></div>
-      <div class="photon-bus" id="photon-bus"><div class="photon-rail" aria-hidden="true"><span class="photon-pulse photon-pulse--1"></span><span class="photon-pulse photon-pulse--2"></span></div><ol class="signal-nodes" id="signal-nodes"></ol></div>
-    </div>
-  </div>
-
-  <div class="modal-backdrop" id="poster-modal" hidden>
-    <div class="studio-modal studio-modal--poster" role="dialog" aria-modal="true" aria-labelledby="poster-modal-title">
-      <div class="studio-modal__head"><div><h2 class="studio-modal__title" id="poster-modal-title">Lyrics Poster Studio</h2><p class="studio-modal__sub">Export high-DPI 1080&times;1350 or 1080&times;1920 PNG cards directly in your browser.</p></div><button class="glass-circle glass-circle--sm" type="button" data-close-modal="poster-modal" aria-label="Close poster studio"><svg width="16" height="16" aria-hidden="true"><use href="#i-close"/></svg></button></div>
-      <div class="poster-layout">
-        <div class="poster-stage"><canvas class="poster-canvas" id="poster-preview-canvas" width="1080" height="1350"></canvas></div>
-        <div class="poster-controls">
-          <div class="poster-group">
-            <span class="poster-label">Card style</span>
-            <div class="segmented segmented--compact" role="radiogroup" aria-label="Poster visual style" id="poster-style-picker">
-              <button class="segmented__item is-active" type="button" role="radio" aria-checked="true" data-poster-style="glass">Liquid Glass</button>
-              <button class="segmented__item" type="button" role="radio" aria-checked="false" data-poster-style="vinyl">Vinyl</button>
-              <button class="segmented__item" type="button" role="radio" aria-checked="false" data-poster-style="editorial">Editorial</button>
-              <button class="segmented__item" type="button" role="radio" aria-checked="false" data-poster-style="neon">Neon Mesh</button>
-            </div>
-          </div>
-          <div class="poster-group">
-            <span class="poster-label">Format</span>
-            <div class="segmented segmented--compact" role="radiogroup" aria-label="Poster aspect ratio" id="poster-ratio-picker">
-              <button class="segmented__item is-active" type="button" role="radio" aria-checked="true" data-poster-ratio="4:5">4:5 Feed (1080&times;1350)</button>
-              <button class="segmented__item" type="button" role="radio" aria-checked="false" data-poster-ratio="9:16">9:16 Story (1080&times;1920)</button>
-            </div>
-          </div>
-          <div class="poster-group"><div class="poster-label-row"><span class="poster-label">Select 1 to 4 lyric lines</span><span class="poster-count tabular" id="poster-line-count">2 / 4 selected</span></div><div class="poster-lines-picker" id="poster-lines-picker"></div></div>
-          <label class="ios-switch"><input type="checkbox" id="poster-show-rom" checked><span class="ios-switch__track" aria-hidden="true"></span><span>Include transliteration</span></label>
-          <div class="poster-export-row"><button class="cta-btn" type="button" id="btn-poster-download">Download High-DPI PNG</button><span class="status-line" id="poster-status" aria-live="polite"></span></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="modal-backdrop" id="dna-modal" hidden>
-    <div class="studio-modal studio-modal--dna" role="dialog" aria-modal="true" aria-labelledby="dna-modal-title">
-      <div class="studio-modal__head"><div><h2 class="studio-modal__title" id="dna-modal-title">Zero-Cloud Taste DNA</h2><p class="studio-modal__sub" id="dna-source-note">Computed 100% locally in your browser. Zero cloud uploads.</p></div><button class="glass-circle glass-circle--sm" type="button" data-close-modal="dna-modal" aria-label="Close Taste DNA"><svg width="16" height="16" aria-hidden="true"><use href="#i-close"/></svg></button></div>
-      <div class="dna-hero">
-        <div class="dna-aura-orb" id="dna-aura-orb" aria-hidden="true"></div>
-        <div class="dna-hero__meta"><p class="dna-kicker">Sonic Aura Archetype</p><h3 class="dna-archetype" id="dna-archetype">Midnight Alchemist</h3><p class="dna-chrono" id="dna-chronotype">Nocturnal Listener · Peak 22:00 to 02:00</p><div class="dna-stats tabular" id="dna-stats"></div></div>
-      </div>
-      <div class="dna-grid">
-        <section class="dna-card"><h4>Top Tracks</h4><ol class="dna-top-list" id="dna-top-tracks"></ol></section>
-        <section class="dna-card"><h4>Circadian Rhythm &amp; EQ Bias</h4><div class="dna-bars" id="dna-circadian-bars"></div><div class="dna-eq-bias" id="dna-eq-bias"></div></section>
-      </div>
-      <div class="dna-actions"><button class="cta-btn" type="button" id="btn-dna-export">Export 9:16 Replay PNG</button><button class="glass-pill" type="button" id="btn-dna-reset">Reset local history</button><span class="status-line" id="dna-status" aria-live="polite"></span></div>
-    </div>
-  </div>
-
-  <div class="modal-backdrop" id="cmd-modal" hidden>
-    <div class="cmd-dialog" role="dialog" aria-modal="true" aria-label="Command palette">
-      <input class="cmd-input" type="search" id="cmd-input" placeholder="Jump to track, Signal Path, Poster Studio, Taste DNA, EQ preset..." autocomplete="off">
-      <div class="cmd-results" id="cmd-results" role="listbox"></div>
-      <div class="cmd-foot"><span>Space play · S shuffle · R repeat · L lyrics · E EQ · C cinema · P pure bypass</span></div>
-    </div>
-  </div>
+  <div class="modal-backdrop" id="signal-modal" hidden><div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="signal-modal-title"><div class="studio-modal__head"><div><h2 class="studio-modal__title" id="signal-modal-title">Photon Signal Path</h2><p class="studio-modal__sub tabular" id="signal-modal-telemetry">Rust WASM SIMD128 · 48,000 Hz · 8A</p></div><button class="glass-circle glass-circle--sm" type="button" data-close-modal="signal-modal" aria-label="Close"><svg width="16" height="16"><use href="#i-close"/></svg></button></div><div class="pure-bypass-bar" id="pure-bypass-bar"><div class="pure-bypass-bar__copy"><strong>1-Tap Pure Bypass</strong><span>Bypass EQ, Sing, Crossfeed, Spatial, Warmth, and Limiter.</span></div><label class="ios-switch"><input type="checkbox" id="toggle-pure-bypass"><span class="ios-switch__track"></span></label></div><div class="signal-verdict" id="signal-verdict"><span class="signal-verdict__dot"></span><p id="signal-verdict-text">Studio DSP chain active.</p></div><div class="photon-bus" id="photon-bus"><div class="photon-rail" aria-hidden="true"><span class="photon-pulse"></span></div><ol class="signal-nodes" id="signal-nodes"></ol></div></div></div>
+  <div class="modal-backdrop" id="poster-modal" hidden><div class="studio-modal studio-modal--poster" role="dialog" aria-modal="true" aria-labelledby="poster-modal-title"><div class="studio-modal__head"><div><h2 class="studio-modal__title" id="poster-modal-title">Lyrics Poster Studio</h2><p class="studio-modal__sub">Export 1080x1350 or 1080x1920 PNG cards.</p></div><button class="glass-circle glass-circle--sm" type="button" data-close-modal="poster-modal" aria-label="Close"><svg width="16" height="16"><use href="#i-close"/></svg></button></div><div class="poster-layout"><div class="poster-stage"><canvas class="poster-canvas" id="poster-preview-canvas" width="1080" height="1350"></canvas></div><div class="poster-controls"><div class="poster-group"><span class="poster-label">Card style</span><div class="segmented segmented--compact" id="poster-style-picker"></div></div><div class="poster-group"><span class="poster-label">Format</span><div class="segmented segmented--compact" id="poster-ratio-picker"></div></div><div class="poster-group"><div class="poster-label-row"><span class="poster-label">Select 1 to 4 lines</span><span class="poster-count tabular" id="poster-line-count">2 / 4</span></div><div class="poster-lines-picker" id="poster-lines-picker"></div></div><label class="ios-switch"><input type="checkbox" id="poster-show-rom" checked><span class="ios-switch__track"></span><span>Include transliteration</span></label><div class="poster-export-row"><button class="cta-btn" type="button" id="btn-poster-download">Download PNG</button><span class="status-line" id="poster-status" aria-live="polite"></span></div></div></div></div></div>
+  <div class="modal-backdrop" id="dna-modal" hidden><div class="studio-modal studio-modal--dna" role="dialog" aria-modal="true" aria-labelledby="dna-modal-title"><div class="studio-modal__head"><div><h2 class="studio-modal__title" id="dna-modal-title">Zero-Cloud Taste DNA</h2><p class="studio-modal__sub" id="dna-source-note">Computed 100% locally in your browser.</p></div><button class="glass-circle glass-circle--sm" type="button" data-close-modal="dna-modal" aria-label="Close"><svg width="16" height="16"><use href="#i-close"/></svg></button></div><div class="dna-hero"><div class="dna-aura-orb" id="dna-aura-orb"></div><div class="dna-hero__meta"><h3 class="dna-archetype" id="dna-archetype">Midnight Alchemist</h3><p class="dna-chrono" id="dna-chronotype">Nocturnal Listener</p><div class="dna-stats tabular" id="dna-stats"></div></div></div><div class="dna-grid"><section class="dna-card"><h4>Top Tracks</h4><ol class="dna-top-list" id="dna-top-tracks"></ol></section><section class="dna-card"><h4>Circadian &amp; EQ Bias</h4><div class="dna-bars" id="dna-circadian-bars"></div><div class="dna-eq-bias" id="dna-eq-bias"></div></section></div><div class="dna-actions"><button class="cta-btn" type="button" id="btn-dna-export">Export 9:16 Replay PNG</button><button class="glass-pill" type="button" id="btn-dna-reset">Reset history</button><span class="status-line" id="dna-status" aria-live="polite"></span></div></div></div>
+  <div class="modal-backdrop" id="cmd-modal" hidden><div class="cmd-dialog" role="dialog" aria-modal="true" aria-label="Command palette"><input class="cmd-input" type="search" id="cmd-input" placeholder="Jump to track, Signal Path, Sing &amp; DJ, Theme..." autocomplete="off"><div class="cmd-results" id="cmd-results" role="listbox"></div><div class="cmd-foot"><span>Space play · S shuffle · R repeat · L lyrics · E EQ · C cinema · P pure bypass</span></div></div></div>
 
   <div class="cinema-overlay" id="cinema-overlay" hidden role="dialog" aria-modal="true" aria-label="Living Cinema Mode">
-    <div class="cinema-hud cinema-bar" id="cinema-hud-top">
-      <div class="cinema-meta"><strong id="cinema-title">Starlight Drift</strong><span id="cinema-artist">Orchid Lane · Nocturne Sessions</span></div>
-      <div class="cinema-top-actions"><button class="glass-pill glass-pill--xs" type="button" id="cinema-signal-btn">Signal Path</button><button class="glass-pill glass-pill--xs" type="button" id="cinema-poster-btn">Poster</button><button class="glass-pill glass-pill--xs" type="button" id="btn-cinema-close">Exit (Esc)</button></div>
-    </div>
-    <div class="cinema-stage">
-      <div class="cinema-art-col">
-        <div class="cinema-cover" id="cinema-cover-wrap"><img class="cinema-cover__img" id="cinema-cover-img" alt="" hidden><canvas class="cinema-cover__canvas" id="cinema-cover-canvas" width="600" height="600" aria-hidden="true"></canvas></div>
-        <p class="cinema-caption" id="cinema-caption">Orchid Lane · Nocturne Sessions</p>
-      </div>
-      <div class="cinema-lines" id="cinema-lines"></div>
-    </div>
-    <div class="cinema-hud cinema-bottom" id="cinema-hud-bottom">
-      <div class="cinema-scrubber-row"><span class="tabular" id="cinema-elapsed">0:15</span><div class="glass-scrubber glass-scrubber--dock" id="cinema-scrubber-track" style="--progress: 0.13"><div class="glass-scrubber__rail"><div class="glass-scrubber__fill"></div></div><input class="glass-scrubber__input" id="cinema-scrubber" type="range" min="0" max="1000" value="130" aria-label="Cinema playback progress"></div><span class="tabular" id="cinema-remaining">&minus;1:37</span></div>
-      <div class="cinema-transport">
-        <button class="glyph-btn" type="button" id="cinema-prev" aria-label="Previous track"><svg width="28" height="28" aria-hidden="true"><use href="#i-prev"/></svg></button>
-        <button class="glyph-btn glyph-btn--play" type="button" id="cinema-play" aria-label="Play or pause"><svg class="icon-play" width="42" height="42" aria-hidden="true"><use href="#i-play"/></svg><svg class="icon-pause" width="42" height="42" aria-hidden="true"><use href="#i-pause"/></svg></button>
-        <button class="glyph-btn" type="button" id="cinema-next" aria-label="Next track"><svg width="28" height="28" aria-hidden="true"><use href="#i-next"/></svg></button>
-      </div>
-    </div>
+    <div class="cinema-hud cinema-bar" id="cinema-hud-top"><div class="cinema-meta"><strong id="cinema-title">Starlight Drift</strong><span id="cinema-artist">Orchid Lane</span></div><div class="cinema-top-actions"><button class="glass-pill glass-pill--xs" type="button" id="cinema-signal-btn">Signal Path</button><button class="glass-pill glass-pill--xs" type="button" id="cinema-poster-btn">Poster</button><button class="glass-pill glass-pill--xs" type="button" id="btn-cinema-close">Exit (Esc)</button></div></div>
+    <div class="cinema-stage"><div class="cinema-art-col"><div class="cinema-cover" id="cinema-cover-wrap"><img class="cinema-cover__img" id="cinema-cover-img" alt="" hidden><canvas class="cinema-cover__canvas" id="cinema-cover-canvas" width="600" height="600"></canvas></div><p class="cinema-caption" id="cinema-caption">Orchid Lane</p></div><div class="cinema-lines" id="cinema-lines"></div></div>
+    <div class="cinema-hud cinema-bottom" id="cinema-hud-bottom"><div class="cinema-scrubber-row"><span class="tabular" id="cinema-elapsed">0:15</span><div class="glass-scrubber glass-scrubber--dock" id="cinema-scrubber-track" style="--progress: 0.13"><div class="glass-scrubber__rail"><div class="glass-scrubber__fill"></div></div><input class="glass-scrubber__input" id="cinema-scrubber" type="range" min="0" max="1000" value="130"></div><span class="tabular" id="cinema-remaining">&minus;1:37</span></div><div class="cinema-transport"><button class="glyph-btn" type="button" id="cinema-prev"><svg width="28" height="28"><use href="#i-prev"/></svg></button><button class="glyph-btn glyph-btn--play" type="button" id="cinema-play"><svg class="icon-play" width="42" height="42"><use href="#i-play"/></svg><svg class="icon-pause" width="42" height="42"><use href="#i-pause"/></svg></button><button class="glyph-btn" type="button" id="cinema-next"><svg width="28" height="28"><use href="#i-next"/></svg></button></div></div>
   </div>
 
-  <audio id="local-audio-a" crossorigin="anonymous" preload="metadata"></audio>
-  <audio id="local-audio-b" crossorigin="anonymous" preload="metadata"></audio>
-  <script src="../shared.js" defer></script>
-  <script src="sitara-core-bridge.js" defer></script>
-  <script src="shader.js" defer></script>
-  <script src="poster.js" defer></script>
-  <script src="studio.js" defer></script>
+  <audio id="local-audio-a" crossorigin="anonymous" preload="metadata"></audio><audio id="local-audio-b" crossorigin="anonymous" preload="metadata"></audio>
+  <script src="sitara-core-bridge.js" defer></script><script src="../shared.js" defer></script><script src="shader.js" defer></script><script src="poster.js" defer></script><script src="studio.js" defer></script>
 </body>
 </html>
