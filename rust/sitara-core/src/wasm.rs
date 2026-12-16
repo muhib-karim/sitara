@@ -1,9 +1,16 @@
+use std::sync::Mutex;
+
 use serde::Deserialize;
 use wasm_bindgen::prelude::*;
 
-use crate::dsp::StreamingDsp;
+use crate::dsp::{StreamingDsp, VocalCrossfeedProcessor};
 use crate::lyrics::{find_active_line_index, parse_lrc, parse_ttml, LyricLine};
+use crate::palette::extract_oklch_palette;
 use crate::search::{search_library, LibraryIndex, TrackMeta};
+use crate::translit::transliterate_text;
+
+static WASM_SING_PROCESSOR: Mutex<VocalCrossfeedProcessor> =
+    Mutex::new(VocalCrossfeedProcessor::new());
 
 #[wasm_bindgen]
 pub struct WasmSitaraDsp {
@@ -42,6 +49,18 @@ impl WasmSitaraDsp {
             self.inner.beat_energy(),
         ]
     }
+
+    pub fn camelot_key(&self) -> String {
+        self.inner.camelot_key().to_string()
+    }
+
+    pub fn bpm(&self) -> f32 {
+        self.inner.bpm_estimate()
+    }
+
+    pub fn true_peak_db(&self) -> f32 {
+        self.inner.true_peak_db()
+    }
 }
 
 #[wasm_bindgen]
@@ -73,6 +92,34 @@ impl WasmLibraryIndex {
             .map(|h| h.index as u32)
             .collect()
     }
+}
+
+#[wasm_bindgen]
+pub fn wasm_extract_oklch_palette(rgba: &[u8], width: usize, height: usize, dark: bool) -> Vec<u32> {
+    extract_oklch_palette(rgba, width, height, dark)
+        .to_argb_array()
+        .to_vec()
+}
+
+#[wasm_bindgen]
+pub fn wasm_transliterate(text: &str) -> String {
+    transliterate_text(text)
+}
+
+#[wasm_bindgen]
+pub fn wasm_process_sing_crossfeed(
+    samples: &mut [f32],
+    sample_rate: u32,
+    vocal_cut: f32,
+    crossfeed: f32,
+) {
+    if samples.len() < 2 || sample_rate < 8_000 {
+        return;
+    }
+    let mut proc = WASM_SING_PROCESSOR
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    proc.process_interleaved_f32(samples, sample_rate, vocal_cut, crossfeed);
 }
 
 fn pack_lines(lines: &[LyricLine]) -> String {

@@ -1,6 +1,6 @@
 /* Sitara Core C-ABI Header (generated alongside rust/sitara-core)
  * License: GPL-3.0-or-later
- * Supports Android JNI / Desktop FFM/JNA / native audio hosts.
+ * Supports Android JNI (app.sitara.music.core.common.SitaraNativeCore) / Desktop FFM / native hosts.
  */
 #ifndef SITARA_CORE_H
 #define SITARA_CORE_H
@@ -13,6 +13,7 @@ extern "C" {
 #endif
 
 typedef struct SitaraDspHandle SitaraDspHandle;
+typedef struct SitaraVocalCrossfeedHandle SitaraVocalCrossfeedHandle;
 
 typedef struct SitaraSpectrumMetrics {
     float bass;
@@ -50,6 +51,46 @@ size_t sitara_dsp_copy_bands(const SitaraDspHandle *handle, float *out_bands, si
 
 /* Read latest RMS / gated LUFS / beat flux metrics. */
 SitaraSpectrumMetrics sitara_dsp_metrics(const SitaraDspHandle *handle);
+
+/* Estimated tempo in BPM (60..190), or 0.0 if insufficient rhythmic energy. */
+float sitara_dsp_bpm(const SitaraDspHandle *handle);
+
+/* Measured 4x inter-sample True Peak in dBTP (-96.0..12.0). */
+float sitara_dsp_true_peak_db(const SitaraDspHandle *handle);
+
+/* Copy Camelot Wheel key code (e.g. "8A", "11B") into out_buf (returns byte length written). */
+size_t sitara_dsp_camelot_key(const SitaraDspHandle *handle, uint8_t *out_buf, size_t capacity);
+
+/* Stateful Sing Vocal-Cut + Bauer Delayed Crossfeed processor. */
+SitaraVocalCrossfeedHandle *sitara_vocal_crossfeed_new(void);
+void sitara_vocal_crossfeed_free(SitaraVocalCrossfeedHandle *handle);
+void sitara_vocal_crossfeed_reset(SitaraVocalCrossfeedHandle *handle);
+void sitara_vocal_crossfeed_process_f32(
+    SitaraVocalCrossfeedHandle *handle,
+    float *samples,
+    size_t count,
+    uint32_t sample_rate,
+    float vocal_cut,
+    float crossfeed
+);
+
+/* Extract 8 ARGB u32 colors [accent, onAccent, backdropTop, backdropBottom, mesh0..3]. Returns 8. */
+int32_t sitara_extract_oklch_palette(
+    const uint8_t *rgba_ptr,
+    size_t rgba_len,
+    size_t width,
+    size_t height,
+    int32_t dark,
+    uint32_t *out_argb8
+);
+
+/* Zero-copy 6-script offline transliterator; copies UTF-8 to out_ptr and returns bytes written. */
+size_t sitara_transliterate_utf8(
+    const uint8_t *in_ptr,
+    size_t in_len,
+    uint8_t *out_ptr,
+    size_t out_cap
+);
 
 /* O(log N) active lyric line index lookup over sorted start_ms array; returns -1 if before first line. */
 int32_t sitara_lyrics_active_line(const int64_t *starts_ms, size_t len, int64_t position_ms);

@@ -22,6 +22,8 @@ target/
 rust/*/target/
 *.node
 *.so
+!app/src/main/jniLibs/**/*.so
+!desktop/src/main/resources/native/**/*.so
 *.dylib
 *.dll
 pkg-*/

@@ -1,13 +1,20 @@
 use std::slice;
 use std::str;
 
-use crate::dsp::StreamingDsp;
+use crate::dsp::{StreamingDsp, VocalCrossfeedProcessor};
 use crate::lyrics::find_active_line_index;
+use crate::palette::extract_oklch_palette;
 use crate::search::{normalize_fold, score_track};
+use crate::translit::transliterate_text;
 
 #[repr(C)]
 pub struct SitaraDspHandle {
     inner: StreamingDsp,
+}
+
+#[repr(C)]
+pub struct SitaraVocalCrossfeedHandle {
+    inner: VocalCrossfeedProcessor,
 }
 
 #[repr(C)]
@@ -131,6 +138,140 @@ pub unsafe extern "C" fn sitara_dsp_metrics(handle: *const SitaraDspHandle) -> S
         lufs: h.inner.lufs(),
         beat_energy: h.inner.beat_energy(),
     }
+}
+
+/// # Safety
+/// Caller must pass a valid `SitaraDspHandle` pointer.
+#[no_mangle]
+pub unsafe extern "C" fn sitara_dsp_bpm(handle: *const SitaraDspHandle) -> f32 {
+    handle.as_ref().map_or(0.0, |h| h.inner.bpm_estimate())
+}
+
+/// # Safety
+/// Caller must pass a valid `SitaraDspHandle` pointer.
+#[no_mangle]
+pub unsafe extern "C" fn sitara_dsp_true_peak_db(handle: *const SitaraDspHandle) -> f32 {
+    handle.as_ref().map_or(-96.0, |h| h.inner.true_peak_db())
+}
+
+/// # Safety
+/// Caller must pass valid `SitaraDspHandle` and writable `out_buf` of at least `capacity` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sitara_dsp_camelot_key(
+    handle: *const SitaraDspHandle,
+    out_buf: *mut u8,
+    capacity: usize,
+) -> usize {
+    let Some(h) = handle.as_ref() else {
+        return 0;
+    };
+    if out_buf.is_null() || capacity == 0 {
+        return 0;
+    }
+    let bytes = h.inner.camelot_key().as_bytes();
+    let n = bytes.len().min(capacity);
+    let dst = slice::from_raw_parts_mut(out_buf, capacity);
+    dst[..n].copy_from_slice(&bytes[..n]);
+    if n < capacity {
+        dst[n] = 0;
+    }
+    n
+}
+
+#[no_mangle]
+pub extern "C" fn sitara_vocal_crossfeed_new() -> *mut SitaraVocalCrossfeedHandle {
+    Box::into_raw(Box::new(SitaraVocalCrossfeedHandle {
+        inner: VocalCrossfeedProcessor::new(),
+    }))
+}
+
+/// # Safety
+/// Caller must pass a pointer previously allocated by `sitara_vocal_crossfeed_new` (or null).
+#[no_mangle]
+pub unsafe extern "C" fn sitara_vocal_crossfeed_free(handle: *mut SitaraVocalCrossfeedHandle) {
+    if !handle.is_null() {
+        drop(Box::from_raw(handle));
+    }
+}
+
+/// # Safety
+/// Caller must pass a valid `SitaraVocalCrossfeedHandle` pointer.
+#[no_mangle]
+pub unsafe extern "C" fn sitara_vocal_crossfeed_reset(handle: *mut SitaraVocalCrossfeedHandle) {
+    if let Some(h) = handle.as_mut() {
+        h.inner.reset();
+    }
+}
+
+/// # Safety
+/// Caller must pass valid `SitaraVocalCrossfeedHandle` and `samples` buffer of `count` f32s.
+#[no_mangle]
+pub unsafe extern "C" fn sitara_vocal_crossfeed_process_f32(
+    handle: *mut SitaraVocalCrossfeedHandle,
+    samples: *mut f32,
+    count: usize,
+    sample_rate: u32,
+    vocal_cut: f32,
+    crossfeed: f32,
+) {
+    let Some(h) = handle.as_mut() else {
+        return;
+    };
+    if samples.is_null() || count < 2 || sample_rate < 8_000 {
+        return;
+    }
+    let slice = slice::from_raw_parts_mut(samples, count);
+    h.inner
+        .process_interleaved_f32(slice, sample_rate, vocal_cut, crossfeed);
+}
+
+/// # Safety
+/// `out_argb8` must point to a writable buffer of at least 8 `u32` elements (`[accent, onAccent, top, bottom, mesh0..3]`).
+#[no_mangle]
+pub unsafe extern "C" fn sitara_extract_oklch_palette(
+    rgba_ptr: *const u8,
+    rgba_len: usize,
+    width: usize,
+    height: usize,
+    dark: i32,
+    out_argb8: *mut u32,
+) -> i32 {
+    if out_argb8.is_null() {
+        return 0;
+    }
+    let bytes = if rgba_ptr.is_null() || rgba_len == 0 {
+        &[][..]
+    } else {
+        slice::from_raw_parts(rgba_ptr, rgba_len)
+    };
+    let theme = extract_oklch_palette(bytes, width, height, dark != 0);
+    let out = slice::from_raw_parts_mut(out_argb8, 8);
+    out.copy_from_slice(&theme.to_argb_array());
+    8
+}
+
+/// # Safety
+/// Caller must pass valid UTF-8 input slice and writable `out_ptr` of `out_cap` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sitara_transliterate_utf8(
+    in_ptr: *const u8,
+    in_len: usize,
+    out_ptr: *mut u8,
+    out_cap: usize,
+) -> usize {
+    if out_ptr.is_null() || out_cap == 0 {
+        return 0;
+    }
+    let input = read_utf8(in_ptr, in_len);
+    let out = transliterate_text(input);
+    let bytes = out.as_bytes();
+    let n = bytes.len().min(out_cap);
+    let dst = slice::from_raw_parts_mut(out_ptr, out_cap);
+    dst[..n].copy_from_slice(&bytes[..n]);
+    if n < out_cap {
+        dst[n] = 0;
+    }
+    n
 }
 
 /// # Safety
