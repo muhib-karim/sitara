@@ -4,15 +4,19 @@
 export class WasmLibraryIndex {
     free(): void;
     [Symbol.dispose](): void;
+    clear(): void;
+    static from_packed_records(packed: string): WasmLibraryIndex;
     is_empty(): boolean;
     len(): number;
     constructor(packed: string);
     search(query: string, limit: number): Uint32Array;
+    search_scored(query: string, limit: number): Uint32Array;
 }
 
 export class WasmSitaraDsp {
     free(): void;
     [Symbol.dispose](): void;
+    analyze_spectrum_f32(samples: Float32Array | number[], channels: number, sample_rate: number): Float32Array;
     bands(): Float32Array;
     bpm(): number;
     camelot_key(): string;
@@ -25,6 +29,17 @@ export class WasmSitaraDsp {
     reset(): void;
     true_peak_db(): number;
 }
+
+export class WasmStudioDspChain {
+    free(): void;
+    [Symbol.dispose](): void;
+    analyze_spectrum_f32(samples: Float32Array | number[], channels: number, sample_rate: number, band_count: number): Float32Array;
+    constructor();
+    process_f32(samples: Float32Array, sample_rate: number, bands_db: Float32Array | number[], preamp_db: number, spatial_width: number, bass_warmth: number, vocal_cut: number, crossfeed_strength: number, eq_enabled: boolean): void;
+    reset(): void;
+}
+
+export function wasm_analyze_spectrum_f32(samples: Float32Array | number[], channels: number, sample_rate: number, band_count: number): Float32Array;
 
 export function wasm_extract_oklch_palette(rgba: Uint8Array | number[], width: number, height: number, dark: boolean): Uint32Array;
 
@@ -42,6 +57,8 @@ export function wasm_parse_ttml_packed(xml: string): string;
 
 export function wasm_process_sing_crossfeed(samples: Float32Array, sample_rate: number, vocal_cut: number, crossfeed: number): void;
 
+export function wasm_process_studio_chain(samples: Float32Array, sample_rate: number, bands_db: Float32Array | number[], preamp_db: number, spatial_width: number, bass_warmth: number, vocal_cut: number, crossfeed_strength: number, eq_enabled: boolean): void;
+
 export function wasm_search_library_indices(query: string, tracks_json: string, limit: number): Uint32Array;
 
 /**
@@ -55,13 +72,19 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly Java_app_sitara_music_core_common_SitaraNativeCore_nativeAnalyzeSpectrum: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
+    readonly Java_app_sitara_music_core_common_SitaraNativeCore_nativeCreateLibraryIndex: (a: number, b: number, c: number) => bigint;
     readonly Java_app_sitara_music_core_common_SitaraNativeCore_nativeDetectCamelotAndBpm: (a: number, b: number, c: number, d: number) => number;
     readonly Java_app_sitara_music_core_common_SitaraNativeCore_nativeExtractOklchPalette: (a: number, b: number, c: number, d: number) => number;
+    readonly Java_app_sitara_music_core_common_SitaraNativeCore_nativeFreeLibraryIndex: (a: number, b: number, c: bigint) => number;
     readonly Java_app_sitara_music_core_common_SitaraNativeCore_nativeProcessSingCrossfeed: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
+    readonly Java_app_sitara_music_core_common_SitaraNativeCore_nativeProcessStudioChain: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => number;
+    readonly Java_app_sitara_music_core_common_SitaraNativeCore_nativeQueryLibraryIndex: (a: number, b: number, c: bigint, d: number, e: number) => number;
     readonly Java_app_sitara_music_core_common_SitaraNativeCore_nativeSearchScore: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly Java_app_sitara_music_core_common_SitaraNativeCore_nativeTransliterate: (a: number, b: number, c: number) => number;
     readonly __wbg_wasmlibraryindex_free: (a: number, b: number) => void;
     readonly __wbg_wasmsitaradsp_free: (a: number, b: number) => void;
+    readonly __wbg_wasmstudiodspchain_free: (a: number, b: number) => void;
     readonly sitara_dsp_bpm: (a: number) => number;
     readonly sitara_dsp_camelot_key: (a: number, b: number, c: number) => number;
     readonly sitara_dsp_copy_bands: (a: number, b: number, c: number) => number;
@@ -80,6 +103,7 @@ export interface InitOutput {
     readonly sitara_vocal_crossfeed_new: () => number;
     readonly sitara_vocal_crossfeed_process_f32: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly sitara_vocal_crossfeed_reset: (a: number) => void;
+    readonly wasm_analyze_spectrum_f32: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly wasm_extract_oklch_palette: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly wasm_find_active_line_i64: (a: number, b: number, c: bigint) => number;
     readonly wasm_find_active_line_ms: (a: number, b: number, c: number) => number;
@@ -88,13 +112,18 @@ export interface InitOutput {
     readonly wasm_parse_ttml_json: (a: number, b: number, c: number) => void;
     readonly wasm_parse_ttml_packed: (a: number, b: number, c: number) => void;
     readonly wasm_process_sing_crossfeed: (a: number, b: number, c: any, d: number, e: number, f: number) => void;
+    readonly wasm_process_studio_chain: (a: number, b: number, c: any, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
     readonly wasm_search_library_indices: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly wasm_search_packed_indices: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly wasm_transliterate: (a: number, b: number, c: number) => void;
+    readonly wasmlibraryindex_clear: (a: number) => void;
+    readonly wasmlibraryindex_from_packed_records: (a: number, b: number) => number;
     readonly wasmlibraryindex_is_empty: (a: number) => number;
     readonly wasmlibraryindex_len: (a: number) => number;
     readonly wasmlibraryindex_new: (a: number, b: number) => number;
     readonly wasmlibraryindex_search: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly wasmlibraryindex_search_scored: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly wasmsitaradsp_analyze_spectrum_f32: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly wasmsitaradsp_bands: (a: number, b: number) => void;
     readonly wasmsitaradsp_bpm: (a: number) => number;
     readonly wasmsitaradsp_camelot_key: (a: number, b: number) => void;
@@ -103,6 +132,10 @@ export interface InitOutput {
     readonly wasmsitaradsp_new: (a: number, b: number) => number;
     readonly wasmsitaradsp_reset: (a: number) => void;
     readonly wasmsitaradsp_true_peak_db: (a: number) => number;
+    readonly wasmstudiodspchain_analyze_spectrum_f32: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
+    readonly wasmstudiodspchain_new: () => number;
+    readonly wasmstudiodspchain_process_f32: (a: number, b: number, c: number, d: any, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => void;
+    readonly wasmstudiodspchain_reset: (a: number) => void;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_add_to_stack_pointer: (a: number) => number;
     readonly __wbindgen_export: (a: number, b: number) => number;

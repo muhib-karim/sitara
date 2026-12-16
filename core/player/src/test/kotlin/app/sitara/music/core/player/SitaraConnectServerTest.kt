@@ -16,6 +16,8 @@ import org.junit.Test
 
 class SitaraConnectServerTest {
     private val commands = CopyOnWriteArrayList<ConnectCommand>()
+    private val queueAdds = CopyOnWriteArrayList<ConnectQueueAddRequest>()
+    private var fakeEpochMs = 1_700_000_000_000L
     private var state = ConnectState(
         trackTitle = "Starlight \"Live\"",
         artist = "Sitara & Friends",
@@ -38,12 +40,15 @@ class SitaraConnectServerTest {
     @Before
     fun setUp() {
         commands.clear()
+        queueAdds.clear()
         server = SitaraConnectServer(
             stateProvider = { state },
             commandHandler = { commands.add(it) },
             bindAddress = InetAddress.getByName("127.0.0.1"),
             port = 0,
             pin = TEST_PIN,
+            queueAddHandler = { queueAdds.add(it); true },
+            clock = { fakeEpochMs },
         )
         server.start()
     }
@@ -119,6 +124,8 @@ class SitaraConnectServerTest {
         assertTrue(res.body.contains("Sitara Connect"))
         assertTrue(res.body.contains("/api/state"))
         assertTrue(res.body.contains("/api/command"))
+        assertTrue(res.body.contains("/api/jam"))
+        assertTrue(res.body.contains("/api/queue/add"))
         assertTrue(res.body.contains("X-Sitara-Pin"))
     }
 
@@ -242,6 +249,46 @@ class SitaraConnectServerTest {
         assertEquals(-1, ephemeral.boundPort)
         assertFalse(ephemeral.status.value.running)
         assertNull(ephemeral.status.value.url)
+    }
+
+    @Test
+    fun `jam endpoint requires PIN and returns jam sync payload with clock and guests`() {
+        assertEquals(401, request("GET", "/api/jam").code)
+        assertEquals(405, request("POST", "/api/jam", pin = TEST_PIN).code)
+
+        val res = request("GET", "/api/jam", pin = TEST_PIN)
+        assertEquals(200, res.code)
+        assertTrue(res.body.contains(""""jamProtocol":2"""))
+        assertTrue(res.body.contains(""""serverEpochMs":1700000000000"""))
+        assertTrue(res.body.contains(""""positionMs":42000"""))
+        assertTrue(res.body.contains(""""isPlaying":true"""))
+        assertTrue(res.body.contains(""""trackTitle":"Starlight \"Live\"""""))
+        assertTrue(res.body.contains(""""artist":"Sitara & Friends""""))
+        assertTrue(res.body.contains(""""guestsCount":1"""))
+        assertTrue(res.body.contains(""""upNext":["""))
+    }
+
+    @Test
+    fun `queue add endpoint validates PIN and payload and dispatches query or title artist`() {
+        assertEquals(401, request("POST", "/api/queue/add", body = """{"query":"test"}""").code)
+        assertEquals(405, request("GET", "/api/queue/add", pin = TEST_PIN).code)
+        assertEquals(400, request("POST", "/api/queue/add", pin = TEST_PIN, body = """{"guest":"Maya"}""").code)
+        assertEquals(400, request("POST", "/api/queue/add", pin = TEST_PIN, body = """{bad""").code)
+
+        val byQuery = request("POST", "/api/queue/add", pin = TEST_PIN, body = """{"query":"Xefer Niye Jabe Ki","guest":"Maya"}""")
+        assertEquals(200, byQuery.code)
+        assertTrue(byQuery.body.contains(""""ok":true"""))
+
+        val byFields = request("POST", "/api/queue/add", pin = TEST_PIN, body = """{"title":"Bohemian Rhapsody","artist":"Queen","guest":"Rafi"}""")
+        assertEquals(200, byFields.code)
+
+        assertEquals(
+            listOf(
+                ConnectQueueAddRequest(query = "Xefer Niye Jabe Ki", guest = "Maya"),
+                ConnectQueueAddRequest(query = "Queen Bohemian Rhapsody", title = "Bohemian Rhapsody", artist = "Queen", guest = "Rafi"),
+            ),
+            queueAdds.toList(),
+        )
     }
 
     private companion object {

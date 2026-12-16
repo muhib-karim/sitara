@@ -189,17 +189,17 @@ internal fun buildKaraokeLine(text: String, sweep: KaraokeSweep, contentColor: C
 
 private fun buildFeatheredKaraokeLine(text: String, sweep: KaraokeSweep, contentColor: Color, accentColor: Color, unsungAlpha: Float = 0.58f): AnnotatedString {
     val len = text.length; val sungEnd = sweep.sungEnd.coerceIn(0, len); val activeStart = sweep.activeStart.coerceIn(sungEnd, len); val activeEnd = sweep.activeEnd.coerceIn(activeStart, len)
-    val p = sweep.activeProgress.coerceIn(0f, 1f); val glow = lerp(accentColor, Color.White, 0.55f)
+    val p = sweep.activeProgress.coerceIn(0f, 1f); val glow = lerp(accentColor, Color.White, 0.58f)
     return buildAnnotatedString {
-        append(text); if (sungEnd > 0) addStyle(SpanStyle(color = contentColor, shadow = Shadow(glow.copy(0.44f), Offset.Zero, 18f)), 0, sungEnd)
+        append(text); if (sungEnd > 0) addStyle(SpanStyle(color = contentColor, shadow = Shadow(glow.copy(0.56f), Offset.Zero, 22f)), 0, sungEnd)
         if (activeEnd > activeStart) {
             val iter = BreakIterator.getCharacterInstance().apply { setText(text.substring(activeStart, activeEnd)) }
             val clusters = buildList { var s = iter.first(); var e = iter.next(); while (e != BreakIterator.DONE) { add(s to e); s = e; e = iter.next() } }
             val count = clusters.size.coerceAtLeast(1)
             clusters.forEachIndexed { idx, (rs, re) ->
                 val raw = ((p - ((idx + 0.5f) / count - 0.21f)) / 0.42f).coerceIn(0f, 1f); val sm = raw * raw * (3f - 2f * raw)
-                val cc = lerp(contentColor, lerp(accentColor, contentColor, 0.65f), (1f - abs(2f * sm - 1f)) * 0.40f).copy(alpha = unsungAlpha + (1f - unsungAlpha) * sm)
-                addStyle(SpanStyle(color = cc, shadow = if (sm > 0.25f) Shadow(glow.copy(0.44f * sm), Offset.Zero, 18f) else null), activeStart + rs, activeStart + re)
+                val cc = lerp(contentColor, lerp(accentColor, contentColor, 0.65f), (1f - abs(2f * sm - 1f)) * 0.42f).copy(alpha = unsungAlpha + (1f - unsungAlpha) * sm)
+                addStyle(SpanStyle(color = cc, shadow = if (sm > 0.20f) Shadow(glow.copy(0.62f * sm), Offset.Zero, 24f * sm + 4f) else null), activeStart + rs, activeStart + re)
             }
         }
         if (activeEnd < len) addStyle(SpanStyle(color = contentColor.copy(alpha = unsungAlpha)), activeEnd, len)
@@ -236,11 +236,17 @@ internal fun isRightToLeft(text: String): Boolean { for (c in text) when (Charac
                 val rtl = isRightToLeft(line.text); val opp = line.voice == LyricVoice.OPPOSITE; val bg = line.voice == LyricVoice.BACKGROUND
                 val align = if (opp) TextAlign.End else TextAlign.Unspecified; val focused = picking.selection?.contains(i) ?: (i == active)
                 val dist = if (isPicking || active < 0) (if (focused) 0 else 2) else abs(i - active)
-                val blurDp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !red && !isPicking) when (dist) { 0 -> 0.dp; 1 -> 1.5.dp; else -> 3.dp } else 0.dp
+                val blurDp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !red && !isPicking) {
+                    when {
+                        dist == 0 -> 0.dp; dist == 1 -> 0.8.dp; dist == 2 -> 1.5.dp; else -> 2.1.dp
+                    }
+                } else {
+                    0.dp
+                }
                 val fs = SitaraMotion.orReduced<Float>(red, spring(0.80f, 360f))
-                val scale by animateFloatAsState(if (focused && !bg) 1.035f else 1f, fs, label = "lineScale")
+                val scale by animateFloatAsState(when { focused && !bg -> 1.04f; !isPicking && !red && dist >= 2 -> 0.96f; else -> 1f }, fs, label = "lineScale")
                 val lift by animateFloatAsState(if (focused && !isPicking && !red) liftPx else 0f, fs, label = "lineLift")
-                val alpha by animateFloatAsState(when { focused -> if (bg) 0.88f else 1f; isPicking -> 0.30f; dist == 1 -> 0.38f; dist == 2 -> 0.30f; else -> 0.24f }, SitaraMotion.orReduced(red, SitaraMotion.fade(SitaraMotion.LYRIC_FOCUS_MS)), label = "lineAlpha")
+                val alpha by animateFloatAsState(when { focused -> if (bg) 0.92f else 1f; isPicking -> 0.48f; dist == 1 -> 0.78f; dist == 2 -> 0.70f; else -> 0.64f }, SitaraMotion.orReduced(red, SitaraMotion.fade(SitaraMotion.LYRIC_FOCUS_MS)), label = "lineAlpha")
                 val px = if (opp) (if (rtl) 0f else 1f) else (if (rtl) 1f else 0f)
                 val gm = if (focused && !isPicking && !red) Modifier.drawBehind { drawRect(Brush.radialGradient(listOf(glow.copy(0.14f), Color.Transparent), Offset(if (px > 0.5f) size.width * 0.72f else size.width * 0.28f, size.height * 0.5f), size.width * 0.65f)) } else Modifier
                 Column(Modifier.fillMaxWidth().then(gm).combinedClickable(role = Role.Button, onLongClickLabel = pickLabel, onLongClick = { picking.longPress(i) }) { if (!picking.tap(i)) onSeek(LyricsCursor.seekPosition(line.startMs, offsetMs)) }.semantics { selected = i == active }.padding(start = when { opp -> 48.dp; bg -> 34.dp; else -> 24.dp }, end = if (opp) 24.dp else 28.dp, top = if (bg) 6.dp else 10.dp, bottom = if (bg) 6.dp else 10.dp).graphicsLayer { scaleX = scale; scaleY = scale; translationY = lift; this.alpha = alpha; transformOrigin = TransformOrigin(px, 0.5f) }.then(if (blurDp > 0.dp) Modifier.blur(blurDp) else Modifier)) {
@@ -260,9 +266,9 @@ internal fun isRightToLeft(text: String): Boolean { for (c in text) when (Charac
 }
 
 private fun Modifier.fadingEdges() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent(); val fade = 44.dp.toPx(); val h = size.height.coerceAtLeast(1f)
-    drawRect(Brush.verticalGradient(0f to Color.Transparent, (fade / h).coerceIn(0f, 0.5f) to Color.Black), blendMode = BlendMode.DstIn)
-    drawRect(Brush.verticalGradient(((size.height - fade) / h).coerceIn(0.5f, 1f) to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+    drawContent(); val fade = 58.dp.toPx(); val h = size.height.coerceAtLeast(1f)
+    drawRect(Brush.verticalGradient(0f to Color.Transparent, (fade * 0.45f / h).coerceIn(0f, 0.25f) to Color.Black.copy(0.55f), (fade / h).coerceIn(0f, 0.5f) to Color.Black), blendMode = BlendMode.DstIn)
+    drawRect(Brush.verticalGradient(((size.height - fade) / h).coerceIn(0.5f, 1f) to Color.Black, ((size.height - fade * 0.45f) / h).coerceIn(0.75f, 1f) to Color.Black.copy(0.55f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
 }
 
 @Composable internal fun LyricsToolbar(state: PlayerUiState, actions: PlayerActions, onShare: () -> Unit, modifier: Modifier = Modifier) {
@@ -272,7 +278,7 @@ private fun Modifier.fadingEdges() = graphicsLayer { compositingStrategy = Compo
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (canTrans) LyricsPillToggle(stringResource(R.string.player_romanize), state.showTransliteration, actions::toggleTransliteration, Modifier.defaultMinSize(minWidth = SitaraSpacing.TouchTarget).testTag("romanize-toggle"))
             LyricsPillToggle(stringResource(R.string.player_translate), state.translation != TranslationState.Off, actions::toggleTranslation); Spacer(Modifier.weight(1f))
-            GlassIconButton(SitaraIcons.More, stringResource(R.string.player_lyrics_source), { picking = true }, tint = SitaraColors.StageContent)
+            GlassIconButton(SitaraIcons.Lyrics, stringResource(R.string.player_lyrics_source), { picking = true }, tint = SitaraColors.StageContent)
             GlassIconButton(SitaraIcons.Share, stringResource(R.string.player_share_lyrics), onShare, tint = SitaraColors.StageContent)
         }
         TranslationStatus(state.translation, actions)

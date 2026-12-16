@@ -963,3 +963,524 @@ pub fn analyze_pcm_frame(samples: &[f32], sample_rate: u32, band_count: usize) -
     let _ = dsp.feed_f32(samples, 1, sample_rate);
     dsp.snapshot()
 }
+
+pub const STUDIO_EQ_BAND_COUNT: usize = 10;
+pub const STUDIO_BAND_CENTRES_HZ: [f64; STUDIO_EQ_BAND_COUNT] = [
+    31.25, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0,
+];
+
+#[derive(Clone, Copy, Debug)]
+struct Biquad64 {
+    b0: f64,
+    b1: f64,
+    b2: f64,
+    a1: f64,
+    a2: f64,
+    z1: f64,
+    z2: f64,
+}
+
+impl Biquad64 {
+    const fn identity() -> Self {
+        Self {
+            b0: 1.0,
+            b1: 0.0,
+            b2: 0.0,
+            a1: 0.0,
+            a2: 0.0,
+            z1: 0.0,
+            z2: 0.0,
+        }
+    }
+
+    fn reset(&mut self) {
+        self.z1 = 0.0;
+        self.z2 = 0.0;
+    }
+
+    fn set_peaking(&mut self, freq_hz: f64, sample_rate: u32, q: f64, gain_db: f64) {
+        let sr = sample_rate as f64;
+        let fc = freq_hz.clamp(10.0, sr * 0.45);
+        let a = 10.0f64.powf(gain_db / 40.0);
+        let w0 = 2.0 * std::f64::consts::PI * fc / sr;
+        let cos_w0 = w0.cos();
+        let alpha = w0.sin() / (2.0 * q);
+        let a0 = 1.0 + alpha / a;
+        let inv_a0 = 1.0 / a0;
+        self.b0 = (1.0 + alpha * a) * inv_a0;
+        self.b1 = (-2.0 * cos_w0) * inv_a0;
+        self.b2 = (1.0 - alpha * a) * inv_a0;
+        self.a1 = self.b1;
+        self.a2 = (1.0 - alpha / a) * inv_a0;
+    }
+
+    fn set_shelf(&mut self, freq_hz: f64, sample_rate: u32, gain_db: f64, high: bool) {
+        let sr = sample_rate as f64;
+        let fc = freq_hz.clamp(10.0, sr * 0.45);
+        let a = 10.0f64.powf(gain_db / 40.0);
+        let w0 = 2.0 * std::f64::consts::PI * fc / sr;
+        let cos_w0 = w0.cos();
+        let sa = (2.0 * a).sqrt() * w0.sin();
+        let ap1 = a + 1.0;
+        let am1 = a - 1.0;
+        let s = if high { -1.0 } else { 1.0 };
+        let a0 = ap1 + s * am1 * cos_w0 + sa;
+        let inv_a0 = 1.0 / a0;
+        self.b0 = (a * (ap1 - s * am1 * cos_w0 + sa)) * inv_a0;
+        self.b1 = (2.0 * s * a * (am1 - s * ap1 * cos_w0)) * inv_a0;
+        self.b2 = (a * (ap1 - s * am1 * cos_w0 - sa)) * inv_a0;
+        self.a1 = (-2.0 * s * (am1 + s * ap1 * cos_w0)) * inv_a0;
+        self.a2 = (ap1 + s * am1 * cos_w0 - sa) * inv_a0;
+    }
+
+    #[inline]
+    fn process(&mut self, x: f64) -> f64 {
+        let y = self.b0 * x + self.z1;
+        self.z1 = self.b1 * x - self.a1 * y + self.z2;
+        self.z2 = self.b2 * x - self.a2 * y;
+        y
+    }
+}
+
+/// Unified zero-alloc stereo Studio DSP chain + streaming 256-pt FFT spectrum analyzer:
+/// - 10-band RBJ peaking EQ (`31.25 Hz .. 16 kHz`) + preamp
+/// - Mid/Side spatial width + 120 Hz bass mono-lock
+/// - Sitara Sing LR4 190 Hz bass lock + 250 Hz..4.2 kHz vocal center suppression
+/// - Warmth low (85 Hz) + high (10 kHz) shelves
+/// - Bauer BS2B 700 Hz / 0.3 ms delayed headphone crossfeed
+/// - Headroom-preserving soft limiter (`0.891` knee to `0.999` ceiling)
+pub struct StudioDspChain {
+    sample_rate: u32,
+    eq_l: [Biquad64; STUDIO_EQ_BAND_COUNT],
+    eq_r: [Biquad64; STUDIO_EQ_BAND_COUNT],
+    band_gains_db: [f32; STUDIO_EQ_BAND_COUNT],
+    band_active: [bool; STUDIO_EQ_BAND_COUNT],
+    eq_was_enabled: bool,
+    mono120_b0: f64,
+    mono120_a1: f64,
+    mono120_x1: f64,
+    mono120_y1: f64,
+    mono120_x2: f64,
+    mono120_y2: f64,
+    configured_warmth: f32,
+    low_shelf_l: Biquad64,
+    low_shelf_r: Biquad64,
+    high_shelf_l: Biquad64,
+    high_shelf_r: Biquad64,
+    ls_active: bool,
+    hs_active: bool,
+    side_hp_190_a: Biquad,
+    side_hp_190_b: Biquad,
+    vocal_hp_250: Biquad,
+    vocal_lp_4200: Biquad,
+    xf_lp_l: Biquad,
+    xf_lp_r: Biquad,
+    delay_l: [f32; CROSSFEED_DELAY_CAP],
+    delay_r: [f32; CROSSFEED_DELAY_CAP],
+    delay_pos: usize,
+    delay_samples: usize,
+    prev_w_active: bool,
+    prev_vc_active: bool,
+    prev_xf_active: bool,
+    spectrum_dsp: Option<StreamingDsp>,
+}
+
+impl Default for StudioDspChain {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl StudioDspChain {
+    pub const fn new() -> Self {
+        Self {
+            sample_rate: 0,
+            eq_l: [Biquad64::identity(); STUDIO_EQ_BAND_COUNT],
+            eq_r: [Biquad64::identity(); STUDIO_EQ_BAND_COUNT],
+            band_gains_db: [0.0; STUDIO_EQ_BAND_COUNT],
+            band_active: [false; STUDIO_EQ_BAND_COUNT],
+            eq_was_enabled: false,
+            mono120_b0: 1.0,
+            mono120_a1: 0.0,
+            mono120_x1: 0.0,
+            mono120_y1: 0.0,
+            mono120_x2: 0.0,
+            mono120_y2: 0.0,
+            configured_warmth: -1.0,
+            low_shelf_l: Biquad64::identity(),
+            low_shelf_r: Biquad64::identity(),
+            high_shelf_l: Biquad64::identity(),
+            high_shelf_r: Biquad64::identity(),
+            ls_active: false,
+            hs_active: false,
+            side_hp_190_a: Biquad::identity(),
+            side_hp_190_b: Biquad::identity(),
+            vocal_hp_250: Biquad::identity(),
+            vocal_lp_4200: Biquad::identity(),
+            xf_lp_l: Biquad::identity(),
+            xf_lp_r: Biquad::identity(),
+            delay_l: [0.0; CROSSFEED_DELAY_CAP],
+            delay_r: [0.0; CROSSFEED_DELAY_CAP],
+            delay_pos: 0,
+            delay_samples: 14,
+            prev_w_active: false,
+            prev_vc_active: false,
+            prev_xf_active: false,
+            spectrum_dsp: None,
+        }
+    }
+
+    pub fn reset(&mut self) {
+        for b in 0..STUDIO_EQ_BAND_COUNT {
+            self.eq_l[b].reset();
+            self.eq_r[b].reset();
+            self.band_gains_db[b] = 0.0;
+            self.band_active[b] = false;
+        }
+        self.eq_was_enabled = false;
+        self.mono120_x1 = 0.0;
+        self.mono120_y1 = 0.0;
+        self.mono120_x2 = 0.0;
+        self.mono120_y2 = 0.0;
+        self.configured_warmth = -1.0;
+        self.low_shelf_l.reset();
+        self.low_shelf_r.reset();
+        self.high_shelf_l.reset();
+        self.high_shelf_r.reset();
+        self.ls_active = false;
+        self.hs_active = false;
+        self.side_hp_190_a.reset();
+        self.side_hp_190_b.reset();
+        self.vocal_hp_250.reset();
+        self.vocal_lp_4200.reset();
+        self.xf_lp_l.reset();
+        self.xf_lp_r.reset();
+        self.delay_l = [0.0; CROSSFEED_DELAY_CAP];
+        self.delay_r = [0.0; CROSSFEED_DELAY_CAP];
+        self.delay_pos = 0;
+        self.prev_w_active = false;
+        self.prev_vc_active = false;
+        self.prev_xf_active = false;
+        if let Some(dsp) = &mut self.spectrum_dsp {
+            dsp.reset();
+        }
+    }
+
+    fn configure_sample_rate(&mut self, sample_rate: u32) -> bool {
+        if self.sample_rate == sample_rate {
+            return false;
+        }
+        self.sample_rate = sample_rate;
+        let sr = sample_rate as f64;
+        let k = (std::f64::consts::PI * 120.0f64.min(sr * 0.45) / sr).tan();
+        self.mono120_b0 = 1.0 / (1.0 + k);
+        self.mono120_a1 = (1.0 - k) / (1.0 + k);
+        self.mono120_x1 = 0.0;
+        self.mono120_y1 = 0.0;
+        self.mono120_x2 = 0.0;
+        self.mono120_y2 = 0.0;
+
+        let q_butt = std::f32::consts::FRAC_1_SQRT_2;
+        self.side_hp_190_a.set_highpass(190.0, sample_rate, q_butt);
+        self.side_hp_190_b.set_highpass(190.0, sample_rate, q_butt);
+        self.vocal_hp_250.set_highpass(250.0, sample_rate, q_butt);
+        self.vocal_lp_4200.set_lowpass(4200.0, sample_rate, q_butt);
+        self.xf_lp_l.set_lowpass(700.0, sample_rate, q_butt);
+        self.xf_lp_r.set_lowpass(700.0, sample_rate, q_butt);
+        self.delay_samples = ((sample_rate as f32 * 0.0003).round() as usize)
+            .clamp(1, CROSSFEED_DELAY_CAP - 1);
+        self.side_hp_190_a.reset();
+        self.side_hp_190_b.reset();
+        self.vocal_hp_250.reset();
+        self.vocal_lp_4200.reset();
+        self.xf_lp_l.reset();
+        self.xf_lp_r.reset();
+        self.delay_l = [0.0; CROSSFEED_DELAY_CAP];
+        self.delay_r = [0.0; CROSSFEED_DELAY_CAP];
+        self.delay_pos = 0;
+        self.configured_warmth = -1.0;
+        for b in 0..STUDIO_EQ_BAND_COUNT {
+            self.eq_l[b].reset();
+            self.eq_r[b].reset();
+        }
+        true
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn process_interleaved_f32(
+        &mut self,
+        samples: &mut [f32],
+        sample_rate: u32,
+        bands_db: &[f32],
+        preamp_db: f32,
+        spatial_width: f32,
+        bass_warmth: f32,
+        vocal_cut: f32,
+        crossfeed_strength: f32,
+        eq_enabled: bool,
+    ) {
+        if samples.len() < 2 || sample_rate < 8_000 {
+            return;
+        }
+        let sr_changed = self.configure_sample_rate(sample_rate);
+
+        let w = if spatial_width.is_finite() {
+            spatial_width.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let warmth = if bass_warmth.is_finite() {
+            bass_warmth.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let vc = if vocal_cut.is_finite() {
+            vocal_cut.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let xf = if crossfeed_strength.is_finite() {
+            crossfeed_strength.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let preamp = if eq_enabled && preamp_db.is_finite() {
+            preamp_db.clamp(-12.0, 12.0) as f64
+        } else {
+            0.0
+        };
+        let preamp_linear = if preamp != 0.0 {
+            10.0f64.powf(preamp / 20.0)
+        } else {
+            1.0
+        };
+
+        let mut target_bands = [0.0f32; STUDIO_EQ_BAND_COUNT];
+        if eq_enabled {
+            for (b, slot) in target_bands.iter_mut().enumerate() {
+                if let Some(&g) = bands_db.get(b) {
+                    if g.is_finite() {
+                        *slot = g.clamp(-12.0, 12.0);
+                    }
+                }
+            }
+        }
+
+        if eq_enabled {
+            let eq_q = 1.0 / (2.0 * (0.5 * 2.0f64.ln()).sinh());
+            let nyquist_guard = 0.45 * sample_rate as f64;
+            for b in 0..STUDIO_EQ_BAND_COUNT {
+                let g = target_bands[b];
+                if sr_changed || !self.eq_was_enabled || (g - self.band_gains_db[b]).abs() > 1e-6 {
+                    self.band_gains_db[b] = g;
+                    if g != 0.0 && STUDIO_BAND_CENTRES_HZ[b] < nyquist_guard {
+                        self.eq_l[b].set_peaking(STUDIO_BAND_CENTRES_HZ[b], sample_rate, eq_q, g as f64);
+                        self.eq_r[b].set_peaking(STUDIO_BAND_CENTRES_HZ[b], sample_rate, eq_q, g as f64);
+                        self.band_active[b] = true;
+                    } else {
+                        if self.band_active[b] {
+                            self.eq_l[b].reset();
+                            self.eq_r[b].reset();
+                        }
+                        self.band_active[b] = false;
+                    }
+                }
+            }
+            self.eq_was_enabled = true;
+        } else if self.eq_was_enabled {
+            for b in 0..STUDIO_EQ_BAND_COUNT {
+                self.eq_l[b].reset();
+                self.eq_r[b].reset();
+                self.band_gains_db[b] = 0.0;
+                self.band_active[b] = false;
+            }
+            self.eq_was_enabled = false;
+        }
+
+        if sr_changed || (warmth - self.configured_warmth).abs() > 1e-6 {
+            self.configured_warmth = warmth;
+            if warmth <= 0.0 {
+                self.low_shelf_l.reset();
+                self.low_shelf_r.reset();
+                self.high_shelf_l.reset();
+                self.high_shelf_r.reset();
+                self.ls_active = false;
+                self.hs_active = false;
+            } else {
+                let ls_hz = 85.0f64.min(sample_rate as f64 * 0.45);
+                let ls_gain = warmth as f64 * 4.5;
+                self.low_shelf_l.set_shelf(ls_hz, sample_rate, ls_gain, false);
+                self.low_shelf_r.set_shelf(ls_hz, sample_rate, ls_gain, false);
+                self.ls_active = true;
+                if 10_000.0 < sample_rate as f64 * 0.45 {
+                    let hs_gain = warmth as f64 * 2.5;
+                    self.high_shelf_l.set_shelf(10_000.0, sample_rate, hs_gain, true);
+                    self.high_shelf_r.set_shelf(10_000.0, sample_rate, hs_gain, true);
+                    self.hs_active = true;
+                } else {
+                    self.high_shelf_l.reset();
+                    self.high_shelf_r.reset();
+                    self.hs_active = false;
+                }
+            }
+        }
+
+        let w_active = w > 0.0;
+        let vc_active = vc > 0.0;
+        let xf_active = xf > 0.0;
+
+        if !w_active && self.prev_w_active {
+            self.mono120_x1 = 0.0;
+            self.mono120_y1 = 0.0;
+            self.mono120_x2 = 0.0;
+            self.mono120_y2 = 0.0;
+        }
+        if !vc_active && self.prev_vc_active {
+            self.side_hp_190_a.reset();
+            self.side_hp_190_b.reset();
+            self.vocal_hp_250.reset();
+            self.vocal_lp_4200.reset();
+        }
+        if !xf_active && self.prev_xf_active {
+            self.xf_lp_l.reset();
+            self.xf_lp_r.reset();
+            self.delay_l = [0.0; CROSSFEED_DELAY_CAP];
+            self.delay_r = [0.0; CROSSFEED_DELAY_CAP];
+            self.delay_pos = 0;
+        }
+        self.prev_w_active = w_active;
+        self.prev_vc_active = vc_active;
+        self.prev_xf_active = xf_active;
+
+        let any_eq_band = self.band_active.iter().any(|&a| a);
+        let lock_depth = if w_active { (w as f64 * 4.0).min(1.0) } else { 0.0 };
+        let side_gain = 1.0 + w as f64 * 0.80;
+        let direct_gain = 1.0 - xf * 0.18;
+        let cross_gain = xf * 0.38;
+
+        for frame in samples.chunks_exact_mut(2) {
+            let mut l = if frame[0].is_finite() { frame[0] as f64 } else { 0.0 };
+            let mut r = if frame[1].is_finite() { frame[1] as f64 } else { 0.0 };
+
+            if preamp_linear != 1.0 {
+                l *= preamp_linear;
+                r *= preamp_linear;
+            }
+            if any_eq_band {
+                for b in 0..STUDIO_EQ_BAND_COUNT {
+                    if self.band_active[b] {
+                        l = self.eq_l[b].process(l);
+                        r = self.eq_r[b].process(r);
+                    }
+                }
+            }
+
+            if w_active || vc_active {
+                let mut mid = 0.5 * (l + r);
+                let mut side = 0.5 * (l - r);
+
+                if w_active {
+                    let hp1 = self.mono120_b0 * (side - self.mono120_x1) + self.mono120_a1 * self.mono120_y1;
+                    self.mono120_x1 = side;
+                    self.mono120_y1 = hp1;
+                    let hp2 = self.mono120_b0 * (hp1 - self.mono120_x2) + self.mono120_a1 * self.mono120_y2;
+                    self.mono120_x2 = hp1;
+                    self.mono120_y2 = hp2;
+                    side = (side + lock_depth * (hp2 - side)) * side_gain;
+                }
+
+                if vc_active {
+                    let side_hi = self
+                        .side_hp_190_b
+                        .process(self.side_hp_190_a.process(side as f32)) as f64;
+                    let vocal_band = self
+                        .vocal_lp_4200
+                        .process(self.vocal_hp_250.process(mid as f32)) as f64;
+                    mid -= (vc as f64) * 0.92 * vocal_band;
+                    side = side_hi;
+                }
+
+                l = mid + side;
+                r = mid - side;
+            }
+
+            if self.ls_active {
+                l = self.low_shelf_l.process(l);
+                r = self.low_shelf_r.process(r);
+            }
+            if self.hs_active {
+                l = self.high_shelf_l.process(l);
+                r = self.high_shelf_r.process(r);
+            }
+
+            let mut lf = l as f32;
+            let mut rf = r as f32;
+
+            if xf_active {
+                let read_idx =
+                    (self.delay_pos + CROSSFEED_DELAY_CAP - self.delay_samples) % CROSSFEED_DELAY_CAP;
+                let l_del = self.delay_l[read_idx];
+                let r_del = self.delay_r[read_idx];
+                self.delay_l[self.delay_pos] = lf;
+                self.delay_r[self.delay_pos] = rf;
+                self.delay_pos = (self.delay_pos + 1) % CROSSFEED_DELAY_CAP;
+                let xf_l = self.xf_lp_l.process(l_del);
+                let xf_r = self.xf_lp_r.process(r_del);
+                lf = lf * direct_gain + xf_r * cross_gain;
+                rf = rf * direct_gain + xf_l * cross_gain;
+            }
+
+            frame[0] = soft_limit_0891(lf);
+            frame[1] = soft_limit_0891(rf);
+        }
+    }
+
+    /// Feeds PCM samples into a 256-sample streaming FFT analyzer and returns
+    /// `[bands..., bass, mid, treble, rms]` when a 256-sample window completes.
+    pub fn analyze_spectrum_f32(
+        &mut self,
+        samples: &[f32],
+        channels: usize,
+        sample_rate: u32,
+        band_count: usize,
+    ) -> Option<Vec<f32>> {
+        if samples.is_empty() || channels == 0 || sample_rate == 0 || band_count == 0 {
+            return None;
+        }
+        let clamped_bands = band_count.clamp(1, 128);
+        let recreate = match &self.spectrum_dsp {
+            Some(dsp) => dsp.band_count() != clamped_bands,
+            None => true,
+        };
+        if recreate {
+            self.spectrum_dsp = Some(StreamingDsp::new(256, clamped_bands));
+        }
+        let dsp = self.spectrum_dsp.as_mut()?;
+        if !dsp.feed_f32(samples, channels, sample_rate) {
+            return None;
+        }
+        let mut out = Vec::with_capacity(clamped_bands + 4);
+        out.extend_from_slice(dsp.bands());
+        out.push(dsp.bass());
+        out.push(dsp.mid());
+        out.push(dsp.treble());
+        out.push(dsp.rms());
+        Some(out)
+    }
+}
+
+#[inline]
+fn soft_limit_0891(x: f32) -> f32 {
+    if !x.is_finite() {
+        return 0.0;
+    }
+    let ax = x.abs();
+    if ax <= 0.891 {
+        x
+    } else {
+        const KNEE: f32 = 0.891;
+        const CEIL: f32 = 0.999;
+        const SPAN: f32 = CEIL - KNEE;
+        (KNEE + SPAN * ((ax - KNEE) / SPAN).tanh()).copysign(x)
+    }
+}

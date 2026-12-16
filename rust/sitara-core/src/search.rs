@@ -2,6 +2,7 @@
 /// Uses a 2-tier 3-gram inverted index + 64-bit ASCII bitmask prefilter inside `LibraryIndex`
 /// for sub-100us queries across 10k-100k+ track libraries.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
@@ -9,6 +10,25 @@ use std::hash::{BuildHasherDefault, Hasher};
 pub struct SearchHit {
     pub index: usize,
     pub score: f32,
+}
+
+#[derive(Default)]
+pub struct SearchScratch {
+    q_norm: String,
+    candidates: Vec<u32>,
+    hits: Vec<SearchHit>,
+    seen_words: Vec<u64>,
+    seen_dirty: Vec<usize>,
+}
+
+impl SearchScratch {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+thread_local! {
+    static TLS_SEARCH_SCRATCH: RefCell<SearchScratch> = RefCell::new(SearchScratch::new());
 }
 
 #[derive(Clone, Debug)]
@@ -102,12 +122,13 @@ fn index_field_trigrams(
     }
 }
 
-fn intersect_sorted(a: &[u32], b: &[u32]) -> Vec<u32> {
+fn intersect_sorted_into(a: &[u32], b: &[u32], out: &mut Vec<u32>) {
+    out.clear();
     let (small, large) = if a.len() <= b.len() { (a, b) } else { (b, a) };
     if small.is_empty() {
-        return Vec::new();
+        return;
     }
-    let mut out = Vec::with_capacity(small.len());
+    out.reserve(small.len());
     if small.len() * 8 < large.len() {
         let mut lo = 0usize;
         for &val in small {
@@ -141,7 +162,6 @@ fn intersect_sorted(a: &[u32], b: &[u32]) -> Vec<u32> {
             }
         }
     }
-    out
 }
 
 fn intersect_in_place(acc: &mut Vec<u32>, other: &[u32]) {
@@ -187,6 +207,24 @@ fn intersect_in_place(acc: &mut Vec<u32>, other: &[u32]) {
         }
     }
     acc.truncate(write);
+}
+
+#[inline]
+fn push_posting<'a>(selected: &mut [&'a [u32]; 4], selected_len: &mut usize, slice: &'a [u32]) {
+    if *selected_len < 4 {
+        selected[*selected_len] = slice;
+        *selected_len += 1;
+    } else {
+        let mut worst_idx = 0usize;
+        for k in 1..4 {
+            if selected[k].len() > selected[worst_idx].len() {
+                worst_idx = k;
+            }
+        }
+        if slice.len() < selected[worst_idx].len() {
+            selected[worst_idx] = slice;
+        }
+    }
 }
 
 impl LibraryIndex {
@@ -246,6 +284,38 @@ impl LibraryIndex {
         }
     }
 
+    /// Parses `\x1E`-separated records with `\x1F`-separated fields (`title\x1Fartist\x1Falbum`).
+    pub fn from_packed_records(packed: &str) -> Self {
+        let trimmed = packed.strip_suffix('\x1E').unwrap_or(packed);
+        if trimmed.is_empty() {
+            return Self::default();
+        }
+        let approx = trimmed.bytes().filter(|&b| b == 0x1E).count() + 1;
+        let mut entries = Vec::with_capacity(approx);
+        let mut char_masks = Vec::with_capacity(approx);
+        let mut trigrams: HashMap<[u8; 3], Vec<u32>, FxBuildHasher> =
+            HashMap::with_capacity_and_hasher((approx * 3).min(65_536), FxBuildHasher::default());
+
+        for rec in trimmed.split('\x1E') {
+            let mut cols = rec.splitn(3, '\x1F');
+            let title = normalize_fold(cols.next().unwrap_or(""));
+            let artist = normalize_fold(cols.next().unwrap_or(""));
+            let album = normalize_fold(cols.next().unwrap_or(""));
+            let mask = char_bitmask(&title) | char_bitmask(&artist) | char_bitmask(&album);
+            let id = entries.len() as u32;
+            index_field_trigrams(&mut trigrams, &title, id);
+            index_field_trigrams(&mut trigrams, &artist, id);
+            index_field_trigrams(&mut trigrams, &album, id);
+            char_masks.push(mask);
+            entries.push(IndexedTrack { title, artist, album });
+        }
+        Self {
+            entries,
+            char_masks,
+            trigrams,
+        }
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -272,9 +342,15 @@ impl LibraryIndex {
         best
     }
 
-    fn select_trigram_candidates(&self, q: &str, tokens: &[&str]) -> Option<Vec<u32>> {
+    fn select_trigram_candidates_into<'a>(
+        &'a self,
+        q: &str,
+        tokens: &[&str],
+        scratch_cands: &mut Vec<u32>,
+    ) -> CandidateSlice<'a> {
         let iter_tokens: &[&str] = if tokens.is_empty() { &[q] } else { tokens };
-        let mut selected: Vec<&[u32]> = Vec::with_capacity(4);
+        let mut selected: [&'a [u32]; 4] = [&[]; 4];
+        let mut selected_len = 0usize;
         let mut has_trigram_token = false;
 
         for &tok in iter_tokens {
@@ -283,13 +359,14 @@ impl LibraryIndex {
                 continue;
             }
             has_trigram_token = true;
-            let mut best_for_tok: Option<&[u32]> = None;
-            let mut second_for_tok: Option<&[u32]> = None;
+            let mut best_for_tok: Option<&'a [u32]> = None;
+            let mut second_for_tok: Option<&'a [u32]> = None;
             for w in bytes.windows(3) {
                 let key = [w[0], w[1], w[2]];
                 let Some(postings) = self.trigrams.get(&key) else {
                     // Token trigram absent from index -> contiguous token match impossible.
-                    return Some(Vec::new());
+                    scratch_cands.clear();
+                    return CandidateSlice::Empty;
                 };
                 let slice = postings.as_slice();
                 if best_for_tok.map_or(true, |b| slice.len() < b.len()) {
@@ -302,92 +379,177 @@ impl LibraryIndex {
                 }
             }
             if let Some(b) = best_for_tok {
-                selected.push(b);
+                push_posting(&mut selected, &mut selected_len, b);
             }
             if iter_tokens.len() == 1 {
                 if let Some(s) = second_for_tok {
-                    selected.push(s);
+                    push_posting(&mut selected, &mut selected_len, s);
                 }
             }
         }
 
-        if !has_trigram_token || selected.is_empty() {
-            return None;
+        if !has_trigram_token || selected_len == 0 {
+            return CandidateSlice::None;
         }
 
-        selected.sort_by_key(|p| p.len());
-        if selected.len() == 1 {
-            return Some(selected[0].to_vec());
+        selected[..selected_len].sort_by_key(|p| p.len());
+        if selected_len == 1 {
+            return CandidateSlice::Borrowed(selected[0]);
         }
-        let mut acc = intersect_sorted(selected[0], selected[1]);
-        for list in selected.iter().skip(2).take(2) {
-            if acc.is_empty() {
+        intersect_sorted_into(selected[0], selected[1], scratch_cands);
+        for list in &selected[2..selected_len] {
+            if scratch_cands.is_empty() {
                 break;
             }
-            intersect_in_place(&mut acc, list);
+            intersect_in_place(scratch_cands, list);
         }
-        Some(acc)
+        CandidateSlice::Scratch
     }
 
-    pub fn search(&self, query: &str, limit: usize) -> Vec<SearchHit> {
-        let q = normalize_fold(query);
-        if q.is_empty() {
+    pub fn search_with_scratch<'a>(
+        &self,
+        query: &str,
+        limit: usize,
+        scratch: &'a mut SearchScratch,
+    ) -> &'a [SearchHit] {
+        normalize_fold_into(query, &mut scratch.q_norm);
+        scratch.hits.clear();
+        if scratch.q_norm.is_empty() {
             let take = if limit == 0 {
                 self.entries.len()
             } else {
                 limit.min(self.entries.len())
             };
-            return (0..take).map(|index| SearchHit { index, score: 1.0 }).collect();
-        }
-        let q_mask = char_bitmask(&q) & !(1u64 << 36);
-        let has_space = q.contains(' ');
-        let tokens: Vec<&str> = if has_space {
-            q.split(' ').filter(|t| !t.is_empty()).collect()
+            scratch.hits.extend((0..take).map(|index| SearchHit { index, score: 1.0 }));
         } else {
-            Vec::new()
-        };
+            let SearchScratch {
+                q_norm,
+                candidates,
+                hits,
+                seen_words,
+                seen_dirty,
+            } = scratch;
 
-        let mut hits: Vec<SearchHit> = Vec::new();
-        let trigram_candidates = self.select_trigram_candidates(&q, &tokens);
+            let q = q_norm.as_str();
+            let q_mask = char_bitmask(q) & !(1u64 << 36);
+            let mut tok_stack = [""; 16];
+            let mut tok_count = 0usize;
+            let mut tok_heap: Vec<&str> = Vec::new();
+            if q.contains(' ') {
+                for t in q.split(' ') {
+                    if t.is_empty() {
+                        continue;
+                    }
+                    if tok_heap.is_empty() {
+                        if tok_count < tok_stack.len() {
+                            tok_stack[tok_count] = t;
+                            tok_count += 1;
+                        } else {
+                            tok_heap.extend_from_slice(&tok_stack);
+                            tok_heap.push(t);
+                        }
+                    } else {
+                        tok_heap.push(t);
+                    }
+                }
+            }
+            let tokens: &[&str] = if tok_heap.is_empty() {
+                &tok_stack[..tok_count]
+            } else {
+                tok_heap.as_slice()
+            };
 
-        if let Some(ref cands) = trigram_candidates {
-            if !cands.is_empty() {
-                hits.reserve(cands.len().min(64));
-                for &idx_u32 in cands {
+            let needed_words = (self.entries.len() + 63) >> 6;
+            if seen_words.len() < needed_words {
+                seen_words.resize(needed_words, 0);
+            }
+            for w in seen_dirty.drain(..) {
+                if w < seen_words.len() {
+                    seen_words[w] = 0;
+                }
+            }
+
+            let cand_state = self.select_trigram_candidates_into(q, tokens, candidates);
+            let has_trigram_cands = !matches!(cand_state, CandidateSlice::None);
+            let cand_slice: &[u32] = match cand_state {
+                CandidateSlice::None | CandidateSlice::Empty => &[],
+                CandidateSlice::Borrowed(slice) => slice,
+                CandidateSlice::Scratch => candidates.as_slice(),
+            };
+
+            if !cand_slice.is_empty() {
+                hits.reserve(cand_slice.len().min(64));
+                for &idx_u32 in cand_slice {
                     let index = idx_u32 as usize;
+                    let word = index >> 6;
+                    let bit = 1u64 << (index & 63);
+                    let cur = seen_words[word];
+                    if (cur & bit) != 0 {
+                        continue;
+                    }
+                    if cur == 0 {
+                        seen_dirty.push(word);
+                    }
+                    seen_words[word] = cur | bit;
+
                     if (self.char_masks[index] & q_mask) != q_mask {
                         continue;
                     }
-                    let best = self.score_entry(index, &q, &tokens);
+                    let best = self.score_entry(index, q, tokens);
                     if best > 0.0 {
                         hits.push(SearchHit { index, score: best });
                     }
                 }
             }
-        }
 
-        // Fallback to contiguous char_mask scan for 1-2 char queries or subsequence-only queries.
-        if trigram_candidates.is_none() || hits.is_empty() {
-            for (index, &mask) in self.char_masks.iter().enumerate() {
-                if (mask & q_mask) != q_mask {
-                    continue;
-                }
-                let best = self.score_entry(index, &q, &tokens);
-                if best > 0.0 {
-                    hits.push(SearchHit { index, score: best });
+            // Fallback to contiguous char_mask scan for 1-2 char queries or subsequence-only queries.
+            if !has_trigram_cands || hits.is_empty() {
+                for (index, &mask) in self.char_masks.iter().enumerate() {
+                    if (mask & q_mask) != q_mask {
+                        continue;
+                    }
+                    if has_trigram_cands {
+                        let word = index >> 6;
+                        let bit = 1u64 << (index & 63);
+                        if (seen_words[word] & bit) != 0 {
+                            continue;
+                        }
+                    }
+                    let best = self.score_entry(index, q, tokens);
+                    if best > 0.0 {
+                        hits.push(SearchHit { index, score: best });
+                    }
                 }
             }
-        }
 
-        if limit > 0 && hits.len() > limit {
-            hits.select_nth_unstable_by(limit, |a, b| {
-                b.score.total_cmp(&a.score).then_with(|| a.index.cmp(&b.index))
-            });
-            hits.truncate(limit);
+            if limit > 0 && hits.len() > limit {
+                hits.select_nth_unstable_by(limit, |a, b| {
+                    b.score.total_cmp(&a.score).then_with(|| a.index.cmp(&b.index))
+                });
+                hits.truncate(limit);
+            }
+            hits.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.index.cmp(&b.index)));
         }
-        hits.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.index.cmp(&b.index)));
-        hits
+        scratch.hits.as_slice()
     }
+
+    pub fn search(&self, query: &str, limit: usize) -> Vec<SearchHit> {
+        TLS_SEARCH_SCRATCH.with(|cell| {
+            if let Ok(mut scratch) = cell.try_borrow_mut() {
+                self.search_with_scratch(query, limit, &mut scratch).to_vec()
+            } else {
+                let mut fallback = SearchScratch::new();
+                self.search_with_scratch(query, limit, &mut fallback).to_vec()
+            }
+        })
+    }
+}
+
+enum CandidateSlice<'a> {
+    None,
+    Empty,
+    Borrowed(&'a [u32]),
+    Scratch,
 }
 
 #[inline]
@@ -406,9 +568,10 @@ fn fold_char(ch: char) -> char {
     }
 }
 
-pub fn normalize_fold(input: &str) -> String {
+pub fn normalize_fold_into(input: &str, out: &mut String) {
+    out.clear();
     if input.is_ascii() {
-        let mut out = String::with_capacity(input.len());
+        out.reserve(input.len());
         let mut prev_space = true;
         for &b in input.as_bytes() {
             if b.is_ascii_whitespace() {
@@ -424,12 +587,15 @@ pub fn normalize_fold(input: &str) -> String {
         if out.ends_with(' ') {
             out.pop();
         }
-        return out;
+        return;
     }
 
-    let mut out = String::with_capacity(input.len());
+    out.reserve(input.len());
     let mut prev_space = true;
     for ch in input.chars() {
+        if ('\u{0300}'..='\u{036F}').contains(&ch) {
+            continue;
+        }
         if ch.is_whitespace() {
             if !prev_space {
                 out.push(' ');
@@ -445,6 +611,11 @@ pub fn normalize_fold(input: &str) -> String {
     if out.ends_with(' ') {
         out.pop();
     }
+}
+
+pub fn normalize_fold(input: &str) -> String {
+    let mut out = String::new();
+    normalize_fold_into(input, &mut out);
     out
 }
 
@@ -491,21 +662,29 @@ pub fn score_field_norm(query: &str, field: &str) -> f32 {
     if query.is_ascii() && field.is_ascii() {
         let qb = query.as_bytes();
         let fb = field.as_bytes();
-        if qb.len() > fb.len() {
+        let mut qi = 0usize;
+        while qi < qb.len() && qb[qi] == b' ' {
+            qi += 1;
+        }
+        if qi == qb.len() {
             return 0.0;
         }
-        let mut qi = 0usize;
+        let mut matched = 0usize;
         let mut consecutive = 0usize;
         let mut max_consecutive = 0usize;
         let mut first_pos = 0usize;
         let mut last_pos = 0usize;
         for (idx, &fc) in fb.iter().enumerate() {
             if fc == qb[qi] {
-                if qi == 0 {
+                if matched == 0 {
                     first_pos = idx;
                 }
                 last_pos = idx;
+                matched += 1;
                 qi += 1;
+                while qi < qb.len() && qb[qi] == b' ' {
+                    qi += 1;
+                }
                 consecutive += 1;
                 if consecutive > max_consecutive {
                     max_consecutive = consecutive;
@@ -517,10 +696,10 @@ pub fn score_field_norm(query: &str, field: &str) -> f32 {
                 consecutive = 0;
             }
         }
-        if qi < qb.len() {
+        if qi < qb.len() || matched == 0 {
             return 0.0;
         }
-        let q_len = qb.len() as f32;
+        let q_len = matched as f32;
         let span = (last_pos - first_pos + 1) as f32;
         let compactness = (q_len / span).clamp(0.0, 1.0);
         let streak = (max_consecutive as f32 / q_len).clamp(0.0, 1.0);
@@ -529,6 +708,9 @@ pub fn score_field_norm(query: &str, field: &str) -> f32 {
     }
 
     let mut q_chars = query.chars().peekable();
+    while matches!(q_chars.peek(), Some(&' ')) {
+        q_chars.next();
+    }
     let mut matched = 0usize;
     let mut consecutive = 0usize;
     let mut max_consecutive = 0usize;
@@ -543,6 +725,9 @@ pub fn score_field_norm(query: &str, field: &str) -> f32 {
                 }
                 last_pos = idx;
                 q_chars.next();
+                while matches!(q_chars.peek(), Some(&' ')) {
+                    q_chars.next();
+                }
                 matched += 1;
                 consecutive += 1;
                 if consecutive > max_consecutive {

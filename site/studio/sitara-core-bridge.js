@@ -1,13 +1,26 @@
-/* Sitara v4.0 NOVA Core Acceleration Bridge (Rust/WASM + 100%-parity pure-JS fallback) */
+/* Sitara v5.0 Core Acceleration Bridge (Pre-Warmed Zero-Copy Rust/WASM + 100%-Parity Pure-JS Fallback) */
 ((root, factory) => {
   const api = factory(root);
   if (typeof module === "object" && module.exports) module.exports = api; else root.SitaraCore = api;
 })(typeof globalThis !== "undefined" ? globalThis : window, (root) => {
   "use strict";
 
-  const state = { wasm: null, backend: "js", initPromise: null, wasmIndex: null, indexedTracksRef: null, indexedLen: -1 };
+  const state = {
+    wasm: null,
+    backend: "js",
+    initPromise: null,
+    wasmIndex: null,
+    indexedTracksRef: null,
+    indexedLen: -1,
+    prewarmed: false,
+    rgbaScratch: new Uint8Array(48 * 48 * 4),
+    pcmScratch: new Float32Array(2048),
+    lrcWarmSample: new Float64Array([0, 1000]),
+  };
+  const scriptBase = typeof document !== "undefined" && document.currentScript?.src ? document.currentScript.src : null;
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v), clamp01 = (v) => clamp(v, 0, 1);
   const forceJs = () => Boolean(root?.SITARA_FORCE_JS || (typeof process !== "undefined" && process.env?.SITARA_FORCE_JS === "1"));
+  const nowUs = () => (typeof performance !== "undefined" && performance.now ? performance.now() * 1000 : Date.now() * 1000);
 
   /* ---- 1. O(log N) Active Lyric Binary Search ---- */
   function findActiveLyricIndexJs(list, pos, isMs = false) {
@@ -60,7 +73,7 @@
   }
   const parseTtml = (xml, tr) => (state.wasm?.wasm_parse_ttml_packed ? unpackWasmLines(state.wasm.wasm_parse_ttml_packed(String(xml || "")), tr) : parseTtmlJs(xml, tr));
 
-  /* ---- 3. Fuzzy Library Search ---- */
+  /* ---- 3. Fuzzy Library Search + Pre-Built WasmLibraryIndex ---- */
   const foldAscii = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
   function scoreFieldJs(q, f) {
     if (!q || !f) return 0; if (f === q) return 1.0; if (f.startsWith(q)) return 0.92;
@@ -82,10 +95,50 @@
     }
     scored.sort((a, b) => b.score - a.score || a.index - b.index); return scored.slice(0, limit > 0 ? limit : scored.length).map((h) => tracks[h.index]);
   }
+  const cleanCol = (s) => String(s || "").replace(/[\t\n\r]/g, " ");
+  function createIndex(tracks) {
+    const list = Array.isArray(tracks) ? tracks : [];
+    const packed = list.map((tr) => `${cleanCol(tr.title)}\t${cleanCol(tr.artist)}\t${cleanCol(tr.album)}`).join("\n");
+    const wasmIdx = state.wasm?.WasmLibraryIndex ? new state.wasm.WasmLibraryIndex(packed) : null;
+    return {
+      tracks: list,
+      len: list.length,
+      wasmIndex: wasmIdx,
+      backend: wasmIdx ? state.backend : "js",
+      free() { this.wasmIndex?.free?.(); this.wasmIndex = null; },
+    };
+  }
+  function searchIndex(indexOrTracks, query, limit = 0) {
+    const q = String(query || "").trim();
+    const isHandle = indexOrTracks && !Array.isArray(indexOrTracks) && Array.isArray(indexOrTracks.tracks);
+    const tracks = isHandle ? indexOrTracks.tracks : (Array.isArray(indexOrTracks) ? indexOrTracks : []);
+    if (!q) {
+      const items = limit > 0 ? tracks.slice(0, limit) : tracks.slice();
+      return { items, indices: items.map((_, i) => i), elapsedUs: 0.2, backend: isHandle ? indexOrTracks.backend : state.backend };
+    }
+    if (isHandle && state.wasm?.WasmLibraryIndex && !indexOrTracks.wasmIndex) {
+      const packed = tracks.map((tr) => `${cleanCol(tr.title)}\t${cleanCol(tr.artist)}\t${cleanCol(tr.album)}`).join("\n");
+      indexOrTracks.wasmIndex = new state.wasm.WasmLibraryIndex(packed);
+      indexOrTracks.backend = state.backend;
+    }
+    const t0 = nowUs();
+    if (isHandle && indexOrTracks.wasmIndex) {
+      const idxArr = indexOrTracks.wasmIndex.search(q, limit);
+      const items = new Array(idxArr.length);
+      for (let i = 0; i < idxArr.length; i += 1) items[i] = tracks[idxArr[i]];
+      return { items, indices: idxArr, elapsedUs: Math.max(0.1, nowUs() - t0), backend: state.backend };
+    }
+    const items = searchTracksJs(q, tracks, limit);
+    return { items, indices: [], elapsedUs: Math.max(0.1, nowUs() - t0), backend: "js" };
+  }
   function searchTracks(query, tracks, limit = 0) {
     const q = String(query || "").trim(); if (!q) return limit > 0 ? tracks.slice(0, limit) : tracks.slice();
     if (state.wasm?.WasmLibraryIndex) {
-      if (state.indexedTracksRef !== tracks || state.indexedLen !== tracks.length || !state.wasmIndex) { state.wasmIndex?.free?.(); const cl = (s) => String(s || "").replace(/[\t\n]/g, " "); state.wasmIndex = new state.wasm.WasmLibraryIndex(tracks.map((tr) => `${cl(tr.title)}\t${cl(tr.artist)}\t${cl(tr.album)}`).join("\n")); state.indexedTracksRef = tracks; state.indexedLen = tracks.length; }
+      if (state.indexedTracksRef !== tracks || state.indexedLen !== tracks.length || !state.wasmIndex) {
+        state.wasmIndex?.free?.();
+        state.wasmIndex = new state.wasm.WasmLibraryIndex(tracks.map((tr) => `${cleanCol(tr.title)}\t${cleanCol(tr.artist)}\t${cleanCol(tr.album)}`).join("\n"));
+        state.indexedTracksRef = tracks; state.indexedLen = tracks.length;
+      }
       return Array.from(state.wasmIndex.search(q, limit), (i) => tracks[i]);
     }
     return searchTracksJs(q, tracks, limit);
@@ -121,7 +174,7 @@
   }
   const transliterate = (text) => (state.wasm?.wasm_transliterate ? state.wasm.wasm_transliterate(String(text || "")) : transliterateJs(text));
 
-  /* ---- 5. OKLCH Palette & Sing/Crossfeed Kernels ---- */
+  /* ---- 5. OKLCH Palette & Sing/Crossfeed Kernels (Reused Typed Buffers) ---- */
   const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)), gam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(Math.max(0, c), 1 / 2.4) - 0.055);
   function rgbToOklch(r, g, b) {
     const lr = lin(r), lg = lin(g), lb = lin(b), l = Math.cbrt(0.41222147 * lr + 0.53633254 * lg + 0.05144599 * lb), m = Math.cbrt(0.2119035 * lr + 0.68069955 * lg + 0.10739696 * lb), s = Math.cbrt(0.08830246 * lr + 0.28171884 * lg + 0.6299787 * lb);
@@ -148,9 +201,16 @@
     return { rgb, hex: rgb.map(rgbToHex), glow: `rgba(${rgb[0].map((v) => Math.round(v * 255)).join(",")},0.40)` };
   }
   function extractOklchPalette(rgba, w = 48, h = 48, dark = true) {
-    if (state.wasm?.wasm_extract_oklch_palette) {
+    if (state.wasm?.wasm_extract_oklch_palette && rgba?.length) {
       try {
-        const bytes = rgba instanceof Uint8Array ? rgba : new Uint8Array(rgba.buffer || rgba, rgba.byteOffset || 0, rgba.byteLength || rgba.length);
+        let bytes;
+        if (rgba instanceof Uint8Array) bytes = rgba;
+        else if (rgba instanceof Uint8ClampedArray) bytes = new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength);
+        else {
+          if (state.rgbaScratch.length < rgba.length) state.rgbaScratch = new Uint8Array(rgba.length);
+          state.rgbaScratch.set(rgba);
+          bytes = state.rgbaScratch.subarray(0, rgba.length);
+        }
         const argb = state.wasm.wasm_extract_oklch_palette(bytes, w, h, Boolean(dark));
         if (argb?.length >= 8) { const rgb = Array.from(argb.slice(4, 8), (u) => [((u >>> 16) & 255) / 255, ((u >>> 8) & 255) / 255, (u & 255) / 255]); return { rgb, hex: rgb.map(rgbToHex), accent: rgbToHex([((argb[0] >>> 16) & 255) / 255, ((argb[0] >>> 8) & 255) / 255, (argb[0] & 255) / 255]), glow: `rgba(${rgb[0].map((v) => Math.round(v * 255)).join(",")},0.40)` }; }
       } catch { /* Fallback */ }
@@ -158,7 +218,7 @@
     return extractOklchPaletteJs(rgba, w, h);
   }
   function processSingCrossfeedJs(stereoF32, vocalCut = 0, crossfeed = 0, sr = 48000) {
-    const out = new Float32Array(stereoF32), cut = clamp01(vocalCut), xf = clamp01(crossfeed), dLen = clamp(Math.round(0.0003 * sr), 1, 64);
+    const out = stereoF32 instanceof Float32Array ? stereoF32 : new Float32Array(stereoF32 || []), cut = clamp01(vocalCut), xf = clamp01(crossfeed), dLen = clamp(Math.round(0.0003 * sr), 1, 64);
     const lpA = 1 - Math.exp((-2 * Math.PI * 700) / Math.max(8000, sr)), bA = 1 - Math.exp((-2 * Math.PI * 180) / Math.max(8000, sr)), dL = new Float32Array(dLen), dR = new Float32Array(dLen), norm = 1 / (1 + 0.32 * xf);
     for (let i = 0, lpL = 0, lpR = 0, bassMid = 0, di = 0; i + 1 < out.length; i += 2) {
       let l = out[i], r = out[i + 1];
@@ -169,8 +229,16 @@
     return out;
   }
   function processSingCrossfeed(pcm, cut = 0, xf = 0, sr = 48000) {
-    if (!state.wasm?.wasm_process_sing_crossfeed) return processSingCrossfeedJs(pcm, cut, xf, sr);
-    const out = new Float32Array(pcm || []); state.wasm.wasm_process_sing_crossfeed(out, sr, cut, xf); return out;
+    let buf = pcm;
+    if (!(buf instanceof Float32Array)) {
+      const len = pcm?.length || 0;
+      if (state.pcmScratch.length < len) state.pcmScratch = new Float32Array(len);
+      if (len) state.pcmScratch.set(pcm);
+      buf = state.pcmScratch.subarray(0, len);
+    }
+    if (!state.wasm?.wasm_process_sing_crossfeed) return processSingCrossfeedJs(buf, cut, xf, sr);
+    state.wasm.wasm_process_sing_crossfeed(buf, sr, cut, xf);
+    return buf;
   }
 
   /* ---- 6. Streaming Radix-2 FFT + LUFS + Beat + Camelot Key + BPM + True Peak ---- */
@@ -179,7 +247,7 @@
   class JsSitaraDsp {
     constructor(fftSize = 256, bandCount = 24) {
       let n = 64; while (n < fftSize && n < 4096) n <<= 1; const half = n >> 1, log2n = Math.round(Math.log2(n)), bc = clamp(bandCount | 0, 1, 128);
-      Object.assign(this, { fftSize: n, bandCount: bc, ring: new Float32Array(n), hann: new Float32Array(n), bitRev: new Uint32Array(n), twRe: new Float32Array(half), twIm: new Float32Array(half), re: new Float32Array(n), im: new Float32Array(n), mag: new Float32Array(half + 1), prevMag: new Float32Array(half + 1), chroma: new Float32Array(12), bandStart: new Uint32Array(bc), bandEnd: new Uint32Array(bc), smoothedBands: new Float32Array(bc), configuredSr: 0 });
+      Object.assign(this, { fftSize: n, bandCount: bc, ring: new Float32Array(n), hann: new Float32Array(n), bitRev: new Uint32Array(n), twRe: new Float32Array(half), twIm: new Float32Array(half), re: new Float32Array(n), im: new Float32Array(n), mag: new Float32Array(half + 1), prevMag: new Float32Array(half + 1), chroma: new Float32Array(12), bandStart: new Uint32Array(bc), bandEnd: new Uint32Array(bc), smoothedBands: new Float32Array(bc), metricsBuf: new Float32Array(6), configuredSr: 0 });
       for (let i = 0; i < n; i += 1) { this.hann[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n); let v = i, r = 0; for (let b = 0; b < log2n; b += 1) { r = (r << 1) | (v & 1); v >>>= 1; } this.bitRev[i] = r; }
       for (let k = 0; k < half; k += 1) { const ang = (-2 * Math.PI * k) / n; this.twRe[k] = Math.cos(ang); this.twIm[k] = Math.sin(ang); }
       this.bassEnd = bc >= 3 ? clamp(Math.round(bc * 0.3), 1, bc - 2) : 1; this.midEnd = bc >= 3 ? clamp(Math.round(bc * 0.7), this.bassEnd + 1, bc - 1) : bc; this.reset();
@@ -220,32 +288,74 @@
       return analyzed;
     }
     bands() { return this.smoothedBands; }
-    metrics() { return [this.bass, this.mid, this.treble, this.rms, this.lufs, this.beatEnergy]; }
+    metrics() { const m = this.metricsBuf; m[0] = this.bass; m[1] = this.mid; m[2] = this.treble; m[3] = this.rms; m[4] = this.lufs; m[5] = this.beatEnergy; return m; }
     true_peak_db() { return this.peakAbs > 1e-6 ? clamp(20 * Math.log10(this.peakAbs), -70, 6) : -70; }
     bpm() { return this.bpmEst > 0 ? Math.round(this.bpmEst * 10) / 10 : 0; }
     camelot_key() { let best = -1, code = "8A"; for (let r = 0; r < 12; r += 1) { let maj = 0, min = 0; for (let i = 0; i < 12; i += 1) { const c = this.chroma[(r + i) % 12]; maj += c * KK_MAJ[i]; min += c * KK_MIN[i]; } if (maj > best) { best = maj; code = CAM_MAJ[r]; } if (min > best) { best = min; code = CAM_MIN[r]; } } return best > 1e-6 ? code : "8A"; }
   }
   function createDspEngine(fftSize = 256, bandCount = 24) {
-    if (!state.wasm?.WasmSitaraDsp) return new JsSitaraDsp(fftSize, bandCount); const w = new state.wasm.WasmSitaraDsp(fftSize, bandCount);
-    if (typeof w.camelot_key === "function") return w; const aux = new JsSitaraDsp(fftSize, bandCount);
-    return { reset: () => { w.reset(); aux.reset(); }, feed_f32: (s, c, sr) => { aux.feed_f32(s, c, sr); return w.feed_f32(s, c, sr); }, bands: () => w.bands(), metrics: () => w.metrics(), camelot_key: () => aux.camelot_key(), bpm: () => aux.bpm(), true_peak_db: () => aux.true_peak_db() };
+    if (!state.wasm?.WasmSitaraDsp) return new JsSitaraDsp(fftSize, bandCount);
+    const w = new state.wasm.WasmSitaraDsp(fftSize, bandCount);
+    if (typeof w.camelot_key === "function") return w;
+    const aux = new JsSitaraDsp(fftSize, bandCount);
+    return { reset: () => { w.reset(); aux.reset(); }, feed_f32: (s, c, sr) => { aux.feed_f32(s, c, sr); return w.feed_f32(s, c, sr); }, bands: () => w.bands(), metrics: () => w.metrics(), camelot_key: () => aux.camelot_key(), bpm: () => aux.bpm(), true_peak_db: () => aux.true_peak_db(), free: () => w.free?.() };
   }
+
+  function prewarmWasm() {
+    if (state.prewarmed || !state.wasm) return;
+    state.prewarmed = true;
+    try {
+      state.wasm.wasm_find_active_line_ms?.(state.lrcWarmSample, 500);
+      state.wasm.wasm_transliterate?.("সিতারা");
+    } catch { /* Ignore */ }
+  }
+
   async function initWasm(customUrl) {
-    if (forceJs()) { state.wasm = null; return (state.backend = "js"); } if (state.wasm) return state.backend; if (state.initPromise) return state.initPromise;
+    if (forceJs()) { state.wasm = null; return (state.backend = "js"); }
+    if (state.wasm) return state.backend;
+    if (state.initPromise) return state.initPromise;
     state.initPromise = (async () => {
       try {
-        if (typeof module === "object" && module.exports && typeof require === "function") { state.wasm = require(customUrl || require("path").resolve(__dirname, "../../rust/sitara-core/pkg-node/sitara_core.js")); return (state.backend = "wasm-node"); }
-        for (const url of customUrl ? [customUrl] : ["./pkg/sitara_core.js", "./pkg-web/sitara_core.js"]) { try { const mod = await import(url); if (typeof mod.default === "function") await mod.default(); state.wasm = mod; return (state.backend = "wasm-web"); } catch { /* Next */ } }
+        if (typeof module === "object" && module.exports && typeof require === "function") {
+          state.wasm = require(customUrl || require("path").resolve(__dirname, "../../rust/sitara-core/pkg-node/sitara_core.js"));
+          prewarmWasm();
+          return (state.backend = "wasm-node");
+        }
+        const candidates = customUrl ? [customUrl] : [];
+        if (scriptBase) candidates.push(new URL("./pkg/sitara_core.js", scriptBase).href);
+        candidates.push("./pkg/sitara_core.js", "./studio/pkg/sitara_core.js", "./pkg-web/sitara_core.js");
+        for (const url of candidates) {
+          try {
+            const mod = await import(url);
+            if (typeof mod.default === "function") await mod.default();
+            state.wasm = mod;
+            prewarmWasm();
+            return (state.backend = "wasm-web");
+          } catch { /* Next */ }
+        }
       } catch { /* Fallback */ }
-      state.wasm = null; return (state.backend = "js");
+      state.wasm = null;
+      return (state.backend = "js");
     })();
     return state.initPromise;
   }
 
+  // Pre-warm WASM automatically after browser boot without blocking initial paint
+  if (typeof window !== "undefined" && typeof document !== "undefined" && !forceJs()) {
+    const bootWarm = () => { initWasm().catch(() => {}); };
+    if (typeof requestIdleCallback === "function") requestIdleCallback(bootWarm, { timeout: 120 });
+    else setTimeout(bootWarm, 0);
+  }
+
   return {
-    initWasm, getBackend: () => state.backend, createDspEngine, JsSitaraDsp, parseLrc, parseLrcJs, parseTtml, parseTtmlJs,
-    findActiveLyricIndex, findActiveLyricIndexJs, attachLyricsIndex, searchTracks, searchTracksJs,
-    transliterate, transliterateJs, rgbToOklch, oklchToRgb, extractOklchPalette, extractOklchPaletteJs, processSingCrossfeed, processSingCrossfeedJs,
-    wasm_extract_oklch_palette: (r, w, h, d = true) => extractOklchPalette(r, w, h, d), wasm_transliterate: (t) => transliterate(t), wasm_process_sing_crossfeed: (p, c, x, s) => processSingCrossfeed(p, c, x, s),
+    initWasm, getBackend: () => state.backend, isPrewarmed: () => state.prewarmed,
+    createDspEngine, JsSitaraDsp, parseLrc, parseLrcJs, parseTtml, parseTtmlJs,
+    findActiveLyricIndex, findActiveLyricIndexJs, attachLyricsIndex,
+    createIndex, searchIndex, searchTracks, searchTracksJs,
+    transliterate, transliterateJs, rgbToOklch, oklchToRgb, extractOklchPalette, extractOklchPaletteJs,
+    processSingCrossfeed, processSingCrossfeedJs,
+    wasm_extract_oklch_palette: (r, w, h, d = true) => extractOklchPalette(r, w, h, d),
+    wasm_transliterate: (t) => transliterate(t),
+    wasm_process_sing_crossfeed: (p, c, x, s) => processSingCrossfeed(p, c, x, s),
   };
 });

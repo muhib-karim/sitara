@@ -110,17 +110,17 @@ object ArtworkPalette {
 object ArtworkScrim { const val Wash = 0.34f; const val Glow = 0.22f; const val Floor = 0.28f; const val Bottom = 0.74f; const val InactiveLyric = 0.78f }
 
 @Composable
-fun ArtworkBackdrop(artwork: Artwork, modifier: Modifier = Modifier, look: CoverLook? = rememberCoverLook(artwork), theme: ArtworkTheme = rememberArtworkTheme(artwork, look = look), ambientCanvas: Boolean = false, isPlaying: Boolean = false) {
+fun ArtworkBackdrop(artwork: Artwork, modifier: Modifier = Modifier, look: CoverLook? = rememberCoverLook(artwork), theme: ArtworkTheme = rememberArtworkTheme(artwork, look = look), ambientCanvas: Boolean = false, isPlaying: Boolean = false, showOrbitalRing: Boolean = true) {
     val reduced = LocalReducedMotion.current; val intensity = LocalAmbientIntensity.current.coerceIn(0f, 1.5f)
     Box(modifier.background(SitaraColors.Stage)) {
         if (!LocalArtworkWash.current) return@Box
         val wash = animateArtworkColor(theme.backdropTop, "wash"); val glow = animateArtworkColor(theme.accent, "glow")
         val scrim = animateFloatAsState(remember(look, theme) { ArtworkPalette.stageScrim(look?.colors?.brightest ?: theme.backdropTop, theme, SitaraColors.StageSecondary.toArgb()) }, SitaraMotion.orReduced(reduced, SitaraMotion.fade(SitaraMotion.FADE_LONG_MS)), label = "scrim").value
         ArtworkMeshCanvas(artwork, look, theme, isPlaying, reduced, Modifier.fillMaxSize())
-        if (ambientCanvas && intensity > 0.02f) AmbientOrbitalCanvas(theme, isPlaying, Modifier.fillMaxSize())
+        if (ambientCanvas && intensity > 0.02f) AmbientOrbitalCanvas(theme, isPlaying, Modifier.fillMaxSize(), showOrbitalRing)
         Box(Modifier.fillMaxSize().drawWithCache {
             val shade = Brush.verticalGradient(0f to Color.Black.copy((scrim * 0.72f).coerceAtLeast(ArtworkScrim.Floor)), 0.48f to Color.Black.copy(scrim), 0.80f to Color.Black.copy(maxOf(scrim, ArtworkScrim.Bottom * 0.88f)), 1f to Color.Black.copy(maxOf(scrim, ArtworkScrim.Bottom)))
-            val sheen = Brush.radialGradient(listOf(glow.copy(ArtworkScrim.Glow * intensity), Color.Transparent), Offset(size.width * 0.50f, size.height * 0.28f), size.maxDimension * 0.58f)
+            val sheen = Brush.radialGradient(listOf(glow.copy((ArtworkScrim.Glow * 1.15f * intensity).coerceAtMost(0.32f)), Color.Transparent), Offset(size.width * 0.50f, size.height * 0.28f), size.maxDimension * 0.62f)
             onDrawBehind { drawRect(wash.copy(ArtworkScrim.Wash * 0.35f * intensity)); drawRect(shade); drawRect(sheen) }
         })
     }
@@ -140,7 +140,11 @@ fun refineMeshColor(argb: Int): Int {
     val (h, s, l) = OklchPalette.toHsl(argb); val boost = 1.35f - smootherStep(((s - 0.12f) / 0.70f).coerceIn(0f, 1f)) * (1.35f - 1.18f)
     return applySoftKneeLumaCap(OklchPalette.fromHsl(h, (s * boost).coerceIn(0.24f, 0.94f), l.coerceIn(0.20f, 0.56f)))
 }
-fun clampMeshSlotOklch(argb: Int): Int = OklchPalette.oklchToSrgb(OklchPalette.clampAmbientDark(OklchPalette.srgbToOklch(argb)))
+fun clampMeshSlotOklch(argb: Int): Int {
+    val ok = OklchPalette.srgbToOklch(argb)
+    val c = if (ok.c < 0.02f) 0f else (ok.c * 1.4f).coerceIn(0.07f, 0.16f)
+    return OklchPalette.oklchToSrgb(ok.l.coerceIn(0.13f, 0.27f), c, ok.h)
+}
 
 data class MeshPalette(val primary: Int, val secondary: Int, val tertiary: Int, val quaternary: Int, val isAchromatic: Boolean) {
     val slots: List<Int> get() = listOf(primary, secondary, tertiary, quaternary)
@@ -225,7 +229,7 @@ fun ArtworkMeshCanvas(artwork: Artwork, look: CoverLook?, theme: ArtworkTheme, i
 }
 
 @Composable
-fun AmbientOrbitalCanvas(theme: ArtworkTheme, isPlaying: Boolean, modifier: Modifier = Modifier) {
+fun AmbientOrbitalCanvas(theme: ArtworkTheme, isPlaying: Boolean, modifier: Modifier = Modifier, showOrbitalRing: Boolean = true) {
     if (!LocalArtworkWash.current) return
     val reduced = LocalReducedMotion.current; val audioEnergy = LocalAudioEnergy.current
     val accent = animateArtworkColor(theme.accent, "orbAccent"); val companion = animateArtworkColor(remember(theme) { ambientCompanionColor(theme) }, "orbComp")
@@ -233,18 +237,20 @@ fun AmbientOrbitalCanvas(theme: ArtworkTheme, isPlaying: Boolean, modifier: Modi
     val orbitDeg = tr?.animateFloat(0f, 360f, infiniteRepeatable(tween(28_000, easing = LinearEasing), RepeatMode.Restart), "orbitDeg"); val drift = tr?.meshPhase(18_000, "drift")
     Box(modifier.drawWithCache {
         val minD = size.minDimension; val maxD = size.maxDimension; val cx = size.width * 0.5f; val cy = size.height * 0.36f; val r1 = maxD * 0.56f; val r2 = maxD * 0.48f
-        val bloom1 = Brush.radialGradient(listOf(accent.copy(0.42f), accent.copy(0.14f), Color.Transparent), Offset.Zero, r1); val bloom2 = Brush.radialGradient(listOf(companion.copy(0.36f), companion.copy(0.10f), Color.Transparent), Offset.Zero, r2)
-        val orbitR = minD * 0.43f; val glowR = 26.dp.toPx(); val sr = 6.5.dp.toPx(); val si = sr * 0.24f
+        val bloom1 = Brush.radialGradient(listOf(accent.copy(0.46f), accent.copy(0.16f), Color.Transparent), Offset.Zero, r1); val bloom2 = Brush.radialGradient(listOf(companion.copy(0.40f), companion.copy(0.12f), Color.Transparent), Offset.Zero, r2)
+        val orbitR = minD * 0.43f; val glowR = 24.dp.toPx(); val sr = 6.dp.toPx(); val si = sr * 0.24f
         val starPath = Path().apply { moveTo(0f, -sr); quadraticTo(si, -si, sr, 0f); quadraticTo(si, si, 0f, sr); quadraticTo(-si, si, -sr, 0f); quadraticTo(-si, -si, 0f, -sr); close() }
-        val starGlow = Brush.radialGradient(listOf(starlight.copy(0.88f), starlight.copy(0.24f), Color.Transparent), Offset.Zero, glowR); val ringStroke = Stroke(0.9.dp.toPx()); val arcStroke = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round); val dx = size.width * 0.16f; val dy = size.height * 0.10f
+        val starGlow = Brush.radialGradient(listOf(starlight.copy(0.76f), starlight.copy(0.20f), Color.Transparent), Offset.Zero, glowR); val ringStroke = Stroke(0.9.dp.toPx()); val arcStroke = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round); val dx = size.width * 0.16f; val dy = size.height * 0.10f
         onDrawBehind {
             val deg = orbitDeg?.value ?: -42f; val ph = drift?.value ?: 0.65f; val pulse = if (isPlaying && !reduced) audioEnergy().coerceIn(0f, 1f) else 0f
             translate(cx - size.width * 0.12f + cos(ph) * dx, cy - size.height * 0.06f + sin(ph * 2f) * dy) { drawCircle(bloom1, r1 * (1f + pulse * 0.07f), Offset.Zero) }
             translate(cx + size.width * 0.16f - cos(ph) * dx, size.height * 0.64f + sin(ph) * dy) { drawCircle(bloom2, r2 * (1f + pulse * 0.05f), Offset.Zero) }
-            translate(cx, cy) {
-                drawCircle(Color.White.copy(0.12f), minD * 0.33f, Offset.Zero, style = ringStroke); drawCircle(accent.copy(0.20f), minD * 0.53f, Offset.Zero, style = ringStroke)
-                drawArc(starlight.copy(0.44f), deg - 64f, 64f, false, Offset(-orbitR, -orbitR), Size(orbitR * 2f, orbitR * 2f), style = arcStroke)
-                val (sx, sy) = ambientOrbitPosition(deg, orbitR); translate(sx, sy) { drawCircle(starGlow, glowR * (1f + pulse * 0.20f), Offset.Zero); drawPath(starPath, Color.White.copy(0.95f)) }
+            if (showOrbitalRing) {
+                translate(cx, cy) {
+                    drawCircle(Color.White.copy(0.10f), minD * 0.33f, Offset.Zero, style = ringStroke); drawCircle(accent.copy(0.18f), minD * 0.53f, Offset.Zero, style = ringStroke)
+                    drawArc(starlight.copy(0.40f), deg - 64f, 64f, false, Offset(-orbitR, -orbitR), Size(orbitR * 2f, orbitR * 2f), style = arcStroke)
+                    val (sx, sy) = ambientOrbitPosition(deg, orbitR); translate(sx, sy) { drawCircle(starGlow, glowR * (1f + pulse * 0.20f), Offset.Zero); drawPath(starPath, Color.White.copy(0.80f)) }
+                }
             }
         }
     })
@@ -293,15 +299,18 @@ fun ArtworkImage(artwork: Artwork, modifier: Modifier = Modifier, cornerRadius: 
 private fun GeneratedCover(artwork: Artwork, modifier: Modifier) {
     val colors = remember(artwork) { artwork.colors.map(::Color).let { if (it.size == 1) it + it else it } }; val seed = remember(artwork) { abs(artwork.colors.fold(17) { acc, c -> acc * 31 + c }) }
     Canvas(modifier) {
-        val w = size.width; val h = size.height; val d = size.minDimension; val stroke = d * 0.008f; val c = Offset(w * 0.5f, h * 0.5f); val r = d * 0.36f
+        val w = size.width; val h = size.height; val d = size.minDimension; val stroke = d * 0.010f; val c = Offset(w * 0.5f, h * 0.5f); val r = d * 0.36f
         drawRect(Brush.linearGradient(colors, start = Offset.Zero, end = Offset(w, h)))
-        drawRect(Brush.radialGradient(listOf(Color.White.copy(0.22f), Color.Transparent), Offset(w * 0.2f, h * 0.18f), d * 0.85f))
-        when (seed % 3) {
-            0 -> { drawCircle(Color.White.copy(0.08f), r, c); drawCircle(Color.White.copy(0.22f), r, c, style = Stroke(stroke)); drawCircle(Color.White.copy(0.16f), r * 0.56f, c, style = Stroke(stroke)); drawCircle(Color.Black.copy(0.28f), r * 0.16f, c) }
-            1 -> { drawArc(Color.White.copy(0.18f), (seed % 4) * 90f, 180f, true, Offset(c.x - r, c.y - r), Size(r * 2f, r * 2f)); drawLine(Color.White.copy(0.14f), Offset(w * 0.16f, h * 0.82f), Offset(w * 0.84f, h * 0.18f), stroke) }
-            else -> { val inset = d * 0.14f; drawRect(Color.White.copy(0.18f), Offset(inset, inset), Size(w - inset * 2f, h - inset * 2f), style = Stroke(stroke)); drawCircle(Color.White.copy(0.22f), d * 0.18f, c, style = Stroke(stroke * 1.4f)) }
+        drawRect(Brush.radialGradient(listOf(Color.White.copy(0.24f), Color.Transparent), Offset(w * 0.22f, h * 0.20f), d * 0.85f))
+        when (seed % 6) {
+            0 -> { drawCircle(Color.White.copy(0.10f), r, c); drawCircle(Color.White.copy(0.24f), r, c, style = Stroke(stroke)); drawCircle(Color.White.copy(0.16f), r * 0.56f, c, style = Stroke(stroke)); drawCircle(Color.Black.copy(0.28f), r * 0.16f, c) }
+            1 -> { drawArc(Color.White.copy(0.20f), (seed % 4) * 90f, 180f, true, Offset(c.x - r, c.y - r), Size(r * 2f, r * 2f)); drawLine(Color.White.copy(0.16f), Offset(w * 0.14f, h * 0.82f), Offset(w * 0.86f, h * 0.18f), stroke) }
+            2 -> { val inset = d * 0.16f; drawRect(Color.White.copy(0.18f), Offset(inset, inset), Size(w - inset * 2f, h - inset * 2f), style = Stroke(stroke)); drawCircle(Color.White.copy(0.22f), d * 0.18f, c, style = Stroke(stroke * 1.4f)) }
+            3 -> { (1..4).forEach { i -> drawCircle(Color.White.copy(0.18f / i + 0.08f), d * 0.11f * i, Offset(w * 0.35f, h * 0.62f), style = Stroke(stroke)) } }
+            4 -> { drawRect(Color.White.copy(0.12f), Offset(w * 0.38f, h * 0.14f), Size(w * 0.24f, h * 0.72f)); drawCircle(Color.White.copy(0.28f), d * 0.12f, Offset(w * 0.5f, h * 0.34f)) }
+            else -> { for (k in 0..3) { val y = h * (0.30f + k * 0.14f); drawLine(Color.White.copy(0.22f - k * 0.04f), Offset(w * 0.12f, y), Offset(w * 0.88f, y - d * 0.10f), stroke * 1.6f, StrokeCap.Round) } }
         }
-        drawRect(Brush.verticalGradient(listOf(Color.White.copy(0.10f), Color.Transparent, Color.Black.copy(0.22f))))
+        drawRect(Brush.verticalGradient(listOf(Color.White.copy(0.12f), Color.Transparent, Color.Black.copy(0.26f))))
     }
 }
 

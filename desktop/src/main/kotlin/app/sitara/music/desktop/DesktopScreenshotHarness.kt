@@ -39,6 +39,7 @@ object DesktopScreenshotHarness {
             listOf(
                 "desktop_home_stage.png" to { ctrl.navigate(DesktopDestination.HOME); ctrl.setCinemaStageOpen(false); ctrl.closeSignalPath(); ctrl.closePosterStudio(); ctrl.selectRightPanelTab(RightPanelTab.LYRICS); ctrl.setDemoMixTransition(DesktopMixTransition(SampleCatalog.tracks[0].title, SampleCatalog.tracks[1].title, AutomixBlend(118, 122, 8), 0.44f, 0.77f, 0.64f, 3_400L, "8A", "9A")) },
                 "desktop_cinema_lyrics.png" to { ctrl.setDemoMixTransition(null); ctrl.setCinemaStageOpen(true) },
+                "desktop_equalizer.png" to { ctrl.setCinemaStageOpen(false); ctrl.closeSignalPath(); ctrl.navigate(DesktopDestination.EQUALIZER) },
                 "desktop_signal_path.png" to { ctrl.setCinemaStageOpen(false); ctrl.navigate(DesktopDestination.EQUALIZER); ctrl.openSignalPath() },
                 "desktop_poster_studio.png" to { ctrl.closeSignalPath(); ctrl.navigate(DesktopDestination.HOME); ctrl.openPosterStudio() },
                 "desktop_taste_dna.png" to { ctrl.closePosterStudio(); ctrl.navigate(DesktopDestination.LIBRARY); ctrl.selectLibrarySection(LibrarySection.STATS) },
@@ -52,11 +53,19 @@ object DesktopScreenshotHarness {
         val tracks = SampleCatalog.tracks
         ctrl.setDarkMode(DarkMode.DARK); ctrl.setPureBlack(false); ctrl.setArtworkColorsAcrossApp(true); ctrl.setReducedMotion(true)
         ctrl.setTransliterationEnabled(true); ctrl.setAutomix(true); ctrl.setCrossfadeSeconds(6)
-        ctrl.selectEqualiserPreset(EqualiserPreset.ELECTRONIC); ctrl.setEqualiserSpatialWidth(0.55f); ctrl.setEqualiserBassWarmth(0.35f); ctrl.setPureBypass(false)
+        ctrl.selectEqualiserPreset(EqualiserPreset.ELECTRONIC); ctrl.setAutoEqProfile(AutoEqProfile.HARMAN_2019); ctrl.setEqualiserSpatialWidth(0.55f); ctrl.setEqualiserBassWarmth(0.35f); ctrl.setPureBypass(false)
         ctrl.createPlaylist("Midnight Acoustics", tracks.take(5)); ctrl.createPlaylist("Studio Reference", tracks.drop(3).take(5))
-        val day = ZonedDateTime.now().truncatedTo(ChronoUnit.DAYS)
-        listOf(Triple(0, 23, 372_000L), Triple(0, 23, 372_000L), Triple(1, 22, 425_000L), Triple(2, 22, 344_000L), Triple(3, 21, 302_000L), Triple(4, 23, 361_000L), Triple(0, 0, 372_000L), Triple(5, 19, 290_000L), Triple(6, 20, 333_000L), Triple(7, 14, 318_000L), Triple(8, 16, 275_000L), Triple(9, 23, 401_000L), Triple(10, 1, 356_000L), Triple(1, 21, 425_000L), Triple(3, 23, 302_000L)).forEachIndexed { i, (ti, hr, ms) -> clock[0] = day.withHour(hr).withMinute((i * 3) % 55).toInstant().toEpochMilli(); ctrl.recordListen(tracks[ti], ms) }
-        clock[0] = day.withHour(23).withMinute(45).toInstant().toEpochMilli()
+        val today = ZonedDateTime.now().truncatedTo(ChronoUnit.DAYS)
+        val hours = listOf(0, 1, 7, 8, 9, 10, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 22, 23, 23, 23)
+        repeat(142) { idx ->
+            val dayOffset = (idx / 20).toLong()
+            val hr = hours[idx % hours.size]
+            val track = tracks[(idx * 3 + hr) % tracks.size]
+            val listenMs = 212_000L + ((idx * 17) % 68) * 1_000L
+            clock[0] = today.minusDays(dayOffset).withHour(hr).withMinute((idx * 7) % 58).toInstant().toEpochMilli()
+            ctrl.recordListen(track, listenMs)
+        }
+        clock[0] = today.withHour(23).withMinute(45).toInstant().toEpochMilli()
         ctrl.playTracks(tracks, 0); ctrl.setDemoStreamFormat(StreamFormat("Opus", 160)); ctrl.setDemoLyrics(buildDemoLyrics()); backend.seekTo(15_400L); backend.advanceBy(180L); ctrl.dismissBanner()
     }
 
@@ -70,7 +79,7 @@ object DesktopScreenshotHarness {
             LyricsLine(24_000L, 27_400L, "(hold the chorus in your hands)", voice = LyricVoice.BACKGROUND),
             LyricsLine(27_600L, 32_600L, "We were never out of time, just glowing out of line", voice = LyricVoice.LEAD),
         ),
-        synced = true, source = "Sitara Sync", licensor = "APEX Studio Demo",
+        synced = true, source = "LRCLIB", licensor = "Sitara Sync",
     )
 
     private fun captureScene(out: Path, ctrl: DesktopController): Path {

@@ -1,7 +1,7 @@
 {
   "name": "Sitara Web Studio",
-  "short_name": "Sitara Studio",
-  "description": "Standalone offline-capable music player with 10-band Web Audio EQ, synced LRCLIB lyrics, offline multi-script transliteration, and Sitara Connect LAN remote.",
+  "short_name": "Sitara",
+  "description": "Sitara v5.0 installable studio with 10-band Web Audio EQ, AutoEQ headphone profiles, Rust WASM search & karaoke, SponsorBlock timelines, and LAN Jam.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -15,7 +15,7 @@
   ],
   "shortcuts": [
     { "name": "Open Stage", "short_name": "Stage", "url": "./#stage" },
-    { "name": "10-Band Equalizer", "short_name": "Equalizer", "url": "./#eq" },
+    { "name": "Equalizer & AutoEQ", "short_name": "Equalizer", "url": "./#eq" },
     { "name": "Local Library", "short_name": "Library", "url": "./#library" }
   ]
 }

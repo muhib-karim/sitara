@@ -31,7 +31,7 @@
 
     <!-- Short messages (toasts) -->
     <string name="app_no_browser_for_lastfm">No browser to open Last.fm in</string>
-    <string name="app_system_equaliser_unavailable">Your phone\'s equaliser could not be opened</string>
+    <string name="app_system_equaliser_unavailable">Your phone\'s equalizer could not be opened</string>
     <string name="app_playing_next">Playing next</string>
     <string name="app_added_to_queue">Added to queue</string>
     <string name="app_downloading">Downloading</string>

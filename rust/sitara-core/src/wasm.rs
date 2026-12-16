@@ -1,16 +1,19 @@
+use std::cell::RefCell;
 use std::sync::Mutex;
 
 use serde::Deserialize;
 use wasm_bindgen::prelude::*;
 
-use crate::dsp::{StreamingDsp, VocalCrossfeedProcessor};
+use crate::dsp::{StreamingDsp, StudioDspChain, VocalCrossfeedProcessor};
 use crate::lyrics::{find_active_line_index, parse_lrc, parse_ttml, LyricLine};
 use crate::palette::extract_oklch_palette;
-use crate::search::{search_library, LibraryIndex, TrackMeta};
+use crate::search::{search_library, LibraryIndex, SearchScratch, TrackMeta};
 use crate::translit::transliterate_text;
 
 static WASM_SING_PROCESSOR: Mutex<VocalCrossfeedProcessor> =
     Mutex::new(VocalCrossfeedProcessor::new());
+static WASM_STUDIO_DSP: Mutex<StudioDspChain> = Mutex::new(StudioDspChain::new());
+static WASM_SPECTRUM_DSP: Mutex<StudioDspChain> = Mutex::new(StudioDspChain::new());
 
 #[wasm_bindgen]
 pub struct WasmSitaraDsp {
@@ -61,11 +64,93 @@ impl WasmSitaraDsp {
     pub fn true_peak_db(&self) -> f32 {
         self.inner.true_peak_db()
     }
+
+    pub fn analyze_spectrum_f32(
+        &mut self,
+        samples: &[f32],
+        channels: usize,
+        sample_rate: u32,
+    ) -> Vec<f32> {
+        if !self.inner.feed_f32(samples, channels, sample_rate) {
+            return Vec::new();
+        }
+        let mut out = Vec::with_capacity(self.inner.band_count() + 4);
+        out.extend_from_slice(self.inner.bands());
+        out.push(self.inner.bass());
+        out.push(self.inner.mid());
+        out.push(self.inner.treble());
+        out.push(self.inner.rms());
+        out
+    }
+}
+
+#[wasm_bindgen]
+pub struct WasmStudioDspChain {
+    inner: StudioDspChain,
+}
+
+impl Default for WasmStudioDspChain {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[wasm_bindgen]
+impl WasmStudioDspChain {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Self {
+        Self {
+            inner: StudioDspChain::new(),
+        }
+    }
+
+    pub fn reset(&mut self) {
+        self.inner.reset();
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn process_f32(
+        &mut self,
+        samples: &mut [f32],
+        sample_rate: u32,
+        bands_db: &[f32],
+        preamp_db: f32,
+        spatial_width: f32,
+        bass_warmth: f32,
+        vocal_cut: f32,
+        crossfeed_strength: f32,
+        eq_enabled: bool,
+    ) {
+        self.inner.process_interleaved_f32(
+            samples,
+            sample_rate,
+            bands_db,
+            preamp_db,
+            spatial_width,
+            bass_warmth,
+            vocal_cut,
+            crossfeed_strength,
+            eq_enabled,
+        );
+    }
+
+    pub fn analyze_spectrum_f32(
+        &mut self,
+        samples: &[f32],
+        channels: usize,
+        sample_rate: u32,
+        band_count: usize,
+    ) -> Vec<f32> {
+        self.inner
+            .analyze_spectrum_f32(samples, channels, sample_rate, band_count)
+            .unwrap_or_default()
+    }
 }
 
 #[wasm_bindgen]
 pub struct WasmLibraryIndex {
     inner: LibraryIndex,
+    scratch: RefCell<SearchScratch>,
 }
 
 #[wasm_bindgen]
@@ -74,6 +159,14 @@ impl WasmLibraryIndex {
     pub fn new(packed: &str) -> Self {
         Self {
             inner: LibraryIndex::from_packed(packed),
+            scratch: RefCell::new(SearchScratch::new()),
+        }
+    }
+
+    pub fn from_packed_records(packed: &str) -> Self {
+        Self {
+            inner: LibraryIndex::from_packed_records(packed),
+            scratch: RefCell::new(SearchScratch::new()),
         }
     }
 
@@ -85,13 +178,47 @@ impl WasmLibraryIndex {
         self.inner.is_empty()
     }
 
-    pub fn search(&self, query: &str, limit: usize) -> Vec<u32> {
-        self.inner
-            .search(query, limit)
-            .into_iter()
-            .map(|h| h.index as u32)
-            .collect()
+    pub fn clear(&mut self) {
+        self.inner = LibraryIndex::default();
     }
+
+    pub fn search(&self, query: &str, limit: usize) -> Vec<u32> {
+        if let Ok(mut scratch) = self.scratch.try_borrow_mut() {
+            self.inner
+                .search_with_scratch(query, limit, &mut scratch)
+                .iter()
+                .map(|h| h.index as u32)
+                .collect()
+        } else {
+            self.inner
+                .search(query, limit)
+                .into_iter()
+                .map(|h| h.index as u32)
+                .collect()
+        }
+    }
+
+    pub fn search_scored(&self, query: &str, limit: usize) -> Vec<u32> {
+        if let Ok(mut scratch) = self.scratch.try_borrow_mut() {
+            pack_scored_hits(self.inner.search_with_scratch(query, limit, &mut scratch))
+        } else {
+            pack_scored_hits(&self.inner.search(query, limit))
+        }
+    }
+}
+
+fn pack_scored_hits(hits: &[crate::search::SearchHit]) -> Vec<u32> {
+    let mut out = Vec::with_capacity(hits.len() * 2);
+    for h in hits {
+        let scaled = if h.score <= 0.0 {
+            0
+        } else {
+            ((h.score.clamp(0.0, 1.0) * 20_000.0).round() as u32).clamp(1, 20_000)
+        };
+        out.push(h.index as u32);
+        out.push(scaled);
+    }
+    out
 }
 
 #[wasm_bindgen]
@@ -120,6 +247,53 @@ pub fn wasm_process_sing_crossfeed(
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     proc.process_interleaved_f32(samples, sample_rate, vocal_cut, crossfeed);
+}
+
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn wasm_process_studio_chain(
+    samples: &mut [f32],
+    sample_rate: u32,
+    bands_db: &[f32],
+    preamp_db: f32,
+    spatial_width: f32,
+    bass_warmth: f32,
+    vocal_cut: f32,
+    crossfeed_strength: f32,
+    eq_enabled: bool,
+) {
+    if samples.len() < 2 || sample_rate < 8_000 {
+        return;
+    }
+    let mut chain = WASM_STUDIO_DSP
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    chain.process_interleaved_f32(
+        samples,
+        sample_rate,
+        bands_db,
+        preamp_db,
+        spatial_width,
+        bass_warmth,
+        vocal_cut,
+        crossfeed_strength,
+        eq_enabled,
+    );
+}
+
+#[wasm_bindgen]
+pub fn wasm_analyze_spectrum_f32(
+    samples: &[f32],
+    channels: usize,
+    sample_rate: u32,
+    band_count: usize,
+) -> Vec<f32> {
+    let mut chain = WASM_SPECTRUM_DSP
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    chain
+        .analyze_spectrum_f32(samples, channels, sample_rate, band_count)
+        .unwrap_or_default()
 }
 
 fn pack_lines(lines: &[LyricLine]) -> String {

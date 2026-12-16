@@ -3,16 +3,16 @@
   "use strict";
 
   const S = window.SitaraShared;
-  const { $, $$, el, setText, setHidden, toggleCls, bindClicks, bindChanges, bindRanges, renderSeg, fillSelect, buildEqBands, renderSignalList, formatTime, isReducedMotion, PALETTES, EQ_LABELS, EQ_PRESETS, isRtlText, transliterateText, camelotDistance } = S;
+  const { $, $$, el, setText, setHidden, toggleCls, bindClicks, bindChanges, bindRanges, renderSeg, fillSelect, buildEqBands, renderSignalList, formatTime, isReducedMotion, PALETTES, EQ_LABELS, EQ_PRESETS, AUTOEQ_PROFILES, isRtlText, transliterateText, camelotDistance } = S;
   const core = window.SitaraCore || null, dspEngine = core?.createDspEngine?.(256, 24) || null;
-  core?.initWasm?.().then(() => updateSignalIndicators()).catch(() => {});
+  core?.initWasm?.().then(() => { rebuildTrackSearchIndex(); renderTrackLists(true); updateSignalIndicators(); }).catch(() => {});
   if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 
   const sprite = $("sitara-sprite");
   if (sprite) {
     const p = (d, sw = 1.9) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    sprite.innerHTML = `<defs><linearGradient id="st-u" x1="22" y1="22" x2="65" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFD272"/><stop offset="55%" stop-color="#F5B841"/><stop offset="100%" stop-color="#C48914"/></linearGradient><linearGradient id="st-l" x1="43" y1="50" x2="86" y2="86" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#F5B841"/><stop offset="100%" stop-color="#9A5600"/></linearGradient></defs>` + [
-      ["brand", "0 0 108 108", `<rect width="108" height="108" rx="26" fill="#111318"/><ellipse cx="54" cy="54" rx="43" ry="14" transform="rotate(-22 54 54)" fill="none" stroke="#FFD272" stroke-opacity="0.45" stroke-width="1.8"/><path d="M54,22 Q55,38.74 64.72,46.76 Q51.65,53.33 37.67,57.69 Q31.13,54.54 22,54 Q52.2,52.2 54,22 Z" fill="url(#st-u)"/><path d="M70.33,50.31 Q76.87,53.46 86,54 Q55.8,55.8 54,86 Q53,69.26 43.28,61.24 Q57.25,56.89 70.33,50.31 Z" fill="url(#st-l)"/><circle cx="77.4" cy="40.9" r="2.6" fill="#FFF2C2"/>`],
+    sprite.innerHTML = `<defs><linearGradient id="st-u" x1="22" y1="22" x2="86" y2="86" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFF8DF"/><stop offset="55%" stop-color="#F5B841"/><stop offset="100%" stop-color="#B86B0A"/></linearGradient></defs>` + [
+      ["brand", "0 0 108 108", `<rect width="108" height="108" rx="26" fill="#0B0D14"/><rect x="1" y="1" width="106" height="106" rx="25" fill="none" stroke="rgba(245,184,65,0.44)" stroke-width="2"/><ellipse cx="54" cy="54" rx="39" ry="12.5" transform="rotate(-22 54 54)" fill="none" stroke="url(#st-u)" stroke-opacity="0.72" stroke-width="2.2"/><path d="M54,22 Q55,38.74 64.72,46.76 Q51.65,53.33 37.67,57.69 Q31.13,54.54 22,54 Q52.2,52.2 54,22 Z" fill="url(#st-u)"/><path d="M70.33,50.31 Q76.87,53.46 86,54 Q55.8,55.8 54,86 Q53,69.26 43.28,61.24 Q57.25,56.89 70.33,50.31 Z" fill="url(#st-u)"/>`],
       ["search", 0, `<circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/>${p("M19.5 19.5l-3.6-3.6", 2)}`], ["stage", 0, `<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.2 8.7a.7.7 0 0 1 1-.6l5.2 3.3a.7.7 0 0 1 0 1.2l-5.2 3.3a.7.7 0 0 1-1-.6V8.7z" fill="currentColor"/>`],
       ["library", 0, p("M4 6.5h16M4 12h16M4 17.5h11", 1.8)], ["eq", 0, `${p("M5 19V9M12 19V5M19 19v-7")}<circle cx="5" cy="9" r="2.1" fill="currentColor"/><circle cx="12" cy="5" r="2.1" fill="currentColor"/><circle cx="19" cy="12" r="2.1" fill="currentColor"/>`],
       ["connect", 0, `${p("M4 7h16M4 12h16M4 17h16", 1.8)}<circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="17" r="2" fill="currentColor"/>`], ["signal", 0, `${p("M12 3v18M12 6l4 2.5M12 12l-4 2.5", 1.8)}<circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/>`],
@@ -46,28 +46,29 @@
     return meta;
   }
 
-  const STORAGE_KEY = "sitara_web_studio_v4", DNA_KEY = "sitara_taste_dna_v3", initialTracks = S.cloneShowcaseTracks();
+  const STORAGE_KEY = "sitara_web_studio_v5", DNA_KEY = "sitara_taste_dna_v4", initialTracks = S.cloneShowcaseTracks();
   const state = {
     lang: "en", theme: "dark", material: "glass", palette: "sitara", view: "stage", visMode: "off", drawerTab: "lyrics", drawerOpen: window.innerWidth > 1120,
-    tracks: initialTracks, queue: initialTracks.map((t) => t.id), currentIdx: 0, likedIds: new Set(["showcase-starlight"]),
-    playlists: [{ id: "pl-midnight", name: "Midnight Orbit", trackIds: ["showcase-starlight", "showcase-hoshizora"] }, { id: "pl-monsoon", name: "Monsoon Evenings", trackIds: ["showcase-meghla", "showcase-shaam"] }],
-    activePlaylistId: "pl-midnight", libFilter: "all", libQuery: "", history: [], isPlaying: false, positionSec: 15, shuffle: false, repeat: "off", speed: 1.0,
+    tracks: initialTracks, queue: initialTracks.map((t) => t.id), currentIdx: 0, likedIds: new Set(["showcase-starlight", "showcase-hoshizora"]),
+    playlists: [{ id: "pl-midnight", name: "Midnight Orbit", trackIds: ["showcase-starlight", "showcase-hoshizora", "showcase-velvet"] }, { id: "pl-monsoon", name: "Monsoon Evenings", trackIds: ["showcase-meghla", "showcase-shaam", "showcase-safar"] }],
+    activePlaylistId: "pl-midnight", libFilter: "all", libQuery: "", history: [], isPlaying: false, positionSec: 0, shuffle: false, repeat: "off", speed: 1.0,
     volume: 0.8, muted: false, preMuteVolume: 0.8, pureBypass: false, spatialEnabled: false, warmthEnabled: false, vocalCut: 0, crossfeed: "off", loopA: null, loopB: null,
-    automixSec: 6, eqEnabled: true, eqLimiter: true, eqBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eqPreamp: 0, eqPresetId: "flat", lyricsOffsetMs: 0, showTranslit: true, sleepMode: "0", sleepEndAt: 0,
+    automixSec: 6, eqEnabled: true, eqLimiter: true, eqBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eqPreamp: 0, eqPresetId: "flat", autoEqId: "off", sponsorBlockEnabled: true, lyricsOffsetMs: 0, showTranslit: true, sleepMode: "0", sleepEndAt: 0,
     connect: { active: false, url: "", pin: "", pollId: null },
   };
   const emptyDna = () => ({ isDemo: false, tracks: {}, buckets: { dawn: 0, day: 0, dusk: 0, midnight: 0 }, pureSeconds: 0, dspSeconds: 0, eqSamples: { bass: 0, mid: 0, treble: 0, count: 0 } });
-  let tasteDna = { isDemo: true, tracks: Object.fromEntries(initialTracks.map((tr, i) => [tr.id, { title: tr.title, artist: tr.artist, lang: tr.lang, plays: [14, 11, 7, 9][i], seconds: [1480, 1120, 740, 940][i] }])), buckets: { dawn: 3, day: 8, dusk: 12, midnight: 18 }, pureSeconds: 1820, dspSeconds: 2460, eqSamples: { bass: 2.4, mid: 1.1, treble: 1.6, count: 12 } };
-  const P_BOOLS = ["eqEnabled", "eqLimiter", "pureBypass", "spatialEnabled", "warmthEnabled"], P_NUMS = ["eqPreamp", "automixSec", "lyricsOffsetMs", "volume", "vocalCut"];
+  let tasteDna = { isDemo: true, tracks: Object.fromEntries(initialTracks.map((tr, i) => [tr.id, { title: tr.title, artist: tr.artist, lang: tr.lang, plays: [31, 24, 18, 21, 16, 12, 11, 9][i] || 8, seconds: [7440, 5880, 4120, 5400, 3980, 3120, 2640, 2340][i] || 1800 }])), buckets: { dawn: 12, day: 28, dusk: 44, midnight: 58 }, pureSeconds: 15840, dspSeconds: 19080, eqSamples: { bass: 2.4, mid: 1.1, treble: 1.6, count: 24 } };
+  const P_BOOLS = ["eqEnabled", "eqLimiter", "pureBypass", "spatialEnabled", "warmthEnabled", "sponsorBlockEnabled"], P_NUMS = ["eqPreamp", "automixSec", "lyricsOffsetMs", "volume", "vocalCut"];
   const saveTasteDna = () => { try { localStorage.setItem(DNA_KEY, JSON.stringify(tasteDna)); } catch { /* Ignore */ } };
   const getDnaEntry = (tr, plays = 0) => (tasteDna.tracks[tr.id] ||= { title: tr.title, artist: tr.artist, lang: tr.lang || "en", plays, seconds: 0 });
   (function loadPersisted() {
     try {
-      const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem("sitara_web_studio_v3") || "null");
+      const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem("sitara_web_studio_v4") || localStorage.getItem("sitara_web_studio_v3") || "null");
       if (s) {
         if (s.lang === "en" || s.lang === "bn") state.lang = s.lang; if (s.theme === "dark" || s.theme === "light") state.theme = s.theme;
         if (["glass", "minimal", "oled"].includes(s.material)) state.material = s.material; else if (s.amoled === true) state.material = "oled";
         if (["off", "natural", "studio", "open"].includes(s.crossfeed)) state.crossfeed = s.crossfeed; if (PALETTES.some((p) => p.id === s.palette)) state.palette = s.palette;
+        if (AUTOEQ_PROFILES?.some((a) => a.id === s.autoEqId)) state.autoEqId = s.autoEqId;
         if (Array.isArray(s.likedIds)) state.likedIds = new Set(s.likedIds); if (Array.isArray(s.playlists) && s.playlists.length) state.playlists = s.playlists;
         if (Array.isArray(s.eqBands) && s.eqBands.length === 10) state.eqBands = s.eqBands;
         P_BOOLS.forEach((k) => { if (typeof s[k] === "boolean") state[k] = s[k]; }); P_NUMS.forEach((k) => { if (typeof s[k] === "number") state[k] = s[k]; });
@@ -75,7 +76,7 @@
       const d = JSON.parse(localStorage.getItem(DNA_KEY) || "null"); if (d?.tracks && d?.buckets) tasteDna = d;
     } catch { /* Ignore */ }
   })();
-  const savePersistedState = () => { try { const out = { lang: state.lang, theme: state.theme, material: state.material, palette: state.palette, crossfeed: state.crossfeed, likedIds: [...state.likedIds], playlists: state.playlists, eqBands: state.eqBands }; [...P_BOOLS, ...P_NUMS].forEach((k) => { out[k] = state[k]; }); localStorage.setItem(STORAGE_KEY, JSON.stringify(out)); } catch { /* Ignore */ } };
+  const savePersistedState = () => { try { const out = { lang: state.lang, theme: state.theme, material: state.material, palette: state.palette, crossfeed: state.crossfeed, autoEqId: state.autoEqId, likedIds: [...state.likedIds], playlists: state.playlists, eqBands: state.eqBands }; [...P_BOOLS, ...P_NUMS].forEach((k) => { out[k] = state[k]; }); localStorage.setItem(STORAGE_KEY, JSON.stringify(out)); } catch { /* Ignore */ } };
 
   let dnaAccumSec = 0;
   function recordDnaPlay(tr) {
@@ -99,7 +100,7 @@
   /* ---- WebGL2 Shader & Dual-Deck Web Audio DSP ---- */
   const shaderEngine = $("shader-canvas") && window.SitaraShader ? new window.SitaraShader.AmbientShaderEngine($("shader-canvas")) : null;
   const visCanvas = $("studio-visualizer"), visCtx = visCanvas?.getContext("2d"), coverCanvas = $("stage-cover-canvas"), coverCtx = coverCanvas?.getContext("2d"), cinemaCoverCanvas = $("cinema-cover-canvas"), cinemaCoverCtx = cinemaCoverCanvas?.getContext("2d");
-  const drawCover = (c, ctx, tr, energy) => { if (ctx && c && !tr.coverUrl) S.drawProceduralCover(ctx, 0, 0, c.width, tr.palette, energy); };
+  const drawCover = (c, ctx, tr, energy) => { if (ctx && c && !tr.coverUrl) S.drawProceduralCover(ctx, 0, 0, c.width, tr.palette, energy, performance.now() * 0.0003, tr.coverStyle ?? tr.id); };
   const audioDecks = [$("local-audio-a"), $("local-audio-b")], XF_GAINS = { off: 0, natural: 0.22, studio: 0.34, open: 0.14 };
   const dsp = { ctx: null, mediaSources: [null, null], deckGains: [null, null], activeDeck: 0, bus: null, pureGain: null, dspSendGain: null, preamp: null, filters: [], singMidDry: null, singMidBass: null, singMidUpper: null, xfDryL: null, xfDryR: null, xfWetL: null, xfWetR: null, spatialDry: null, spatialWet: null, warmthDry: null, warmthWet: null, limiter: null, masterGain: null, sleepGain: null, analyser: null, freqData: null, pcmBuf: null, lastTick: 0, lastStep: 0, stepIdx: 0, mix: { active: false, startMs: 0, durationMs: 6000, fromDeck: 0, toDeck: 1, fromTrack: null, fromStepIdx: 0, fromLastStep: 0, toTrack: null, progress: 0 } };
 
@@ -127,18 +128,20 @@
   }
 
   const ensureAudioReady = () => { initDsp(); if (dsp.ctx?.state === "suspended") dsp.ctx.resume(); }, formatSrTag = () => { const sr = dsp.ctx ? dsp.ctx.sampleRate : 48000; return sr % 1000 === 0 ? `${sr / 1000}kHz` : `${(sr / 1000).toFixed(1)}kHz`; };
+  const activeAutoEq = () => (AUTOEQ_PROFILES || []).find((a) => a.id === state.autoEqId) || { id: "off", label: "Off / Direct", bands: new Array(10).fill(0) };
+  const combinedEqBands = () => { const ae = activeAutoEq().bands; return state.eqBands.map((v, i) => Math.max(-12, Math.min(12, v + (ae[i] || 0)))); };
   function updateSignalIndicators() {
-    const tr = currentTrack(), khz = formatSrTag(), sp = `${state.speed.toFixed(2).replace(/\.00$/, ".0")}x`;
+    const tr = currentTrack(), khz = formatSrTag(), sp = `${state.speed.toFixed(2).replace(/\.00$/, ".0")}x`, ae = activeAutoEq();
     ["btn-signal-pill", "dock-btn-signal"].forEach((id) => toggleCls(id, "is-pure", state.pureBypass));
-    setText("signal-pill-text", `${tr.formatLabel || "OPUS 160K"} ${khz} · ${state.pureBypass ? "PURE" : "DSP"}`); setHidden("eq-pure-notice", !state.pureBypass);
-    setText("dsp-status", state.pureBypass ? `Pure Bypass · ${khz} · ${sp}` : [state.eqEnabled ? "10-Band EQ" : "EQ Off", state.vocalCut > 0 && `Sing ${state.vocalCut}%`, state.crossfeed !== "off" && `XF ${state.crossfeed}`, state.spatialEnabled && "Spatial", sp].filter(Boolean).join(" · "));
+    setText("signal-pill-text", `${tr.formatLabel || "OPUS 160K"} · ${khz} · ${state.pureBypass ? "PURE" : ae.id !== "off" ? `AutoEQ` : "DSP"}`); setHidden("eq-pure-notice", !state.pureBypass);
+    setText("dsp-status", state.pureBypass ? `Pure Bypass · ${khz} · ${sp}` : [state.eqEnabled ? "10-Band EQ" : "EQ Off", ae.id !== "off" && ae.label.split(" ")[0], state.vocalCut > 0 && `Sing ${state.vocalCut}%`, state.crossfeed !== "off" && `XF ${state.crossfeed}`, state.spatialEnabled && "Spatial", sp].filter(Boolean).join(" · "));
     if (!$("signal-modal")?.hidden) renderSignalPathModal();
   }
   function applyDspSettings() {
     if (dsp.ctx) {
-      const now = dsp.ctx.currentTime, cut = state.vocalCut / 100, xf = XF_GAINS[state.crossfeed] || 0;
+      const now = dsp.ctx.currentTime, cut = state.vocalCut / 100, xf = XF_GAINS[state.crossfeed] || 0, eff = combinedEqBands();
       [[dsp.pureGain.gain, state.pureBypass ? 1 : 0, 0.015], [dsp.dspSendGain.gain, state.pureBypass ? 0 : 1, 0.015], [dsp.preamp.gain, state.eqEnabled ? Math.pow(10, state.eqPreamp / 20) : 1, 0.025], [dsp.singMidDry.gain, 1 - cut, 0.025], [dsp.singMidBass.gain, cut, 0.025], [dsp.singMidUpper.gain, cut * 0.14, 0.025], [dsp.xfDryL.gain, 1 - xf * 0.25, 0.025], [dsp.xfDryR.gain, 1 - xf * 0.25, 0.025], [dsp.xfWetL.gain, xf, 0.025], [dsp.xfWetR.gain, xf, 0.025], [dsp.spatialDry.gain, state.spatialEnabled ? 0.86 : 1, 0.03], [dsp.spatialWet.gain, state.spatialEnabled ? 0.28 : 0, 0.03], [dsp.warmthDry.gain, state.warmthEnabled ? 0.65 : 1, 0.03], [dsp.warmthWet.gain, state.warmthEnabled ? 0.42 : 0, 0.03], [dsp.limiter.ratio, state.eqLimiter ? 12 : 1, 0.03], [dsp.masterGain.gain, state.muted ? 0 : state.volume, 0.02]].forEach(([p, v, tc]) => p.setTargetAtTime(v, now, tc));
-      dsp.filters.forEach((f, i) => f.gain.setTargetAtTime(state.eqEnabled ? state.eqBands[i] : 0, now, 0.025));
+      dsp.filters.forEach((f, i) => f.gain.setTargetAtTime(state.eqEnabled ? eff[i] : 0, now, 0.025));
     }
     updateSignalIndicators(); drawEqCurve();
   }
@@ -181,13 +184,60 @@
     syncAutomixUI(); if (p >= 1) finishAutomixTransition();
   }
 
-  const refreshTrackView = () => { updateNowPlayingUI(); updateSignalIndicators(); renderLyricsUI(); renderQueueUI(); renderTrackLists(); renderSingPanel(); syncPlayButtons(); };
+  let trackSearchIndex = null, skippedSegKeys = new Set(), sponsorToastTimer = null;
+  function rebuildTrackSearchIndex() { trackSearchIndex?.free?.(); trackSearchIndex = core?.createIndex ? core.createIndex(state.tracks) : null; }
+  function renderSponsorMarkers() {
+    const tr = currentTrack(), dur = tr.durationSec || 1, segs = state.sponsorBlockEnabled ? (tr.sponsorSegments || []) : [];
+    ["stage-mobile-sb-layer", "dock-sb-layer", "cinema-sb-layer"].forEach((id) => {
+      const box = $(id); if (!box) return;
+      box.hidden = !segs.length;
+      if (segs.length) box.replaceChildren(...segs.map((seg) => el("div", { class: "scrubber-sb-band", dataset: { cat: seg.category || "sponsor" }, style: { left: `${((seg.start / dur) * 100).toFixed(2)}%`, width: `${Math.max(1.5, ((seg.end - seg.start) / dur) * 100).toFixed(2)}%` } })));
+      else box.replaceChildren();
+    });
+  }
+  function showSponsorToast(msg) {
+    const t = $("sponsor-toast"); if (!t) return;
+    t.textContent = msg; t.hidden = false;
+    if (sponsorToastTimer) clearTimeout(sponsorToastTimer);
+    sponsorToastTimer = setTimeout(() => { if ($("sponsor-toast")) $("sponsor-toast").hidden = true; }, 2800);
+  }
+  const jam = { ch: null, role: "idle", room: "", suppressBroadcast: false };
+  function broadcastJamState() {
+    if (!jam.ch || jam.role !== "host" || jam.suppressBroadcast) return;
+    jam.ch.postMessage({ type: "sync", room: jam.room, trackId: currentTrack().id, isPlaying: state.isPlaying, positionSec: state.positionSec, sentAt: Date.now() });
+  }
+  function leaveJam() {
+    jam.ch?.close?.(); jam.ch = null; jam.role = "idle"; jam.room = "";
+    setHidden("btn-jam-leave", true); setText("jam-status", "Jam idle.");
+  }
+  function startJam(role) {
+    leaveJam();
+    const room = ($("jam-room-input")?.value || "STARLIGHT-5").trim() || "STARLIGHT-5";
+    if (typeof BroadcastChannel !== "function") return setText("jam-status", "BroadcastChannel unavailable in this browser.");
+    jam.role = role; jam.room = room; jam.ch = new BroadcastChannel("sitara-jam-v5");
+    jam.ch.onmessage = (ev) => {
+      const d = ev.data; if (!d || d.room !== jam.room) return;
+      if (d.type === "hello" && jam.role === "host") return broadcastJamState();
+      if (d.type === "sync" && jam.role === "guest") {
+        jam.suppressBroadcast = true;
+        if (d.trackId && currentTrack().id !== d.trackId) { const qi = state.queue.indexOf(d.trackId); if (qi !== -1) { state.currentIdx = qi; loadCurrentTrack(Boolean(d.isPlaying), d.positionSec || 0); } }
+        if (typeof d.isPlaying === "boolean" && d.isPlaying !== state.isPlaying) { state.isPlaying = d.isPlaying; syncPlayButtons(); }
+        if (typeof d.positionSec === "number" && Math.abs(state.positionSec - d.positionSec) > 1.2) seekTo(d.positionSec);
+        jam.suppressBroadcast = false;
+      }
+    };
+    setHidden("btn-jam-leave", false);
+    if (role === "host") { broadcastJamState(); setText("jam-status", `Hosting Jam "${room}" — open another tab and click Join.`); }
+    else { jam.ch.postMessage({ type: "hello", room }); setText("jam-status", `Joined Jam "${room}" — listening for host updates.`); }
+  }
+
+  const refreshTrackView = () => { updateNowPlayingUI(); updateSignalIndicators(); renderLyricsUI(); renderQueueUI(); renderAlbumShelf(); renderTrackLists(); renderSingPanel(); syncPlayButtons(); };
   function loadCurrentTrack(autoPlay = false, initialPos = 0, immediatePal = false) {
-    if (dsp.mix.active) finishAutomixTransition(); state.loopA = state.loopB = null;
+    if (dsp.mix.active) finishAutomixTransition(); state.loopA = state.loopB = null; skippedSegKeys.clear();
     const track = currentTrack(), otherIdx = dsp.activeDeck ? 0 : 1; state.positionSec = initialPos; dsp.stepIdx = 0;
     clearDeckEl(audioDecks[otherIdx]); setDeckGains(dsp.activeDeck, 1, otherIdx, 0, 0.015); mountDeck(activeAudioEl(), track, autoPlay); state.isPlaying = Boolean(autoPlay);
     if (autoPlay) { state.history = [{ trackId: track.id, playedAt: Date.now() }, ...state.history].slice(0, 60); recordDnaPlay(track); }
-    S.applyTrackAtmosphere(track, shaderEngine, immediatePal); refreshTrackView();
+    S.applyTrackAtmosphere(track, shaderEngine, immediatePal); refreshTrackView(); broadcastJamState();
   }
   const playTrackById = (id, allowMix = false) => { let qi = state.queue.indexOf(id); if (qi === -1) qi = state.queue.push(id) - 1; if (allowMix && state.automixSec > 0 && state.isPlaying && qi !== state.currentIdx && !dsp.mix.active) startEqualPowerCrossfade(qi); else { state.currentIdx = qi; loadCurrentTrack(true); } };
 
@@ -197,7 +247,7 @@
     const tr = currentTrack(), d = activeAudioEl();
     if (tr.source === "file" && d) { if (d.paused) { await d.play().catch(() => {}); state.isPlaying = true; recordDnaPlay(tr); } else { d.pause(); state.isPlaying = false; } }
     else { state.isPlaying = !state.isPlaying; dsp.lastTick = performance.now(); dsp.lastStep = 0; if (state.isPlaying) recordDnaPlay(tr); }
-    updateSignalIndicators(); syncPlayButtons();
+    updateSignalIndicators(); syncPlayButtons(); broadcastJamState();
   }
   const resolveNextIndex = (fromEnded) => (state.shuffle && state.queue.length > 1 ? (() => { let n = state.currentIdx; while (n === state.currentIdx) n = Math.floor(Math.random() * state.queue.length); return n; })() : (state.currentIdx + 1 >= state.queue.length ? (state.repeat === "all" || !fromEnded ? 0 : -1) : state.currentIdx + 1));
   function playNext(fromEnded = false) {
@@ -209,7 +259,7 @@
     state.currentIdx = ni; loadCurrentTrack(true);
   }
   const playPrev = () => (state.connect.active ? sendCmd("previous") : state.positionSec > 3 ? seekTo(0) : ((state.currentIdx = (state.currentIdx - 1 + state.queue.length) % state.queue.length), loadCurrentTrack(state.isPlaying)));
-  const seekTo = (sec) => { const tr = currentTrack(), cl = Math.max(0, Math.min(tr.durationSec || 1, sec)), d = activeAudioEl(); state.positionSec = cl; if (state.connect.active) return sendCmd("seek", { positionMs: Math.round(cl * 1000) }); if (tr.source === "file" && d && Number.isFinite(d.duration)) d.currentTime = cl; updateTimeReadouts(); };
+  const seekTo = (sec) => { const tr = currentTrack(), cl = Math.max(0, Math.min(tr.durationSec || 1, sec)), d = activeAudioEl(); state.positionSec = cl; if (state.connect.active) return sendCmd("seek", { positionMs: Math.round(cl * 1000) }); if (tr.source === "file" && d && Number.isFinite(d.duration)) d.currentTime = cl; updateTimeReadouts(); broadcastJamState(); };
 
   audioDecks.forEach((d, idx) => {
     d?.addEventListener("loadedmetadata", () => { if (idx === dsp.activeDeck && currentTrack().source === "file" && Number.isFinite(d.duration) && d.duration > 0) { currentTrack().durationSec = d.duration; updateTimeReadouts(); updateSignalIndicators(); renderTrackLists(); } });
@@ -242,7 +292,7 @@
       const byBase = new Map(); state.tracks.forEach((tr) => { if (tr.fileNameKey) byBase.set(tr.fileNameKey, tr); if (tr.title) byBase.set(tr.title.toLowerCase(), tr); });
       for (const f of lrcFiles) { const parsed = core ? (/\.ttml$/i.test(f.name) ? core.parseTtml(await f.text(), transliterateText) : core.parseLrc(await f.text(), transliterateText, 0)) : []; if (parsed.length) { const tgt = byBase.get(f.name.replace(/\.(lrc|ttml)$/i, "").toLowerCase()) || currentTrack(); tgt.lyrics = parsed; tgt.rtl = parsed.some((l) => isRtlText(l.text)); tgt.lyricsSource = `Loaded from ${f.name}`; } }
     }
-    if (firstIdx !== -1) { state.currentIdx = firstIdx; loadCurrentTrack(true); } else { renderLyricsUI(); renderTrackLists(); renderQueueUI(); }
+    if (firstIdx !== -1) { rebuildTrackSearchIndex(); state.currentIdx = firstIdx; loadCurrentTrack(true); } else { rebuildTrackSearchIndex(); renderLyricsUI(); renderAlbumShelf(); renderTrackLists(); renderQueueUI(); }
   }
   [$("dropzone"), $("workspace")].forEach((z) => { z?.addEventListener("dragover", (e) => { e.preventDefault(); toggleCls("dropzone", "is-dragover", true); }); z?.addEventListener("dragleave", () => toggleCls("dropzone", "is-dragover", false)); z?.addEventListener("drop", (e) => { e.preventDefault(); toggleCls("dropzone", "is-dragover", false); if (e.dataTransfer?.files.length) handleFiles(e.dataTransfer.files); }); });
 
@@ -314,13 +364,14 @@
     setText("signal-modal-telemetry", `${backend} · ${sr.toLocaleString()} Hz · ${(m[4] || -18).toFixed(1)} LUFS · ${cam}`);
     if ($("toggle-pure-bypass")) $("toggle-pure-bypass").checked = pure; ["pure-bypass-bar", "signal-verdict", "photon-bus"].forEach((id) => toggleCls(id, "is-pure", pure));
     setText("signal-verdict-text", pure ? `Pure Bit-Clean Path: ${tr.formatLabel || "OPUS 160K"} routed straight to output.` : `Studio DSP Active: 32-bit float chain at ${sr.toLocaleString()} Hz.`);
-    const preset = EQ_PRESETS.find((p) => p.id === state.eqPresetId), singXf = state.vocalCut > 0 || state.crossfeed !== "off";
+    const preset = EQ_PRESETS.find((p) => p.id === state.eqPresetId), singXf = state.vocalCut > 0 || state.crossfeed !== "off", ae = activeAutoEq();
     renderSignalList("signal-nodes", [
       ["1. Source Stream", `${tr.title} · ${tr.codecDetail || "32-bit Float"}`, tr.formatLabel || "OPUS 160K", pure ? "pure" : "active"],
-      ["2. 10-Band Biquad EQ", pure ? "Bypassed" : state.eqEnabled ? `${preset ? preset.en : "Custom"} (${state.eqBands.filter(Boolean).length} bands · ${state.eqPreamp} dB)` : "Off", pure || !state.eqEnabled ? "BYPASSED" : "ACTIVE", pure || !state.eqEnabled ? "bypassed" : "active"],
-      ["3. Sitara Sing & Bauer Crossfeed", pure ? "Bypassed" : `Sing ${state.vocalCut}% · XF ${state.crossfeed}`, pure || !singXf ? "BYPASSED" : "ACTIVE", pure || !singXf ? "bypassed" : "active"],
-      ["4. Spatial, Warmth & Limiter", `${state.spatialEnabled ? "Spatial ON" : "Spatial OFF"} · ${state.warmthEnabled ? "Warmth ON" : "Warmth OFF"} · ${state.eqLimiter ? "Limiter" : "Off"}`, pure ? "BYPASSED" : state.eqLimiter || state.spatialEnabled || state.warmthEnabled ? "ACTIVE" : "BYPASSED", pure ? "pure" : state.eqLimiter ? "active" : "bypassed"],
-      ["5. Audio Destination", `${sr.toLocaleString()} Hz · True Peak ${(dspEngine?.true_peak_db() ?? -1.2).toFixed(1)} dB · ${cam}`, dsp.ctx?.state === "running" ? "RUNNING" : "READY", pure ? "pure" : "active"],
+      ["2. AutoEQ Target", pure ? "Bypassed" : ae.id === "off" ? "Off (Direct response)" : `${ae.label} curve`, pure ? "BYPASSED" : ae.id === "off" ? "BYPASSED" : "ACTIVE", pure || ae.id === "off" ? "bypassed" : "active"],
+      ["3. 10-Band Biquad EQ", pure ? "Bypassed" : state.eqEnabled ? `${preset ? preset.en : "Custom"} (${state.eqBands.filter(Boolean).length} bands · ${state.eqPreamp} dB)` : "Off", pure || !state.eqEnabled ? "BYPASSED" : "ACTIVE", pure || !state.eqEnabled ? "bypassed" : "active"],
+      ["4. Sitara Sing & Bauer Crossfeed", pure ? "Bypassed" : `Sing ${state.vocalCut}% · XF ${state.crossfeed}`, pure || !singXf ? "BYPASSED" : "ACTIVE", pure || !singXf ? "bypassed" : "active"],
+      ["5. Spatial, Warmth & Limiter", `${state.spatialEnabled ? "Spatial ON" : "Spatial OFF"} · ${state.warmthEnabled ? "Warmth ON" : "Warmth OFF"} · ${state.eqLimiter ? "Limiter" : "Off"}`, pure ? "BYPASSED" : state.eqLimiter || state.spatialEnabled || state.warmthEnabled ? "ACTIVE" : "BYPASSED", pure ? "pure" : state.eqLimiter ? "active" : "bypassed"],
+      ["6. Audio Destination", `${sr.toLocaleString()} Hz · True Peak ${(dspEngine?.true_peak_db() ?? -1.2).toFixed(1)} dB · ${cam}`, dsp.ctx?.state === "running" ? "RUNNING" : "READY", pure ? "pure" : "active"],
     ]);
   }
   const openSignalPathModal = () => openModal("signal-modal", renderSignalPathModal), setPureBypass = (on) => { state.pureBypass = Boolean(on); applyDspSettings(); savePersistedState(); };
@@ -330,7 +381,7 @@
   function buildPosterPayload() {
     const tr = currentTrack(), lyrics = tr.lyrics?.length ? tr.lyrics : [{ t: 0, text: `${tr.title} · ${tr.artist}`, rom: "" }];
     const chosen = posterState.selectedIndices.filter((i) => i >= 0 && i < lyrics.length).sort((a, b) => a - b).slice(0, 4).map((i) => ({ text: lyrics[i].text, rom: lyrics[i].rom || transliterateText(lyrics[i].text) }));
-    return { style: posterState.style, ratio: posterState.ratio, title: tr.title, artist: tr.artist, album: tr.album || "", bpm: tr.bpm || null, durationLabel: tr.durationSec ? formatTime(tr.durationSec) : "", palette: tr.palette, mesh: tr.mesh, rtl: tr.rtl || chosen.some((l) => isRtlText(l.text)), showTranslit: posterState.showRom, lines: chosen.length ? chosen : [lyrics[0]], coverImg: posterState.coverImg, signalTag: `${state.pureBypass ? "Pure" : "Web Audio"} ${formatSrTag()}` };
+    return { style: posterState.style, ratio: posterState.ratio, title: tr.title, artist: tr.artist, album: tr.album || "", bpm: tr.bpm || null, durationLabel: tr.durationSec ? formatTime(tr.durationSec) : "", palette: tr.palette, mesh: tr.mesh, coverStyle: tr.coverStyle ?? tr.id, rtl: tr.rtl || chosen.some((l) => isRtlText(l.text)), showTranslit: posterState.showRom, lines: chosen.length ? chosen : [lyrics[0]], coverImg: posterState.coverImg, signalTag: `${state.pureBypass ? "Pure" : "Web Audio"} ${formatSrTag()}` };
   }
   const refreshPosterPreview = () => { window.SitaraPoster?.renderLyricsPoster($("poster-preview-canvas"), buildPosterPayload()); setText("poster-line-count", `${posterState.selectedIndices.length} / 4 selected`); };
   function renderPosterLinePicker() {
@@ -356,7 +407,7 @@
   }
   const openTasteDnaModal = () => openModal("dna-modal", () => { setText("dna-status", ""); renderTasteDnaModal(); });
 
-  function setView(v) { state.view = v; ["stage", "library", "eq", "connect"].forEach((k) => setHidden(`view-${k}`, k !== v)); $$("[data-view]").forEach((b) => b.classList.toggle("is-active", b.dataset.view === v)); toggleCls("dock-btn-eq", "is-active", v === "eq"); setText("workspace-title", tStr({ stage: "navStage", library: "navLibrary", eq: "navEq", connect: "navConnect" }[v] || "navStage")); if (v === "eq") drawEqCurve(); }
+  function setView(v) { state.view = v; ["stage", "library", "eq", "connect"].forEach((k) => setHidden(`view-${k}`, k !== v)); $$("[data-view]").forEach((b) => b.classList.toggle("is-active", b.dataset.view === v)); toggleCls("dock-btn-eq", "is-active", v === "eq"); setText("workspace-title", tStr({ stage: "navStage", library: "navLibrary", eq: "navEq", connect: "navConnect" }[v] || "navStage")); if ($("workspace")) $("workspace").scrollTop = 0; if (v === "eq") drawEqCurve(); }
   $$("[data-view]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
   const setDrawerOpen = (open) => { state.drawerOpen = open; toggleCls("studio-app", "is-drawer-collapsed", !open); $("btn-drawer-toggle")?.setAttribute("aria-expanded", String(open)); };
   setDrawerOpen(state.drawerOpen); let lastWide = window.innerWidth > 1120;
@@ -365,6 +416,7 @@
   fillSelect("select-speed", [[0.75, "0.75x"], [0.85, "0.85x"], [1, "1.0x"], [1.25, "1.25x"], [1.5, "1.5x"]], 1);
   fillSelect("select-automix", [[0, "Off"], [4, "4 sec"], [6, "6 sec"], [8, "8 sec"]], state.automixSec);
   fillSelect("select-sleep", [[0, "Off"], [1, "1 min"], [15, "15 min"], [30, "30 min"], [60, "60 min"], ["end", "Track end"]], "0");
+  fillSelect("eq-autoeq", (AUTOEQ_PROFILES || []).map((p) => [p.id, p.label]), state.autoEqId);
   const syncLibTabs = renderSeg("library-tabs", [["all", "All tracks", "libAll"], ["liked", "Liked", "libLiked"], ["local", "Local files", "libLocal"], ["playlist", "Playlists", "libPlaylists"]], "lib-filter", "all", "tab", (f) => { state.libFilter = f; renderTrackLists(); renderPlaylistsSidebar(); });
   const syncVisBtns = renderSeg("vis-mode-seg", [["off", "Off", "visOff"], ["orbital", "Orbital", "visOrbital"], ["bars", "Spectrum", "visBars"]], "vis-mode", "off", "radio", (m) => { state.visMode = m; toggleCls("studio-visualizer", "is-active", m !== "off"); });
   const syncThemeBtns = renderSeg("theme-seg", [["dark", "Obsidian Dark"], ["light", "Warm Alabaster"]], "set-theme", state.theme, "radio", (t) => { state.theme = t; savePersistedState(); applyTheme(); });
@@ -403,9 +455,9 @@
     setText("now-artist", sub); setText("dock-artist", tr.artist); setText("cinema-artist", sub); setText("cinema-caption", sub);
     if (lb) { lb.setAttribute("aria-pressed", String(liked)); lb.setAttribute("aria-label", liked ? "Unlike" : "Like"); }
     [["stage-cover-img", "stage-cover-canvas"], ["cinema-cover-img", "cinema-cover-canvas"]].forEach(([iId, cId]) => { const im = $(iId); if (im) { if (hasImg) im.src = tr.coverUrl; im.hidden = !hasImg; } setHidden(cId, hasImg); });
-    if (thumb) thumb.style.backgroundImage = hasImg ? `url(${tr.coverUrl})` : S.buildStarCoverSvgDataUrl(tr.palette);
+    if (thumb) thumb.style.backgroundImage = hasImg ? `url(${tr.coverUrl})` : S.buildStarCoverSvgDataUrl(tr.palette, tr.coverStyle ?? tr.id);
     if (!hasImg) { drawCover(coverCanvas, coverCtx, tr, 0); drawCover(cinemaCoverCanvas, cinemaCoverCtx, tr, 0); }
-    updateTimeReadouts(); syncAbLoopUI();
+    renderSponsorMarkers(); updateTimeReadouts(); syncAbLoopUI();
   }
   const syncPlayButtons = () => { ["dock-play", "cinema-play", "stage-mobile-play"].forEach((id) => { const b = $(id); if (b) { b.classList.toggle("is-playing", state.isPlaying); b.setAttribute("aria-label", state.isPlaying ? "Pause" : "Play"); } }); toggleCls("stage-cover-wrap", "is-playing", state.isPlaying); };
   const syncScrubberBars = (p) => { const c = Math.max(0, Math.min(1, p)), v = String(Math.round(c * 1000)), f = c.toFixed(4); ["dock-scrubber", "cinema-scrubber", "stage-mobile-scrubber"].forEach((id) => { if ($(id)) $(id).value = v; }); ["dock-scrubber-track", "cinema-scrubber-track", "stage-mobile-scrubber-track", "dock-mobile-progress"].forEach((id) => $(id)?.style.setProperty("--progress", f)); };
@@ -427,14 +479,26 @@
   }
   function renderQueueUI() {
     const host = $("drawer-queue-list"); if (!host) return; setText("queue-count", `${state.queue.length} tracks`);
-    host.replaceChildren(...state.queue.map((tid, idx) => { const tr = getTrackById(tid); return el("div", { class: `queue-item${idx === state.currentIdx ? " is-current" : ""}` }, el("div", { class: "queue-item__art", style: { backgroundImage: tr.coverUrl ? `url(${tr.coverUrl})` : S.buildStarCoverSvgDataUrl(tr.palette) } }), el("div", { class: "queue-item__info", onClick: () => { state.currentIdx = idx; loadCurrentTrack(true); } }, el("div", { class: "queue-item__title", text: tr.title }), el("div", { class: "queue-item__artist", text: `${tr.artist} · ${tr.camelot || "8A"}` })), el("div", { class: "queue-item__btns" }, el("button", { type: "button", text: "↑", onClick: () => { if (idx > 0) { [state.queue[idx - 1], state.queue[idx]] = [state.queue[idx], state.queue[idx - 1]]; if (state.currentIdx === idx) state.currentIdx = idx - 1; else if (state.currentIdx === idx - 1) state.currentIdx = idx; renderQueueUI(); } } }), el("button", { type: "button", text: "×", onClick: () => { if (state.queue.length > 1) { state.queue.splice(idx, 1); if (state.currentIdx >= state.queue.length) state.currentIdx = state.queue.length - 1; renderQueueUI(); } } }))); }));
+    host.replaceChildren(...state.queue.map((tid, idx) => { const tr = getTrackById(tid); return el("div", { class: `queue-item${idx === state.currentIdx ? " is-current" : ""}` }, el("div", { class: "queue-item__art", style: { backgroundImage: tr.coverUrl ? `url(${tr.coverUrl})` : S.buildStarCoverSvgDataUrl(tr.palette, tr.coverStyle ?? tr.id) } }), el("div", { class: "queue-item__info", onClick: () => { state.currentIdx = idx; loadCurrentTrack(true); } }, el("div", { class: "queue-item__title", text: tr.title }), el("div", { class: "queue-item__artist", text: `${tr.artist} · ${tr.camelot || "8A"}` })), el("div", { class: "queue-item__btns" }, el("button", { type: "button", text: "↑", onClick: () => { if (idx > 0) { [state.queue[idx - 1], state.queue[idx]] = [state.queue[idx], state.queue[idx - 1]]; if (state.currentIdx === idx) state.currentIdx = idx - 1; else if (state.currentIdx === idx - 1) state.currentIdx = idx; renderQueueUI(); } } }), el("button", { type: "button", text: "×", onClick: () => { if (state.queue.length > 1) { state.queue.splice(idx, 1); if (state.currentIdx >= state.queue.length) state.currentIdx = state.queue.length - 1; renderQueueUI(); } } }))); }));
   }
 
   function addTrackToActivePlaylist(trackId) { const pl = state.playlists.find((p) => p.id === state.activePlaylistId) || state.playlists[0]; if (!pl || pl.trackIds.includes(trackId)) return; pl.trackIds.push(trackId); savePersistedState(); renderPlaylistsSidebar(); if (state.libFilter === "playlist") renderTrackLists(); }
   const HEART_SVG = `<svg class="heart-icon" viewBox="0 0 24 24" width="15" height="15"><path d="M12 20.4 4.8 13.7a4.9 4.9 0 0 1 6.9-7l.3.3.3-.3a4.9 4.9 0 0 1 6.9 7L12 20.4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`, PLUS_SVG = `<svg width="15" height="15"><use href="#i-plus"/></svg>`, CHECK_SVG = `<svg viewBox="0 0 24 24" width="15" height="15"><path d="M5 13l4 4L19 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`;
+  function renderAlbumShelf() {
+    const shelf = $("stage-album-shelf"); if (!shelf) return;
+    const seen = new Set(), albums = [];
+    for (const tr of state.tracks) { const key = `${tr.album}::${tr.artist}`; if (!seen.has(key)) { seen.add(key); albums.push(tr); } }
+    setText("album-shelf-count", `${albums.length} releases`);
+    const activeAlbum = currentTrack().album;
+    shelf.replaceChildren(...albums.map((tr) => el("button", { type: "button", class: `album-card${tr.album === activeAlbum ? " is-current" : ""}`, role: "listitem", onClick: () => playTrackById(tr.id, true) },
+      el("div", { class: "album-card__art", style: { backgroundImage: tr.coverUrl ? `url(${tr.coverUrl})` : S.buildStarCoverSvgDataUrl(tr.palette, tr.coverStyle ?? tr.id) } }),
+      el("span", { class: "album-card__title", text: tr.album || tr.title }),
+      el("span", { class: "album-card__sub", text: tr.artist }),
+    )));
+  }
   function buildTrackRow(tr) {
     const liked = state.likedIds.has(tr.id), art = el("div", { class: "track-row__art" }, tr.coverUrl ? el("img", { src: tr.coverUrl, alt: "" }) : null);
-    if (!tr.coverUrl) art.style.backgroundImage = S.buildStarCoverSvgDataUrl(tr.palette);
+    if (!tr.coverUrl) art.style.backgroundImage = S.buildStarCoverSvgDataUrl(tr.palette, tr.coverStyle ?? tr.id);
     const addBtn = el("button", { type: "button", class: "row-icon-btn", html: PLUS_SVG, onClick: (e) => { e.stopPropagation(); addTrackToActivePlaylist(tr.id); addBtn.classList.add("is-done"); addBtn.innerHTML = CHECK_SVG; setTimeout(() => { addBtn.classList.remove("is-done"); addBtn.innerHTML = PLUS_SVG; }, 1100); } });
     return el("div", { class: `track-row${currentTrack().id === tr.id ? " is-current" : ""}`, onClick: () => playTrackById(tr.id, true) }, art, el("div", { class: "track-row__info" }, el("div", { class: "track-row__title", text: tr.title }), el("div", { class: "track-row__sub", text: `${tr.artist} · ${tr.album}` })), el("span", { class: "track-row__dur tabular", text: tr.durationSec ? formatTime(tr.durationSec) : "--:--" }), el("div", { class: "track-row__actions" }, el("button", { type: "button", class: "row-icon-btn", html: HEART_SVG, attrs: { "aria-pressed": liked }, onClick: (e) => { e.stopPropagation(); toggleLike(tr.id); } }), addBtn));
   }
@@ -443,7 +507,18 @@
     const lh = $("library-track-list"); if (!lh) return; let list = [...state.tracks]; const isPl = state.libFilter === "playlist"; setHidden("playlist-header", !isPl);
     if (state.libFilter === "liked") list = list.filter((tr) => state.likedIds.has(tr.id)); else if (state.libFilter === "local") list = list.filter((tr) => tr.source === "file");
     else if (isPl) { const pl = state.playlists.find((p) => p.id === state.activePlaylistId) || state.playlists[0]; if (pl) setText("active-playlist-title", `${pl.name} (${pl.trackIds.length})`); list = pl ? pl.trackIds.map(getTrackById) : []; }
-    if (state.libQuery.trim() && core) list = core.searchTracks(state.libQuery, list, 0);
+    if (state.libQuery.trim() && core) {
+      if (!trackSearchIndex || trackSearchIndex.len !== state.tracks.length) rebuildTrackSearchIndex();
+      if (state.libFilter === "all" && core.searchIndex) {
+        const res = core.searchIndex(trackSearchIndex, state.libQuery, 0);
+        list = res.items;
+        setText("search-bench-badge", `${list.length} hits · ${res.elapsedUs.toFixed(0)} µs · ${res.backend}`);
+      } else {
+        const t0 = performance.now();
+        list = core.searchTracks(state.libQuery, list, 0);
+        setText("search-bench-badge", `${list.length} hits · ${Math.max(1, Math.round((performance.now() - t0) * 1000))} µs`);
+      }
+    } else setText("search-bench-badge", `${list.length} tracks · ${core?.getBackend?.() || "js"}`);
     lh.replaceChildren(...(list.length ? list.map(buildTrackRow) : [el("p", { class: "panel-note", text: "No matching tracks yet." })]));
   }
   const renderPlaylistsSidebar = () => $("sidebar-playlists")?.replaceChildren(...state.playlists.map((pl) => el("li", null, el("button", { type: "button", class: pl.id === state.activePlaylistId && state.libFilter === "playlist" ? "is-active" : "", onClick: () => { state.activePlaylistId = pl.id; state.libFilter = "playlist"; setView("library"); syncLibTabs("playlist"); renderTrackLists(); renderPlaylistsSidebar(); } }, el("span", { text: pl.name }), el("span", { class: "playlist-nav__count", text: String(pl.trackIds.length) })))));
@@ -452,9 +527,9 @@
   const renderEqPresets = () => $("eq-presets")?.replaceChildren(...EQ_PRESETS.map((p) => el("button", { type: "button", class: `preset-btn${state.eqPresetId === p.id ? " is-active" : ""}`, attrs: { role: "radio", "aria-checked": state.eqPresetId === p.id }, text: state.lang === "bn" ? p.bn : p.en, onClick: () => applyEqPreset(p) })));
   const applyEqPreset = (p) => { state.eqEnabled = true; state.eqPresetId = p.id; state.eqBands = [...p.bands]; state.eqPreamp = -Math.max(0, ...p.bands); syncEqUI(); applyDspSettings(); savePersistedState(); };
   buildEqBands("eq-faders", { col: "eq-fader-col", db: "eq-fader-db tabular", dbId: "eq-db", wrap: "eq-fader-wrap", inId: "eq-slider", hz: "eq-fader-hz tabular" }, state.eqBands, (i, v) => { state.eqEnabled = true; state.eqPresetId = "custom"; state.eqBands[i] = v; syncEqUI(); applyDspSettings(); savePersistedState(); });
-  function syncEqUI() { [["eq-enabled", state.eqEnabled], ["dsp-spatial", state.spatialEnabled], ["dsp-warmth", state.warmthEnabled], ["eq-limiter", state.eqLimiter]].forEach(([id, v]) => { if ($(id)) $(id).checked = v; }); if ($("eq-preamp-slider")) $("eq-preamp-slider").value = String(state.eqPreamp); setText("eq-preamp-val", `${state.eqPreamp > 0 ? "+" : ""}${state.eqPreamp} dB`); state.eqBands.forEach((v, i) => { if ($(`eq-slider-${i}`)) $(`eq-slider-${i}`).value = String(v); setText(`eq-db-${i}`, v > 0 ? `+${v}` : String(v)); }); renderEqPresets(); drawEqCurve(); }
+  function syncEqUI() { [["eq-enabled", state.eqEnabled], ["dsp-spatial", state.spatialEnabled], ["dsp-warmth", state.warmthEnabled], ["eq-limiter", state.eqLimiter], ["toggle-sponsorblock", state.sponsorBlockEnabled]].forEach(([id, v]) => { if ($(id)) $(id).checked = v; }); if ($("eq-autoeq")) $("eq-autoeq").value = state.autoEqId; if ($("eq-preamp-slider")) $("eq-preamp-slider").value = String(state.eqPreamp); setText("eq-preamp-val", `${state.eqPreamp > 0 ? "+" : ""}${state.eqPreamp} dB`); state.eqBands.forEach((v, i) => { if ($(`eq-slider-${i}`)) $(`eq-slider-${i}`).value = String(v); setText(`eq-db-${i}`, v > 0 ? `+${v}` : String(v)); }); renderEqPresets(); drawEqCurve(); }
   function drawEqCurve() {
-    const c = $("eq-curve-canvas"); if (!c) return; const ctx = c.getContext("2d"), w = c.width, h = c.height, active = state.eqEnabled && !state.pureBypass, accent = getCssVar("--accent"), bright = active ? getCssVar("--accent-bright") : "#2DD4BF", pts = state.eqBands.map((db, i) => ({ x: 28 + (i * (w - 56)) / 9, y: h / 2 - (active ? db : 0) * ((h - 28) / 24) }));
+    const c = $("eq-curve-canvas"); if (!c) return; const ctx = c.getContext("2d"), w = c.width, h = c.height, active = state.eqEnabled && !state.pureBypass, accent = getCssVar("--accent"), bright = active ? getCssVar("--accent-bright") : "#2DD4BF", eff = combinedEqBands(), pts = eff.map((db, i) => ({ x: 28 + (i * (w - 56)) / 9, y: h / 2 - (active ? db : 0) * ((h - 28) / 24) }));
     ctx.clearRect(0, 0, w, h); ctx.strokeStyle = "rgba(128,128,140,0.22)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 0; i < 9; i += 1) ctx.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) * 0.5, (pts[i].y + pts[i + 1].y) * 0.5); ctx.lineTo(pts[9].x, pts[9].y); ctx.strokeStyle = bright; ctx.lineWidth = 2.5; ctx.stroke();
     pts.forEach((p) => { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = active ? accent : "#2DD4BF"; ctx.lineWidth = 1.5; ctx.stroke(); });
@@ -467,7 +542,21 @@
   if (cinemaOverlay) ["mousemove", "mousedown", "touchstart", "keydown"].forEach((ev) => cinemaOverlay.addEventListener(ev, wakeCinemaHud, { passive: true }));
 
   const buildCommands = () => [[state.isPlaying ? "Pause" : "Play", "Playback", togglePlay], ["Next track", "Playback", () => playNext(false)], ["Previous track", "Playback", playPrev], ["Continuous Signal Path", "Audio", openSignalPathModal], [state.pureBypass ? "Disable Pure Bypass" : "Enable 1-Tap Pure Bypass", "Audio", () => setPureBypass(!state.pureBypass)], ["Sing & DJ Drawer", "Audio", () => { setDrawerOpen(true); setDrawerTab("sing"); }], ["Lyrics Poster Studio", "Studio", openPosterModal], ["Taste DNA Replay", "Replay", openTasteDnaModal], ["Living Cinema Mode", "View", () => toggleCinema(true)], [state.theme === "dark" ? "Warm Alabaster Light" : "Obsidian Dark", "Theme", () => { state.theme = state.theme === "dark" ? "light" : "dark"; savePersistedState(); applyTheme(); }], ...["glass", "minimal", "oled"].map((m) => [`Material: ${m}`, "Material", () => { state.material = m; savePersistedState(); applyTheme(); }]), ...state.tracks.map((tr) => [`Play ${tr.title}`, "Track", () => playTrackById(tr.id)]), ...PALETTES.map((p) => [`Palette: ${p.en}`, "Palette", () => { state.palette = p.id; savePersistedState(); applyTheme(); }])].map(([label, kind, run]) => ({ label, kind, run }));
-  function renderCmdResults(q) { if (!cmdResults) return; const ql = (q || "").trim().toLowerCase(); cmdList = buildCommands().filter((it) => !ql || it.label.toLowerCase().includes(ql) || it.kind.toLowerCase().includes(ql)); cmdFocusIdx = 0; cmdResults.replaceChildren(...cmdList.slice(0, 14).map((it, i) => el("button", { type: "button", class: `cmd-row${i === 0 ? " is-focused" : ""}`, onClick: () => { setHidden("cmd-modal", true); it.run(); } }, el("span", { text: it.label }), el("span", { class: "cmd-row__kind", text: it.kind })))); }
+  function renderCmdResults(q) {
+    if (!cmdResults) return;
+    const raw = (q || "").trim(), ql = raw.toLowerCase();
+    let trackHits = []; let benchTxt = `${state.tracks.length} indexed · ${core?.getBackend?.() || "js"}`;
+    if (ql && core?.searchIndex) {
+      if (!trackSearchIndex || trackSearchIndex.len !== state.tracks.length) rebuildTrackSearchIndex();
+      const res = core.searchIndex(trackSearchIndex, raw, 6);
+      trackHits = res.items.map((tr) => ({ label: `Play ${tr.title} — ${tr.artist}`, kind: tr.album || "Track", run: () => playTrackById(tr.id, true) }));
+      benchTxt = `${res.elapsedUs.toFixed(0)} µs · ${res.backend}`;
+    }
+    setText("cmd-bench-badge", benchTxt);
+    const cmds = buildCommands().filter((it) => (!ql || it.label.toLowerCase().includes(ql) || it.kind.toLowerCase().includes(ql)) && !(trackHits.length && it.kind === "Track"));
+    cmdList = [...trackHits, ...cmds]; cmdFocusIdx = 0;
+    cmdResults.replaceChildren(...cmdList.slice(0, 14).map((it, i) => el("button", { type: "button", class: `cmd-row${i === 0 ? " is-focused" : ""}`, onClick: () => { setHidden("cmd-modal", true); it.run(); } }, el("span", { text: it.label }), el("span", { class: "cmd-row__kind", text: it.kind }))));
+  }
   const openCmdPalette = () => { if (!cmdModal || !cmdInput) return; openModal("cmd-modal", () => { cmdInput.value = ""; renderCmdResults(""); }); cmdInput.focus(); };
   cmdInput?.addEventListener("input", () => renderCmdResults(cmdInput.value));
   cmdInput?.addEventListener("keydown", (e) => { const rows = cmdResults ? $$(".cmd-row", cmdResults) : []; if (!rows.length) return; if (e.key === "ArrowDown") { e.preventDefault(); cmdFocusIdx = (cmdFocusIdx + 1) % rows.length; } else if (e.key === "ArrowUp") { e.preventDefault(); cmdFocusIdx = (cmdFocusIdx - 1 + rows.length) % rows.length; } else if (e.key === "Enter") { e.preventDefault(); cmdList[cmdFocusIdx]?.run(); return setHidden("cmd-modal", true); } rows.forEach((r, i) => r.classList.toggle("is-focused", i === cmdFocusIdx)); });
@@ -507,11 +596,14 @@
     ["btn-ab-set-a", () => { state.loopA = state.positionSec; if (state.loopB !== null && state.loopB <= state.loopA + 0.2) state.loopB = null; syncAbLoopUI(); }],
     ["btn-ab-set-b", () => { if (state.loopA === null) state.loopA = 0; state.loopB = Math.max(state.loopA + 0.5, state.positionSec); syncAbLoopUI(); }], ["btn-ab-clear", () => { state.loopA = state.loopB = null; syncAbLoopUI(); }],
     ["btn-harmonic-sort", () => { const cam = currentTrack().camelot || "8A", tail = state.queue.slice(state.currentIdx + 1); tail.sort((a, b) => camelotDistance(cam, getTrackById(a).camelot) - camelotDistance(cam, getTrackById(b).camelot)); state.queue = state.queue.slice(0, state.currentIdx + 1).concat(tail); renderQueueUI(); renderSingPanel(); }],
+    ["btn-jam-host", () => startJam("host")], ["btn-jam-join", () => startJam("guest")], ["btn-jam-leave", leaveJam],
   ]);
   bindChanges([
     ["file-picker", (t) => { handleFiles(t.files); t.value = ""; }], ["backup-import-input", (t) => { if (t.files?.[0]) importSitaraBackup(t.files[0]); t.value = ""; }],
     ["select-sleep", (t) => { state.sleepMode = String(t.value); if (dsp.ctx && dsp.sleepGain) dsp.sleepGain.gain.setTargetAtTime(1, dsp.ctx.currentTime, 0.08); state.sleepEndAt = t.value === "0" || t.value === "end" ? 0 : Date.now() + Number(t.value) * 60000; updateSleepUI(); }],
     ["select-automix", (t) => { state.automixSec = Number(t.value) || 0; savePersistedState(); syncAutomixUI(); updateSignalIndicators(); }], ["toggle-pure-bypass", (t) => setPureBypass(t.checked)],
+    ["eq-autoeq", (t) => { state.autoEqId = String(t.value || "off"); savePersistedState(); applyDspSettings(); }],
+    ["toggle-sponsorblock", (t) => { state.sponsorBlockEnabled = t.checked; savePersistedState(); renderSponsorMarkers(); }],
     ["select-speed", (t) => { state.speed = Number(t.value) || 1; audioDecks.forEach((d) => { if (d) d.playbackRate = state.speed; }); applyDspSettings(); }],
     ["lyrics-translit", (t) => { state.showTranslit = t.checked; renderLyricsUI(); }], ["poster-show-rom", (t) => { posterState.showRom = t.checked; refreshPosterPreview(); }],
     ...[["eq-enabled", "eqEnabled"], ["dsp-spatial", "spatialEnabled"], ["dsp-warmth", "warmthEnabled"], ["eq-limiter", "eqLimiter"]].map(([id, prop]) => [id, (t) => { state[prop] = t.checked; applyDspSettings(); savePersistedState(); }]),
@@ -533,7 +625,8 @@
     visCtx.restore();
   }
 
-  applyTheme(); syncEqUI(); syncAutomixUI(); syncVisBtns("off"); setLyricsOffset(state.lyricsOffsetMs); renderPlaylistsSidebar(); renderSingPanel(); toggleCls("studio-visualizer", "is-active", false); loadCurrentTrack(false, 19, true);
+  rebuildTrackSearchIndex();
+  applyTheme(); syncEqUI(); syncAutomixUI(); syncVisBtns("off"); setLyricsOffset(state.lyricsOffsetMs); renderPlaylistsSidebar(); renderSingPanel(); toggleCls("studio-visualizer", "is-active", false); loadCurrentTrack(false, 0, true);
   if (["stage", "library", "eq", "connect"].includes(window.location.hash.replace("#", ""))) setView(window.location.hash.replace("#", ""));
 
   let lastCssEnergy = -1, rafId = 0;
@@ -543,6 +636,10 @@
       const dt = dsp.lastTick ? Math.min(0.25, (nowMs - dsp.lastTick) / 1000) : 0; dsp.lastTick = nowMs; recordDnaListenTick(tr, dt);
       const isFile = tr.source === "file", d = isFile ? activeAudioEl() : null;
       if (isFile && d) state.positionSec = d.currentTime || 0; else if (!isFile) state.positionSec += dt * state.speed;
+      if (state.sponsorBlockEnabled && tr.sponsorSegments?.length) {
+        const hit = tr.sponsorSegments.find((s) => state.positionSec >= s.start && state.positionSec < s.end - 0.3 && !skippedSegKeys.has(`${s.start}:${s.end}`));
+        if (hit) { skippedSegKeys.add(`${hit.start}:${hit.end}`); seekTo(hit.end); showSponsorToast(`Skipped ${hit.label || hit.category || "segment"} · SponsorBlock`); }
+      }
       if (state.loopA !== null && state.loopB !== null && state.positionSec >= state.loopB) seekTo(state.loopA);
       const rem = (tr.durationSec || 0) - state.positionSec;
       if (state.automixSec > 0 && !dsp.mix.active && state.repeat !== "one" && state.sleepMode !== "end" && (!isFile || tr.durationSec > state.automixSec + 3) && rem <= state.automixSec && rem > 0.35) { const ni = resolveNextIndex(true); if (ni !== -1 && ni !== state.currentIdx) startEqualPowerCrossfade(ni); }
@@ -556,5 +653,5 @@
     rafId = requestAnimationFrame(tick);
   }
   rafId = requestAnimationFrame(tick);
-  window.addEventListener("beforeunload", () => { if (rafId) cancelAnimationFrame(rafId); disconnectLan(); shaderEngine?.dispose(); state.tracks.forEach((tr) => { if (tr.objectUrl?.startsWith("blob:")) URL.revokeObjectURL(tr.objectUrl); if (tr.coverUrl?.startsWith("blob:")) URL.revokeObjectURL(tr.coverUrl); }); });
+  window.addEventListener("beforeunload", () => { if (rafId) cancelAnimationFrame(rafId); leaveJam(); trackSearchIndex?.free?.(); disconnectLan(); shaderEngine?.dispose(); state.tracks.forEach((tr) => { if (tr.objectUrl?.startsWith("blob:")) URL.revokeObjectURL(tr.objectUrl); if (tr.coverUrl?.startsWith("blob:")) URL.revokeObjectURL(tr.coverUrl); }); });
 })();

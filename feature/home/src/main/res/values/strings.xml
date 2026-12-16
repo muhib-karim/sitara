@@ -24,4 +24,8 @@
     <string name="home_back">Back</string>
     <string name="home_loading_title">Loading %1$s</string>
     <string name="home_title_failed">%1$s didn’t load. Check your connection, then try again.</string>
+    <string name="home_featured">Featured</string>
+    <string name="home_play_featured">Play %1$s</string>
+    <string name="home_signal_path">Signal path</string>
+    <string name="home_connect">Connect</string>
 </resources>

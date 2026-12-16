@@ -208,6 +208,13 @@
     <string name="settings_ambient_canvas">জীবন্ত অ্যাম্বিয়েন্ট ক্যানভাস</string>
     <string name="settings_ambient_canvas_description">এখন বাজছে ও গানের কথার পেছনে কভারের রঙে ধীর অরোরা ও কক্ষপথের তারার আলো</string>
     <string name="settings_material">সারফেস ম্যাটেরিয়াল</string>
+    <string name="settings_material_liquid_glass_hint">ফ্রেসনেল আলোর ঝলক ও লাইভ ব্লার প্রতিফলনসহ অপটিক্যাল ফ্রস্টেড গ্লাস</string>
+    <string name="settings_material_studio_minimal_hint">সূক্ষ্ম হেয়ারলাইন ও কম ব্লারের নিখুঁত স্টুডিও সারফেস</string>
+    <string name="settings_material_pure_oled_hint">সর্বোচ্চ OLED কনট্রাস্টের জন্য খাঁটি #000000 কালো পর্দা</string>
+    <string name="settings_player_art_style">এখন বাজছে আর্টওয়ার্ক শৈলী</string>
+    <string name="settings_player_art_style_description">ফুল-ব্লিড স্লিভ, ভাসমান শ্যাডো কার্ড বা ঘূর্ণায়মান ভিনাইল বেছে নিন</string>
+    <string name="settings_sponsor_block">ইন্ট্রো ও গানবহির্ভূত অংশ এড়িয়ে যান</string>
+    <string name="settings_sponsor_block_description">YouTube Music চালানোর সময় SponsorBlock-চিহ্নিত অ-সঙ্গীত অংশ স্বয়ংক্রিয়ভাবে এড়িয়ে যায়</string>
     <string name="settings_ambient_intensity">অ্যাম্বিয়েন্ট আভার তীব্রতা</string>
     <string name="settings_preview_mini_dock">অপটিক্যাল ডক</string>
     <string name="settings_waveform_scrubber">ওয়েভফর্ম স্ক্রাবার</string>

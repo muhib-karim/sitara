@@ -32,11 +32,11 @@
     <string name="library_liked_songs">Liked songs</string>
     <string name="library_downloads">Downloads</string>
     <string name="library_your_stats">Your stats</string>
-    <string name="library_stats_detail">Top songs, artists and when you listen</string>
+    <string name="library_stats_detail">Top tracks &amp; Sonic DNA</string>
     <string name="library_on_this_phone">On this phone</string>
-    <string name="library_on_this_phone_detail">Songs and folders on your phone</string>
+    <string name="library_on_this_phone_detail">Local music &amp; folders</string>
     <string name="library_import_playlist">Import playlist</string>
-    <string name="library_import_detail">A YouTube or Spotify link, or a file</string>
+    <string name="library_import_detail">YouTube, Spotify or file</string>
     <string name="library_recently_played">Recently played</string>
     <string name="library_kind_playlists">Playlists</string>
     <string name="library_kind_songs">Songs</string>

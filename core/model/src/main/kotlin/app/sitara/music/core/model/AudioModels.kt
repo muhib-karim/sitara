@@ -44,6 +44,30 @@ enum class EqualiserPreset(val label: String, val bandsDb: List<Int>) {
     val preampDb: Int get() = -maxOf(0, bandsDb.max())
 }
 
+enum class AutoEqProfile(val label: String, val bandsDb: List<Int>, val preampDb: Int) {
+    HARMAN_REFERENCE("Harman Reference", listOf(3, 4, 2, 0, -1, 0, 2, 3, 2, 1), -4),
+    AIRPODS_PRO_2("AirPods Pro 2", listOf(2, 1, -1, -2, 0, 1, 2, 3, 2, 3), -3),
+    SONY_WH1000XM5("Sony WH-1000XM5", listOf(-4, -5, -4, -2, 1, 2, 3, 4, 2, 3), -4),
+    SENNHEISER_HD600("Sennheiser HD 600", listOf(5, 4, 1, 0, -1, -1, -1, 0, 1, 2), -5),
+    SENNHEISER_HD650("Sennheiser HD 650", listOf(5, 3, -1, -2, -1, 0, 2, 3, 2, 2), -5),
+    MOONDROP_BLESSING_3("Moondrop Blessing 3", listOf(3, 2, 1, 0, 0, -1, -1, 1, 0, 1), -3),
+    APPLE_EARPODS("Apple EarPods", listOf(6, 5, 2, -1, -2, -1, 1, 3, 4, 5), -6),
+    STUDIO_MONITOR("Studio Monitor", listOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0),
+    ;
+
+    fun toEqualiserSettings(current: EqualiserSettings = EqualiserSettings()): EqualiserSettings =
+        current.copy(enabled = true, bandsDb = bandsDb, preampDb = preampDb)
+}
+
+enum class AudioOutputRoute(val label: String) {
+    USB_DAC("USB DAC"),
+    WIRED_HEADPHONES("Wired Headphones"),
+    BLUETOOTH_LDAC("Bluetooth LDAC"),
+    BLUETOOTH_APTX("Bluetooth aptX"),
+    BLUETOOTH_AAC("Bluetooth AAC"),
+    SPEAKER("Built-in Speaker"),
+}
+
 object SongGain { const val MAX_TRIM_DB = 6 }
 
 enum class SignalNodeKind { SOURCE, DECODER, FORMAT, DSP, OUTPUT }
@@ -54,6 +78,7 @@ data class AudioSignalPath(
     val nodes: List<SignalNode>, val verdict: BitExactVerdict, val verdictReason: String, val pureBypass: Boolean = false,
     val outputGainDb: Float = 0f, val sampleRateHz: Int = 48_000, val channelCount: Int = 2, val bitDepthLabel: String = "32-bit float",
     val camelotKey: String? = null, val nativeEngine: String? = null,
+    val outputRoute: AudioOutputRoute? = null, val bitExactHardware: Boolean = false,
 ) {
     val compactBadge: String get() = when { pureBypass || verdict == BitExactVerdict.PURE_PASSTHROUGH -> "PURE"; verdict == BitExactVerdict.DSP_ACTIVE -> "DSP"; else -> "MIX" }
 }

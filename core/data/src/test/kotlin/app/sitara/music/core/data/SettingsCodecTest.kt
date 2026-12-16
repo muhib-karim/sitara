@@ -2,12 +2,14 @@ package app.sitara.music.core.data
 
 import app.sitara.music.core.model.AccentColor
 import app.sitara.music.core.model.AudioQuality
+import app.sitara.music.core.model.AutoEqProfile
 import app.sitara.music.core.model.DarkMode
 import app.sitara.music.core.model.DownloadCap
 import app.sitara.music.core.model.EqualiserPreset
 import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.LibraryLayout
 import app.sitara.music.core.model.LibrarySort
+import app.sitara.music.core.model.PlayerArtStyle
 import app.sitara.music.core.model.SearchFilter
 import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.SurfaceTone
@@ -25,6 +27,7 @@ class SettingsCodecTest {
             libraryLayout = LibraryLayout.LIST, librarySort = LibrarySort.MOST_PLAYED, pauseListeningHistory = true,
             wifiQuality = AudioQuality.NORMAL, mobileQuality = AudioQuality.DATA_SAVER, translationLanguage = "ur", lyricsOffsetMs = -2_500,
             ambientCanvas = true, waveformScrubber = true, showTransliteration = true, lanConnectEnabled = true, pureBypass = true,
+            sponsorBlockEnabled = false, playerArtStyle = PlayerArtStyle.VINYL, autoEqProfile = AutoEqProfile.HARMAN_REFERENCE.name,
         )
         assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
     }
@@ -235,5 +238,38 @@ class SettingsCodecTest {
     @Test
     fun `model rejects out of range crossfade`() {
         assertThrows(IllegalArgumentException::class.java) { SitaraSettings(crossfadeSeconds = 13) }
+    }
+
+    @Test
+    fun `v5 sponsor block, player art style, and auto eq profile round trip and guard corrupt values`() {
+        val defaults = SettingsCodec.decode(emptyMap())
+        assertEquals(true, defaults.sponsorBlockEnabled)
+        assertEquals(PlayerArtStyle.FULL_BLEED, defaults.playerArtStyle)
+        assertEquals(null, defaults.autoEqProfile)
+
+        PlayerArtStyle.entries.forEach { style ->
+            val encoded = SettingsCodec.encode(SitaraSettings(playerArtStyle = style))
+            assertEquals(style, SettingsCodec.decode(encoded).playerArtStyle)
+        }
+        AutoEqProfile.entries.forEach { profile ->
+            val encoded = SettingsCodec.encode(SitaraSettings(autoEqProfile = profile.name, sponsorBlockEnabled = false))
+            val decoded = SettingsCodec.decode(encoded)
+            assertEquals(profile.name, decoded.autoEqProfile)
+            assertEquals(false, decoded.sponsorBlockEnabled)
+        }
+
+        val corrupt = SettingsCodec.decode(
+            mapOf(
+                SettingsCodec.SPONSOR_BLOCK to "yes",
+                SettingsCodec.PLAYER_ART_STYLE to "HOLOGRAM",
+                SettingsCodec.AUTO_EQ_PROFILE to "   ",
+            ),
+        )
+        assertEquals(true, corrupt.sponsorBlockEnabled)
+        assertEquals(PlayerArtStyle.FULL_BLEED, corrupt.playerArtStyle)
+        assertEquals(null, corrupt.autoEqProfile)
+
+        val badControl = SettingsCodec.decode(mapOf(SettingsCodec.AUTO_EQ_PROFILE to "bad\nprofile"))
+        assertEquals(null, badControl.autoEqProfile)
     }
 }

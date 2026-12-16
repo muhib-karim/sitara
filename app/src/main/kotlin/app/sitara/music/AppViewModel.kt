@@ -26,6 +26,7 @@ import app.sitara.music.core.model.PlaylistSummary
 import app.sitara.music.core.model.SearchFilter
 import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.SongDownload
+import app.sitara.music.core.model.SponsorSegment
 import app.sitara.music.core.model.StatsRange
 import app.sitara.music.core.model.StreamFormat
 import app.sitara.music.core.model.Track
@@ -92,6 +93,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -144,10 +146,16 @@ class AppViewModel(private val app: SitaraApplication) : ViewModel(), PlayerActi
     private val translation: StateFlow<TranslationState> = combine(lyrics, translating, settings.map { it.translationLanguage ?: Locale.getDefault().toLanguageTag().substringBefore('-').ifEmpty { "en" } }.distinctUntilChanged(), ::Triple).flatMapLatest { (st, on, lang) ->
         if (!on || st !is LyricsState.Found) flowOf<TranslationState>(TranslationState.Off) else translationRetries.onStart { emit(Unit) }.transformLatest { emit(TranslationState.Translating(lang)); emit(translate(st, lang)) }
     }.uiState(TranslationState.Off, SharingStarted.Eagerly)
+    private val sponsorSegments: StateFlow<List<SponsorSegment>> = combine(
+        player.state.map { it.queue.current?.takeIf { !it.isLocal }?.id }.distinctUntilChanged(),
+        settings.map { it.sponsorBlockEnabled }.distinctUntilChanged(),
+    ) { id, enabled -> id to enabled }.flatMapLatest { (id, enabled) ->
+        if (!enabled || id == null) flowOf(emptyList()) else flow { emit(runSafe(emptyList()) { app.sponsorBlock.segments(id) }) }
+    }.uiState(emptyList(), SharingStarted.Eagerly)
     val playerState: StateFlow<PlayerUiState> = combine(nowPlaying, settings, trimDb, app.streamFormats, translation) { ui, s, trim, fmts, translated ->
         val stream = ui.track?.let { fmts[it.id] }
-        ui.copy(equaliser = s.equaliser, systemEqualiser = systemEqualiser, trimDb = trim, stream = stream, translation = translated, lyricsOffsetMs = s.lyricsOffsetMs, showTransliteration = s.showTransliteration, ambientCanvas = s.ambientCanvas, waveformScrubber = s.waveformScrubber, pureBypass = s.pureBypass, vocalCut = s.vocalCut, crossfeed = s.crossfeed, signalPath = ui.track?.let { AudioSignalPathBuilder.build(stream, s, isLocal = it.isLocal) })
-    }.combine(PlaybackEngineRegistry.blend) { ui, blend -> ui.copy(blend = blend) }.combine(PlaybackEngineRegistry.signalPath) { ui, live -> ui.copy(signalPath = when { ui.track == null -> null; live != null && live.pureBypass == ui.pureBypass -> live; else -> ui.signalPath }) }.uiState(PlayerUiState(), SharingStarted.Eagerly)
+        ui.copy(equaliser = s.equaliser, systemEqualiser = systemEqualiser, trimDb = trim, stream = stream, translation = translated, lyricsOffsetMs = s.lyricsOffsetMs, showTransliteration = s.showTransliteration, ambientCanvas = s.ambientCanvas, waveformScrubber = s.waveformScrubber, pureBypass = s.pureBypass, vocalCut = s.vocalCut, crossfeed = s.crossfeed, playerArtStyle = s.playerArtStyle, autoEqProfile = s.autoEqProfile, signalPath = ui.track?.let { AudioSignalPathBuilder.build(stream, s, isLocal = it.isLocal) })
+    }.combine(sponsorSegments) { ui, segs -> ui.copy(sponsorSegments = segs) }.combine(PlaybackEngineRegistry.blend) { ui, blend -> ui.copy(blend = blend) }.combine(PlaybackEngineRegistry.signalPath) { ui, live -> ui.copy(signalPath = when { ui.track == null -> null; live != null && live.pureBypass == ui.pureBypass -> live; else -> ui.signalPath }) }.uiState(PlayerUiState(), SharingStarted.Eagerly)
     init {
         player.connect()
         viewModelScope.launch { combine(downloads.map { l -> l.filter { it.state == DownloadState.DOWNLOADED }.map { it.track.id to it.bytes }.sortedBy { it.first } }.distinctUntilChanged(), settings.map { it.downloadCap }.distinctUntilChanged(), player.state.map { it.queueRestored to it.queue.current?.id }.filter { it.first }.map { it.second }.distinctUntilChanged()) { _, c, p -> c to p }.collect { (c, p) -> app.songDownloads.enforceCap(c.bytes, p) } }
@@ -182,7 +190,7 @@ class AppViewModel(private val app: SitaraApplication) : ViewModel(), PlayerActi
     override fun saveSearch(query: String) = editSettings { it.copy(recentSearches = it.recentSearches.withRecentSearch(query)) }
     override fun removeRecentSearch(query: String) = editSettings { it.copy(recentSearches = it.recentSearches - query) }; override fun clearRecentSearches() = editSettings { it.copy(recentSearches = emptyList()) }
     override fun retryMoods() { moodRetries.tryEmit(Unit) }; fun updateSettings(s: SitaraSettings) = editSettings { s }
-    override fun setEqualiser(equaliser: EqualiserSettings) = editSettings { it.copy(equaliser = equaliser) }; override fun togglePureBypass() = editSettings { it.copy(pureBypass = !it.pureBypass) }
+    override fun setEqualiser(equaliser: EqualiserSettings) = editSettings { it.copy(equaliser = equaliser) }; override fun setAutoEqProfile(profile: String?) = editSettings { it.copy(autoEqProfile = profile) }; override fun togglePureBypass() = editSettings { it.copy(pureBypass = !it.pureBypass) }
     override fun setVocalCut(amount: Float) = editSettings { it.copy(vocalCut = amount.coerceIn(0f, 1f)) }; override fun setCrossfeed(mode: CrossfeedMode) = editSettings { it.copy(crossfeed = mode) }
     override fun markLoopA() = player.markLoopA(); override fun markLoopB() = player.markLoopB(); override fun clearLoop() = player.clearLoop()
     override fun setLibraryLayout(layout: LibraryLayout) = editSettings { it.copy(libraryLayout = layout) }; override fun setLibrarySort(sort: LibrarySort) = editSettings { it.copy(librarySort = sort) }

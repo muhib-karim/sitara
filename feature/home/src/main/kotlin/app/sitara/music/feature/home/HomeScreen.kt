@@ -3,6 +3,7 @@ package app.sitara.music.feature.home
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,10 +42,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,9 +56,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.sitara.music.core.designsystem.ArtworkImage
 import app.sitara.music.core.designsystem.ArtworkTile
 import app.sitara.music.core.designsystem.EmptyCollectionArtwork
 import app.sitara.music.core.designsystem.GlassIconButton
@@ -65,12 +69,12 @@ import app.sitara.music.core.designsystem.LargeTitle
 import app.sitara.music.core.designsystem.PillButton
 import app.sitara.music.core.designsystem.PlaceholderBlock
 import app.sitara.music.core.designsystem.SectionHeader
+import app.sitara.music.core.designsystem.SitaraColors
 import app.sitara.music.core.designsystem.SitaraIcons
 import app.sitara.music.core.designsystem.SitaraRadius
 import app.sitara.music.core.designsystem.SitaraSpacing
 import app.sitara.music.core.designsystem.TrackRow
 import app.sitara.music.core.designsystem.byline
-import app.sitara.music.core.designsystem.horizontalFadeEdge
 import app.sitara.music.core.designsystem.preview
 import app.sitara.music.core.designsystem.previewOnLongClick
 import app.sitara.music.core.designsystem.rememberPlaceholderPulse
@@ -132,12 +136,21 @@ class OnlineHomeLoader(private val scope: CoroutineScope, private val firstPage:
     private inline fun <T> runSafe(fallback: T, block: () -> T): T = try { block() } catch (e: Exception) { if (e is CancellationException) throw e; fallback }
 }
 
-@Composable fun HomeScreen(greeting: String, feed: HomeFeed, actions: HomeActions, onPlay: (tracks: List<Track>, index: Int) -> Unit, onTrackMenu: (Track) -> Unit, onAlbum: (Album) -> Unit, onPlaylist: (Playlist) -> Unit, onArtist: (Artist) -> Unit, onOwnPlaylist: (PlaylistSummary) -> Unit, onShelfLink: (ShelfLink) -> Unit, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(), listState: LazyListState = rememberLazyListState()) {
+@Composable fun HomeScreen(greeting: String, feed: HomeFeed, actions: HomeActions, onPlay: (tracks: List<Track>, index: Int) -> Unit, onTrackMenu: (Track) -> Unit, onAlbum: (Album) -> Unit, onPlaylist: (Playlist) -> Unit, onArtist: (Artist) -> Unit, onOwnPlaylist: (PlaylistSummary) -> Unit, onShelfLink: (ShelfLink) -> Unit, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(), listState: LazyListState = rememberLazyListState(), onOpenSignalPath: (() -> Unit)? = null, signalBadge: String? = null, onOpenConnect: (() -> Unit)? = null, connectRunning: Boolean = false) {
     val online = feed.online; val mood = online.selectedChip; val ready = online.feed as? FeedState.Ready
+    val spotlight = remember(ready, mood) { if (mood == null) ready?.shelves?.asSequence()?.flatMap { it.items.asSequence() }?.firstOrNull { it is HomeItem.AlbumCard || it is HomeItem.PlaylistCard } else null }
     fun LazyListScope.shelf(i: Int, s: HomeShelf) = feedShelf("${mood?.title}-$i", i, s, onPlay, onTrackMenu, onAlbum, onPlaylist, onArtist, onShelfLink)
     LazyColumn(modifier.fillMaxSize().testTag("home-content"), state = listState, contentPadding = contentPadding) {
-        item("title") { LargeTitle(greeting) }
-        when { online.chips.isNotEmpty() -> item("chips") { MoodChips(online.chips, actions::selectMood) }; online.feed == FeedState.Loading -> item("chips-loading", "skeleton") { ChipsSkeleton() } }
+        item("title") { HomeHeaderRow(greeting, onOpenSignalPath, signalBadge, onOpenConnect, connectRunning) }
+        when {
+            online.chips.isNotEmpty() -> item("chips") {
+                Column {
+                    MoodChips(online.chips, actions::selectMood)
+                    if (spotlight != null) FeaturedHeroSpotlight(spotlight, onPlay, onAlbum, onPlaylist)
+                }
+            }
+            online.feed == FeedState.Loading -> item("chips-loading", "skeleton") { ChipsSkeleton() }
+        }
         when (val st = online.feed) {
             FeedState.Loading -> item("loading", "skeleton") { RowsSkeleton(Modifier.testTag("home-loading")) }
             FeedState.Failed -> { item("offline") { OfflineNotice(actions::retryHome) }; if (mood == null) trending(online.trending, onPlay, onTrackMenu) }
@@ -190,29 +203,89 @@ private fun LazyListScope.trackShelf(key: String, @StringRes title: Int, tracks:
     Rail(key) { items(items, key = { it.id }) { item -> when (item) { is HomeItem.Song -> ArtworkTile(item.track.title, item.track.artist, item.track.artwork, { onPlay(songs, songs.indexOf(item.track)) }, card, onLongClick = { onTrackMenu(item.track) }); is HomeItem.AlbumCard -> ArtworkTile(item.album.title, item.album.byline, item.album.artwork, { onAlbum(item.album) }, card, onLongClick = previewOnLongClick(item.album.preview())); is HomeItem.PlaylistCard -> ArtworkTile(item.playlist.title, item.playlist.curator, item.playlist.artwork, { onPlaylist(item.playlist) }, card, onLongClick = previewOnLongClick(item.playlist.preview())); is HomeItem.ArtistCard -> ArtworkTile(item.artist.name, stringResource(R.string.home_artist), item.artist.artwork, { onArtist(item.artist) }, card, round = true, onLongClick = previewOnLongClick(item.artist.preview())) } } }
 }
 @Composable private fun Rail(key: String, content: LazyListScope.() -> Unit) {
-    val st = rememberLazyListState(); val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val left by remember(st, rtl) { derivedStateOf { if (rtl) st.canScrollForward else st.canScrollBackward } }; val right by remember(st, rtl) { derivedStateOf { if (rtl) st.canScrollBackward else st.canScrollForward } }
-    LazyRow(Modifier.testTag("rail-$key").horizontalFadeEdge(left, right), state = st, contentPadding = PaddingValues(horizontal = SitaraSpacing.Gutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(CardGap), content = content)
+    val st = rememberLazyListState()
+    LazyRow(Modifier.testTag("rail-$key"), state = st, contentPadding = PaddingValues(horizontal = SitaraSpacing.Gutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(CardGap), content = content)
 }
+
+@Composable private fun HomeHeaderRow(greeting: String, onOpenSignalPath: (() -> Unit)?, signalBadge: String?, onOpenConnect: (() -> Unit)?, connectRunning: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(end = SitaraSpacing.Gutter), verticalAlignment = Alignment.CenterVertically) {
+        LargeTitle(greeting, Modifier.weight(1f))
+        val action = onOpenSignalPath ?: onOpenConnect
+        if (action != null) {
+            val isSignal = onOpenSignalPath != null
+            val label = if (isSignal) signalBadge ?: stringResource(R.string.home_signal_path) else stringResource(R.string.home_connect)
+            val icon = if (isSignal) SitaraIcons.SignalPath else SitaraIcons.Phone
+            val c = MaterialTheme.colorScheme
+            val activeDot = if (isSignal || connectRunning) SitaraColors.PureEmerald else c.primary
+            Box(Modifier.padding(top = 14.dp).defaultMinSize(SitaraSpacing.TouchTarget, SitaraSpacing.TouchTarget).clickable(role = Role.Button, onClick = action), Alignment.Center) {
+                GlassSurface(shape = CircleShape, elevated = true) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(activeDot))
+                        Icon(icon, null, tint = c.onSurface, modifier = Modifier.size(15.dp))
+                        Text(label, style = MaterialTheme.typography.labelMedium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun FeaturedHeroSpotlight(item: HomeItem, onPlay: (List<Track>, Int) -> Unit, onAlbum: (Album) -> Unit, onPlaylist: (Playlist) -> Unit) {
+    val c = MaterialTheme.colorScheme; val dark = c.background.luminance() < 0.5f
+    val (title, subtitle, artwork, tracks) = when (item) {
+        is HomeItem.AlbumCard -> listOf(item.album.title, item.album.byline, item.album.artwork, item.album.tracks)
+        is HomeItem.PlaylistCard -> listOf(item.playlist.title, item.playlist.curator, item.playlist.artwork, item.playlist.tracks)
+        else -> return
+    }
+    @Suppress("UNCHECKED_CAST") val trackList = tracks as List<Track>
+    val art = artwork as app.sitara.music.core.model.Artwork
+    val titleText = title as String; val subText = subtitle as String
+    val open = { when (item) { is HomeItem.AlbumCard -> onAlbum(item.album); is HomeItem.PlaylistCard -> onPlaylist(item.playlist); else -> Unit } }
+    val shape = RoundedCornerShape(SitaraRadius.Artwork)
+    val rim = Brush.linearGradient(0f to Color.White.copy(if (dark) 0.28f else 0.96f), 0.45f to Color.White.copy(if (dark) 0.06f else 0.35f), 1f to if (dark) Color.White.copy(0.10f) else Color.Black.copy(0.08f))
+    val cardCast = if (!dark) Modifier.shadow(6.dp, shape, clip = false, ambientColor = Color.Black.copy(0.10f), spotColor = Color.Black.copy(0.10f)) else Modifier
+    val seedColor = Color(art.colors.first())
+    Box(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 10.dp).fillMaxWidth().height(136.dp).then(cardCast).clip(shape).background(if (dark) lerp(Color(0xFF12141B), seedColor, 0.22f) else Color(0xF5FFFFFF)).border(0.6.dp, rim, shape).tactilePressScale(0.985f).clickable(role = Role.Button, onClick = open)) {
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(seedColor.copy(if (dark) 0.24f else 0.14f), Color.Transparent))))
+        Row(Modifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            ArtworkImage(art, Modifier.size(108.dp), cornerRadius = SitaraRadius.Tile)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.clip(CircleShape).background(if (dark) c.primary.copy(0.18f) else Color.White.copy(0.92f)).border(0.5.dp, c.primary.copy(if (dark) 0.28f else 0.24f), CircleShape).padding(horizontal = 9.dp, vertical = 3.dp)) {
+                    Text(stringResource(R.string.home_featured), style = MaterialTheme.typography.labelSmall, color = c.primary, maxLines = 1)
+                }
+                Text(titleText, style = MaterialTheme.typography.titleLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subText.isNotBlank()) Text(subText, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (trackList.isNotEmpty()) {
+                val playDesc = stringResource(R.string.home_play_featured, titleText)
+                Box(Modifier.size(SitaraSpacing.TouchTarget).tactilePressScale(0.92f).clip(CircleShape).background(c.primary).clickable(role = Role.Button) { onPlay(trackList, 0) }.semantics { contentDescription = playDesc }, Alignment.Center) {
+                    Icon(SitaraIcons.Play, null, tint = c.onPrimary, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
 @Composable private fun MoodChips(chips: List<MoodChip>, onSelect: (MoodChip) -> Unit) =
     LazyRow(Modifier.testTag("mood-chips"), contentPadding = PaddingValues(horizontal = SitaraSpacing.Gutter, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(chips, key = { it.title }) { chip -> LiquidGlassMoodChip(chip.title, chip.selected) { onSelect(chip) } } }
 
 @Composable private fun LiquidGlassMoodChip(label: String, selected: Boolean, onClick: () -> Unit) = MaterialTheme.colorScheme.let { c ->
-    val dark = c.background.luminance() < 0.5f; val fill = when { selected -> c.primary; dark -> Color.White.copy(0.08f); else -> Color.White.copy(0.84f) }
-    val rim = Brush.verticalGradient(0f to Color.White.copy(if (selected) {
+    val dark = c.background.luminance() < 0.5f; val fill = when { selected -> c.primary; dark -> Color(0xCC161922); else -> Color(0xF2FFFFFF) }
+    val rim = Brush.linearGradient(0f to Color.White.copy(if (selected) {
         0.36f
     } else if (dark) {
-        0.20f
+        0.26f
     } else {
-        0.75f
+        0.96f
     }), 1f to if (selected) {
         c.primary.copy(0.30f)
     } else if (dark) {
-        Color.White.copy(0.06f)
+        Color.White.copy(0.08f)
     } else {
-        Color.Black.copy(0.09f)
+        Color.Black.copy(0.10f)
     })
-    Box(Modifier.defaultMinSize(SitaraSpacing.TouchTarget, SitaraSpacing.TouchTarget).selectable(selected, role = Role.Tab, onClick = onClick), Alignment.Center) { Box(Modifier.height(34.dp).tactilePressScale(0.95f).clip(CircleShape).background(fill).border(0.5.dp, rim, CircleShape).padding(horizontal = 16.dp), Alignment.Center) { Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium), color = if (selected) c.onPrimary else c.onSurface.copy(0.90f)) } } }
+    val cast = if (!selected && !dark) Modifier.shadow(2.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(0.06f), spotColor = Color.Black.copy(0.08f)) else Modifier
+    Box(Modifier.defaultMinSize(SitaraSpacing.TouchTarget, SitaraSpacing.TouchTarget).selectable(selected, role = Role.Tab, onClick = onClick), Alignment.Center) { Box(Modifier.height(34.dp).tactilePressScale(0.95f).then(cast).clip(CircleShape).background(fill).border(0.6.dp, rim, CircleShape).padding(horizontal = 16.dp), Alignment.Center) { Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium), color = if (selected) c.onPrimary else c.onSurface.copy(0.92f)) } } }
 @Composable private fun OfflineNotice(onRetry: () -> Unit) = GlassSurface(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp).fillMaxWidth(), shape = RoundedCornerShape(SitaraRadius.Artwork)) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(stringResource(R.string.home_didnt_load), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface); Text(stringResource(R.string.home_offline_description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { PillButton(stringResource(R.string.home_try_again), onRetry) } } }
 @Composable private fun HomeMessage(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp))
 @Composable private fun QuickPicks(tracks: List<Track>, onPlay: (List<Track>, Int) -> Unit, onTrackMenu: (Track) -> Unit) = remember(tracks) { quickPickPages(tracks) }.let { pages ->

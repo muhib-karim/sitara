@@ -135,7 +135,9 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -146,7 +148,7 @@ import okhttp3.Request
 object DesktopColors {
     val Obsidian = Color(0xFF090A0D); val PureBlack = Color(0xFF000000); val GlassSurface = Color(0xFF111318)
     val GlassElevated = Color(0xFF181B22); val Hairline = Color(0xFF252832); val Alabaster = Color(0xFFFAF9F7)
-    val AlabasterSurface = Color(0xFFF2F1EE); val StarlightGold = Color(0xFFF5B841); val StarlightGoldInk = Color(0xFF9A5600)
+    val AlabasterSurface = Color(0xFFF2F1EE); val StarlightCream = Color(0xFFFFF8DF); val StarlightGold = Color(0xFFF5B841); val StarlightBronze = Color(0xFFB86B0A); val StarlightGoldInk = Color(0xFF9A5600)
     val PureEmerald = Color(0xFF2DD4BF); val SlateNeutral = Color(0xFF94A3B8)
     val Crimson = Color(0xFFFA2D48); val CrimsonBright = Color(0xFFFB4D63)
     val Saffron = StarlightGold; val SaffronInk = StarlightGoldInk; val StageSecondary = Color(0xFFC6C6D2)
@@ -272,7 +274,7 @@ fun LiquidGlass(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape
 fun AtmosphericArtworkMesh(artwork: Artwork?, isPlaying: Boolean, reducedMotion: Boolean, modifier: Modifier = Modifier, intensity: Float? = null, audioEnergy: Float = 0f) {
     val c = LocalDesktopChrome.current; if (c.isPureBlack) { Box(modifier.background(DesktopColors.PureBlack)); return }
     val cover = rememberArtworkBitmap(artwork?.imageUrl); val phase = if (reducedMotion) 0.85f else rememberInfiniteTransition(label = "liquidMesh").animateFloat(0f, 2f * PI.toFloat(), infiniteRepeatable(tween(if (isPlaying) 24_000 else 38_000, easing = LinearEasing), AnimationRepeatMode.Restart), label = "meshPhase").value
-    val boost = (intensity ?: c.ambientIntensity).coerceIn(0.35f, 1.40f)
+    val boost = (intensity ?: c.ambientIntensity).coerceIn(0.35f, 2.20f)
     Box(modifier.background(c.canvasBg)) {
         SkslAtmosphericMeshCanvas(c.canvasBg, c.meshPrimary, c.meshSecondary, c.stageAccent, c.meshTertiary, phase, if (isPlaying) audioEnergy else 0f, c.isDark, boost, Modifier.fillMaxSize())
         cover?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.38f; scaleY = 1.38f; alpha = (if (c.isDark) 0.09f else 0.06f) * boost.coerceAtMost(1.2f) }.blur(84.dp, BlurredEdgeTreatment.Unbounded)) }
@@ -282,8 +284,17 @@ fun AtmosphericArtworkMesh(artwork: Artwork?, isPlaying: Boolean, reducedMotion:
 @Composable
 fun SitaraLogoMark(modifier: Modifier = Modifier, color: Color = DesktopColors.StarlightGold, showOrbitRing: Boolean = false) = Canvas(modifier) {
     val s = min(size.width, size.height); val ox = (size.width - s) / 2f; val oy = (size.height - s) / 2f; fun m(v: Float, o: Float) = o + ((v - 22f) / 64f) * s
-    if (showOrbitRing) { drawCircle(color.copy(alpha = 0.24f), s * 0.48f, Offset(size.width / 2f, size.height / 2f), style = Stroke((s * 0.032f).coerceAtLeast(1f))); drawCircle(color, (s * 0.055f).coerceAtLeast(1.8f), Offset(size.width / 2f + s * 0.34f, size.height / 2f - s * 0.34f)) }
-    SITARA_STAR_RAYS.forEach { pts -> drawPath(Path().apply { moveTo(m(pts[0], ox), m(pts[1], oy)); for (i in 2 until pts.size step 2) lineTo(m(pts[i], ox), m(pts[i + 1], oy)); close() }, color) }
+    val fillBrush = if (color == DesktopColors.StarlightGold) {
+        Brush.linearGradient(
+            listOf(DesktopColors.StarlightCream, DesktopColors.StarlightGold, DesktopColors.StarlightBronze),
+            start = Offset(ox, oy),
+            end = Offset(ox + s, oy + s),
+        )
+    } else {
+        SolidColor(color)
+    }
+    if (showOrbitRing) { drawCircle(color.copy(alpha = 0.28f), s * 0.48f, Offset(size.width / 2f, size.height / 2f), style = Stroke((s * 0.032f).coerceAtLeast(1f))); drawCircle(DesktopColors.StarlightCream, (s * 0.055f).coerceAtLeast(1.8f), Offset(size.width / 2f + s * 0.34f, size.height / 2f - s * 0.34f)) }
+    SITARA_STAR_RAYS.forEach { pts -> drawPath(Path().apply { moveTo(m(pts[0], ox), m(pts[1], oy)); for (i in 2 until pts.size step 2) lineTo(m(pts[i], ox), m(pts[i + 1], oy)); close() }, fillBrush) }
 }
 
 object DesktopArtworkCache {
@@ -297,26 +308,122 @@ object DesktopArtworkCache {
     }
 }
 
+internal fun editorialStyleIndex(artwork: Artwork, seedHint: String? = null): Int {
+    val h = (seedHint?.hashCode() ?: 0) xor artwork.colors.fold(0x811C9DC5.toInt()) { acc, col -> (acc * 16777619) xor col }
+    return (abs(h) % 12)
+}
+
 @Composable
-fun DesktopArtworkSurface(artwork: Artwork, cornerRadius: Dp, modifier: Modifier = Modifier, showStarEmblem: Boolean = true) {
+fun DesktopArtworkSurface(artwork: Artwork, cornerRadius: Dp, modifier: Modifier = Modifier, showStarEmblem: Boolean = true, coverSeed: String? = null) {
     val c = LocalDesktopChrome.current; val bmp = rememberArtworkBitmap(artwork.imageUrl); val shape = RoundedCornerShape(cornerRadius)
-    val cols = remember(artwork.colors) { val c0 = artwork.colors.firstOrNull()?.let(::Color) ?: DesktopColors.GlassElevated; val c1 = artwork.colors.getOrNull(1)?.let(::Color) ?: DesktopColors.StarlightGold.copy(alpha = 0.65f); listOf(c0, artwork.colors.getOrNull(2)?.let(::Color) ?: c1.copy(alpha = 0.45f), DesktopColors.Obsidian) }
+    val c0 = remember(artwork.colors) { artwork.colors.firstOrNull()?.let(::Color) ?: DesktopColors.GlassElevated }
     val sec = remember(artwork.colors) { artwork.colors.getOrNull(1)?.let(::Color) ?: DesktopColors.StarlightGold }
+    val c2 = remember(artwork.colors, sec) { artwork.colors.getOrNull(2)?.let(::Color) ?: sec.copy(alpha = 0.45f) }
+    val cols = remember(c0, c2) { listOf(c2, c0, DesktopColors.Obsidian) }
+    val styleIdx = remember(artwork.colors, coverSeed) { editorialStyleIndex(artwork, coverSeed) }
     Box(modifier.clip(shape).background(Brush.linearGradient(cols))) {
-        if (bmp != null) Image(bmp, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) else { Canvas(Modifier.fillMaxSize()) { val m = size.minDimension; val ctr = Offset(size.width / 2f, size.height / 2f); drawCircle(Brush.radialGradient(listOf(sec.copy(alpha = 0.24f), Color.Transparent), Offset(size.width * 0.68f, size.height * 0.32f), (m * 0.56f).coerceAtLeast(1f))); drawCircle(sec.copy(alpha = 0.55f), (m * 0.28f).coerceAtLeast(1f), ctr, style = Stroke((m * 0.010f).coerceAtLeast(1f))); drawArc(Color.White.copy(alpha = 0.16f), -46f, 166f, false, Offset(ctr.x - m * 0.39f, ctr.y - m * 0.39f), Size(m * 0.78f, m * 0.78f), style = Stroke((m * 0.006f).coerceAtLeast(0.8f))); drawLine(Color.White.copy(alpha = 0.14f), Offset(size.width * 0.14f, size.height * 0.82f), Offset(size.width * 0.86f, size.height * 0.18f), (m * 0.006f).coerceAtLeast(0.8f)) }; if (showStarEmblem) SitaraLogoMark(Modifier.align(Alignment.Center).fillMaxSize(0.28f), Color.White.copy(alpha = 0.90f)) }
-        Box(Modifier.fillMaxSize().border(0.6.dp, Brush.verticalGradient(0f to Color.White.copy(alpha = if (c.isDark) 0.20f else 0.60f), 1f to Color.White.copy(alpha = 0.05f)), shape))
+        if (bmp != null) {
+            Image(bmp, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width; val h = size.height; val m = size.minDimension; val ctr = Offset(w / 2f, h / 2f)
+                when (styleIdx) {
+                    0 -> {
+                        drawCircle(Brush.radialGradient(listOf(sec.copy(alpha = 0.38f), Color.Transparent), Offset(w * 0.68f, h * 0.30f), (m * 0.62f).coerceAtLeast(1f)))
+                        drawOval(sec.copy(alpha = 0.56f), Offset(w * 0.14f, h * 0.34f), Size(w * 0.72f, h * 0.32f), style = Stroke((m * 0.018f).coerceAtLeast(1f)))
+                        drawCircle(DesktopColors.StarlightCream.copy(alpha = 0.90f), (m * 0.065f).coerceAtLeast(2f), Offset(w * 0.76f, h * 0.36f))
+                    }
+                    1 -> {
+                        drawRect(Color.White.copy(alpha = 0.08f), Offset(w * 0.08f, h * 0.08f), Size(w * 0.52f, h * 0.84f))
+                        val vc = Offset(w * 0.66f, h * 0.50f); val vr = (m * 0.37f).coerceAtLeast(2f)
+                        drawCircle(Color(0xFF0B0C10), vr, vc)
+                        listOf(0.55f, 0.72f, 0.88f).forEach { r -> drawCircle(Color.White.copy(alpha = 0.12f), vr * r, vc, style = Stroke((m * 0.008f).coerceAtLeast(0.8f))) }
+                        drawCircle(sec, vr * 0.34f, vc); drawCircle(DesktopColors.Obsidian, vr * 0.09f, vc)
+                    }
+                    2 -> {
+                        drawCircle(sec, (m * 0.28f).coerceAtLeast(2f), Offset(w * 0.34f, h * 0.36f))
+                        drawPath(Path().apply { moveTo(0f, h * 0.66f); lineTo(w, h * 0.38f); lineTo(w, h); lineTo(0f, h); close() }, DesktopColors.Obsidian)
+                        drawLine(Color.White.copy(alpha = 0.34f), Offset(w * 0.08f, h * 0.63f), Offset(w * 0.92f, h * 0.40f), (m * 0.012f).coerceAtLeast(1f))
+                    }
+                    3 -> {
+                        for (row in 0..4) {
+                            val y0 = h * (0.30f + row * 0.12f)
+                            val wave = Path().apply {
+                                moveTo(0f, y0)
+                                for (step in 1..10) {
+                                    val px = (step / 10f) * w
+                                    val py = y0 + sin(step * 0.75 + row * 0.9).toFloat() * h * 0.055f
+                                    lineTo(px, py)
+                                }
+                                lineTo(w, h); lineTo(0f, h); close()
+                            }
+                            drawPath(wave, (if (row % 2 == 0) sec else c0).copy(alpha = 0.18f + row * 0.08f))
+                        }
+                    }
+                    4 -> {
+                        for (i in 0..3) {
+                            val rx = w * (0.14f + i * 0.16f); val ry = h * (0.10f + (i % 2) * 0.06f)
+                            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), sec.copy(alpha = 0.38f), Color.Transparent)), Offset(rx, ry), Size(w * 0.22f, h * 0.78f))
+                            drawRect(Color.White.copy(alpha = 0.26f), Offset(rx, ry), Size(w * 0.22f, h * 0.78f), style = Stroke((m * 0.008f).coerceAtLeast(0.8f)))
+                        }
+                    }
+                    5 -> {
+                        drawArc(Brush.verticalGradient(listOf(DesktopColors.StarlightCream, sec)), 180f, 180f, true, Offset(w * 0.20f, h * 0.26f), Size(w * 0.60f, h * 0.60f))
+                        drawRect(DesktopColors.Obsidian.copy(alpha = 0.92f), Offset(0f, h * 0.56f), Size(w, h * 0.44f))
+                        for (i in 0..4) { val rw = w * (0.58f - i * 0.09f); drawRect(sec.copy(alpha = 0.52f - i * 0.08f), Offset((w - rw) / 2f, h * (0.61f + i * 0.06f)), Size(rw, (m * 0.018f).coerceAtLeast(1.5f))) }
+                    }
+                    6 -> {
+                        val sw = (m * 0.008f).coerceAtLeast(0.8f)
+                        drawRect(Color.White.copy(alpha = 0.22f), Offset(w * 0.10f, h * 0.10f), Size(w * 0.80f, h * 0.80f), style = Stroke(sw))
+                        drawLine(Color.White.copy(alpha = 0.22f), Offset(w * 0.10f, h * 0.44f), Offset(w * 0.90f, h * 0.44f), sw)
+                        drawLine(Color.White.copy(alpha = 0.22f), Offset(w * 0.52f, h * 0.10f), Offset(w * 0.52f, h * 0.90f), sw)
+                        drawRect(sec, Offset(w * 0.14f, h * 0.48f), Size(w * 0.34f, h * 0.36f))
+                        drawCircle(Color.White.copy(alpha = 0.88f), (m * 0.09f).coerceAtLeast(2f), Offset(w * 0.72f, h * 0.27f))
+                    }
+                    7 -> {
+                        val ox = w * 0.44f; val oy = h * 0.54f
+                        for (i in 1..4) drawCircle(if (i == 3) sec else Color.White.copy(alpha = 0.24f), (m * (0.08f + i * 0.08f)).coerceAtLeast(2f), Offset(ox, oy), style = Stroke((m * if (i == 3) 0.022f else 0.01f).coerceAtLeast(1f)))
+                        drawCircle(sec, (m * 0.068f).coerceAtLeast(2f), Offset(w * 0.74f, h * 0.28f))
+                    }
+                    8 -> {
+                        listOf(0.10f to 0.18f, 0.34f to 0.14f, 0.54f to 0.20f, 0.80f to 0.10f).forEachIndexed { idx, (fx, fw) ->
+                            drawRect((if (idx == 2) sec else Color.White.copy(alpha = 0.18f)), Offset(w * fx, h * 0.12f), Size(w * fw, h * 0.76f))
+                        }
+                    }
+                    9 -> {
+                        drawCircle(Brush.radialGradient(listOf(sec.copy(alpha = 0.75f), c0.copy(alpha = 0.35f), Color.Transparent), ctr, (m * 0.44f).coerceAtLeast(2f)), (m * 0.42f).coerceAtLeast(2f), ctr)
+                        drawCircle(Color.White.copy(alpha = 0.28f), (m * 0.26f).coerceAtLeast(2f), ctr, style = Stroke((m * 0.025f).coerceAtLeast(1f)))
+                        drawCircle(DesktopColors.Obsidian, (m * 0.13f).coerceAtLeast(2f), ctr)
+                    }
+                    10 -> {
+                        val path = Path().apply { moveTo(0f, h * 0.72f); cubicTo(w * 0.30f, h * 0.18f, w * 0.68f, h * 0.86f, w, h * 0.28f) }
+                        drawPath(path, sec, style = Stroke((m * 0.045f).coerceAtLeast(2f), cap = StrokeCap.Round))
+                        drawPath(path, Color.White.copy(alpha = 0.50f), style = Stroke((m * 0.012f).coerceAtLeast(1f), cap = StrokeCap.Round))
+                        drawCircle(Color.White.copy(alpha = 0.85f), (m * 0.055f).coerceAtLeast(2f), Offset(w * 0.26f, h * 0.26f))
+                    }
+                    else -> {
+                        drawRect(sec.copy(alpha = 0.85f), Offset(w * 0.14f, h * 0.22f), Size(w * 0.48f, h * 0.08f))
+                        drawRect(Color.White.copy(alpha = 0.70f), Offset(w * 0.14f, h * 0.35f), Size(w * 0.32f, h * 0.05f))
+                        drawCircle(sec.copy(alpha = 0.36f), (m * 0.22f).coerceAtLeast(2f), Offset(w * 0.68f, h * 0.68f))
+                        drawCircle(Color.White.copy(alpha = 0.85f), (m * 0.08f).coerceAtLeast(2f), Offset(w * 0.68f, h * 0.68f))
+                    }
+                }
+            }
+            if (showStarEmblem && styleIdx == 0) SitaraLogoMark(Modifier.align(Alignment.Center).fillMaxSize(0.28f), DesktopColors.StarlightGold)
+        }
+        Box(Modifier.fillMaxSize().border(0.6.dp, Brush.verticalGradient(0f to Color.White.copy(alpha = if (c.isDark) 0.22f else 0.64f), 1f to Color.White.copy(alpha = 0.05f)), shape))
     }
 }
 
 @Composable
-fun NowPlayingArtworkCard(artwork: Artwork, size: Dp, cornerRadius: Dp, isPlaying: Boolean, modifier: Modifier = Modifier, audioEnergy: Float = 0f, pausedScale: Float = 0.92f) {
+fun NowPlayingArtworkCard(artwork: Artwork, size: Dp, cornerRadius: Dp, isPlaying: Boolean, modifier: Modifier = Modifier, audioEnergy: Float = 0f, pausedScale: Float = 0.92f, coverSeed: String? = null) {
     val c = LocalDesktopChrome.current; val rm = LocalDesktopReducedMotion.current
     val glow by animateColorAsState(remember(artwork.colors) { Color(SitaraNativeCore.extractOklchPalette(artwork.colors.toIntArray(), true).accent) }, tween(if (rm) 0 else 460), label = "nowGlow")
     val sc by animateFloatAsState(if (isPlaying) 1.0f else pausedScale, if (rm) tween(0) else spring(0.72f, Spring.StiffnessMediumLow), label = "nowScale")
     val pulse = if (isPlaying && !rm) audioEnergy.coerceIn(0f, 1f) else 0f
     Box(modifier, contentAlignment = Alignment.Center) {
-        if (!c.isPureBlack && size >= 80.dp) RadialGlowDisc(glow, if (isPlaying) 0.28f + pulse * 0.10f else 0.14f, Modifier.size(size * 1.24f).graphicsLayer { val s = sc * (1f + pulse * 0.04f); scaleX = s; scaleY = s })
-        DesktopArtworkSurface(artwork, cornerRadius, Modifier.size(size).graphicsLayer { scaleX = sc; scaleY = sc })
+        if (!c.isPureBlack && size >= 80.dp) RadialGlowDisc(glow, if (isPlaying) 0.34f + pulse * 0.14f else 0.18f, Modifier.size(size * 1.28f).graphicsLayer { val s = sc * (1f + pulse * 0.04f); scaleX = s; scaleY = s })
+        DesktopArtworkSurface(artwork, cornerRadius, Modifier.size(size).graphicsLayer { scaleX = sc; scaleY = sc }, coverSeed = coverSeed)
     }
 }
 

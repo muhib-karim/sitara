@@ -2,9 +2,17 @@ package app.sitara.music.core.player
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.AudioMixerAttributes
+import android.media.AudioProfile
 import android.media.audiofx.AudioEffect
 import android.net.ConnectivityManager
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import androidx.annotation.OptIn
@@ -44,6 +52,7 @@ import androidx.media3.session.SessionResult
 import app.sitara.music.core.common.SitaraNativeCore
 import app.sitara.music.core.model.Album
 import app.sitara.music.core.model.Artist
+import app.sitara.music.core.model.AudioOutputRoute
 import app.sitara.music.core.model.AudioSignalPath
 import app.sitara.music.core.model.AutomixBlend
 import app.sitara.music.core.model.EqualiserSettings
@@ -55,10 +64,12 @@ import app.sitara.music.core.model.SavedQueue
 import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.model.isLocal
+import app.sitara.music.core.model.localUriOf
 import app.sitara.music.core.player.automix.MediaCodecRegionDecoder
 import app.sitara.music.core.player.automix.SongAnalyser
 import app.sitara.music.core.player.automix.SongBeatsStore
 import app.sitara.music.core.player.automix.residualMatchDb
+import app.sitara.music.source.api.SponsorBlockSource
 import app.sitara.music.source.api.StreamResolver
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -74,17 +85,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object ElapsedRealtimeTimeSource : AbstractLongTimeSource(DurationUnit.MILLISECONDS) { override fun read() = SystemClock.elapsedRealtime() }
 
@@ -220,7 +234,9 @@ object PlaybackEngineRegistry {
 
 interface PlaybackDependencies {
     val streamResolver: StreamResolver; val downloadCache: Cache; val playbackSettings: Flow<SitaraSettings>; val libraryContent: LibraryContent
-    val songBeats: SongBeatsStore? get() = null; fun onListened(listen: Listen); fun onPlayStarted(track: Track); fun songGainDb(trackId: String): Flow<Int>
+    val songBeats: SongBeatsStore? get() = null
+    val sponsorBlock: SponsorBlockSource? get() = null
+    fun onListened(listen: Listen); fun onPlayStarted(track: Track); fun songGainDb(trackId: String): Flow<Int>
     fun isLiked(trackId: String): Flow<Boolean>; fun setLiked(track: Track, liked: Boolean); suspend fun savedQueue(): SavedQueue?; fun saveQueue(queue: SavedQueue)
 }
 
@@ -232,6 +248,12 @@ class PlaybackService : MediaLibraryService() {
     private val soundProcessor = SoundAudioProcessor(leveller, equaliser, SpatialSoundstage(), PlaybackEngineRegistry.spectrumTap)
     private val tailSoundProcessor = SoundAudioProcessor(tailLeveller, tailEqualiser, SpatialSoundstage())
     private var equaliserChoice = EqualiserSettings(); private var latestSettings = SitaraSettings(); private var systemEqualiserAvailable = false
+    private val audioRouteRevision = MutableStateFlow(0)
+    private var audioManager: AudioManager? = null
+    private val deviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) { audioRouteRevision.value++ }
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) { audioRouteRevision.value++ }
+    }
     private val systemEqualiser = SystemEqualiserSession { open, sid -> sendBroadcast(Intent(if (open) AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION else AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION).putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sid).putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName).putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)) }
     internal lateinit var crossfader: Crossfader; private lateinit var analyser: SongAnalyser; internal lateinit var player: ExoPlayer; internal lateinit var tail: ExoPlayer
 
@@ -246,6 +268,9 @@ class PlaybackService : MediaLibraryService() {
         crossfader = Crossfader(player, tail, scope, { it.localConfiguration?.uri?.lastPathSegment?.let(port::track) }, analyser::beatsOf, onBlend = { p -> PlaybackEngineRegistry.showBlend(p?.outgoingGrid?.let { o -> p.incomingGrid?.let { AutomixBlend(o.bpm.roundToInt(), it.bpm.roundToInt(), p.bars) } }) }, processedMatchDb = { residualMatchDb(it, tailSoundProcessor.outputGainDb, soundProcessor.outputGainDb) }, sleepGain = port.sleepGain, sharedMainGain = port.gain) { tailLeveller.startFrom(leveller); tailEqualiser.trimDb = equaliser.trimDb }
         val eng = PlaybackEngine(port, scope, ElapsedRealtimeTimeSource, deps::onListened, deps::onPlayStarted) { track -> if (!deps.downloadCache.holdsWhole(StreamUriResolver.uriFor(track.id).toString())) streams.prepare(track) }
         player.addListener(EngineListener(eng)); engine = eng; session = MediaLibrarySession.Builder(this, WordedErrors(player) { getString(R.string.player_service_song_failed) }, callback).build()
+        audioManager = runCatching { getSystemService(AudioManager::class.java) }.getOrNull()?.also { am ->
+            runCatching { am.registerAudioDeviceCallback(deviceCallback, Handler(Looper.getMainLooper())) }
+        }
         PlaybackEngineRegistry.attach(eng); observe(eng, deps)
     }
 
@@ -256,12 +281,63 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { combine(curId.flatMapLatest { it?.let(deps::isLiked) ?: flowOf(false) }.catch { emit(false) }, engine.state.map { it.queue.shuffled to it.queue.repeatMode }.distinctUntilChanged()) { l, (s, r) -> Triple(l, s, r) }.distinctUntilChanged().collect { (l, s, r) -> currentLiked = l; session?.setMediaButtonPreferences(SessionActions.buttons(this@PlaybackService, l, s, r)) } }
         scope.launch { combine(engine.state.map { it.queue.current to it.queue.upNext.firstOrNull() }.distinctUntilChanged(), deps.playbackSettings.map { it.automix }) { s, on -> s to on }.collect { (s, on) -> analyser.enabled = on; analyser.follow(s.first, s.second) } }
         scope.launch {
-            deps.playbackSettings.collect { s ->
+            combine(curId, deps.playbackSettings.map { it.sponsorBlockEnabled }.distinctUntilChanged()) { id, enabled -> id to enabled }
+                .distinctUntilChanged()
+                .collectLatest { (id, enabled) ->
+                    val source = deps.sponsorBlock
+                    if (!enabled || source == null || id == null || localUriOf(id) != null) {
+                        engine.setSponsorSegments(id, emptyList())
+                    } else {
+                        val segs = try {
+                            withContext(Dispatchers.IO) { source.segments(id) }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                        engine.setSponsorSegments(id, segs)
+                    }
+                }
+        }
+        scope.launch {
+            combine(
+                engine.state.map { it.isPlaying }.distinctUntilChanged(),
+                engine.sponsorSegments.map { it.isNotEmpty() }.distinctUntilChanged(),
+            ) { playing, hasSegments -> playing && hasSegments }
+                .distinctUntilChanged()
+                .collectLatest { active ->
+                    while (active) {
+                        engine.onProgress(player.currentPosition)
+                        delay(250L)
+                    }
+                }
+        }
+        scope.launch {
+            combine(deps.playbackSettings, curId, audioRouteRevision) { s, _, _ -> s }.collect { s ->
                 latestSettings = s; listOf(soundProcessor, tailSoundProcessor).forEach { it.pureBypass = s.pureBypass; it.vocalCut = s.vocalCut.coerceIn(0f, 1f); it.crossfeedStrength = s.crossfeed.strength }
                 listOf(leveller, tailLeveller).forEach { it.enabled = s.normalisation && !s.pureBypass; it.targetLufs = s.targetLufs }
                 equaliserChoice = s.equaliser; routeEqualiser(); crossfader.windowMs = s.crossfadeSeconds * 1_000L; crossfader.automix = s.automix
                 val skip = s.skipSilence && !s.pureBypass; player.skipSilenceEnabled = skip; tail.skipSilenceEnabled = skip
-                PlaybackEngineRegistry.updateSignalPath(AudioSignalPathBuilder.build(null, s, soundProcessor.lastSampleRateHz, soundProcessor.lastChannelCount, soundProcessor.lastIsFloat, soundProcessor.outputGainDb, engine.state.value.queue.current?.isLocal == true, nativeEngine = SitaraNativeCore.backendLabel))
+                val (outputRoute, bitExactHardware) = detectAudioHardwareRoute(
+                    context = this@PlaybackService,
+                    sampleRateHz = soundProcessor.lastSampleRateHz,
+                    channelCount = soundProcessor.lastChannelCount,
+                    isFloat = soundProcessor.lastIsFloat,
+                )
+                PlaybackEngineRegistry.updateSignalPath(
+                    AudioSignalPathBuilder.build(
+                        stream = null,
+                        settings = s,
+                        sampleRateHz = soundProcessor.lastSampleRateHz,
+                        channelCount = soundProcessor.lastChannelCount,
+                        isFloat = soundProcessor.lastIsFloat,
+                        outputGainDb = soundProcessor.outputGainDb,
+                        isLocal = engine.state.value.queue.current?.isLocal == true,
+                        nativeEngine = SitaraNativeCore.backendLabel,
+                        outputRoute = outputRoute,
+                        bitExactHardware = bitExactHardware,
+                    ),
+                )
             }
         }
     }
@@ -277,6 +353,8 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
     override fun onTaskRemoved(rootIntent: Intent?) { val p = session?.player; if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf() }
     override fun onDestroy() {
+        runCatching { audioManager?.unregisterAudioDeviceCallback(deviceCallback) }
+        audioManager = null
         engine?.checkpointListening(); engine?.savedQueue()?.let(dependencies::saveQueue); engine?.let(PlaybackEngineRegistry::detach); engine = null; scope.cancel(); systemEqualiser.close()
         PlaybackEngineRegistry.audioSessionId = SystemEqualiserSession.NO_SESSION; PlaybackEngineRegistry.updateSignalPath(null); crossfader.release(); player.release(); session?.release(); session = null; super.onDestroy()
     }
@@ -322,6 +400,99 @@ class PlaybackService : MediaLibraryService() {
         }
         override fun onAddMediaItems(ms: MediaSession, c: MediaSession.ControllerInfo, items: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFailedFuture(UnsupportedOperationException("Sitara does not accept external media items"))
     }
+}
+
+internal fun detectAudioHardwareRoute(
+    context: Context,
+    sampleRateHz: Int = 48_000,
+    channelCount: Int = 2,
+    isFloat: Boolean = true,
+): Pair<AudioOutputRoute?, Boolean> {
+    val am = runCatching { context.getSystemService(AudioManager::class.java) }.getOrNull() ?: return null to false
+    val devices = runCatching { am.getDevices(AudioManager.GET_DEVICES_OUTPUTS) }.getOrNull()?.toList().orEmpty()
+    if (devices.isEmpty()) return null to false
+    val usbDevice = devices.firstOrNull {
+        it.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+            it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+            it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY
+    }
+    val wiredDevice = devices.firstOrNull {
+        it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+            it.type == AudioDeviceInfo.TYPE_LINE_ANALOG ||
+            it.type == AudioDeviceInfo.TYPE_LINE_DIGITAL ||
+            it.type == AudioDeviceInfo.TYPE_AUX_LINE
+    }
+    val btDevice = devices.firstOrNull {
+        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))
+    }
+    val speakerDevice = devices.firstOrNull {
+        it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER || it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE
+    }
+    val route = when {
+        usbDevice != null -> AudioOutputRoute.USB_DAC
+        wiredDevice != null -> AudioOutputRoute.WIRED_HEADPHONES
+        btDevice != null -> AudioOutputRoute.BLUETOOTH_AAC
+        speakerDevice != null -> AudioOutputRoute.SPEAKER
+        else -> null
+    }
+    val bitExact = hasDirectPcmCapability(am, route, usbDevice, sampleRateHz, channelCount, isFloat)
+    return route to bitExact
+}
+
+private fun hasDirectPcmCapability(
+    audioManager: AudioManager,
+    route: AudioOutputRoute?,
+    usbDevice: AudioDeviceInfo?,
+    sampleRateHz: Int,
+    channelCount: Int,
+    isFloat: Boolean,
+): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+    if (route != AudioOutputRoute.USB_DAC && route != AudioOutputRoute.WIRED_HEADPHONES) return false
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && usbDevice != null) {
+        val bitPerfect = runCatching {
+            audioManager.getSupportedMixerAttributes(usbDevice).any {
+                it.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT
+            }
+        }.getOrDefault(false)
+        if (bitPerfect) return true
+    }
+    val attrs = android.media.AudioAttributes.Builder()
+        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+    val directSupport = runCatching {
+        val encoding = if (isFloat) {
+            android.media.AudioFormat.ENCODING_PCM_FLOAT
+        } else {
+            android.media.AudioFormat.ENCODING_PCM_16BIT
+        }
+        val channelMask = if (channelCount == 1) {
+            android.media.AudioFormat.CHANNEL_OUT_MONO
+        } else {
+            android.media.AudioFormat.CHANNEL_OUT_STEREO
+        }
+        val format = android.media.AudioFormat.Builder()
+            .setSampleRate(sampleRateHz.coerceIn(8_000, 384_000))
+            .setChannelMask(channelMask)
+            .setEncoding(encoding)
+            .build()
+        AudioManager.getDirectPlaybackSupport(format, attrs) != AudioManager.DIRECT_PLAYBACK_NOT_SUPPORTED
+    }.getOrDefault(false)
+    if (directSupport) return true
+    return runCatching {
+        audioManager.getDirectProfilesForAttributes(attrs).any { profile ->
+            profile.encapsulationType == AudioProfile.AUDIO_ENCAPSULATION_TYPE_NONE &&
+                (
+                    profile.format == android.media.AudioFormat.ENCODING_PCM_16BIT ||
+                        profile.format == android.media.AudioFormat.ENCODING_PCM_FLOAT ||
+                        profile.format == android.media.AudioFormat.ENCODING_PCM_24BIT_PACKED ||
+                        profile.format == android.media.AudioFormat.ENCODING_PCM_32BIT
+                    )
+        }
+    }.getOrDefault(false)
 }
 
 internal fun <T> List<T>.page(page: Int, pageSize: Int): List<T> = (page.toLong() * pageSize).let { s -> if (s >= size) emptyList() else subList(s.toInt(), minOf(size.toLong(), s + pageSize).toInt()) }

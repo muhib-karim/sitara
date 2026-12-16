@@ -1,123 +1,62 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="480" viewBox="0 0 1600 480" role="img" aria-labelledby="banner-title banner-desc">
-  <title id="banner-title">Sitara: Your music, across every screen.</title>
-  <desc id="banner-desc">The Sitara Split Four-Point Star and Precision Orbit mark in luminous saffron gold beside the Sitara wordmark on a deep obsidian canvas for Android, Desktop, and Web Studio.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 520" width="1600" height="520" role="img" aria-labelledby="sitara-banner-title">
+  <title id="sitara-banner-title">Sitara v5.0: Your music, across every screen.</title>
   <defs>
-    <linearGradient id="bg-obsidian" x1="0" y1="0" x2="1600" y2="480" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#09090D"/>
-      <stop offset="50%" stop-color="#0D0D13"/>
-      <stop offset="100%" stop-color="#09090D"/>
-    </linearGradient>
-    <radialGradient id="dusk-bloom" cx="310" cy="240" r="420" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FF9F1C" stop-opacity="0.22"/>
-      <stop offset="38%" stop-color="#D97706" stop-opacity="0.09"/>
-      <stop offset="72%" stop-color="#291705" stop-opacity="0.03"/>
-      <stop offset="100%" stop-color="#09090D" stop-opacity="0"/>
+    <radialGradient id="b5-sky" cx="22%" cy="22%" r="86%">
+      <stop offset="0%" stop-color="#1A223D"/>
+      <stop offset="48%" stop-color="#0D101B"/>
+      <stop offset="100%" stop-color="#07080D"/>
     </radialGradient>
-    <radialGradient id="right-bloom" cx="1420" cy="70" r="460" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFD166" stop-opacity="0.09"/>
-      <stop offset="60%" stop-color="#FF9F1C" stop-opacity="0.02"/>
-      <stop offset="100%" stop-color="#09090D" stop-opacity="0"/>
+    <radialGradient id="b5-gold-glow" cx="74%" cy="54%" r="44%">
+      <stop offset="0%" stop-color="#F5B841" stop-opacity="0.22"/>
+      <stop offset="48%" stop-color="#D97B18" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#07080D" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="star-upper" x1="22" y1="22" x2="65" y2="58" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFD166"/>
-      <stop offset="55%" stop-color="#FF9F1C"/>
-      <stop offset="100%" stop-color="#E6840A"/>
+    <radialGradient id="b5-orchid-glow" cx="88%" cy="18%" r="40%">
+      <stop offset="0%" stop-color="#9A7BFF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#07080D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="b5-gold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF9E6"/>
+      <stop offset="50%" stop-color="#F5B841"/>
+      <stop offset="100%" stop-color="#B86206"/>
     </linearGradient>
-    <linearGradient id="star-blade" x1="28" y1="22" x2="52" y2="54" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFF2C2"/>
-      <stop offset="48%" stop-color="#FFD166"/>
-      <stop offset="100%" stop-color="#FFA62B"/>
+    <linearGradient id="b5-panel-stroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="50%" stop-color="#F5B841" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
     </linearGradient>
-    <linearGradient id="star-lower" x1="43" y1="50" x2="86" y2="86" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFB63D"/>
-      <stop offset="52%" stop-color="#FF9F1C"/>
-      <stop offset="100%" stop-color="#D97706"/>
-    </linearGradient>
-    <linearGradient id="star-bevel" x1="56" y1="56" x2="86" y2="86" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#E6840A"/>
-      <stop offset="100%" stop-color="#B45309"/>
-    </linearGradient>
-    <linearGradient id="orbit-gold" x1="0%" y1="50%" x2="100%" y2="50%">
-      <stop offset="0%" stop-color="#FFD166" stop-opacity="0.04"/>
-      <stop offset="28%" stop-color="#FFD166" stop-opacity="0.52"/>
-      <stop offset="70%" stop-color="#FF9F1C" stop-opacity="0.65"/>
-      <stop offset="100%" stop-color="#FFD166" stop-opacity="0.06"/>
-    </linearGradient>
-    <linearGradient id="wave-line" x1="520" y1="0" x2="1560" y2="0" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FF9F1C" stop-opacity="0"/>
-      <stop offset="30%" stop-color="#FFD166" stop-opacity="0.22"/>
-      <stop offset="78%" stop-color="#FF9F1C" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#FFD166" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="accent-bar" x1="546" y1="0" x2="660" y2="0" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFD166"/>
-      <stop offset="60%" stop-color="#FF9F1C"/>
-      <stop offset="100%" stop-color="#D97706"/>
-    </linearGradient>
-    <filter id="star-glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="4" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
   </defs>
 
-  <!-- Canvas -->
-  <rect width="1600" height="480" fill="url(#bg-obsidian)"/>
-  <rect width="1600" height="480" fill="url(#dusk-bloom)"/>
-  <rect width="1600" height="480" fill="url(#right-bloom)"/>
+  <rect width="1600" height="520" fill="url(#b5-sky)"/>
+  <rect width="1600" height="520" fill="url(#b5-gold-glow)"/>
+  <rect width="1600" height="520" fill="url(#b5-orchid-glow)"/>
 
-  <!-- Subtle architectural framing border -->
-  <rect x="0.75" y="0.75" width="1598.5" height="478.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1.5"/>
+  <rect x="74" y="88" width="176" height="32" rx="16" fill="#151927" stroke="#F5B841" stroke-opacity="0.45" stroke-width="1"/>
+  <circle cx="94" cy="104" r="4" fill="#F5B841"/>
+  <text x="108" y="108.5" font-family="'Inter', -apple-system, sans-serif" font-size="12.5" font-weight="700" letter-spacing="1.4" fill="#FFF1C2">SITARA · v5.0</text>
 
-  <!-- Precision background celestial orbits and distant stars -->
-  <g fill="none">
-    <circle cx="310" cy="240" r="196" stroke="#FFFFFF" stroke-opacity="0.055" stroke-width="1"/>
-    <circle cx="310" cy="240" r="280" stroke="#FFFFFF" stroke-opacity="0.032" stroke-width="1"/>
-    <g transform="rotate(-22 310 240)">
-      <ellipse cx="310" cy="240" rx="224" ry="74" stroke="url(#orbit-gold)" stroke-width="1.6"/>
-      <ellipse cx="310" cy="240" rx="176" ry="56" stroke="#FFD166" stroke-opacity="0.16" stroke-width="1"/>
+  <text x="74" y="198" font-family="'Inter Display', 'Inter', -apple-system, sans-serif" font-size="60" font-weight="800" letter-spacing="-1.6" fill="#F5F7FC">Your music, across</text>
+  <text x="74" y="268" font-family="'Inter Display', 'Inter', -apple-system, sans-serif" font-size="60" font-weight="800" letter-spacing="-1.6" fill="url(#b5-gold-grad)">every screen.</text>
+  <text x="74" y="324" font-family="'Inter', -apple-system, sans-serif" font-size="19" font-weight="500" fill="#B5BBCB">Rust SIMD128 · Native JNI · 6,000+ AutoEQ Targets · SponsorBlock · Optical Liquid Glass</text>
+
+  <g transform="translate(74 366)" font-family="'Inter', -apple-system, sans-serif" font-size="13.5" font-weight="600" fill="#E6EAF4">
+    <rect x="0" y="0" width="212" height="40" rx="20" fill="#131724" stroke="#F5B841" stroke-opacity="0.38"/>
+    <text x="106" y="25" text-anchor="middle">102,060× JNI 100k Search</text>
+    <rect x="226" y="0" width="192" height="40" rx="20" fill="#131724" stroke="#FFFFFF" stroke-opacity="0.18"/>
+    <text x="322" y="25" text-anchor="middle">4,531× WASM 100k</text>
+    <rect x="432" y="0" width="234" height="40" rx="20" fill="#131724" stroke="#FFFFFF" stroke-opacity="0.18"/>
+    <text x="549" y="25" text-anchor="middle">Android · Desktop · WebGL2</text>
+  </g>
+
+  <g transform="translate(970 52)">
+    <rect x="0" y="24" width="540" height="360" rx="26" fill="#0E1220" stroke="url(#b5-panel-stroke)" stroke-width="1.4"/>
+    <rect x="22" y="48" width="496" height="308" rx="16" fill="#090B12" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <circle cx="270" cy="202" r="96" fill="none" stroke="url(#b5-gold-grad)" stroke-width="2" stroke-opacity="0.55"/>
+    <g transform="translate(216 148)">
+      <ellipse cx="54" cy="54" rx="43" ry="14.5" transform="rotate(-22 54 54)" fill="none" stroke="url(#b5-gold-grad)" stroke-width="1.8"/>
+      <path d="M54.00,20.50 Q55.05,38.05 65.25,46.45 Q51.60,53.30 37.00,57.85 Q30.25,54.56 20.50,54.00 Q52.10,52.10 54.00,20.50 Z" fill="url(#b5-gold-grad)"/>
+      <path d="M71.00,50.15 Q77.75,53.44 87.50,54.00 Q55.90,55.90 54.00,87.50 Q52.95,69.95 42.75,61.55 Q57.35,57.00 71.00,50.15 Z" fill="url(#b5-gold-grad)"/>
     </g>
-    <!-- Sweeping acoustic orbital wave across right half -->
-    <path d="M520 398 C 700 356, 860 434, 1060 392 S 1340 342, 1580 388" stroke="url(#wave-line)" stroke-width="1.5"/>
-    <path d="M560 416 C 740 382, 910 448, 1110 408 S 1380 364, 1590 404" stroke="url(#wave-line)" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="270" y="330" text-anchor="middle" font-family="'Inter', sans-serif" font-size="14" font-weight="600" fill="#B5BBCB">Sitara 5.0 · Liquid Glass Multi-Platform Studio</text>
   </g>
-
-  <!-- Quiet starfield -->
-  <g fill="#FFF5DA">
-    <circle cx="96" cy="78" r="1.4" opacity="0.45"/>
-    <circle cx="164" cy="396" r="1.2" opacity="0.35"/>
-    <circle cx="486" cy="72" r="1.3" opacity="0.4"/>
-    <circle cx="892" cy="64" r="1.1" opacity="0.32"/>
-    <circle cx="1178" cy="86" r="1.5" opacity="0.48"/>
-    <circle cx="1374" cy="144" r="1.2" opacity="0.36"/>
-    <circle cx="1488" cy="282" r="1.4" opacity="0.42"/>
-    <circle cx="1294" cy="378" r="1.1" opacity="0.3"/>
-    <circle cx="748" cy="432" r="1" opacity="0.28"/>
-  </g>
-
-  <!-- Monumental Split Four-Point Star Mark centered at (310, 240) -->
-  <g transform="translate(130 60) scale(3.333333)">
-    <g filter="url(#star-glow)">
-      <path d="M54.00,22.00 Q55.00,38.74 64.72,46.76 Q51.65,53.33 37.67,57.69 Q31.13,54.54 22.00,54.00 Q52.20,52.20 54.00,22.00 Z" fill="url(#star-upper)"/>
-      <path d="M54.00,22.00 Q52.60,46.40 51.42,52.78 Q46.40,52.60 22.00,54.00 Q52.20,52.20 54.00,22.00 Z" fill="url(#star-blade)"/>
-      <path d="M70.33,50.31 Q76.87,53.46 86.00,54.00 Q55.80,55.80 54.00,86.00 Q53.00,69.26 43.28,61.24 Q57.25,56.89 70.33,50.31 Z" fill="url(#star-lower)"/>
-      <path d="M86.00,54.00 Q61.60,55.40 57.03,56.34 Q55.40,61.60 54.00,86.00 Q55.80,55.80 86.00,54.00 Z" fill="url(#star-bevel)"/>
-    </g>
-    <!-- Satellite node -->
-    <circle cx="77.4" cy="40.9" r="3.6" fill="#FFD166" fill-opacity="0.24"/>
-    <circle cx="77.4" cy="40.9" r="1.8" fill="#FFF2C2"/>
-  </g>
-
-  <!-- Editorial Wordmark & Tagline -->
-  <g font-family="'Plus Jakarta Sans', 'Inter', 'DejaVu Sans', 'Noto Sans', -apple-system, sans-serif">
-    <text x="540" y="218" font-size="112" font-weight="800" letter-spacing="-3.2" fill="#FFFFFF">Sitara</text>
-    <text x="546" y="276" font-size="34" font-weight="500" letter-spacing="-0.3" fill="#E4E4EA">Your music, across every screen.</text>
-    <rect x="546" y="304" width="112" height="3.5" rx="1.75" fill="url(#accent-bar)"/>
-    <text x="546" y="346" font-size="20" font-weight="600" letter-spacing="0.3" fill="#A6A6B2">Android  ·  Desktop  ·  Web Studio</text>
-  </g>
-
-  <!-- Subtle right-corner open-source signature (safe across all SVG rasterizers) -->
-  <text x="1524" y="432" text-anchor="end" font-family="'Plus Jakarta Sans', 'Inter', 'DejaVu Sans', sans-serif" font-size="16" font-weight="500" letter-spacing="0.4" fill="#7C7C8E">Open Source  ·  GPL-3.0  ·  Star and Orbit v2</text>
 </svg>

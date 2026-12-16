@@ -115,4 +115,90 @@ class PlaylistFilesTest {
         assertEquals(listOf(SourceSong(title = "B", artist = "A", durationMs = 10_000)), parsePlaylistFile("download", m3u))
         assertEquals(listOf(SourceSong(title = "B", artist = "A")), parsePlaylistFile("export.CSV", "B,A\n"))
     }
+
+    @Test
+    fun `PLS playlists read numbered entries, durations, links, and sniff without extension`() {
+        val pls = """
+            [playlist]
+            NumberOfEntries=3
+            ; comment
+            Length1=214
+            Title1=Orchid Lane - Rain on Tin
+            File1=https://music.youtube.com/watch?v=x7kGuhlXmFI
+            File2=/sdcard/Music/Tame_Impala - Elephant.flac
+            Length2=-1
+            File3=https://example.org/stream.ogg
+            Title3=Solo Piece
+            Version=2
+        """.trimIndent()
+        val expected = listOf(
+            SourceSong(title = "Rain on Tin", artist = "Orchid Lane", durationMs = 214_000, link = "https://music.youtube.com/watch?v=x7kGuhlXmFI"),
+            SourceSong(title = "Elephant", artist = "Tame Impala"),
+            SourceSong(title = "Solo Piece", artist = "", link = "https://example.org/stream.ogg"),
+        )
+        assertEquals(expected, parsePlaylistFile("roadtrip.pls", pls))
+        assertEquals(expected, parsePlaylistFile("untitled", pls))
+    }
+
+    @Test
+    fun `XSPF playlists decode entities, CDATA, duration ms, and ignore nested extension tags`() {
+        val xspf = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <playlist version="1" xmlns="http://xspf.org/ns/0/">
+              <trackList>
+                <track>
+                  <title>Salt &amp; Light</title>
+                  <creator><![CDATA[River & Moon]]></creator>
+                  <album>Blue &#38; Gold</album>
+                  <duration>195000</duration>
+                  <location>https://youtu.be/x7kGuhlXmFI</location>
+                  <extension application="sitara"><title>Ignored Nested Title</title></extension>
+                </track>
+                <track>
+                  <location>file:///Music/Daft%20Punk%20-%20Voyager.mp3</location>
+                </track>
+              </trackList>
+            </playlist>
+        """.trimIndent()
+        val expected = listOf(
+            SourceSong("Salt & Light", "River & Moon", "Blue & Gold", 195_000, "https://youtu.be/x7kGuhlXmFI"),
+            SourceSong("Voyager", "Daft Punk"),
+        )
+        assertEquals(expected, parsePlaylistFile("mix.xspf", xspf))
+        assertEquals(expected, parsePlaylistFile("unknown", xspf))
+    }
+
+    @Test
+    fun `JSON backups support Soundiiz arrays, JSPF playlists, and Metrolist exports`() {
+        val soundiiz = """
+            [
+              {"title":"Afterglow","artists":["Orchid Lane","Lumen Drift"],"album":{"name":"Paper Lanterns"},"durationMs":201234,"url":"https://youtu.be/x7kGuhlXmFI"},
+              {"track":{"name":"Short \"Cut\"","artists":[{"name":"Mira"}],"album":"Singles","duration_ms":145000}}
+            ]
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                SourceSong("Afterglow", "Orchid Lane, Lumen Drift", "Paper Lanterns", 201_234, "https://youtu.be/x7kGuhlXmFI"),
+                SourceSong("Short \"Cut\"", "Mira", "Singles", 145_000),
+            ),
+            parsePlaylistFile("soundiiz.json", soundiiz),
+        )
+
+        val jspf = """
+            {"playlist":{"title":"Evening","track":[{"title":"Intro","creator":"Anoushka","duration":8000,"location":["https://example.org/intro"]}]}}
+        """.trimIndent()
+        assertEquals(
+            listOf(SourceSong("Intro", "Anoushka", "", 8_000, "https://example.org/intro")),
+            parsePlaylistFile("export", jspf),
+        )
+
+        val metrolist = """
+            {"playlists":[{"name":"Mix","songs":[{"title":"Monsoon","artists":[{"name":"Xefer"}],"duration":201,"album":"Single"}]}]}
+        """.trimIndent()
+        assertEquals(
+            listOf(SourceSong("Monsoon", "Xefer", "Single", 201_000)),
+            parsePlaylistFile("backup.json", metrolist),
+        )
+        assertEquals(emptyList<SourceSong>(), parseJsonPlaylist("{broken"))
+    }
 }

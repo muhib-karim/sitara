@@ -1,6 +1,26 @@
-/* Sitara Web Studio v4.0 NOVA Service Worker */
-const CACHE_NAME = "sitara-studio-v6";
-const ASSETS = ["./", "./index.html", "../glass.css", "./studio.css", "../shared.js", "./pkg/sitara_core.js", "./pkg/sitara_core_bg.wasm", "./sitara-core-bridge.js", "./shader.js", "./poster.js", "./studio.js", "./manifest.webmanifest", "../assets/icon.svg"];
+/* Sitara Web Studio v5.0 Service Worker */
+const CACHE_NAME = "sitara-studio-v8";
+const ASSETS = [
+  "./",
+  "./index.html",
+  "../glass.css",
+  "./studio.css",
+  "../shared.js",
+  "./pkg/sitara_core.js",
+  "./pkg/sitara_core_bg.wasm",
+  "./sitara-core-bridge.js",
+  "./shader.js",
+  "./poster.js",
+  "./studio.js",
+  "./manifest.webmanifest",
+  "../assets/icon.svg",
+  "../assets/fonts/inter_regular.ttf",
+  "../assets/fonts/inter_medium.ttf",
+  "../assets/fonts/inter_semibold.ttf",
+  "../assets/fonts/inter_bold.ttf",
+  "../assets/fonts/inter_display_bold.ttf",
+  "../assets/fonts/inter_display_extrabold.ttf",
+];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {

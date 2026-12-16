@@ -28,6 +28,9 @@
         <item quantity="one">%1$d result</item>
         <item quantity="other">%1$d results</item>
     </plurals>
+    <string name="search_top_result">Top result</string>
+    <string name="search_song">Song</string>
+    <string name="search_album">Album</string>
     <string name="search_songs">Songs</string>
     <string name="search_albums">Albums</string>
     <string name="search_artists">Artists</string>

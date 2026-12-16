@@ -2,15 +2,20 @@
 /// without any external `jni` crate dependency.
 /// Function pointer slot indices verified directly against OpenJDK / Android `jni.h` (`JNINativeInterface_`).
 
+use std::borrow::Cow;
+use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CStr};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Mutex;
 
-use crate::dsp::{StreamingDsp, VocalCrossfeedProcessor};
+use crate::dsp::{StreamingDsp, StudioDspChain, VocalCrossfeedProcessor, STUDIO_EQ_BAND_COUNT};
 use crate::palette::extract_oklch_palette;
-use crate::search::{normalize_fold, score_track};
+use crate::search::{normalize_fold, score_track, LibraryIndex, SearchScratch};
 use crate::translit::transliterate_text;
 
+pub type JByte = i8;
 pub type JInt = i32;
+pub type JLong = i64;
 pub type JSize = i32;
 pub type JFloat = f32;
 pub type JBoolean = u8;
@@ -19,6 +24,7 @@ pub type JObject = *mut c_void;
 pub type JClass = JObject;
 pub type JString = JObject;
 pub type JArray = JObject;
+pub type JByteArray = JArray;
 pub type JIntArray = JArray;
 pub type JFloatArray = JArray;
 
@@ -41,21 +47,32 @@ const SLOT_GET_STRING_UTF_CHARS: usize = 169;
 const SLOT_RELEASE_STRING_UTF_CHARS: usize = 170;
 const SLOT_GET_ARRAY_LENGTH: usize = 171;
 const SLOT_NEW_INT_ARRAY: usize = 179;
-#[allow(dead_code)]
+const SLOT_NEW_FLOAT_ARRAY: usize = 181;
 const SLOT_GET_BYTE_ARRAY_REGION: usize = 200;
 const SLOT_GET_INT_ARRAY_REGION: usize = 203;
 const SLOT_GET_FLOAT_ARRAY_REGION: usize = 205;
 const SLOT_SET_INT_ARRAY_REGION: usize = 211;
 const SLOT_SET_FLOAT_ARRAY_REGION: usize = 213;
 
+struct NativeLibraryEntry {
+    index: LibraryIndex,
+    scratch: SearchScratch,
+}
+
 static JNI_SING_PROCESSOR: Mutex<VocalCrossfeedProcessor> =
     Mutex::new(VocalCrossfeedProcessor::new());
+static JNI_STUDIO_DSP: Mutex<StudioDspChain> = Mutex::new(StudioDspChain::new());
+static JNI_SPECTRUM_DSP: Mutex<StudioDspChain> = Mutex::new(StudioDspChain::new());
+static NEXT_LIBRARY_HANDLE: AtomicI64 = AtomicI64::new(1);
+static LIBRARY_INDEXES: Mutex<Option<HashMap<i64, NativeLibraryEntry>>> = Mutex::new(None);
 
 type FnNewStringUtf = unsafe extern "system" fn(JniEnv, *const c_char) -> JString;
 type FnGetStringUtfChars = unsafe extern "system" fn(JniEnv, JString, *mut JBoolean) -> *const c_char;
 type FnReleaseStringUtfChars = unsafe extern "system" fn(JniEnv, JString, *const c_char);
 type FnGetArrayLength = unsafe extern "system" fn(JniEnv, JArray) -> JSize;
 type FnNewIntArray = unsafe extern "system" fn(JniEnv, JSize) -> JIntArray;
+type FnNewFloatArray = unsafe extern "system" fn(JniEnv, JSize) -> JFloatArray;
+type FnGetByteArrayRegion = unsafe extern "system" fn(JniEnv, JByteArray, JSize, JSize, *mut JByte);
 type FnGetIntArrayRegion = unsafe extern "system" fn(JniEnv, JIntArray, JSize, JSize, *mut JInt);
 type FnGetFloatArrayRegion = unsafe extern "system" fn(JniEnv, JFloatArray, JSize, JSize, *mut JFloat);
 type FnSetIntArrayRegion = unsafe extern "system" fn(JniEnv, JIntArray, JSize, JSize, *const JInt);
@@ -394,4 +411,312 @@ pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore
     let (camelot, musical) = dsp.camelot_and_musical_key();
     let out = format!("{camelot}|{musical}|{bpm}");
     string_to_jstring(env, &out)
+}
+
+/// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
+/// `external fun nativeCreateLibraryIndex(packedUtf8: ByteArray): Long`
+/// Parses `\x1E`-separated records with `\x1F`-separated fields (`title\x1Fartist\x1Falbum`).
+///
+/// # Safety
+/// Must be called by JVM/ART with a valid `JNIEnv*` and JNI local references.
+#[no_mangle]
+pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore_nativeCreateLibraryIndex(
+    env: JniEnv,
+    _cls: JClass,
+    packed_utf8: JByteArray,
+) -> JLong {
+    if env.is_null() || packed_utf8.is_null() {
+        return 0;
+    }
+    let Some(len_ptr) = jni_slot(env, SLOT_GET_ARRAY_LENGTH) else {
+        return 0;
+    };
+    let Some(get_b_ptr) = jni_slot(env, SLOT_GET_BYTE_ARRAY_REGION) else {
+        return 0;
+    };
+    let len_fn: FnGetArrayLength = std::mem::transmute(len_ptr);
+    let get_b: FnGetByteArrayRegion = std::mem::transmute(get_b_ptr);
+
+    let len = len_fn(env, packed_utf8);
+    if len < 0 || len > 128 * 1024 * 1024 {
+        return 0;
+    }
+    let index = if len == 0 {
+        LibraryIndex::default()
+    } else {
+        let mut raw = vec![0u8; len as usize];
+        get_b(env, packed_utf8, 0, len, raw.as_mut_ptr().cast::<JByte>());
+        let text: Cow<'_, str> = match std::str::from_utf8(&raw) {
+            Ok(s) => Cow::Borrowed(s),
+            Err(_) => String::from_utf8_lossy(&raw),
+        };
+        LibraryIndex::from_packed_records(&text)
+    };
+
+    let handle = NEXT_LIBRARY_HANDLE.fetch_add(1, Ordering::Relaxed);
+    let entry = NativeLibraryEntry {
+        index,
+        scratch: SearchScratch::new(),
+    };
+    let mut table = LIBRARY_INDEXES
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    table.get_or_insert_with(HashMap::new).insert(handle, entry);
+    handle
+}
+
+/// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
+/// `external fun nativeQueryLibraryIndex(handle: Long, query: String, limit: Int): IntArray?`
+/// Returns interleaved `[idx0, score0, idx1, score1, ...]` with scores scaled to `0..=20_000`.
+///
+/// # Safety
+/// Must be called by JVM/ART with a valid `JNIEnv*` and JNI local references.
+#[no_mangle]
+pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore_nativeQueryLibraryIndex(
+    env: JniEnv,
+    _cls: JClass,
+    handle: JLong,
+    query: JString,
+    limit: JInt,
+) -> JIntArray {
+    if env.is_null() || handle <= 0 {
+        return std::ptr::null_mut();
+    }
+    let Some(new_int_arr_ptr) = jni_slot(env, SLOT_NEW_INT_ARRAY) else {
+        return std::ptr::null_mut();
+    };
+    let Some(set_int_reg_ptr) = jni_slot(env, SLOT_SET_INT_ARRAY_REGION) else {
+        return std::ptr::null_mut();
+    };
+    let new_int_arr: FnNewIntArray = std::mem::transmute(new_int_arr_ptr);
+    let set_int_reg: FnSetIntArrayRegion = std::mem::transmute(set_int_reg_ptr);
+
+    if limit <= 0 || query.is_null() {
+        return new_int_arr(env, 0);
+    }
+    let q = jstring_to_string(env, query);
+    if normalize_fold(&q).is_empty() {
+        return new_int_arr(env, 0);
+    }
+
+    let packed: Option<Vec<JInt>> = {
+        let mut table = LIBRARY_INDEXES
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        table.as_mut().and_then(|map| {
+            map.get_mut(&handle).map(|entry| {
+                let hits = entry
+                    .index
+                    .search_with_scratch(&q, limit as usize, &mut entry.scratch);
+                let mut out = Vec::with_capacity(hits.len() * 2);
+                for hit in hits {
+                    let scaled = if hit.score <= 0.0 {
+                        0
+                    } else {
+                        ((hit.score.clamp(0.0, 1.0) * 20_000.0).round() as JInt).clamp(1, 20_000)
+                    };
+                    out.push(hit.index as JInt);
+                    out.push(scaled);
+                }
+                out
+            })
+        })
+    };
+
+    let Some(packed) = packed else {
+        return std::ptr::null_mut();
+    };
+    let out_arr = new_int_arr(env, packed.len() as JSize);
+    if out_arr.is_null() {
+        return std::ptr::null_mut();
+    }
+    if !packed.is_empty() {
+        set_int_reg(env, out_arr, 0, packed.len() as JSize, packed.as_ptr());
+    }
+    out_arr
+}
+
+/// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
+/// `external fun nativeFreeLibraryIndex(handle: Long): Boolean`
+///
+/// # Safety
+/// Must be called by JVM/ART with a valid `JNIEnv*`.
+#[no_mangle]
+pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore_nativeFreeLibraryIndex(
+    _env: JniEnv,
+    _cls: JClass,
+    handle: JLong,
+) -> JBoolean {
+    if handle <= 0 {
+        return 0;
+    }
+    let mut table = LIBRARY_INDEXES
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let removed = table
+        .as_mut()
+        .and_then(|map| map.remove(&handle))
+        .is_some();
+    if removed { 1 } else { 0 }
+}
+
+/// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
+/// `external fun nativeProcessStudioChain(samples: FloatArray, frameCount: Int, sampleRate: Int, bandsDb: FloatArray, preampDb: Float, spatialWidth: Float, bassWarmth: Float, vocalCut: Float, crossfeedStrength: Float, eqEnabled: Boolean): Boolean`
+///
+/// # Safety
+/// Must be called by JVM/ART with a valid `JNIEnv*` and JNI local references.
+#[no_mangle]
+pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore_nativeProcessStudioChain(
+    env: JniEnv,
+    _cls: JClass,
+    samples: JFloatArray,
+    frame_count: JInt,
+    sample_rate: JInt,
+    bands_db: JFloatArray,
+    preamp_db: JFloat,
+    spatial_width: JFloat,
+    bass_warmth: JFloat,
+    vocal_cut: JFloat,
+    crossfeed_strength: JFloat,
+    eq_enabled: JBoolean,
+) -> JBoolean {
+    if env.is_null() || samples.is_null() || frame_count <= 0 || sample_rate < 8_000 {
+        return 0;
+    }
+    let Some(len_ptr) = jni_slot(env, SLOT_GET_ARRAY_LENGTH) else {
+        return 0;
+    };
+    let Some(get_f_ptr) = jni_slot(env, SLOT_GET_FLOAT_ARRAY_REGION) else {
+        return 0;
+    };
+    let Some(set_f_ptr) = jni_slot(env, SLOT_SET_FLOAT_ARRAY_REGION) else {
+        return 0;
+    };
+    let len_fn: FnGetArrayLength = std::mem::transmute(len_ptr);
+    let get_f: FnGetFloatArrayRegion = std::mem::transmute(get_f_ptr);
+    let set_f: FnSetFloatArrayRegion = std::mem::transmute(set_f_ptr);
+
+    let arr_len = len_fn(env, samples);
+    let needed = (frame_count as usize).saturating_mul(2);
+    if arr_len < 2 || (arr_len as usize) < needed || needed > 16 * 1024 * 1024 {
+        return 0;
+    }
+
+    let mut bands = [0.0f32; STUDIO_EQ_BAND_COUNT];
+    if !bands_db.is_null() {
+        let bands_len = (len_fn(env, bands_db).max(0) as usize).min(STUDIO_EQ_BAND_COUNT);
+        if bands_len > 0 {
+            get_f(env, bands_db, 0, bands_len as JSize, bands.as_mut_ptr());
+        }
+    }
+
+    let mut stack_buf = [0.0f32; 2048];
+    let mut heap_buf = Vec::new();
+    let buf: &mut [f32] = if needed <= stack_buf.len() {
+        &mut stack_buf[..needed]
+    } else {
+        heap_buf.resize(needed, 0.0);
+        heap_buf.as_mut_slice()
+    };
+    get_f(env, samples, 0, needed as JSize, buf.as_mut_ptr());
+    {
+        let mut chain = JNI_STUDIO_DSP
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        chain.process_interleaved_f32(
+            buf,
+            sample_rate as u32,
+            &bands,
+            preamp_db,
+            spatial_width,
+            bass_warmth,
+            vocal_cut,
+            crossfeed_strength,
+            eq_enabled != 0,
+        );
+    }
+    set_f(env, samples, 0, needed as JSize, buf.as_ptr());
+    1
+}
+
+/// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
+/// `external fun nativeAnalyzeSpectrum(samples: FloatArray, frameCount: Int, channels: Int, sampleRate: Int, bandCount: Int): FloatArray?`
+///
+/// # Safety
+/// Must be called by JVM/ART with a valid `JNIEnv*` and JNI local references.
+#[no_mangle]
+pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore_nativeAnalyzeSpectrum(
+    env: JniEnv,
+    _cls: JClass,
+    samples: JFloatArray,
+    frame_count: JInt,
+    channels: JInt,
+    sample_rate: JInt,
+    band_count: JInt,
+) -> JFloatArray {
+    if env.is_null()
+        || samples.is_null()
+        || frame_count <= 0
+        || channels <= 0
+        || sample_rate <= 0
+        || band_count <= 0
+    {
+        return std::ptr::null_mut();
+    }
+    let Some(len_ptr) = jni_slot(env, SLOT_GET_ARRAY_LENGTH) else {
+        return std::ptr::null_mut();
+    };
+    let Some(get_f_ptr) = jni_slot(env, SLOT_GET_FLOAT_ARRAY_REGION) else {
+        return std::ptr::null_mut();
+    };
+    let Some(new_f_ptr) = jni_slot(env, SLOT_NEW_FLOAT_ARRAY) else {
+        return std::ptr::null_mut();
+    };
+    let Some(set_f_ptr) = jni_slot(env, SLOT_SET_FLOAT_ARRAY_REGION) else {
+        return std::ptr::null_mut();
+    };
+    let len_fn: FnGetArrayLength = std::mem::transmute(len_ptr);
+    let get_f: FnGetFloatArrayRegion = std::mem::transmute(get_f_ptr);
+    let new_f: FnNewFloatArray = std::mem::transmute(new_f_ptr);
+    let set_f: FnSetFloatArrayRegion = std::mem::transmute(set_f_ptr);
+
+    let arr_len = len_fn(env, samples);
+    let needed = (frame_count as usize).saturating_mul(channels as usize);
+    if arr_len <= 0 || needed == 0 || (arr_len as usize) < needed || needed > 16 * 1024 * 1024 {
+        return std::ptr::null_mut();
+    }
+
+    let mut stack_buf = [0.0f32; 2048];
+    let mut heap_buf = Vec::new();
+    let buf: &mut [f32] = if needed <= stack_buf.len() {
+        &mut stack_buf[..needed]
+    } else {
+        heap_buf.resize(needed, 0.0);
+        heap_buf.as_mut_slice()
+    };
+    get_f(env, samples, 0, needed as JSize, buf.as_mut_ptr());
+
+    let result = {
+        let mut chain = JNI_SPECTRUM_DSP
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        chain.analyze_spectrum_f32(
+            buf,
+            channels as usize,
+            sample_rate as u32,
+            band_count as usize,
+        )
+    };
+
+    let Some(vals) = result else {
+        return std::ptr::null_mut();
+    };
+    let out_arr = new_f(env, vals.len() as JSize);
+    if out_arr.is_null() {
+        return std::ptr::null_mut();
+    }
+    if !vals.is_empty() {
+        set_f(env, out_arr, 0, vals.len() as JSize, vals.as_ptr());
+    }
+    out_arr
 }

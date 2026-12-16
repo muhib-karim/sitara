@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -40,17 +41,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -60,6 +66,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,6 +101,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 @Composable
 fun SitaraDesktopApp(controller: DesktopController, autoHideCinemaHud: Boolean = true) {
@@ -106,13 +114,13 @@ fun SitaraDesktopApp(controller: DesktopController, autoHideCinemaHud: Boolean =
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().weight(1f).padding(start = 12.dp, end = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     LeftGlassSidebar(state, controller, Modifier.width(236.dp).fillMaxHeight())
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                    LiquidGlass(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(22.dp), chrome.panelGlass) {
                         val open = state.openCollection
                         when { open != null -> CollectionDetailStage(open, state, controller); state.destination == DesktopDestination.HOME -> HomeStage(state, controller); state.destination == DesktopDestination.SEARCH -> SearchStage(state, controller); state.destination == DesktopDestination.LIBRARY -> LibraryStage(state, controller); state.destination == DesktopDestination.PLAYLISTS -> PlaylistsStage(state, controller); state.destination == DesktopDestination.EQUALIZER -> EqualizerStage(state, spectrum, controller); else -> SettingsStage(state, controller) }
                     }
                     SlideRightPanelVisibility(state.isRightPanelOpen) { RightContextPanel(state, spectrum, controller, Modifier.width(356.dp).fillMaxHeight()) }
                 }
-                BottomTransportDock(state, controller, Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 14.dp))
+                BottomTransportDock(state, controller, Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp))
             }
             FadeVisibility(state.statusBanner != null, 160, 160, Modifier.align(Alignment.TopCenter).padding(top = 18.dp)) {
                 state.statusBanner?.let { b -> LiquidGlass(Modifier.clip(PillShape).clickableHand(onClick = controller::dismissBanner), PillShape, chrome.dockGlass, accentHighlight = chrome.accent) { Row(Modifier.padding(horizontal = 18.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { SitaraLogoMark(Modifier.size(14.dp), chrome.accent); Text(b, color = chrome.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) } } }
@@ -128,7 +136,7 @@ private fun LeftGlassSidebar(state: DesktopUiState, controller: DesktopControlle
     fun commit() { if (draft.isNotBlank()) { controller.createPlaylist(draft); draft = "" }; creating = false }
     LiquidGlass(modifier, RoundedCornerShape(20.dp), chrome.sidebarGlass) {
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 18.dp)) {
-            Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { SitaraLogoMark(Modifier.size(25.dp), chrome.accent); Text("Sitara", color = chrome.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp) }
+            Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { SitaraLogoMark(Modifier.size(25.dp), DesktopColors.StarlightGold); Text("Sitara", color = chrome.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp) }
             Spacer(Modifier.height(14.dp))
             val (sInt, sHov) = rememberHoverState()
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (sHov) chrome.activeGlassFill else chrome.subtleFill()).border(0.5.dp, chrome.hairline, RoundedCornerShape(12.dp)).hoverable(sInt).clickableHand(onClick = controller::openCommandPalette).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) { Icon(DesktopIcons.Search, null, tint = chrome.textSecondary, modifier = Modifier.size(14.dp)); SingleLineText(strings.commandTrigger, chrome.textSecondary, 12.5f, FontWeight.Medium) }
@@ -171,14 +179,15 @@ private fun HomeStage(state: DesktopUiState, controller: DesktopController) {
     val albums = remember(items, state.catalogAlbums) { (items.mapNotNull { (it as? HomeItem.AlbumCard)?.album } + state.catalogAlbums).distinctBy { it.id } }
     val playlists = remember(items, state.catalogPlaylists) { (items.mapNotNull { (it as? HomeItem.PlaylistCard)?.playlist } + state.catalogPlaylists).distinctBy { it.id } }
     val recent = remember(state.playHistory) { state.playHistory.asReversed().map { it.track }.distinctBy { it.id }.take(6) }
-    StageScrollColumn(spacing = 24.dp) {
+    StageScrollColumn(spacing = 22.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SpaceBetweenRow { Column { StageTitle(greeting, 30f, -0.8f); Text(if (state.homeLoading) "Syncing live shelves…" else "${state.catalogTracks.size} tracks ready · ${state.resolverStatus.label}", color = chrome.textSecondary, fontSize = 13.sp) }; if (quick.isNotEmpty()) StudioPillButton(strings.playAll, DesktopIcons.Play, true) { controller.playTracks(quick, 0) } }
             if (state.homePage.chips.isNotEmpty()) ChipStrip(state.homePage.chips, { it.title }, { state.selectedMoodChip?.params == it.params }, scrollable = true, onSelect = controller::selectMoodChip)
         }
-        if (quick.isNotEmpty()) StageSection(strings.quickPicks, "Instant playback with hover actions", 10.dp) { TwoColumnGrid(quick, 6.dp, 12.dp) { t, mod -> StudioTrackRow(t, state, controller, compactQuick = true, modifier = mod) { controller.playTracks(quick, quick.indexOf(t)) } } }
-        if (albums.isNotEmpty()) StageSection(strings.featuredAlbums) { MediaShelfRow(albums, { it.id }, { it.title }, { listOfNotNull(it.artist, it.year?.toString()).joinToString(" · ") }, { it.artwork }, controller::openAlbum, { if (it.tracks.isNotEmpty()) controller.playTracks(it.tracks, 0) else controller.openAlbum(it) }) }
-        if (playlists.isNotEmpty()) StageSection(strings.curatedPlaylists) { MediaShelfRow(playlists, { it.id }, { it.title }, { it.description.ifBlank { it.curator.ifBlank { "${it.tracks.size} songs" } } }, { it.artwork }, controller::openCuratedPlaylist, { if (it.tracks.isNotEmpty()) controller.playTracks(it.tracks, 0) else controller.openCuratedPlaylist(it) }) }
+        (state.currentTrack ?: quick.firstOrNull())?.let { hero -> HeroSpotlightCard(hero, state, controller) }
+        if (quick.isNotEmpty()) StageSection(strings.quickPicks, "Instant playback with aligned favorites", 10.dp) { TwoColumnGrid(quick, 6.dp, 12.dp) { t, mod -> StudioTrackRow(t, state, controller, compactQuick = true, modifier = mod) { controller.playTracks(quick, quick.indexOf(t)) } } }
+        if (albums.isNotEmpty()) PagedMediaShelf(strings.featuredAlbums, albums, { it.id }, { it.title }, { listOfNotNull(it.artist, it.year?.toString()).joinToString(" · ") }, { it.artwork }, controller::openAlbum) { if (it.tracks.isNotEmpty()) controller.playTracks(it.tracks, 0) else controller.openAlbum(it) }
+        if (playlists.isNotEmpty()) PagedMediaShelf(strings.curatedPlaylists, playlists, { it.id }, { it.title }, { it.description.ifBlank { it.curator.ifBlank { "${it.tracks.size} songs" } } }, { it.artwork }, controller::openCuratedPlaylist) { if (it.tracks.isNotEmpty()) controller.playTracks(it.tracks, 0) else controller.openCuratedPlaylist(it) }
         val moods = state.moodSections.flatMap { it.moods }.take(8)
         if (moods.isNotEmpty()) StageSection(strings.moods) { HorizontalScrollRow(10.dp) { moods.forEach { m -> Row(Modifier.clip(RoundedCornerShape(12.dp)).background(chrome.subtleFill(0.06f, 0.72f)).clickableHand { controller.navigate(DesktopDestination.SEARCH); controller.submitSearch(m.title) }.padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.width(4.dp).height(40.dp).background(Color(m.colorArgb))); Spacer(Modifier.width(12.dp)); Text(m.title, color = chrome.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) } } } }
         if (recent.isNotEmpty()) StageSection(strings.recentlyPlayed, spacing = 8.dp) { recent.forEach { StudioTrackRow(it, state, controller) } }
@@ -186,10 +195,74 @@ private fun HomeStage(state: DesktopUiState, controller: DesktopController) {
 }
 
 @Composable
-private fun ArtworkShelfCard(title: String, subtitle: String, artwork: Artwork, onClick: () -> Unit, onQuickPlay: () -> Unit) {
+private fun HeroSpotlightCard(track: Track, state: DesktopUiState, controller: DesktopController) {
+    val chrome = LocalDesktopChrome.current
+    val sigCol = if (state.settings.pureBypass) DesktopColors.PureEmerald else DesktopColors.StarlightGold
+    LiquidGlass(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp), chrome.cardSurface, accentHighlight = chrome.accent) {
+        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            NowPlayingArtworkCard(track.artwork, 88.dp, 14.dp, state.isPlaying && state.currentTrack?.id == track.id, coverSeed = track.id)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("FEATURED SPOTLIGHT", color = DesktopColors.StarlightGold, fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+                SingleLineText(track.title, chrome.textPrimary, 21f, FontWeight.ExtraBold)
+                SingleLineText(listOf(track.artist, track.album, formatDuration(track.durationMs)).filter(String::isNotBlank).joinToString(" · "), chrome.textSecondary, 13f, FontWeight.Medium)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                StudioPillButton(if (state.isPlaying && state.currentTrack?.id == track.id) "Cinema" else "Play Now", if (state.isPlaying && state.currentTrack?.id == track.id) DesktopIcons.Fullscreen else DesktopIcons.Play, true) {
+                    if (state.currentTrack?.id == track.id) controller.toggleCinemaStage() else controller.playTrack(track)
+                }
+                StudioChip("Signal Path", false) { controller.openSignalPath() }
+                Box(Modifier.size(8.dp).clip(CircleShape).background(sigCol))
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> PagedMediaShelf(
+    title: String,
+    items: List<T>,
+    key: (T) -> Any,
+    titleOf: (T) -> String,
+    subtitleOf: (T) -> String,
+    artworkOf: (T) -> Artwork,
+    onOpen: (T) -> Unit,
+    onQuickPlay: (T) -> Unit,
+) {
+    val chrome = LocalDesktopChrome.current
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SpaceBetweenRow {
+            SectionHeader(title)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                SmallIconAction(DesktopIcons.Previous, chrome.textSecondary) {
+                    scope.launch { listState.animateScrollToItem((listState.firstVisibleItemIndex - 2).coerceAtLeast(0)) }
+                }
+                SmallIconAction(DesktopIcons.Next, chrome.textSecondary) {
+                    scope.launch { listState.animateScrollToItem((listState.firstVisibleItemIndex + 2).coerceAtMost((items.size - 1).coerceAtLeast(0))) }
+                }
+            }
+        }
+        LazyRow(
+            state = listState,
+            modifier = Modifier.fillMaxWidth().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                drawContent()
+                drawRect(Brush.horizontalGradient(0f to Color.Black, 0.90f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+            },
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            items(items, key = key) { item ->
+                ArtworkShelfCard(titleOf(item), subtitleOf(item), artworkOf(item), key(item).toString(), { onOpen(item) }, { onQuickPlay(item) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtworkShelfCard(title: String, subtitle: String, artwork: Artwork, seedHint: String? = null, onClick: () -> Unit, onQuickPlay: () -> Unit) {
     val chrome = LocalDesktopChrome.current; val (interaction, hovered) = rememberHoverState(); val lift by animateDpAsState(if (hovered) (-3).dp else 0.dp, tween(150), label = "shelfLift")
     Column(Modifier.width(156.dp).offset(y = lift).hoverable(interaction).clickableHand(onClick = onClick)) {
-        Box { DesktopArtworkSurface(artwork, 12.dp, Modifier.size(156.dp).shadow(if (hovered) 18.dp else 10.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.55f))); if (hovered) LiquidGlass(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp).clip(CircleShape).clickableHand(onClick = onQuickPlay), CircleShape, Color.Black.copy(alpha = 0.62f), showSheen = false, contentAlignment = Alignment.Center) { Icon(DesktopIcons.Play, "Play", tint = Color.White, modifier = Modifier.size(15.dp)) } }
+        Box { DesktopArtworkSurface(artwork, 12.dp, Modifier.size(156.dp).shadow(if (hovered) 18.dp else 10.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.55f)), coverSeed = seedHint); if (hovered) LiquidGlass(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp).clip(CircleShape).clickableHand(onClick = onQuickPlay), CircleShape, Color.Black.copy(alpha = 0.62f), showSheen = false, contentAlignment = Alignment.Center) { Icon(DesktopIcons.Play, "Play", tint = Color.White, modifier = Modifier.size(15.dp)) } }
         Spacer(Modifier.height(9.dp)); SingleLineText(title, chrome.textPrimary, 13.5f, FontWeight.SemiBold); Spacer(Modifier.height(2.dp)); SingleLineText(subtitle, chrome.textSecondary, 11.5f)
     }
 }
@@ -248,10 +321,11 @@ private fun ListeningStatsPanel(state: DesktopUiState, controller: DesktopContro
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) { listOf("Total plays" to stats.plays.toString(), "Listening time" to formatListening(stats.listenedMs), "Peak hour" to (stats.peakHour?.let { "%02d:00".format(it) } ?: "—")).forEach { (lbl, v) -> Column(Modifier.weight(1f).liquidGlass(RoundedCornerShape(16.dp), tint = chrome.cardSurface, showSheen = false).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(lbl, color = chrome.textSecondary, fontSize = 12.sp); Text(v, color = chrome.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace, style = TabularNumStyle) } } }
         GlassCard(cornerRadius = 18.dp, padding = 16.dp, spacing = 10.dp) {
             Text("24-hour listening activity", color = chrome.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Canvas(Modifier.fillMaxWidth().height(92.dp)) { val maxV = stats.listenedByHour.maxOrNull()?.coerceAtLeast(1L) ?: 1L; val slot = size.width / 24f; val bw = (slot * 0.58f).coerceAtLeast(3f); stats.listenedByHour.forEachIndexed { hr, ms -> val h = size.height * (0.08f + (ms.toFloat() / maxV).coerceIn(0f, 1f) * 0.92f); drawRoundRect(if (ms > 0L) chrome.accent else chrome.hairline, Offset(hr * slot + (slot - bw) / 2f, size.height - h), Size(bw, h), CornerRadius(3f)) } }
-            SpaceBetweenRow { listOf("00:00", "06:00", "12:00", "18:00", "23:00").forEach { Text(it, color = chrome.textMuted, fontSize = 10.5.sp, style = TabularNumStyle) } }
+            Canvas(Modifier.fillMaxWidth().height(92.dp)) { val maxV = stats.listenedByHour.maxOrNull()?.coerceAtLeast(1L) ?: 1L; val slot = size.width / 24f; val bw = (slot * 0.56f).coerceAtLeast(3f); stats.listenedByHour.forEachIndexed { hr, ms -> val h = size.height * (0.08f + (ms.toFloat() / maxV).coerceIn(0f, 1f) * 0.92f); drawRoundRect(if (ms > 0L) DesktopColors.StarlightGold else chrome.hairline, Offset(hr * slot + (slot - bw) / 2f, size.height - h), Size(bw, h), CornerRadius(6f)) } }
+            SpaceBetweenRow { listOf("00:00", "06:00", "12:00", "18:00", "24:00").forEach { Text(it, color = chrome.textMuted, fontSize = 10.5.sp, style = TabularNumStyle) } }
         }
-        if (stats.topSongs.isNotEmpty()) { SectionHeader("Top tracks"); Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { stats.topSongs.forEachIndexed { idx, t -> StudioTrackRow(t.track, state, controller, idx + 1, "${t.plays} plays") } } }
+        Spacer(Modifier.height(2.dp))
+        if (stats.topSongs.isNotEmpty()) { SectionHeader("Top tracks"); Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { stats.topSongs.forEachIndexed { idx, t -> StudioTrackRow(t.track, state, controller, idx + 1, "${t.plays} plays") } } }
     }
 }
 
@@ -260,7 +334,28 @@ private fun SonicDnaHeroCard(dna: SonicDna, stats: ListeningStats, rangeLabel: S
     val chrome = LocalDesktopChrome.current; val sec = remember(stats.topArtists, chrome.meshSecondary) { stats.topArtists.firstOrNull()?.artwork?.colors?.firstOrNull()?.let(::Color) ?: chrome.meshSecondary }
     LiquidGlass(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp), tint = chrome.cardSurface, accentHighlight = chrome.accent) {
         Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(156.dp), contentAlignment = Alignment.Center) { Canvas(Modifier.fillMaxSize()) { val c = Offset(size.width / 2f, size.height / 2f); val baseR = size.minDimension * 0.28f; val maxMs = stats.listenedByHour.maxOrNull()?.coerceAtLeast(1L) ?: 1L; drawCircle(Brush.radialGradient(listOf(chrome.accent.copy(alpha = 0.30f), sec.copy(alpha = 0.12f), Color.Transparent), c, size.minDimension * 0.50f), size.minDimension * 0.50f, c); drawCircle(chrome.accent.copy(alpha = 0.28f), baseR * 1.12f, c, style = Stroke(1.3f)); drawCircle(Color.White.copy(alpha = if (chrome.isDark) 0.14f else 0.35f), baseR * 1.56f, c, style = Stroke(0.9f)); stats.listenedByHour.forEachIndexed { hr, ms -> val f = (ms.toFloat() / maxMs).coerceIn(0.08f, 1f); val ang = (hr / 24.0) * 2.0 * PI - PI / 2.0; val r0 = baseR * 1.18f; val r1 = r0 + baseR * (0.10f + f * 0.54f); drawLine(lerp(chrome.accent, sec, hr / 24f).copy(alpha = (0.30f + f * 0.68f).coerceIn(0f, 1f)), Offset(c.x + (cos(ang) * r0).toFloat(), c.y + (sin(ang) * r0).toFloat()), Offset(c.x + (cos(ang) * r1).toFloat(), c.y + (sin(ang) * r1).toFloat()), 3.2f, StrokeCap.Round) } }; SitaraLogoMark(Modifier.size(34.dp), chrome.textPrimary) }
+            Box(Modifier.size(164.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val c = Offset(size.width / 2f, size.height / 2f); val baseR = size.minDimension * 0.25f; val maxMs = stats.listenedByHour.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+                    drawCircle(Brush.radialGradient(listOf(DesktopColors.StarlightGold.copy(alpha = 0.26f), DesktopColors.PureEmerald.copy(alpha = 0.14f), Color.Transparent), c, size.minDimension * 0.50f), size.minDimension * 0.50f, c)
+                    drawCircle(DesktopColors.StarlightGold.copy(alpha = 0.34f), baseR * 1.12f, c, style = Stroke(1.3f))
+                    drawCircle(Color.White.copy(alpha = if (chrome.isDark) 0.16f else 0.35f), baseR * 1.56f, c, style = Stroke(0.9f))
+                    val poly = Path()
+                    stats.listenedByHour.forEachIndexed { hr, ms ->
+                        val f = (ms.toFloat() / maxMs).coerceIn(0.14f, 1f)
+                        val ang = (hr / 24.0) * 2.0 * PI - PI / 2.0
+                        val r0 = baseR * 1.16f; val r1 = r0 + baseR * (0.14f + f * 0.62f)
+                        val p0 = Offset(c.x + (cos(ang) * r0).toFloat(), c.y + (sin(ang) * r0).toFloat())
+                        val p1 = Offset(c.x + (cos(ang) * r1).toFloat(), c.y + (sin(ang) * r1).toFloat())
+                        if (hr == 0) poly.moveTo(p1.x, p1.y) else poly.lineTo(p1.x, p1.y)
+                        val spokeCol = lerp(DesktopColors.StarlightGold, DesktopColors.PureEmerald, hr / 24f).copy(alpha = (0.42f + f * 0.56f).coerceIn(0f, 1f))
+                        drawLine(spokeCol, p0, p1, 3.4f, StrokeCap.Round)
+                    }
+                    poly.close()
+                    drawPath(poly, DesktopColors.StarlightGold.copy(alpha = 0.28f), style = Stroke(1.2f))
+                }
+                SitaraLogoMark(Modifier.size(34.dp), DesktopColors.StarlightGold)
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SpaceBetweenRow { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) { Icon(DesktopIcons.Dna, null, tint = chrome.accent, modifier = Modifier.size(15.dp)); Text("ZERO-CLOUD SONIC DNA · ${rangeLabel.uppercase(Locale.US)}", color = chrome.accent, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp) }; StudioPillButton("Export DNA Card PNG", DesktopIcons.Export, true, onClick = onExportPng) }
                 Text(dna.archetype, color = chrome.textPrimary, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
@@ -293,39 +388,48 @@ private fun PlaylistsStage(state: DesktopUiState, controller: DesktopController)
 private fun EqualizerStage(state: DesktopUiState, spectrum: FloatArray, controller: DesktopController) {
     val chrome = LocalDesktopChrome.current; val strings = LocalDesktopStrings.current; val eq = state.settings.equaliser; val labels = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
     fun quant(v: Float) = (v * 20f).roundToInt() / 20f
-    StageScrollColumn {
-        SpaceBetweenRow { Column(Modifier.weight(1f).padding(end = 12.dp)) { StageTitle(strings.equalizerTitle, 24f); SingleLineText("31.25 Hz – 16 kHz · ±12 dB bands · ${eq.preset?.label ?: "Custom"}", chrome.textSecondary, 13f) }; Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { StudioChip("Signal Path", state.isSignalPathOpen, onClick = controller::openSignalPath); StudioTogglePill(if (state.settings.pureBypass) "PURE" else "Pure Bypass", state.settings.pureBypass, controller::togglePureBypass); StudioChip(strings.reset, false, onClick = controller::resetEqualiser); StudioTogglePill(if (eq.enabled && !state.settings.pureBypass) "Active" else "Bypass", eq.enabled && !state.settings.pureBypass) { if (state.settings.pureBypass) controller.setPureBypass(false) else controller.setEqualiserEnabled(!eq.enabled) } } }
-        ChipStrip(EqualiserPreset.entries, { it.label }, { eq.enabled && eq.preset == it }, scrollable = true, onSelect = controller::selectEqualiserPreset)
-        Box(Modifier.fillMaxWidth().height(140.dp).liquidGlass(RoundedCornerShape(18.dp), tint = chrome.cardSurface, showSheen = false).padding(horizontal = 18.dp, vertical = 14.dp)) {
+    val effBands = remember(eq, state.autoEqProfile) { DesktopAudioFilterBuilder.effectiveBands(eq, state.autoEqProfile) }
+    StageScrollColumn(spacing = 10.dp, verticalPadding = 12.dp) {
+        SpaceBetweenRow { Column(Modifier.weight(1f).padding(end = 12.dp)) { StageTitle(strings.equalizerTitle, 23f); Text("31.25 Hz – 16 kHz · ±12 dB · ${eq.preset?.label ?: "Custom"} · ${state.autoEqProfile.shortLabel}", color = chrome.textSecondary, fontSize = 12.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }; Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { StudioChip("Signal Path", state.isSignalPathOpen, onClick = controller::openSignalPath); StudioTogglePill(if (state.settings.pureBypass) "PURE" else "Pure Bypass", state.settings.pureBypass, controller::togglePureBypass); StudioChip(strings.reset, false, onClick = controller::resetEqualiser); StudioTogglePill(if (eq.enabled && !state.settings.pureBypass) "Active" else "Bypass", eq.enabled && !state.settings.pureBypass) { if (state.settings.pureBypass) controller.setPureBypass(false) else controller.setEqualiserEnabled(!eq.enabled) } } }
+        GlassCard(cornerRadius = 16.dp, padding = 11.dp, spacing = 6.dp) {
+            SpaceBetweenRow { OverlineLabel("PRESETS"); OverlineLabel("10-BAND TARGET", chrome.accent) }
+            FlowTagWrap(7.dp) { EqualiserPreset.entries.forEach { p -> StudioChip(p.label, eq.enabled && eq.preset == p, compact = true) { controller.selectEqualiserPreset(p) } } }
+            HairlineDivider()
+            SpaceBetweenRow { OverlineLabel("AUTOEQ HEADPHONE PROFILE"); Text(state.autoEqProfile.label, color = chrome.accent, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { AutoEqProfile.entries.chunked(5).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { row.forEach { p -> StudioChip(p.shortLabel, state.autoEqProfile == p, compact = true) { controller.setAutoEqProfile(p) } } } } }
+        }
+        Box(Modifier.fillMaxWidth().height(76.dp).liquidGlass(RoundedCornerShape(18.dp), tint = chrome.cardSurface, showSheen = false).padding(horizontal = 18.dp, vertical = 8.dp)) {
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width; val h = size.height; val mid = h / 2f; listOf(0.05f, 0.275f, 0.5f, 0.725f, 0.95f).forEachIndexed { i, f -> drawLine(if (i == 2) chrome.hairline else chrome.hairline.copy(alpha = 0.45f), Offset(0f, h * f), Offset(w, h * f), if (i == 2) 1.2f else 0.7f) }
                 if (spectrum.isNotEmpty()) { val slot = w / spectrum.size; val bw = (slot * 0.45f).coerceAtLeast(2f); spectrum.forEachIndexed { i, e -> val bh = h * 0.40f * e.coerceIn(0.04f, 1f); drawRoundRect(chrome.accent.copy(alpha = 0.14f), Offset(i * slot + (slot - bw) / 2f, h - bh), Size(bw, bh), CornerRadius(2f)) } }
-                val pts = eq.bandsDb.mapIndexed { i, db -> Offset((i.toFloat() / (EqualiserSettings.BAND_COUNT - 1)) * w, mid - ((if (eq.enabled) (db + eq.preampDb * 0.35f).coerceIn(-12f, 12f) else 0f) / 12f) * (h * 0.42f)) }
+                val active = !state.settings.pureBypass && (eq.enabled || state.autoEqProfile != AutoEqProfile.OFF)
+                val pts = effBands.mapIndexed { i, db -> Offset((i.toFloat() / (EqualiserSettings.BAND_COUNT - 1)) * w, mid - ((if (active) (db + eq.preampDb * 0.35f).coerceIn(-12f, 12f) else 0f) / 12f) * (h * 0.42f)) }
                 val curve = Path().apply { moveTo(pts.first().x, pts.first().y); for (i in 0 until pts.lastIndex) { val cx = (pts[i].x + pts[i + 1].x) / 2f; cubicTo(cx, pts[i].y, cx, pts[i + 1].y, pts[i + 1].x, pts[i + 1].y) } }
-                drawPath(Path().apply { addPath(curve); lineTo(pts.last().x, h); lineTo(pts.first().x, h); close() }, Brush.verticalGradient(listOf(chrome.accent.copy(alpha = if (eq.enabled) 0.26f else 0.08f), Color.Transparent)))
-                val lc = if (eq.enabled) chrome.accent else chrome.textMuted; drawPath(curve, lc, style = Stroke(2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)); pts.forEach { drawCircle(lc, 4f, it); drawCircle(chrome.cardSurface, 1.8f, it) }
+                drawPath(Path().apply { addPath(curve); lineTo(pts.last().x, h); lineTo(pts.first().x, h); close() }, Brush.verticalGradient(listOf(chrome.accent.copy(alpha = if (active) 0.26f else 0.08f), Color.Transparent)))
+                val lc = if (active) chrome.accent else chrome.textMuted; drawPath(curve, lc, style = Stroke(2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)); pts.forEach { drawCircle(lc, 4f, it); drawCircle(chrome.cardSurface, 1.8f, it) }
             }
         }
-        Row(Modifier.fillMaxWidth().liquidGlass(RoundedCornerShape(18.dp), tint = chrome.cardSurface, showSheen = false).padding(horizontal = 16.dp, vertical = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().liquidGlass(RoundedCornerShape(18.dp), tint = chrome.cardSurface, showSheen = false).padding(horizontal = 16.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             VerticalGainFader(strings.preamp, eq.preampDb, chrome.accent, true, controller::setEqualiserPreamp, Modifier.weight(1.1f))
-            Box(Modifier.padding(horizontal = 8.dp).width(0.6.dp).height(160.dp).background(chrome.hairline))
+            Box(Modifier.padding(horizontal = 8.dp).width(0.6.dp).height(114.dp).background(chrome.hairline))
             eq.bandsDb.forEachIndexed { idx, db -> VerticalGainFader(labels[idx], db, chrome.accent, false, { controller.setEqualiserBand(idx, it) }, Modifier.weight(1f)) }
         }
-        GlassCard(cornerRadius = 18.dp, padding = 18.dp, spacing = 14.dp) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) { listOf(Triple("Stereo Soundstage", eq.spatialWidth, { v: Float -> controller.setEqualiserSpatialWidth(quant(v)) }), Triple("Analog Warmth", eq.bassWarmth, { v: Float -> controller.setEqualiserBassWarmth(quant(v)) }), Triple(strings.vocalCut, state.settings.vocalCut, { v: Float -> controller.setVocalCut(quant(v)) })).forEach { (lbl, valF, setter) -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { SpaceBetweenRow { Text(lbl, color = chrome.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold); Text("${(valF * 100f).roundToInt()}%", color = chrome.accent, fontSize = 12.sp, style = TabularNumStyle) }; LiquidGlassCapsuleSlider(valF, setter, Modifier.fillMaxWidth(), chrome.isDark) } } }
+        GlassCard(cornerRadius = 18.dp, padding = 12.dp, spacing = 9.dp) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) { listOf(Triple("Stereo Soundstage", eq.spatialWidth, { v: Float -> controller.setEqualiserSpatialWidth(quant(v)) }), Triple("Analog Warmth", eq.bassWarmth, { v: Float -> controller.setEqualiserBassWarmth(quant(v)) }), Triple(strings.vocalCut, state.settings.vocalCut, { v: Float -> controller.setVocalCut(quant(v)) })).forEach { (lbl, valF, setter) -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) { SpaceBetweenRow { Text(lbl, color = chrome.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold); Text("${(valF * 100f).roundToInt()}%", color = chrome.accent, fontSize = 12.sp, style = TabularNumStyle) }; LiquidGlassCapsuleSlider(valF, setter, Modifier.fillMaxWidth(), chrome.isDark) } } }
             HairlineDivider(); SpaceBetweenRow { Text("${strings.crossfeed} (Bauer bs2b)", color = chrome.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold); ChipStrip(CrossfeedMode.entries, { it.label }, { state.settings.crossfeed == it }, spacing = 6.dp, onSelect = controller::setCrossfeed) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            GlassCard(Modifier.weight(1.2f)) {
-                SpaceBetweenRow { Text("Speed, Pitch & ${strings.loopAb}", color = chrome.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Bold); if (!state.tuning.isDefault) StudioChip("Reset", false, onClick = controller::resetPlaybackTuning) }
+            GlassCard(Modifier.weight(1.2f), padding = 11.dp, spacing = 7.dp) {
+                SpaceBetweenRow { Text("Speed, Pitch & ${strings.loopAb}", color = chrome.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold); if (!state.tuning.isDefault) StudioChip("Reset", false, onClick = controller::resetPlaybackTuning) }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Text("Speed", color = chrome.textSecondary, fontSize = 12.sp, modifier = Modifier.width(46.dp)); ChipStrip(listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f), { "${it}x" }, { abs(state.tuning.speed - it) < 0.02f }, spacing = 6.dp, onSelect = controller::setPlaybackSpeed) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Text("Pitch", color = chrome.textSecondary, fontSize = 12.sp, modifier = Modifier.width(46.dp)); StudioChip("-1 st", false) { controller.setPitchSemitones(state.tuning.semitones - 1) }; Text(if (state.tuning.semitones == 0) "0 st" else String.format(Locale.US, "%+d st", state.tuning.semitones), color = chrome.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, style = TabularNumStyle); StudioChip("+1 st", false) { controller.setPitchSemitones(state.tuning.semitones + 1) }; Spacer(Modifier.weight(1f)); StudioChip("Set A", state.pendingLoopStartMs != null || state.loopRange != null, true) { controller.setLoopPointA() }; StudioChip("Set B", state.loopRange != null, true) { controller.setLoopPointB() }; state.loopRange?.let { r -> StudioChip("${formatDuration(r.startMs)}–${formatDuration(r.endMs)} ×", true, true, onClick = controller::clearLoopRange) } }
             }
-            GlassCard(Modifier.weight(0.9f)) {
-                SpaceBetweenRow { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) { Icon(DesktopIcons.Timer, null, tint = chrome.accent, modifier = Modifier.size(16.dp)); Text("Sleep Timer", color = chrome.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Bold) }; state.sleepTimerRemainingSeconds?.let { Text(formatCountdown(it), color = chrome.accent, fontSize = 13.sp, style = TabularNumStyle, fontWeight = FontWeight.Bold) } }
+            GlassCard(Modifier.weight(0.9f), padding = 11.dp, spacing = 7.dp) {
+                SpaceBetweenRow { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) { Icon(DesktopIcons.Timer, null, tint = chrome.accent, modifier = Modifier.size(16.dp)); Text("Sleep Timer", color = chrome.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }; state.sleepTimerRemainingSeconds?.let { Text(formatCountdown(it), color = chrome.accent, fontSize = 13.sp, style = TabularNumStyle, fontWeight = FontWeight.Bold) } }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { StudioChip("Off", state.sleepTimerRemainingSeconds == null, onClick = controller::cancelSleepTimer); ChipStrip(listOf(15, 30, 45, 60), { "${it}m" }, { false }, spacing = 6.dp, onSelect = controller::startSleepTimer) }
             }
         }
+        Spacer(Modifier.height(2.dp))
     }
 }
 
@@ -335,7 +439,7 @@ private fun VerticalGainFader(label: String, valueDb: Int, accent: Color, highli
     fun yToDb(y: Float) = (((1f - (y / trackH).coerceIn(0f, 1f)) * 24f) - 12f).roundToInt().coerceIn(-EqualiserSettings.MAX_GAIN_DB, EqualiserSettings.MAX_GAIN_DB)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(if (valueDb > 0) "+$valueDb" else valueDb.toString(), color = if (valueDb != 0) accent else chrome.textSecondary, fontSize = 11.sp, style = TabularNumStyle, fontWeight = FontWeight.Bold)
-        Box(Modifier.width(34.dp).height(148.dp).pointerHoverIcon(PointerIcon.Hand).onSizeChanged { trackH = it.height.coerceAtLeast(1).toFloat() }.pointerInput(Unit) { detectTapGestures { onChange(yToDb(it.y)) } }.pointerInput(Unit) { detectVerticalDragGestures { ch, _ -> ch.consume(); onChange(yToDb(ch.position.y)) } }, contentAlignment = Alignment.Center) {
+        Box(Modifier.width(34.dp).height(82.dp).pointerHoverIcon(PointerIcon.Hand).onSizeChanged { trackH = it.height.coerceAtLeast(1).toFloat() }.pointerInput(Unit) { detectTapGestures { onChange(yToDb(it.y)) } }.pointerInput(Unit) { detectVerticalDragGestures { ch, _ -> ch.consume(); onChange(yToDb(ch.position.y)) } }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) { val cx = size.width / 2f; val top = 10f; val bot = size.height - 10f; val mid = (top + bot) / 2f; val thumb = bot - ((valueDb + 12f) / 24f).coerceIn(0f, 1f) * (bot - top); drawLine(if (chrome.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.12f), Offset(cx, top), Offset(cx, bot), 4.5f, StrokeCap.Round); drawLine(chrome.textMuted.copy(alpha = 0.45f), Offset(cx - 8f, mid), Offset(cx + 8f, mid), 1f); drawLine(if (highlighted) accent.copy(alpha = 0.90f) else Color.White.copy(alpha = if (chrome.isDark) 0.86f else 0.78f), Offset(cx, mid), Offset(cx, thumb), 4.5f, StrokeCap.Round); drawRoundRect(if (highlighted && valueDb != 0) accent else chrome.textPrimary, Offset(cx - 10f, thumb - 5.5f), Size(20f, 11f), CornerRadius(5.5f)) }
         }
         Text(label, color = if (highlighted) chrome.textPrimary else chrome.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -364,6 +468,8 @@ private fun SettingsStage(state: DesktopUiState, controller: DesktopController) 
             SettingsToggleRow("Automix", "Tempo, Camelot key, and loudness-matched transitions", s.automix) { controller.setAutomix(!s.automix) }
             SettingsRow("Crossfade", "${s.crossfadeSeconds}s overlap between songs") { ChipStrip(listOf(0, 3, 6, 9, SitaraSettings.MAX_CROSSFADE_SECONDS), { if (it == 0) "Off" else "${it}s" }, { s.crossfadeSeconds == it }, spacing = 6.dp, onSelect = controller::setCrossfadeSeconds) }
             SettingsToggleRow(strings.transliteration, "Offline Romanized reading beneath non-Latin lyrics", state.transliterationEnabled, onToggle = controller::toggleTransliteration)
+            SettingsToggleRow("SponsorBlock auto-skip", "Automatically skip intro, outro, and sponsor intervals", state.sponsorBlockEnabled) { controller.setSponsorBlockEnabled(!state.sponsorBlockEnabled) }
+            SettingsToggleRow("Discord Rich Presence", "Publish active track telemetry to local Discord IPC", state.discordRpcEnabled) { controller.setDiscordRpcEnabled(!state.discordRpcEnabled) }
         }
         SettingsCard("${strings.language} & Backup") { SettingsRow(strings.language, "Updates interface labels immediately") { ChipStrip(DesktopLanguage.entries, { it.nativeLabel }, { state.language == it }, onSelect = controller::setLanguage) }; SettingsRow("Sitara Android-compatible JSON backup", "Export or restore likes, playlists, history, and settings") { BackupActionButtons(strings, controller) } }
         SettingsCard(strings.shortcuts) { TwoColumnGrid(shortcuts, 8.dp, 14.dp) { (k, d), mod -> SpaceBetweenRow(mod.clip(RoundedCornerShape(10.dp)).background(chrome.subtleFill(0.06f, 0.78f)).padding(horizontal = 12.dp, vertical = 8.dp)) { Text(d, color = chrome.textSecondary, fontSize = 12.sp); KeycapBadge(k, accentText = true, bg = chrome.cardSurface) } } }
@@ -411,20 +517,23 @@ private fun BottomTransportDock(state: DesktopUiState, controller: DesktopContro
     LiquidGlass(modifier, RoundedCornerShape(22.dp), tint = chrome.dockGlass) {
         Column(Modifier.fillMaxWidth()) {
             state.mixTransition?.let { mix ->
-                Row(Modifier.fillMaxWidth().background(chrome.subtleFill(0.05f, 0.7f)).clickableHand(onClick = controller::openSignalPath).padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(DesktopIcons.Mix, null, tint = DesktopColors.StarlightGold, modifier = Modifier.size(13.dp)); Text("AUTOMIX · ${mix.blend.fromBpm} → ${mix.blend.toBpm} BPM · ${mix.fromCamelot}→${mix.toCamelot} · ${mix.blend.bars} BARS", color = DesktopColors.StarlightGold, fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
-                    SingleLineText("${mix.outgoingTitle} ⇄ ${mix.incomingTitle}", chrome.textPrimary, 11.5f, FontWeight.SemiBold, Modifier.weight(1f))
-                    Canvas(Modifier.width(56.dp).height(10.dp)) { val p = mix.progress.coerceIn(0f, 1f); val cy = size.height / 2f; drawLine(chrome.textMuted.copy(alpha = 0.35f), Offset(0f, cy), Offset(size.width, cy), 3f, StrokeCap.Round); drawLine(DesktopColors.StarlightGold, Offset(0f, cy), Offset(size.width * p, cy), 3f, StrokeCap.Round); drawCircle(Color.White, 3f, Offset(size.width * p, cy)) }
+                Box(Modifier.fillMaxWidth().height(3.dp).background(chrome.hairline)) {
+                    Box(Modifier.fillMaxWidth(mix.progress.coerceIn(0.02f, 1f)).fillMaxHeight().background(Brush.horizontalGradient(listOf(chrome.accent, DesktopColors.StarlightGold))))
                 }
-                HairlineDivider()
             }
-            Row(Modifier.fillMaxWidth().height(82.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.weight(0.26f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                    if (track != null) NowPlayingArtworkCard(track.artwork, 50.dp, 11.dp, state.isPlaying, Modifier.clickableHand(onClick = controller::toggleCinemaStage), pausedScale = 0.94f) else Box(Modifier.size(50.dp).clip(RoundedCornerShape(11.dp)).background(chrome.subtleFill(0.08f, 0.7f)), contentAlignment = Alignment.Center) { SitaraLogoMark(Modifier.size(20.dp), chrome.accent) }
+                    if (track != null) NowPlayingArtworkCard(track.artwork, 46.dp, 10.dp, state.isPlaying, Modifier.clickableHand(onClick = controller::toggleCinemaStage), pausedScale = 0.94f, coverSeed = track.id) else Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(chrome.subtleFill(0.08f, 0.7f)), contentAlignment = Alignment.Center) { SitaraLogoMark(Modifier.size(20.dp), DesktopColors.StarlightGold) }
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Column(Modifier.weight(1f, fill = false).widthIn(max = 176.dp)) { SingleLineText(track?.title ?: "Sitara Desktop", chrome.textPrimary, 14f, FontWeight.Bold, Modifier.clickableHand(track != null, controller::toggleCinemaStage)); SingleLineText(track?.artist ?: "Select any track to listen", chrome.textSecondary, 12f) }; track?.let { t -> val liked = t.id in state.likedTrackIds; BorderlessTransportButton(if (liked) DesktopIcons.HeartFilled else DesktopIcons.Heart, "Like", { controller.toggleLike(t) }, tint = if (liked) chrome.accent else chrome.textSecondary, iconSize = 16.dp, touchSize = 28.dp) } }
                 }
-                Column(Modifier.weight(0.40f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) { TransportCluster(state, controller, if (chrome.isDark) Color.White else chrome.textPrimary, chrome.textSecondary, chrome.accent, 18.dp, 16.dp, 34.dp, 21.dp, 38.dp, 28.dp, 44.dp); ScrubberRow(state.positionMs, state.durationMs, controller::seekTo, chrome.isDark, chrome.textSecondary.copy(alpha = 0.78f), 11.5f, 10.dp) }
+                Column(Modifier.weight(0.40f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) { TransportCluster(state, controller, if (chrome.isDark) Color.White else chrome.textPrimary, chrome.textSecondary, chrome.accent, 18.dp, 15.dp, 32.dp, 20.dp, 36.dp, 26.dp, 40.dp); ScrubberRow(state.positionMs, state.durationMs, controller::seekTo, chrome.isDark, chrome.textSecondary.copy(alpha = 0.78f), 11f, 10.dp) }
                 Row(Modifier.weight(0.34f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                    state.mixTransition?.let { mix ->
+                        Row(Modifier.padding(end = 6.dp).clip(PillShape).background(DesktopColors.StarlightGold.copy(alpha = 0.16f)).border(0.5.dp, DesktopColors.StarlightGold.copy(alpha = 0.45f), PillShape).clickableHand(onClick = controller::openSignalPath).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(DesktopIcons.Mix, null, tint = DesktopColors.StarlightGold, modifier = Modifier.size(11.dp))
+                            Text("${mix.blend.fromBpm}→${mix.blend.toBpm}", color = DesktopColors.StarlightGold, fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     Row(Modifier.padding(end = 8.dp).clip(PillShape).background(sigCol.copy(alpha = 0.14f)).border(0.5.dp, sigCol.copy(alpha = 0.42f), PillShape).clickableHand(onClick = controller::openSignalPath).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Box(Modifier.size(6.dp).clip(CircleShape).background(sigCol)); Text(DesktopSignalPathBuilder.dockBadgeText(state.streamFormat, state.signalPath), color = chrome.textPrimary, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, maxLines = 1) }
                     state.loopRange?.let { Box(Modifier.padding(end = 6.dp).clip(PillShape).background(chrome.accentSoft).clickableHand(onClick = controller::clearLoopRange).padding(horizontal = 7.dp, vertical = 3.dp)) { Text("A-B", color = chrome.accent, fontSize = 10.sp, style = TabularNumStyle, fontWeight = FontWeight.Bold) } }
                     state.sleepTimerRemainingSeconds?.let { rem -> Box(Modifier.padding(end = 6.dp).clip(PillShape).background(chrome.accentSoft).clickableHand(onClick = controller::cancelSleepTimer).padding(horizontal = 7.dp, vertical = 3.dp)) { Text(formatCountdown(rem), color = chrome.accent, fontSize = 10.5.sp, style = TabularNumStyle, fontWeight = FontWeight.Bold) } }
@@ -439,7 +548,7 @@ private fun BottomTransportDock(state: DesktopUiState, controller: DesktopContro
 @Composable private fun <T> NonEmptyOrHint(items: List<T>, emptyHint: String, content: @Composable (List<T>) -> Unit) = if (items.isEmpty()) EmptyStageHint(emptyHint) else content(items)
 @Composable private fun PlayShuffleRow(strings: DesktopStrings, tracks: List<Track>, controller: DesktopController) = Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { StudioPillButton(strings.playAll, DesktopIcons.Play, true) { controller.playTracks(tracks, 0) }; StudioPillButton(strings.shuffle, DesktopIcons.Shuffle, false) { controller.playTracks(tracks.shuffled(), 0) } }
 @Composable private fun IndexedTrackList(tracks: List<Track>, state: DesktopUiState, controller: DesktopController) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { tracks.forEachIndexed { idx, t -> StudioTrackRow(t, state, controller, idx + 1) { controller.playTracks(tracks, idx) } } }
-@Composable private fun <T> MediaShelfRow(items: List<T>, key: (T) -> Any, title: (T) -> String, subtitle: (T) -> String, artwork: (T) -> Artwork, onOpen: (T) -> Unit, onQuickPlay: (T) -> Unit = onOpen, spacing: Dp = 16.dp) = LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing)) { items(items, key = key) { item -> ArtworkShelfCard(title(item), subtitle(item), artwork(item), { onOpen(item) }, { onQuickPlay(item) }) } }
+@Composable private fun <T> MediaShelfRow(items: List<T>, key: (T) -> Any, title: (T) -> String, subtitle: (T) -> String, artwork: (T) -> Artwork, onOpen: (T) -> Unit, onQuickPlay: (T) -> Unit = onOpen, spacing: Dp = 16.dp) = LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing)) { items(items, key = key) { item -> ArtworkShelfCard(title(item), subtitle(item), artwork(item), key(item).toString(), { onOpen(item) }, { onQuickPlay(item) }) } }
 @Composable private fun BackupActionButtons(strings: DesktopStrings, controller: DesktopController) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { StudioPillButton(strings.backupExport, DesktopIcons.Export, false) { pickBackupFile(true) { controller.exportBackup(it) } }; StudioPillButton(strings.backupImport, DesktopIcons.Import, false) { pickBackupFile(false) { controller.importBackup(it) } } }
 @Composable private fun ArtistList(artists: List<Artist>, isSaved: (Artist) -> Boolean, onSearch: (Artist) -> Unit, onToggleSave: (Artist) -> Unit) = with(LocalDesktopChrome.current) { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { artists.forEach { a -> val saved = isSaved(a); Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(subtleFill(0.05f, 0.72f)).clickableHand { onSearch(a) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { DesktopArtworkSurface(a.artwork, 24.dp, Modifier.size(44.dp)); Text(a.name, color = textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); StudioChip(if (saved) "Following" else "Follow", saved) { onToggleSave(a) } } } } }
 
@@ -449,11 +558,11 @@ private fun StudioTrackRow(track: Track, state: DesktopUiState, controller: Desk
     val heartTint = when { isLiked -> chrome.accent; compactQuick -> chrome.textSecondary; else -> chrome.textMuted }
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(when { isCur -> chrome.accentSoft; hovered -> chrome.subtleFill(); else -> Color.Transparent }).hoverable(interaction).clickableHand(onClick = onPlay).padding(horizontal = if (compactQuick) 8.dp else 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (index != null) Text(index.toString(), color = if (isCur) chrome.accent else chrome.textMuted, fontSize = 12.sp, style = TabularNumStyle, modifier = Modifier.width(22.dp))
-        Box(contentAlignment = Alignment.Center) { DesktopArtworkSurface(track.artwork, if (compactQuick) 9.dp else 8.dp, Modifier.size(if (compactQuick) 48.dp else 42.dp)); if (compactQuick && (hovered || isPlay)) Box(Modifier.size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.56f)), contentAlignment = Alignment.Center) { Icon(if (isPlay) DesktopIcons.Pause else DesktopIcons.Play, null, tint = Color.White, modifier = Modifier.size(13.dp)) } }
+        Box(contentAlignment = Alignment.Center) { DesktopArtworkSurface(track.artwork, if (compactQuick) 9.dp else 8.dp, Modifier.size(if (compactQuick) 48.dp else 42.dp), coverSeed = track.id); if (compactQuick && (hovered || isPlay)) Box(Modifier.size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.56f)), contentAlignment = Alignment.Center) { Icon(if (isPlay) DesktopIcons.Pause else DesktopIcons.Play, null, tint = Color.White, modifier = Modifier.size(13.dp)) } }
         Column(Modifier.weight(1f)) { SingleLineText(track.title, if (isCur) chrome.accent else chrome.textPrimary, 14f, FontWeight.SemiBold); SingleLineText(if (compactQuick) "${track.artist} · ${formatDuration(track.durationMs)}" else listOf(track.artist, track.album).filter(String::isNotBlank).joinToString(" · "), chrome.textSecondary, 12f) }
         if (hovered && !compactQuick) { SmallIconAction(DesktopIcons.Radio, chrome.textSecondary) { controller.startRadio(track) }; SmallIconAction(DesktopIcons.Add, chrome.textSecondary) { controller.addToQueue(track) } }
         if (hovered) SmallIconAction(DesktopIcons.Queue, chrome.textSecondary) { controller.playNext(track) }
-        if (!compactQuick || hovered || isLiked) { SmallIconAction(if (isLiked) DesktopIcons.HeartFilled else DesktopIcons.Heart, heartTint) { controller.toggleLike(track) } }
+        Box(Modifier.alpha(if (isLiked || hovered || !compactQuick) 1f else 0.42f)) { SmallIconAction(if (isLiked) DesktopIcons.HeartFilled else DesktopIcons.Heart, heartTint) { controller.toggleLike(track) } }
         if (!compactQuick) { Text(trailingMeta ?: if (isPlay) "NOW" else formatDuration(track.durationMs), color = if (isPlay) chrome.accent else chrome.textMuted, fontSize = 11.5.sp, style = TabularNumStyle, fontWeight = if (isPlay) FontWeight.Bold else FontWeight.Medium) }
     }
 }

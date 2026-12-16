@@ -1,15 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="164" height="40" viewBox="0 0 164 40" role="img" aria-label="Live Showcase">
+<svg xmlns="http://www.w3.org/2000/svg" width="154" height="40" viewBox="0 0 154 40" role="img" aria-label="Live Showcase">
   <defs>
-    <linearGradient id="pill-saffron" x1="0" y1="0" x2="164" y2="40" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFD166"/>
-      <stop offset="55%" stop-color="#FF9F1C"/>
-      <stop offset="100%" stop-color="#E6840A"/>
+    <linearGradient id="bsite-bg" x1="0" y1="0" x2="154" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171B2A"/>
+      <stop offset="100%" stop-color="#0B0D14"/>
+    </linearGradient>
+    <linearGradient id="bsite-bd" x1="0" y1="0" x2="154" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#F5B841" stop-opacity="0.34"/>
     </linearGradient>
   </defs>
-  <rect x="0.5" y="0.5" width="163" height="39" rx="19.5" fill="url(#pill-saffron)"/>
-  <g transform="translate(15 10) scale(0.185)">
-    <path d="M54.00,22.00 Q55.00,38.74 64.72,46.76 Q51.65,53.33 37.67,57.69 Q31.13,54.54 22.00,54.00 Q52.20,52.20 54.00,22.00 Z" fill="#09090D"/>
-    <path d="M70.33,50.31 Q76.87,53.46 86.00,54.00 Q55.80,55.80 54.00,86.00 Q53.00,69.26 43.28,61.24 Q57.25,56.89 70.33,50.31 Z" fill="#09090D"/>
-  </g>
-  <text x="92" y="24.5" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="700" letter-spacing="-0.1" fill="#09090D">Live Showcase</text>
+  <rect x="0.75" y="0.75" width="152.5" height="38.5" rx="19.25" fill="url(#bsite-bg)" stroke="url(#bsite-bd)" stroke-width="1.2"/>
+  <circle cx="24" cy="20" r="5" fill="none" stroke="#F5B841" stroke-width="1.5"/>
+  <circle cx="24" cy="20" r="1.9" fill="#FFF8DF"/>
+  <text x="87" y="24.5" text-anchor="middle" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="13.5" font-weight="600" fill="#F5F7FC">Live Showcase</text>
 </svg>

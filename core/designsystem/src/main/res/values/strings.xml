@@ -105,4 +105,9 @@
     <string name="ds_label_crossfeed_natural">Natural</string>
     <string name="ds_label_crossfeed_studio">Studio monitor</string>
     <string name="ds_label_crossfeed_open_back">Open-back</string>
+
+    <!-- PlayerArtStyle -->
+    <string name="ds_label_art_style_full_bleed">Full bleed</string>
+    <string name="ds_label_art_style_floating_sleeve">Floating sleeve</string>
+    <string name="ds_label_art_style_vinyl">Spinning vinyl</string>
 </resources>

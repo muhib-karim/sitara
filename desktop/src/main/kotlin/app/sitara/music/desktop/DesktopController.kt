@@ -142,6 +142,8 @@ data class DesktopUiState(
     val selectedPlaylistId: Long? = null, val playHistory: List<Listen> = emptyList(), val statsRange: StatsRange = StatsRange.ALL_TIME,
     val listeningStats: ListeningStats = EMPTY_STATS, val sonicDna: SonicDna = computeSonicDna(EMPTY_STATS), val sleepTimerRemainingSeconds: Int? = null,
     val settings: SitaraSettings = SitaraSettings(darkMode = DarkMode.DARK), val language: DesktopLanguage = DesktopLanguage.ENGLISH, val statusBanner: String? = null,
+    val autoEqProfile: AutoEqProfile = AutoEqProfile.OFF, val sponsorBlockEnabled: Boolean = true, val discordRpcEnabled: Boolean = false,
+    val sponsorSegments: List<SponsorBlockSegment> = emptyList(), val lufsEstimate: Float = -16.2f, val headroomDb: Float = 6.8f,
 ) {
     val currentTrack: Track? get() = queue.currentTrack; val activePalette: Palette? get() = Palette.of(settings.accent, settings.surfaceTone); val likedTrackIds: Set<String> by lazy { likedTracks.mapTo(LinkedHashSet()) { it.id } }
 }
@@ -152,34 +154,57 @@ class DesktopController(
     private val browseSource: BrowseSource? = null, private val radioSource: RadioSource? = null, private val streamResolver: StreamResolver? = null,
     lyricsProviders: List<LyricsProvider>? = null, private val fallbackSource: FakeMusicSource = FakeMusicSource(),
     private val clock: () -> Long = System::currentTimeMillis, private val zoneId: ZoneId = ZoneId.systemDefault(),
+    private val sponsorBlockClient: DesktopSponsorBlockClient = DesktopSponsorBlockClient(),
+    private val discordRpc: DesktopDiscordRpc? = DesktopDiscordRpc(),
 ) {
     private val lyricsChoices = ConcurrentHashMap<String, String>()
     private val lyricsSources = LyricsSources(lyricsProviders ?: listOf(fallbackSource), object : LyricsChoices { override suspend fun get(trackId: String) = lyricsChoices[trackId]; override suspend fun put(trackId: String, providerId: String) { lyricsChoices[trackId] = providerId } })
     private val _state = MutableStateFlow(DesktopUiState(backendKind = audioBackend.kind)); val state: StateFlow<DesktopUiState> = _state.asStateFlow(); val spectrum: StateFlow<FloatArray> get() = audioBackend.spectrum
     private var likedAtMs: MutableMap<String, Long> = LinkedHashMap(); private var nextPlaylistId = 1L; private val jobs = ConcurrentHashMap<String, Job>()
     private var playStartMs = 0L; private var handoverTrackId: String? = null
+    private val skippedSponsorKeys = ConcurrentHashMap.newKeySet<String>()
+    private var lastRpcKey: String = ""
 
     init { applyAppData(store.load(), true); observeAudio(); bootstrapCatalog() }
 
     private fun launchSingle(key: String, block: suspend CoroutineScope.() -> Unit) { jobs.remove(key)?.cancel(); jobs[key] = scope.launch(block = block) }
     private fun camelotFor(t: Track?) = t?.let { DesktopAutoMixMath.camelotForSeed(it.id.hashCode()) }
-    private fun DesktopUiState.withSignalPath(format: StreamFormat? = streamFormat, backend: AudioBackendKind = backendKind, cfg: SitaraSettings = settings, tune: PlaybackTuning = tuning, blending: Boolean = mixTransition != null, camelot: String? = currentCamelotKey ?: camelotFor(currentTrack)) = DesktopSignalPathBuilder.build(format, backend, cfg, tune, blending, camelot)
+    private fun DesktopUiState.withSignalPath(format: StreamFormat? = streamFormat, backend: AudioBackendKind = backendKind, cfg: SitaraSettings = settings, tune: PlaybackTuning = tuning, blending: Boolean = mixTransition != null, camelot: String? = currentCamelotKey ?: camelotFor(currentTrack), autoEq: AutoEqProfile = autoEqProfile) = DesktopSignalPathBuilder.build(format, backend, cfg, tune, blending, camelot, autoEq = autoEq)
     private fun DesktopUiState.withStats(history: List<Listen> = playHistory, range: StatsRange = statsRange, eq: EqualiserSettings = settings.equaliser) = computeStats(history, range).let { s -> copy(playHistory = history, statsRange = range, listeningStats = s, sonicDna = computeSonicDna(s, eq)) }
 
     private fun applyAppData(d: DesktopAppData, restore: Boolean) {
         likedAtMs = d.likedAtMs.toMutableMap(); nextPlaylistId = (d.playlists.maxOfOrNull { it.id } ?: 0L) + 1L
         if (restore) audioBackend.setVolume(d.volume)
-        audioBackend.setEqualiser(d.settings.equaliser); audioBackend.setPureBypass(d.settings.pureBypass); audioBackend.setVocalCut(d.settings.vocalCut); audioBackend.setCrossfeed(d.settings.crossfeed)
+        audioBackend.setEqualiser(d.settings.equaliser); audioBackend.setAutoEqProfile(d.autoEqProfile); audioBackend.setPureBypass(d.settings.pureBypass); audioBackend.setVocalCut(d.settings.vocalCut); audioBackend.setCrossfeed(d.settings.crossfeed)
         val rq = if (restore) d.savedQueue?.let { s -> val b = DesktopQueue(repeatMode = s.repeatMode).setTracks(s.tracks, s.currentIndex); val o = s.unshuffledOrder; if (o != null && o.size == b.entries.size && o.all { it in b.entries.indices }) b.copy(shuffled = true, originalOrder = o.map { b.entries[it] }) else b } ?: DesktopQueue() else null
         _state.update { cur ->
             val q = rq ?: cur.queue; val key = camelotFor(q.currentTrack)
-            cur.withStats(d.playHistory, if (restore) StatsRange.ALL_TIME else cur.statsRange, d.settings.equaliser).copy(likedTracks = d.likedTracks, savedAlbums = d.savedAlbums, savedArtists = d.savedArtists, userPlaylists = d.playlists, selectedPlaylistId = d.playlists.firstOrNull()?.id, recentSearches = d.recentSearches, settings = d.settings, currentCamelotKey = key, signalPath = cur.withSignalPath(backend = audioBackend.kind, cfg = d.settings, blending = if (restore) false else cur.mixTransition != null, camelot = key), transliterationEnabled = d.transliterationEnabled, language = DesktopLanguage.fromCode(d.languageCode), volume = if (restore) d.volume else cur.volume, queue = q, positionMs = if (restore) d.savedQueue?.positionMs ?: 0L else cur.positionMs, durationMs = if (restore) q.currentTrack?.durationMs ?: 0L else cur.durationMs, searchFilter = if (restore) d.settings.searchFilter else cur.searchFilter)
+            cur.withStats(d.playHistory, if (restore) StatsRange.ALL_TIME else cur.statsRange, d.settings.equaliser).copy(likedTracks = d.likedTracks, savedAlbums = d.savedAlbums, savedArtists = d.savedArtists, userPlaylists = d.playlists, selectedPlaylistId = d.playlists.firstOrNull()?.id, recentSearches = d.recentSearches, settings = d.settings, autoEqProfile = d.autoEqProfile, sponsorBlockEnabled = d.sponsorBlockEnabled, discordRpcEnabled = d.discordRpcEnabled, currentCamelotKey = key, signalPath = cur.withSignalPath(backend = audioBackend.kind, cfg = d.settings, blending = if (restore) false else cur.mixTransition != null, camelot = key, autoEq = d.autoEqProfile), transliterationEnabled = d.transliterationEnabled, language = DesktopLanguage.fromCode(d.languageCode), volume = if (restore) d.volume else cur.volume, queue = q, positionMs = if (restore) d.savedQueue?.positionMs ?: 0L else cur.positionMs, durationMs = if (restore) q.currentTrack?.durationMs ?: 0L else cur.durationMs, searchFilter = if (restore) d.settings.searchFilter else cur.searchFilter)
         }
-        if (restore) rq?.currentTrack?.let(::loadLyrics)
+        if (restore) rq?.currentTrack?.let { loadLyrics(it); loadSponsorSegments(it) }
     }
 
     private fun observeAudio() {
-        scope.launch { audioBackend.telemetry.collect { t -> val loop = _state.value.loopRange; if (t.isPlaying && loop != null && t.positionMs >= loop.endMs) { audioBackend.seekTo(loop.startMs); return@collect }; _state.update { c -> c.copy(isPlaying = t.isPlaying, positionMs = t.positionMs, durationMs = if (t.durationMs > 0L) t.durationMs else c.durationMs, volume = t.volume, muted = t.muted, tuning = t.tuning, backendKind = t.backendKind, signalPath = c.withSignalPath(backend = t.backendKind, tune = t.tuning)) }; evalAutoMix(t) } }
+        scope.launch {
+            audioBackend.telemetry.collect { t ->
+                val cur = _state.value
+                val loop = cur.loopRange
+                if (t.isPlaying && loop != null && t.positionMs >= loop.endMs) { audioBackend.seekTo(loop.startMs); return@collect }
+                if (t.isPlaying && cur.sponsorBlockEnabled && cur.sponsorSegments.isNotEmpty()) {
+                    val seg = SponsorBlockParser.findSkipSegment(cur.sponsorSegments, t.positionMs, skippedSponsorKeys)
+                    if (seg != null) {
+                        skippedSponsorKeys += SponsorBlockParser.segmentKey(seg)
+                        audioBackend.seekTo(seg.endMs)
+                        showBanner("Skipped ${seg.category} · SponsorBlock")
+                        return@collect
+                    }
+                }
+                val (lufs, headroom) = DesktopAudioFilterBuilder.estimateLufsAndHeadroom(cur.settings.equaliser, cur.autoEqProfile, cur.settings.pureBypass, spectrum.value, t.isPlaying)
+                _state.update { c -> c.copy(isPlaying = t.isPlaying, positionMs = t.positionMs, durationMs = if (t.durationMs > 0L) t.durationMs else c.durationMs, volume = t.volume, muted = t.muted, tuning = t.tuning, backendKind = t.backendKind, lufsEstimate = lufs, headroomDb = headroom, signalPath = c.withSignalPath(backend = t.backendKind, tune = t.tuning)) }
+                syncDiscordPresence(t.isPlaying, t.positionMs, if (t.durationMs > 0L) t.durationMs else cur.durationMs)
+                evalAutoMix(t)
+            }
+        }
         scope.launch { audioBackend.onTrackEnded.collect { cancelFade(); _state.value.queue.next(true).let { (u, p) -> transitionQueue(u, shouldPlay = p, completed = true) } } }
     }
 
@@ -262,8 +287,8 @@ class DesktopController(
     }
 
     private fun startPlayback(track: Track, startMs: Long, preserveFade: Boolean = false) {
-        if (!preserveFade) cancelFade(); playStartMs = clock(); val key = camelotFor(track)
-        _state.update { it.copy(positionMs = startMs, durationMs = track.durationMs, streamFormat = null, currentCamelotKey = key, signalPath = it.withSignalPath(format = null, camelot = key)) }; loadLyrics(track)
+        if (!preserveFade) cancelFade(); playStartMs = clock(); val key = camelotFor(track); skippedSponsorKeys.clear()
+        _state.update { it.copy(positionMs = startMs, durationMs = track.durationMs, streamFormat = null, sponsorSegments = emptyList(), currentCamelotKey = key, signalPath = it.withSignalPath(format = null, camelot = key)) }; loadLyrics(track); loadSponsorSegments(track)
         launchSingle("playback") { val res = safeOrFallback({ streamResolver?.resolve(track) }) { runCatching { fallbackSource.resolve(track) }.getOrNull() }; val f = res?.let { StreamFormat(it.codec ?: mimeToCodec(it.mimeType), it.bitrateKbps) }; _state.update { it.copy(streamFormat = f, signalPath = it.withSignalPath(format = f, camelot = key)) }; audioBackend.play(res?.url ?: "sitara://offline/${track.id}", track.durationMs.coerceAtLeast(1_000L), startMs, track.id.hashCode()) }
     }
 
@@ -279,6 +304,11 @@ class DesktopController(
     fun setEqualiserEnabled(enabled: Boolean) = updateEq { it.copy(enabled = enabled) }; fun selectEqualiserPreset(p: EqualiserPreset) = updateEq { it.withPreset(p) }
     fun setEqualiserBand(index: Int, db: Int) { if (index in 0 until EqualiserSettings.BAND_COUNT) updateEq { it.withBand(index, db) } }; fun setEqualiserPreamp(db: Int) = updateEq { it.withPreamp(db) }
     fun setEqualiserSpatialWidth(w: Float) = updateEq { it.withSpatialWidth(w) }; fun setEqualiserBassWarmth(w: Float) = updateEq { it.withBassWarmth(w) }; fun resetEqualiser() = updateEq { it.reset() }
+    fun setAutoEqProfile(profile: AutoEqProfile) { audioBackend.setAutoEqProfile(profile); updateAndPersist { it.copy(autoEqProfile = profile, signalPath = it.withSignalPath(autoEq = profile)) }; showBanner("AutoEQ: ${profile.label}") }
+    fun setSponsorBlockEnabled(enabled: Boolean) { updateAndPersist { it.copy(sponsorBlockEnabled = enabled) }; showBanner(if (enabled) "SponsorBlock auto-skip enabled" else "SponsorBlock auto-skip off") }
+    fun setDiscordRpcEnabled(enabled: Boolean) { updateAndPersist { it.copy(discordRpcEnabled = enabled) }; lastRpcKey = ""; if (!enabled) discordRpc?.clearPresence() else syncDiscordPresence(_state.value.isPlaying, _state.value.positionMs, _state.value.durationMs); showBanner(if (enabled) "Discord Rich Presence enabled" else "Discord Rich Presence disabled") }
+    private fun loadSponsorSegments(track: Track) { if (!_state.value.sponsorBlockEnabled) return; launchSingle("sponsor-${track.id}") { val segs = runCatching { sponsorBlockClient.fetchSegments(track.id) }.getOrDefault(emptyList()); if (_state.value.currentTrack?.id == track.id) _state.update { it.copy(sponsorSegments = segs) } } }
+    private fun syncDiscordPresence(isPlaying: Boolean, posMs: Long, durMs: Long) { val st = _state.value; if (!st.discordRpcEnabled || discordRpc == null) return; val tr = st.currentTrack ?: return; val key = "${tr.id}:$isPlaying:${posMs / 15_000L}"; if (key == lastRpcKey) return; lastRpcKey = key; discordRpc.updatePresence(tr.title, tr.artist, tr.album, isPlaying, posMs, durMs) }
     private fun updateTuning(t: PlaybackTuning) { audioBackend.setTuning(t); _state.update { it.copy(tuning = t, signalPath = it.withSignalPath(tune = t)) } }
     fun setPlaybackSpeed(s: Float) = updateTuning(_state.value.tuning.withSpeed(s)); fun setPitchSemitones(st: Int) = updateTuning(_state.value.tuning.withSemitones(st)); fun resetPlaybackTuning() = updateTuning(PlaybackTuning())
     fun setVolume(volume: Float) { val c = volume.coerceIn(0f, 1f); audioBackend.setVolume(c); if (c > 0f && _state.value.muted) audioBackend.setMuted(false); updateAndPersist { it.copy(volume = c, muted = if (c > 0f) false else it.muted) } }
@@ -342,7 +372,10 @@ class DesktopController(
             Triple("act-dedupe", "Deduplicate Queue", "Remove duplicates from Up Next") to (null to { dedupeQueue() }),
             Triple("act-saveq", "Save Queue as Playlist", "${s.queue.entries.size} tracks in queue") to (null to { saveQueueAsPlaylist("Saved Queue") }),
             Triple("act-panel", if (s.isRightPanelOpen) "Collapse Side Panel" else "Expand Side Panel", "Lyrics, Queue & Orbit") to ("L / Q" to { toggleRightPanel() }),
+            Triple("act-sb", if (s.sponsorBlockEnabled) "Disable SponsorBlock Skip" else "Enable SponsorBlock Skip", "Skip intros, outros & sponsors") to (null to { setSponsorBlockEnabled(!s.sponsorBlockEnabled) }),
+            Triple("act-rpc", if (s.discordRpcEnabled) "Disable Discord Rich Presence" else "Enable Discord Rich Presence", "Local discord-ipc presence") to (null to { setDiscordRpcEnabled(!s.discordRpcEnabled) }),
         ).forEach { (meta, op) -> act(meta.first, meta.second, meta.third, op.first) { op.second() } }
+        AutoEqProfile.entries.forEach { p -> act("autoeq-${p.name}", "AutoEQ: ${p.label}", "Headphone target compensation") { setAutoEqProfile(p) } }
         SurfaceMaterial.entries.forEach { m -> act("mat-${m.name}", "Surface: ${m.label}", "Adaptive canvas & chrome optics") { setSurfaceMaterial(m) } }
         listOf(15, 30).forEach { m -> act("sleep-$m", "Sleep Timer: ${m}m", "Pause after countdown") { startSleepTimer(m) } }
         Palette.entries.forEach { p -> add(CommandPaletteEntry("pal-${p.name}", "Palette: ${p.label}", "${p.accent.label} · ${p.tone.name.lowercase()}", CommandCategory.ACTION, action = CommandAction.ApplyPalette(p))) }
@@ -365,7 +398,7 @@ class DesktopController(
     fun setAudioQuality(q: AudioQuality) = updateSettings { it.copy(wifiQuality = q) }; fun setCrossfadeSeconds(s: Int) = updateSettings { it.copy(crossfadeSeconds = s.coerceIn(0, SitaraSettings.MAX_CROSSFADE_SECONDS)) }
     fun setAutomix(v: Boolean) = updateSettings { it.copy(automix = v) }; fun setReducedMotion(v: Boolean) = updateSettings { it.copy(reducedMotion = v) }
     fun setLanguage(l: DesktopLanguage) = updateAndPersist { it.copy(language = l) }; fun dismissBanner() { jobs.remove("banner")?.cancel(); _state.update { it.copy(statusBanner = null) } }
-    fun shutdown() { recordListenIfMeaningful(); persistState(); jobs.values.forEach(Job::cancel); jobs.clear(); audioBackend.release() }
+    fun shutdown() { recordListenIfMeaningful(); persistState(); jobs.values.forEach(Job::cancel); jobs.clear(); discordRpc?.clearPresence(); discordRpc?.close(); audioBackend.release() }
 
     private fun updateAndPersist(f: (DesktopUiState) -> DesktopUiState) { _state.update(f); persistState() }
     private fun mutateQueue(f: (DesktopQueue) -> DesktopQueue) = updateAndPersist { it.copy(queue = f(it.queue)) }
@@ -373,7 +406,7 @@ class DesktopController(
     private fun showBanner(msg: String) { _state.update { it.copy(statusBanner = msg) }; launchSingle("banner") { delay(3_200L); _state.update { if (it.statusBanner == msg) it.copy(statusBanner = null) else it } } }
     private fun recordListenIfMeaningful(completed: Boolean = false) { val t = _state.value.currentTrack ?: return; val e = when { completed -> t.durationMs; playStartMs > 0L -> (clock() - playStartMs).coerceIn(0L, t.durationMs.coerceAtLeast(0L)); else -> 0L }; if (e >= 10_000L) recordListen(t, e); playStartMs = 0L }
     private fun computeStats(history: List<Listen>, range: StatsRange): ListeningStats = history.filter { it.startedAtMs >= range.startMs(clock(), zoneId, DayOfWeek.MONDAY) }.takeIf { it.isNotEmpty() }?.let { f -> ListeningStats.of(f.groupBy { it.track.id }.values.map { g -> g.maxBy { it.startedAtMs }.let { SongTotal(it.track, g.size, g.sumOf { l -> l.listenedMs }, it.startedAtMs) } }, f.map { TimedListen(it.startedAtMs, it.listenedMs) }, zoneId) } ?: EMPTY_STATS
-    private fun snapshotData() = with(_state.value) { DesktopAppData(likedTracks, likedAtMs.toMap(), savedAlbums, savedArtists, userPlaylists, recentSearches, playHistory, settings, transliterationEnabled, language.code, volume, queue.toSavedQueue(positionMs)) }
+    private fun snapshotData() = with(_state.value) { DesktopAppData(likedTracks, likedAtMs.toMap(), savedAlbums, savedArtists, userPlaylists, recentSearches, playHistory, settings, transliterationEnabled, language.code, volume, queue.toSavedQueue(positionMs), autoEqProfile, sponsorBlockEnabled, discordRpcEnabled) }
     private fun persistState() = try { store.save(snapshotData()) } catch (_: IOException) {}
     private fun DesktopUiState.mergeCatalog(tracks: List<Track> = emptyList(), albums: List<Album> = emptyList(), artists: List<Artist> = emptyList(), playlists: List<Playlist> = emptyList()) = copy(catalogTracks = if (tracks.isEmpty()) catalogTracks else (tracks + catalogTracks).distinctBy { it.id }, catalogAlbums = if (albums.isEmpty()) catalogAlbums else (albums + catalogAlbums).distinctBy { it.id }, catalogArtists = if (artists.isEmpty()) catalogArtists else (artists + catalogArtists).distinctBy { it.id }, catalogPlaylists = if (playlists.isEmpty()) catalogPlaylists else (playlists + catalogPlaylists).distinctBy { it.id })
     private fun <T> toggleById(list: List<T>, item: T, idOf: (T) -> String) = if (list.any { idOf(it) == idOf(item) }) list.filterNot { idOf(it) == idOf(item) } else listOf(item) + list

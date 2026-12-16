@@ -28,6 +28,9 @@
         <item quantity="one">%1$dটি ফলাফল</item>
         <item quantity="other">%1$dটি ফলাফল</item>
     </plurals>
+    <string name="search_top_result">শীর্ষ ফলাফল</string>
+    <string name="search_song">গান</string>
+    <string name="search_album">অ্যালবাম</string>
     <string name="search_songs">গান</string>
     <string name="search_albums">অ্যালবাম</string>
     <string name="search_artists">শিল্পী</string>

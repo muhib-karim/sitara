@@ -1,194 +1,465 @@
-/* Sitara v4.0 NOVA Homepage Runtime */
+/* Sitara v5.0 Homepage Controller: Workbench Audio, AutoEQ Curve, Screenshots, Script Lab, Platforms & Comparison */
 (() => {
   "use strict";
-
   const S = window.SitaraShared;
-  const { $, $$, el, setText, setHidden, toggleCls, bindClicks, bindChanges, bindRange, bindRadioGroup, renderSeg, buildEqBands, formatTime, isReducedMotion } = S;
-  const TRACKS = S.SHOWCASE_TRACKS;
-  const PRESET_MAP = Object.fromEntries(S.EQ_PRESETS.filter((p) => ["flat", "bass", "vocal", "electronic", "late-night"].includes(p.id)).map((p) => [p.id.replace("-", ""), p.bands]));
-  const audio = { ctx: null, masterGain: null, pureGain: null, dspSendGain: null, preampGain: null, filters: [], limiter: null, outGain: null, analyser: null, freqData: null, isPlaying: false, pureBypass: false, trackIdx: 0, positionSec: 12, stepIndex: 0, lastStepAt: 0, lastTickAt: 0, eqBands: [...PRESET_MAP.flat] };
+  if (!S) return;
+  const { $, $$, el, setText, setHidden, bindClick, bindClicks, bindChange, bindEv, renderSeg, fillSelect, buildEqBands, renderSignalList, formatTime, transliterateText, SHOWCASE_TRACKS, EQ_PRESETS, AUTOEQ_PROFILES, drawProceduralCover, applyTrackAtmosphere, buildLyricRows, stepLyricSlots, createEqFilters, createLimiter, triggerSynthStep } = S;
 
-  function ensureAudioGraph() {
-    if (audio.ctx) return; const AudioCtx = window.AudioContext || window.webkitAudioContext; if (!AudioCtx) return;
-    const ctx = new AudioCtx(), masterGain = ctx.createGain(), outGain = ctx.createGain(); masterGain.gain.value = 0.42;
-    const core = S.createDspCore(ctx, masterGain, outGain, audio.eqBands, audio.pureBypass, 128, -3);
-    core.eqTail.connect(core.limiter).connect(outGain).connect(core.analyser).connect(ctx.destination);
-    Object.assign(audio, { ctx, masterGain, pureGain: core.pureGain, dspSendGain: core.dspSendGain, preampGain: core.preamp, filters: core.filters, limiter: core.limiter, outGain, analyser: core.analyser, freqData: new Uint8Array(core.analyser.frequencyBinCount) });
-    applyEqToGraph();
-  }
-  function applyEqToGraph() {
-    const preampDb = -Math.max(0, ...audio.eqBands);
-    setText("stage-eq-readout", audio.pureBypass ? "Pure Bypass active · EQ bypassed" : `Preamp ${preampDb} dB · Limiter active`);
-    if (audio.ctx) {
-      const now = audio.ctx.currentTime;
-      audio.pureGain.gain.setTargetAtTime(audio.pureBypass ? 1 : 0, now, 0.02); audio.dspSendGain.gain.setTargetAtTime(audio.pureBypass ? 0 : 1, now, 0.02);
-      audio.preampGain.gain.setTargetAtTime(Math.pow(10, preampDb / 20), now, 0.03); audio.filters.forEach((f, i) => f.gain.setTargetAtTime(audio.eqBands[i], now, 0.03));
-    }
-    renderHeroSignalChain();
-  }
-
-  let isLight = false;
-  const heroShaderEngine = $("hero-shader-canvas") && window.SitaraShader ? new window.SitaraShader.AmbientShaderEngine($("hero-shader-canvas")) : null;
-  const heroCanvas = $("hero-canvas"), heroCtx = heroCanvas?.getContext("2d"), coverCanvas = $("stage-cover"), coverCtx = coverCanvas?.getContext("2d");
-  const stars = Array.from({ length: 36 }, (_, i) => ({ x: ((i * 73.13) % 100) / 100, y: ((i * 41.79) % 100) / 100, r: 0.7 + ((i * 17) % 10) * 0.12, phase: i * 0.9 }));
-
-  function syncHomeTheme() {
-    const mat = new URLSearchParams(window.location.search).get("material") || document.documentElement.dataset.material || "glass";
-    document.documentElement.dataset.theme = isLight ? "light" : "dark";
-    if (["glass", "minimal", "oled"].includes(mat)) { document.documentElement.dataset.material = mat; heroShaderEngine?.setAmoled(mat === "oled"); }
-    heroShaderEngine?.setLightMode(isLight); $("meta-theme-color")?.setAttribute("content", isLight ? "#FAF9F7" : "#090A0D");
-    const btn = $("home-theme-toggle"); if (btn) { btn.textContent = isLight ? "Dark" : "Light"; btn.setAttribute("aria-pressed", String(isLight)); }
-  }
-  const syncHeaderScroll = () => toggleCls("site-header", "is-scrolled", window.scrollY > 18);
-  window.addEventListener("scroll", syncHeaderScroll, { passive: true }); syncHeaderScroll();
-  if ($("nav-toggle") && $("primary-nav")) {
-    $("nav-toggle").addEventListener("click", () => $("nav-toggle").setAttribute("aria-expanded", String($("primary-nav").classList.toggle("is-open"))));
-    $$("a", $("primary-nav")).forEach((l) => l.addEventListener("click", () => { $("primary-nav").classList.remove("is-open"); $("nav-toggle").setAttribute("aria-expanded", "false"); }));
-  }
-
-  function resizeHeroCanvases() {
-    heroShaderEngine?.resize(); if (!heroCanvas || !heroCtx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2), r = heroCanvas.getBoundingClientRect();
-    heroCanvas.width = Math.max(1, Math.floor(r.width * dpr)); heroCanvas.height = Math.max(1, Math.floor(r.height * dpr)); heroCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  window.addEventListener("resize", resizeHeroCanvases); resizeHeroCanvases();
-  function drawHeroBackdrop(timeSec, energy) {
-    if (!heroCanvas || !heroCtx) return;
-    const w = heroCanvas.clientWidth, h = heroCanvas.clientHeight, red = isReducedMotion(), ink = isLight ? "18, 20, 26" : "255, 250, 245";
-    heroCtx.clearRect(0, 0, w, h);
-    for (const s of stars) { heroCtx.fillStyle = `rgba(${ink}, ${(red ? 0.16 : 0.1 + 0.14 * Math.sin(timeSec * 0.65 + s.phase) + energy * 0.14).toFixed(3)})`; heroCtx.beginPath(); heroCtx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2); heroCtx.fill(); }
-    heroCtx.save(); heroCtx.translate(w * 0.5, Math.min(h * 0.26, 230)); heroCtx.rotate((-20 * Math.PI) / 180);
-    const rx = Math.min(w * 0.44, 540) * (1 + energy * 0.03), ry = rx * 0.24, ang = red ? -0.45 : timeSec * 0.2;
-    heroCtx.strokeStyle = `rgba(${ink}, 0.11)`; heroCtx.lineWidth = 1; heroCtx.beginPath(); heroCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); heroCtx.stroke();
-    heroCtx.fillStyle = `rgba(${ink}, 0.62)`; heroCtx.beginPath(); heroCtx.arc(Math.cos(ang) * rx, Math.sin(ang) * ry, 2.4 + energy * 2, 0, Math.PI * 2); heroCtx.fill(); heroCtx.restore();
-  }
-
-  const stageSlot = { host: $("stage-lyrics-list"), rows: [], lastActive: -1 };
-  function renderHeroSignalChain() {
-    const sr = audio.ctx ? `${(audio.ctx.sampleRate / 1000).toFixed(audio.ctx.sampleRate % 1000 === 0 ? 0 : 1)}kHz` : "48kHz", pure = audio.pureBypass, pill = $("hero-signal-pill");
-    pill?.classList.toggle("is-pure", pure); pill?.setAttribute("aria-pressed", String(pure));
-    setText("hero-signal-pill-text", pure ? `OPUS 160k · PURE · ${sr}` : `OPUS 160k · ${sr} DSP`);
-    if ($("hero-pure-toggle")) $("hero-pure-toggle").checked = pure;
-    setText("hero-signal-verdict", pure ? `Pure Bypass Active: Bit-clean audio routed directly to ${sr} output.` : `5-Node Photon Signal Path: 32-bit float Web Audio DSP active at ${sr}.`);
-    const nodes = [["1. Source", "OPUS 160k / FLAC / PCM", pure ? "PURE" : "32-BIT FLOAT", pure ? "pure" : "active"], ["2. 10-Band EQ", `${audio.eqBands.filter(Boolean).length} tuned bands`, pure ? "BYPASSED" : "ACTIVE", pure ? "bypassed" : "active"], ["3. Sing & Crossfeed", "Mid-Side cut + Bauer 700Hz", pure ? "BYPASSED" : "STUDIO READY", pure ? "bypassed" : "active"], ["4. Limiter & AutoMix", "Equal-power cos/sin decks", pure ? "BYPASSED" : "PROTECTED", pure ? "bypassed" : "active"], ["5. Audio Output", `Stereo ${sr} Destination`, pure ? "BIT-CLEAN" : "RUNNING", pure ? "pure" : "active"]];
-    S.renderSignalList("hero-signal-chain", nodes, "hero-signal-node");
-  }
-  const toggleHeroPureBypass = (force) => { audio.pureBypass = typeof force === "boolean" ? force : !audio.pureBypass; applyEqToGraph(); };
-
-  function renderStageLyrics() {
-    if (!stageSlot.host) return; const track = TRACKS[audio.trackIdx], showRom = $("stage-romanize")?.checked ?? true;
-    setText("stage-lyrics-track", track.scriptLabel);
-    S.buildLyricRows(stageSlot, track, "lyric-row", showRom, null, (line) => { audio.positionSec = line.t + 0.1; updateTimeUI(true); });
-    highlightActiveStageLyric(true);
-  }
-  const highlightActiveStageLyric = (immediate = false, preview = null) => stageSlot.host && stageSlot.rows.length && S.stepLyricSlots([stageSlot], TRACKS[audio.trackIdx], preview !== null ? preview : audio.positionSec, immediate, 0.34, 1, 0.08);
-  function updateTimeUI(immediate = false) {
-    const track = TRACKS[audio.trackIdx], p = Math.max(0, Math.min(1, audio.positionSec / track.durationSec));
-    setText("stage-elapsed", formatTime(audio.positionSec)); setText("stage-remaining", `−${formatTime(Math.max(0, track.durationSec - audio.positionSec))}`);
-    if ($("stage-scrubber")) $("stage-scrubber").value = String(Math.round(p * 1000)); $("stage-scrubber-track")?.style.setProperty("--progress", p.toFixed(4)); highlightActiveStageLyric(immediate);
-  }
-  const syncPlayButton = () => { const b = $("btn-play"); if (b) { b.classList.toggle("is-playing", audio.isPlaying); b.setAttribute("aria-label", audio.isPlaying ? "Pause" : "Play"); } toggleCls("stage-cover-wrap", "is-playing", audio.isPlaying); };
-  const syncTrackRadios = bindRadioGroup("[data-track-idx]", "trackIdx", (idx) => selectTrack(Number(idx), audio.isPlaying));
-  function selectTrack(idx, keepPlayState = true, immediatePalette = false) {
-    audio.trackIdx = (idx + TRACKS.length) % TRACKS.length; audio.positionSec = keepPlayState ? 0 : 13.5; audio.stepIndex = 0;
-    const track = TRACKS[audio.trackIdx], titleEl = $("stage-title"), hasRom = Boolean(track.lyrics?.some((l) => l.rom));
-    S.applyTrackAtmosphere(track, heroShaderEngine, immediatePalette); if (titleEl) { titleEl.textContent = track.title; titleEl.lang = track.lang; }
-    setText("stage-artist", `${track.artist} · ${track.album}`); syncTrackRadios(audio.trackIdx);
-    if ($("stage-romanize")) { $("stage-romanize").checked = hasRom; const w = $("stage-romanize").closest(".ios-switch"); if (w) w.hidden = !hasRom; }
-    renderStageLyrics(); updateTimeUI(true); if (!keepPlayState) { audio.isPlaying = false; syncPlayButton(); }
-  }
-
-  const syncEqPresets = renderSeg("stage-eq-presets", [["flat", "Flat"], ["bass", "Bass boost"], ["vocal", "Vocal"], ["electronic", "Electronic"], ["latenight", "Late night"]], "eq-preset", "flat", "radio", (key) => {
-    const p = PRESET_MAP[key]; if (!p) return; audio.eqBands = [...p];
-    p.forEach((v, i) => { if ($(`stage-eq-in-${i}`)) $(`stage-eq-in-${i}`).value = String(v); setText(`stage-eq-db-${i}`, v > 0 ? `+${v}` : String(v)); }); applyEqToGraph();
-  });
-  buildEqBands("stage-eq-bands", { col: "eq-fader-col", db: "eq-fader-db", dbId: "stage-eq-db", wrap: "eq-fader-wrap", inId: "stage-eq-in", hz: "eq-fader-hz" }, audio.eqBands, (i, v) => {
-    audio.eqBands[i] = v; setText(`stage-eq-db-${i}`, v > 0 ? `+${v}` : String(v)); syncEqPresets("__custom__"); applyEqToGraph();
-  });
+  const SHOTS = [
+    { id: "desktop-home", title: "Desktop Home Stage", kind: "Desktop · 2880×1800", dark: "screenshots/desktop_home_stage.png", light: "screenshots/home_light.png", wide: true },
+    { id: "desktop-cinema", title: "Desktop Cinema Mode", kind: "Desktop · SkSL Aurora", dark: "screenshots/desktop_cinema_lyrics.png", light: "screenshots/lyrics_light.png", wide: true },
+    { id: "desktop-signal", title: "Signal Path & Equalizer", kind: "Desktop · lavfi DSP", dark: "screenshots/desktop_signal_path.png", light: "screenshots/equaliser_dark.png", wide: true },
+    { id: "desktop-poster", title: "Editorial Poster Studio", kind: "Desktop · Skia Export", dark: "screenshots/desktop_poster_studio.png", light: "screenshots/lyric_card_vinyl_dark.png", wide: true },
+    { id: "desktop-dna", title: "Taste DNA Telemetry", kind: "Desktop · 24h Matrix", dark: "screenshots/desktop_taste_dna.png", light: "screenshots/stats_dark.png", wide: true },
+    { id: "android-player", title: "Android Liquid Player", kind: "Android · Compose + AGSL", dark: "screenshots/player_dark.png", light: "screenshots/player_light.png", wide: false },
+    { id: "android-lyrics", title: "Multilingual Karaoke", kind: "Android · Word Sweep", dark: "screenshots/lyrics_dark.png", light: "screenshots/lyrics_light.png", wide: false },
+    { id: "android-automix", title: "Camelot AutoMix Deck", kind: "Android · Dual Deck", dark: "screenshots/automix_dark.png", light: "screenshots/library_light.png", wide: false },
+  ];
 
   const PLATFORMS = {
-    android: ["AGSL RuntimeShader Liquid Glass on Jetpack Compose & Media3", "Built for phones, foldables, and tablets with OKLCH velvet shaders, 5-node Signal Path with Pure Bypass, Android Auto, and home widgets.", ["AGSL RuntimeShader clamps dark luma strictly under 0.21 with 1.5% grain dithering.", "Beat-matched AutoMix DJ, 4-style Lyrics Poster Studio, and Taste DNA run locally.", "Streaming TTML karaoke with 6-script offline transliteration and TalkBack support."], "Download Android APK", "https://github.com/muhib-karim/sitara/releases/latest", `<div class="mock-device mock-android-shots"><div class="mock-phone"><img src="screenshots/player_dark.png" alt="" width="270" height="585" loading="lazy"></div><div class="mock-phone mock-phone--offset"><img src="screenshots/lyrics_dark.png" alt="" width="270" height="585" loading="lazy"></div></div>`],
-    desktop: ["SkSL RuntimeEffect Liquid Glass for macOS, Windows, and Linux", "Keyboard-first workstation with mpv JSON-IPC audio, Spatial Soundstage, 5-Node Signal Path, and 10-foot Living Cinema Mode.", ["Press Cmd+K or Ctrl+K to jump tracks, toggle Pure Bypass, or switch Obsidian/Alabaster themes.", "SkSL RuntimeEffect mesh flows behind a three-pane Library, Live Lyrics, and Sing & DJ workspace.", "Hosts Sitara Connect over Wi-Fi so Web Studio or Android can steer desktop playback with a 6-digit PIN."], "Explore Desktop releases", "https://github.com/muhib-karim/sitara/releases", `<div class="mock-device mock-desktop"><div class="mock-desktop__top"><div class="mock-desktop__lights"><span></span><span></span><span></span></div><span>Sitara Desktop v4.0 · SkSL + mpv IPC</span></div><div class="mock-desktop__body"><div class="mock-desktop__side"><span>Now Playing</span><span>Signal Path</span><span>Library</span><span>Lyrics</span><span>Equalizer</span></div><div class="mock-desktop__palette"><div class="mock-desktop__cmd">Cmd+K · Jump anywhere</div><div class="mock-desktop__hit"><span>1-Tap Pure Bypass</span><span>P</span></div><div class="mock-desktop__hit"><span>Living Cinema Mode</span><span>C</span></div><div class="mock-desktop__hit"><span>Export Poster PNG</span><span>PNG</span></div></div></div></div>`],
-    web: ["WebGL2 + Rust SIMD128 Web Studio PWA with Sitara Sing & DJ", "Installable in your browser with OKLCH Liquid Glass, Rust SIMD128 acceleration, Mid-Side Sitara Sing, Bauer Crossfeed, A-B Practice Loop, and Dual-Deck AutoMix.", ["WebGL2 shader extracts 4 OKLCH hues from ID3 art with Warm Alabaster and Pure OLED support.", "Rust SIMD128 WASM core accelerates 10k-track search, lyrics, Camelot key detection, and FFT DSP.", "Mid-Side Sitara Sing fader, Bauer 700Hz crossfeed, A-B loop, and 1080p Poster PNG exports offline."], "Launch Web Studio", "studio/", `<div class="mock-device mock-web"><div class="mock-web__curve">${[46, 68, 82, 60, 74, 92, 76, 56, 66, 50].map((h) => `<span style="height:${h}%"></span>`).join("")}</div><div class="mock-web__row"><span>WebGL2 OKLCH · Rust SIMD128 · Sing &amp; DJ</span><span>Dual-Deck AutoMix PWA</span></div></div>`],
+    android: {
+      heading: "Material Liquid Glass built on C++ Oboe and JNI.",
+      lead: "Native 10-band biquad EQ, AutoEQ headphone profiles, Pure bit-exact toggle, AGSL shaders, and offline YouTube + local FLAC library parity.",
+      bullets: [
+        "C++ NEON / biquad DSP pipeline with zero-allocation AudioTrack & Oboe ring buffers",
+        "Six-script offline transliteration (Bangla, Hindi, Urdu RTL, Japanese, Korean, Cyrillic)",
+        "Camelot harmonic AutoMix, SponsorBlock auto-skip, and 4 editorial poster themes",
+      ],
+      actionLabel: "Download Android APK",
+      actionHref: "https://github.com/muhib-karim/sitara/releases/latest",
+      shot: "screenshots/player_dark.png",
+      caption: "Android player with AGSL artwork mesh and word-by-word karaoke sweep",
+    },
+    desktop: {
+      heading: "Skiko Metal, Vulkan, and DirectX stage for macOS, Windows, and Linux.",
+      lead: "Native Compose Multiplatform desktop client with mpv JSON-IPC audio, 12-band equalizer, AutoEQ, SponsorBlock skip, and Discord Rich Presence.",
+      bullets: [
+        "Real-time SkSL multi-chromatic aurora background reacting to spectrum energy",
+        "Zero-overhead mpv IPC socket and Windows named pipe telemetry (time-pos, duration, lavfi)",
+        "1080×1350 and 1080×1920 Skia poster exporter with grain, glass refraction, and Starlight Gold seal",
+      ],
+      actionLabel: "Get Desktop Builds",
+      actionHref: "https://github.com/muhib-karim/sitara/releases/latest",
+      shot: "screenshots/desktop_home_stage.png",
+      caption: "Desktop multi-pane stage with optical glass containment and live spectrum",
+    },
+    web: {
+      heading: "Installable Web Studio PWA running live in WebGL2 and Rust WASM.",
+      lead: "Bring local audio files or test the multi-language synthesizer directly in the browser with Signal Path audit, AutoEQ, and LAN Jam Connect.",
+      bullets: [
+        "Pre-warmed Rust WebAssembly LRC/TTML parser, transliterator, and WasmLibraryIndex search",
+        "WebAudio 10-band BiquadFilterNode graph + AutoEQ profiles + crossfeed and Pure bypass",
+        "Floating Liquid Glass Cinema HUD with 60 fps harmonic WebGL2 shader atmosphere",
+      ],
+      actionLabel: "Launch Web Studio",
+      actionHref: "studio/",
+      shot: "screenshots/web_studio_cinema.png",
+      caption: "Web Studio Cinema mode driven by live WebGL2 atmosphere shaders",
+    },
+    rust: {
+      heading: "Zero-copy Rust sitara-core shared across Android JNI and WebAssembly.",
+      lead: "Single memory-safe core powering fuzzy multi-field search, LRC/TTML parsing, OKLCH palette extraction, and FFT telemetry.",
+      bullets: [
+        "Pre-built WasmLibraryIndex ranks thousands of tracks in microseconds",
+        "Perceptual OKLCH color clustering extracts four harmonic aurora swatches per sleeve",
+        "Identical Rust algorithms compile cleanly to ARM64 JNI (.so) and wasm32-unknown-unknown",
+      ],
+      actionLabel: "Inspect in Web Studio",
+      actionHref: "studio/",
+      shot: "screenshots/desktop_taste_dna.png",
+      caption: "Rust OKLCH and FFT telemetry powering Taste DNA and Cinema aurora",
+    },
+    dsp: {
+      heading: "Transparent Signal Path with Pure Mode bypass and AutoEQ curves.",
+      lead: "Verify sample rate, channel depth, equalizer summation, AutoEQ compensation, and true-peak limiter headroom at any moment.",
+      bullets: [
+        "Pure Mode collapses non-essential coloration while keeping safe replay-gain normalization",
+        "10 built-in AutoEQ headphone targets from Harman Over-Ear 2019 to Moondrop Blessing 3",
+        "SponsorBlock segment timelines skip intros, outros, and sponsor reads seamlessly",
+      ],
+      actionLabel: "Open Equalizer Lab",
+      actionHref: "studio/",
+      shot: "screenshots/desktop_signal_path.png",
+      caption: "Signal Path inspector verifying stage latency and Pure bit-exact state",
+    },
   };
-  function renderPlatform(key) {
-    const p = PLATFORMS[key]; if (!p) return;
-    setText("platform-heading", p[0]); setText("platform-lead", p[1]); $("platform-bullets")?.replaceChildren(...p[2].map((text) => el("li", { text })));
-    if ($("platform-action")) { $("platform-action").textContent = p[3]; $("platform-action").href = p[4]; }
-    if ($("platform-visual")) $("platform-visual").innerHTML = p[5]; $("platform-stage")?.setAttribute("aria-labelledby", `ptab-${key}`);
-  }
-  $("craft-list")?.replaceChildren(...[
-    ["Rust SIMD128 Acceleration Core", "Zero-dependency Rust compiles to WASM SIMD128 and native JNI/FFI, accelerating 10,000-track fuzzy search, O(log N) lyric lookups, OKLCH palette extraction, Camelot key detection, and FFT/LUFS DSP."],
-    ["Velvet OKLCH Shaders & 3 Material Modes", "AGSL, SkSL, and WebGL2 shaders clamp dark luminance strictly under 0.21 with 1.5% grain dithering, paired with Warm Alabaster light mist, Studio Minimal, and Pure OLED."],
-    ["Sitara Sing, Bauer Crossfeed & A-B Practice Loop", "Real Web Audio Mid-Side processing attenuates center vocals while preserving sub-180Hz bass mono, alongside Bauer 700Hz headphone crossfeed, A-B loop markers, and Camelot harmonic queue sorting."],
-    ["Continuous Signal Path & 1-Tap Pure Bypass", "Inspect live Rust SIMD128 telemetry, sample rate, LUFS, true peak dB, and Camelot key on an unbroken luminous conduit, or tap Pure Bypass for bit-clean output."],
-    ["4-Style High-DPI Lyrics Poster & Taste DNA PNG", "Export 1080x1350 and 1080x1920 posters in Liquid Glass, Vinyl, Editorial, and Neon Mesh styles plus local 9:16 Taste DNA Replay cards."],
-  ].map(([t, d]) => el("div", { class: "craft-row" }, el("dt", { text: t }), el("dd", { text: d }))));
-  $("compare-tbody")?.replaceChildren(...[
-    ["Rust SIMD128 Acceleration Core", "WASM SIMD128 + Native FFI", "JS / Native", "Cloud search", "JS / Native", "JS only"],
-    ["Velvet OKLCH Shaders & 3 Materials", "Glass, Minimal & Pure OLED", "Static blur", "Flat dark cards", "Flat dark cards", "CSS blur wash"],
-    ["Continuous Signal Path + Pure Bypass", "Live telemetry + real bypass", "No", "No", "Badge only", "Badge only"],
-    ["Sitara Sing + Bauer Crossfeed + A-B Loop", "Mid-Side, 700Hz XF & A-B", "Sing (iOS only)", "No", "No", "No"],
-    ["Camelot Harmonic Queue + AutoMix DJ", "Cos/sin decks + Camelot sort", "App only", "Basic fade", "Basic fade", "No"],
-    ["Streaming TTML + 6-Script Offline Engine", "6 scripts offline + RTL", "Limited scripts", "No offline engine", "No", "Plain LRC only"],
-    ["4-Style Lyrics Poster + Local Taste DNA", "1080p & 9:16 PNG on-device", "Cloud Replay", "Annual cloud", "No", "No"],
-    ["Local FLAC/OPUS + 10-Band EQ + License", "GPL-3.0 · Zero account", "Closed · Paid", "Closed · Paid", "Closed · Paid", "Proprietary"],
-  ].map(([cap, s, am, sp, ti, bc]) => el("tr", null, el("th", { attrs: { scope: "row" }, text: cap }), el("td", { class: "col-sitara" }, el("span", { class: "cell-yes", text: s })), ...[am, sp, ti, bc].map((v) => el("td", { text: v })))));
 
-  const SCRIPT_DEMOS = {
-    en: ["en", false, "English · Streaming TTML & enhanced LRC", [["Under a sky of obsidian light and gold", ""], ["Every little star remembers your name", ""], ["And hums the chorus softly back tonight", ""]]],
-    bn: ["bn", false, "বাংলা (Bangla) · Offline phonetic transliteration", [["মেঘলা আকাশে জমে থাকা সুর", "Meghla akashe jome thaka shur"], ["বৃষ্টি ফোঁটায় বাজে অচেনা নূপুর", "Brishti photay baje ochena nupur"], ["জানালার পাশে নীরব সন্ধ্যাতারা", "Janalar pashe nirob shondhyatara"]]],
-    hi: ["hi", false, "हिन्दी (Hindi) · Offline Devanagari transliteration", [["रात के आँचल में जागा एक सितारा", "Raat ke aanchal mein jaaga ek sitara"], ["धीमे सुरों में बहे संगीत का किनारा", "Dheeme suron mein bahe sangeet ka kinaara"], ["हर धुन सुनाए नई रोशनी की कहानी", "Har dhun sunaaye nayi roshni ki kahaani"]]],
-    ur: ["ur", true, "اردو (Urdu RTL) · Right-aligned shaping + transliteration", [["شام کے سائے میں چمکا ایک ستارہ", "Shaam ke saaye mein chamka ek sitara"], ["خاموش رات میں گونجا ساز تمہارا", "Khamosh raat mein goonja saaz tumhara"], ["تاروں کے مدار میں بہتی ہے صدا", "Taaron ke madaar mein behti hai sadaa"]]],
-    ja: ["ja", false, "日本語 (Japanese) · Offline Romaji sing-along", [["星空 の 軌道 を なぞる 静かな ビート", "Hoshizora no kidou o nazoru shizuka na biito"], ["港 の 灯り が リズム に 揺れて いる", "Minato no akari ga rizumu ni yurete iru"], ["朝焼け まで 続く 僕ら の オービット", "Asayake made tsuzuku bokura no oobitto"]]],
+  const CRAFT = [
+    ["12 Editorial Cover Styles", "Generative geometric sleeves key each album's OKLCH palette when artwork is offline."],
+    ["Pure Bit-Exact Bypass", "One click strips EQ, AutoEQ, and stereo crossfeed for uncolored reference playback."],
+    ["Offline Script Transliteration", "Read Bangla, Hindi, Urdu RTL, Japanese, Korean, and Cyrillic phonetics without network calls."],
+    ["SponsorBlock Timelines", "Optional community markers skip non-music intros, outros, and sponsor segments automatically."],
+    ["Editorial Poster Export", "Render crisp 4:5 and 9:16 Skia and Canvas posters from any lyric line in seconds."],
+    ["Honest Audio Telemetry", "Displays exact container, sample rate, DSP route, and headroom without upscaling myths."],
+  ];
+
+  const COMPARE_ROWS = [
+    ["Platforms", "Android, macOS, Win, Linux, Web PWA", "Android", "Android", "Android, iOS", "All major", "All major", "All major"],
+    ["10-Band EQ + AutoEQ", "Yes (C++ / lavfi / WebAudio + AutoEQ)", "Basic EQ", "System EQ", "Basic EQ", "5/6-band preset", "No built-in EQ", "System preset"],
+    ["Pure Bit-Exact Bypass", "Yes (live Signal Path verify)", "No", "No", "No", "No", "Bit-perfect USB", "No"],
+    ["6-Script Offline Karaoke", "Yes (Rust WASM + word sweep)", "No", "Synced LRC only", "Synced LRC", "Synced line only", "Line lyrics", "Syllable online"],
+    ["Editorial Poster Export", "4 high-DPI themes (Skia / Canvas)", "No", "Basic card", "No", "Basic share", "Basic share", "No"],
+    ["Audio Source Truth", "Local FLAC/ALAC lossless + standard AAC/Opus YT", "Local lossless", "YT standard streams", "Local + YT standard", "Lossy Vorbis/AAC", "FLAC/HiRes paid", "ALAC/Lossless paid"],
+    ["License & Telemetry", "GPL-3.0 open source, zero trackers", "Proprietary", "GPL-3.0", "Open source", "Closed + ad tracking", "Closed", "Closed"],
+  ];
+
+  const state = {
+    trackIdx: 0,
+    isPlaying: false,
+    position: 13.5,
+    romanize: true,
+    eqPreset: "flat",
+    autoEqId: "off",
+    eqBands: new Array(10).fill(0),
+    pureMode: false,
+    shotTheme: "dark",
+    demoTrackIdx: 1,
+    demoRomanize: true,
+    demoSweep: true,
+    demoPos: 16.4,
+    activePlatform: "android",
+    synthStepIdx: 0,
+    lastRaf: performance.now(),
+    lastStepAt: 0,
+    audioCtx: null,
+    masterGain: null,
+    eqFilters: [],
+    limiter: null,
+    analyser: null,
+    fftBins: null,
   };
-  let demoScript = "en", demoActiveLine = 1, demoWordCursor = 2, demoRunning = !isReducedMotion(), demoTimer = null;
-  function renderKaraokeDemo() {
-    const host = $("karaoke-lines"); if (!host) return;
-    const [lang, rtl, meta, lines] = SCRIPT_DEMOS[demoScript], showRom = $("demo-romanize")?.checked ?? true;
-    setText("karaoke-meta", meta);
-    host.replaceChildren(...lines.map(([text, rom], li) => el("button", { type: "button", class: `k-line${rtl ? " k-line--rtl" : ""}${li === demoActiveLine ? " is-active" : ""}`, lang, onClick: () => { demoActiveLine = li; demoWordCursor = 0; renderKaraokeDemo(); } }, el("span", { class: "k-line__text" }, ...text.split(/\s+/).map((w, wi) => el("span", { class: `k-word${li === demoActiveLine ? (wi < demoWordCursor ? " is-sung" : wi === demoWordCursor ? " is-current" : "") : ""}`, text: w }))), showRom && rom ? el("span", { class: "k-line__rom", text: rom }) : null)));
+
+  const wbSlot = { host: $("stage-lyrics-list"), rows: [], lastActive: -1 };
+  const demoSlot = { host: $("karaoke-lines"), rows: [], lastActive: -1 };
+  const shaderEngine = window.SitaraShader?.AmbientShaderEngine ? new window.SitaraShader.AmbientShaderEngine($("hero-shader-canvas")) : null;
+  const coverCtx = $("hero-canvas")?.getContext("2d");
+
+  const curTrack = () => SHOWCASE_TRACKS[state.trackIdx];
+  const curAutoEq = () => AUTOEQ_PROFILES.find((p) => p.id === state.autoEqId) || AUTOEQ_PROFILES[0];
+
+  function effectiveBands() {
+    if (state.pureMode) return new Array(10).fill(0);
+    const ae = curAutoEq().bands;
+    return state.eqBands.map((v, i) => Math.max(-12, Math.min(12, v + (ae[i] || 0))));
   }
-  function syncDemoTimer() {
-    if (demoTimer) { clearInterval(demoTimer); demoTimer = null; } setText("demo-sweep-toggle", demoRunning ? "Pause sweep" : "Play sweep");
-    if (demoRunning && !isReducedMotion()) demoTimer = setInterval(() => { if (++demoWordCursor >= SCRIPT_DEMOS[demoScript][3][demoActiveLine][0].split(/\s+/).length) { demoWordCursor = 0; demoActiveLine = (demoActiveLine + 1) % 3; } renderKaraokeDemo(); }, 520);
-  }
-  renderSeg("script-selector", [["en", "English", 0, "en"], ["bn", "বাংলা", 0, "bn"], ["hi", "हिन्दी", 0, "hi"], ["ur", "اردو", 0, "ur"], ["ja", "日本語", 0, "ja"]], "script", "en", "radio", (s) => { demoScript = s; demoActiveLine = 0; demoWordCursor = 1; renderKaraokeDemo(); });
 
-  const SHOTS = { dark: [["player_dark.png", "Now Playing"], ["lyrics_dark.png", "Karaoke Lyrics"], ["equaliser_dark.png", "10-Band Equalizer"], ["automix_dark.png", "Automix"], ["home_dark.png", "Home"], ["stats_dark.png", "Listening Stats"], ["palette_indigo_ink_dark.png", "Indigo Ink"], ["library_bn_device.png", "বাংলা Library"], ["album_rtl_dark.png", "RTL Layout"]], light: [["home_light.png", "Home Light"], ["player_light.png", "Player Stage"], ["lyrics_light.png", "Lyrics Stage"], ["library_light.png", "Library Light"], ["search_light.png", "Search Light"], ["downloads_light.png", "Downloads Light"], ["settings_light.png", "Settings Light"]] };
-  const shotsRail = $("shots-rail"), scrollBehavior = () => (isReducedMotion() ? "auto" : "smooth");
-  function renderShots(mode) { if (!shotsRail) return; shotsRail.replaceChildren(...(SHOTS[mode] || SHOTS.dark).map(([file, label]) => el("div", { class: "shot-item" }, el("figure", null, el("div", { class: "shot-frame" }, el("img", { src: `screenshots/${file}`, alt: label, width: 270, height: 585, loading: "lazy", decoding: "async" })), el("figcaption", { text: label }))))); shotsRail.scrollTo({ left: 0, behavior: scrollBehavior() }); }
-
-  bindClicks([
-    ["home-theme-toggle", () => { isLight = !isLight; syncHomeTheme(); }], ["hero-signal-pill", () => toggleHeroPureBypass()],
-    ["btn-play", async () => { ensureAudioGraph(); if (audio.ctx?.state === "suspended") await audio.ctx.resume(); audio.isPlaying = !audio.isPlaying; audio.lastTickAt = performance.now(); audio.lastStepAt = 0; syncPlayButton(); renderHeroSignalChain(); }],
-    ["btn-prev", () => selectTrack(audio.trackIdx - 1)], ["btn-next", () => selectTrack(audio.trackIdx + 1)], ["demo-sweep-toggle", () => { demoRunning = !demoRunning; syncDemoTimer(); }],
-    ["shots-prev", () => shotsRail?.scrollBy({ left: -320, behavior: scrollBehavior() })], ["shots-next", () => shotsRail?.scrollBy({ left: 320, behavior: scrollBehavior() })],
-  ]);
-  bindChanges([["hero-pure-toggle", (t) => toggleHeroPureBypass(t.checked)], ["stage-romanize", renderStageLyrics], ["demo-romanize", renderKaraokeDemo]]);
-  bindRange("stage-scrubber", (t) => { audio.positionSec = (Number(t.value) / 1000) * TRACKS[audio.trackIdx].durationSec; updateTimeUI(); });
-  bindRadioGroup("[data-stage-tab]", "stageTab", (target) => ["playing", "eq", "signal"].forEach((id) => setHidden(`panel-${id}`, id !== target)), "aria-selected");
-  bindRadioGroup("[data-platform-tab]", "platformTab", renderPlatform, "aria-selected");
-  bindRadioGroup("[data-shots-mode]", "shotsMode", renderShots);
-
-  renderPlatform("android"); renderKaraokeDemo(); syncDemoTimer(); renderShots("dark"); selectTrack(0, false, true); renderHeroSignalChain(); syncHomeTheme();
-  let rafId = 0;
-  function frame(nowMs) {
-    const timeSec = nowMs * 0.001, track = TRACKS[audio.trackIdx];
-    if (audio.isPlaying) {
-      const dt = audio.lastTickAt ? Math.min(0.25, (nowMs - audio.lastTickAt) / 1000) : 0; audio.lastTickAt = nowMs; audio.positionSec += dt;
-      if (audio.positionSec >= track.durationSec) selectTrack(audio.trackIdx + 1, true);
-      if (!audio.lastStepAt || nowMs - audio.lastStepAt >= (60 / track.bpm / 2) * 1000) { audio.lastStepAt = nowMs; S.triggerSynthStep(audio.ctx, audio.masterGain, track, audio.stepIndex++, 1, 1.05); }
-      updateTimeUI();
-    } else if (!isReducedMotion()) {
-      const sl = track.lyrics.find((l, i) => audio.positionSec >= l.t && (!track.lyrics[i + 1] || audio.positionSec < track.lyrics[i + 1].t)) || track.lyrics[0];
-      highlightActiveStageLyric(false, sl.t + ((timeSec * 1.4) % 9.5));
+  function applyEqAudio() {
+    const eff = effectiveBands();
+    if (state.eqFilters.length) {
+      state.eqFilters.forEach((f, i) => f.gain.setTargetAtTime(eff[i] || 0, state.audioCtx.currentTime, 0.025));
     }
-    let energy = 0; if (audio.isPlaying && audio.analyser && audio.freqData) { audio.analyser.getByteFrequencyData(audio.freqData); for (let i = 0; i < 16; i += 1) energy += audio.freqData[i]; energy /= 16 * 255; }
-    heroShaderEngine?.render(nowMs, energy); drawHeroBackdrop(timeSec, energy);
-    if (coverCtx && coverCanvas) S.drawProceduralCover(coverCtx, 0, 0, coverCanvas.width, track.palette, energy, audio.isPlaying && !isReducedMotion() ? Math.sin(timeSec * 0.45) * 0.06 : 0);
-    rafId = requestAnimationFrame(frame);
+    drawEqCurve();
+    const maxAbs = Math.max(...eff.map(Math.abs));
+    const presetLabel = EQ_PRESETS.find((p) => p.id === state.eqPreset)?.en || "Custom";
+    const aeLabel = state.autoEqId === "off" ? "" : ` + ${curAutoEq().label.split(" ")[0]}`;
+    setText("stage-eq-readout", state.pureMode ? "Pure Direct · 0.0 dB" : `${presetLabel}${aeLabel} · ±${maxAbs.toFixed(1)} dB`);
   }
-  rafId = requestAnimationFrame(frame);
-  window.addEventListener("beforeunload", () => { if (rafId) cancelAnimationFrame(rafId); if (demoTimer) clearInterval(demoTimer); heroShaderEngine?.dispose(); });
+
+  function drawEqCurve() {
+    const canvas = $("stage-eq-curve");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d"), w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const midY = h * 0.5;
+    ctx.strokeStyle = "rgba(128,128,140,0.22)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(16, midY); ctx.lineTo(w - 16, midY); ctx.stroke();
+
+    const eff = effectiveBands();
+    const pts = eff.map((db, i) => ({
+      x: 24 + (i / 9) * (w - 48),
+      y: midY - (db / 12) * (h * 0.38),
+    }));
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent-bright").trim() || "#F5B841";
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+      const my = (pts[i].y + pts[i + 1].y) * 0.5;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+    ctx.strokeStyle = state.pureMode ? "#2DD4BF" : accent;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    for (const p of pts) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = state.pureMode ? "#2DD4BF" : "#FFF8DF";
+      ctx.fill();
+    }
+  }
+
+  function renderSignalPanel() {
+    const pure = state.pureMode;
+    const tr = curTrack();
+    $("hero-signal-pill")?.classList.toggle("is-pure", pure);
+    const ae = curAutoEq();
+    setText("hero-signal-pill-text", pure ? "Pure Direct · 48 kHz" : `${tr.formatLabel} · ${ae.id === "off" ? "DSP" : ae.label.split(" ")[0]}`);
+    setText("hero-signal-verdict", pure ? "Pure direct path active" : "Sitara DSP + AutoEQ active");
+    const backend = window.SitaraCore?.getBackend?.() || "js";
+    renderSignalList("hero-signal-chain", [
+      ["01 Source Container", `${tr.formatLabel} · ${tr.codecDetail}`, "Active", "active"],
+      ["02 AutoEQ Target", ae.id === "off" ? "No headphone profile applied" : ae.label, pure ? "Bypassed" : ae.id === "off" ? "Off" : "Compensated", pure || ae.id === "off" ? "bypassed" : "active"],
+      ["03 10-Band Biquad EQ", `${EQ_PRESETS.find((p) => p.id === state.eqPreset)?.en || "Custom"} curve · Zero-ringing`, pure ? "Bypassed" : "48 kHz Float", pure ? "bypassed" : "active"],
+      ["04 SitaraCore Bridge", `OKLCH palette + LRC index · ${backend}`, pure ? "Bit-Direct" : "Active", pure ? "pure" : "active"],
+    ]);
+  }
+
+  function ensureAudio() {
+    if (state.audioCtx) {
+      if (state.audioCtx.state === "suspended") state.audioCtx.resume().catch(() => {});
+      return;
+    }
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const gain = ctx.createGain();
+    gain.gain.value = 0.55;
+    const filters = createEqFilters(ctx);
+    const limiter = createLimiter(ctx);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 64;
+    let node = gain;
+    for (const f of filters) { node.connect(f); node = f; }
+    node.connect(limiter);
+    limiter.connect(analyser);
+    analyser.connect(ctx.destination);
+    state.audioCtx = ctx;
+    state.masterGain = gain;
+    state.eqFilters = filters;
+    state.limiter = limiter;
+    state.analyser = analyser;
+    state.fftBins = new Uint8Array(analyser.frequencyBinCount);
+    applyEqAudio();
+  }
+
+  function loadTrack(idx, startPos = 0) {
+    state.trackIdx = ((idx % SHOWCASE_TRACKS.length) + SHOWCASE_TRACKS.length) % SHOWCASE_TRACKS.length;
+    const tr = curTrack();
+    state.position = Math.min(startPos, Math.max(0, tr.durationSec - 1));
+    $$(".track-pill").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.trackIdx) === state.trackIdx));
+    setText("stage-title", tr.title);
+    setText("stage-artist", `${tr.artist} · ${tr.album}`);
+    setText("stage-lyrics-track", tr.scriptLabel);
+    const scrub = $("stage-scrubber");
+    if (scrub) { scrub.max = String(tr.durationSec); scrub.value = String(state.position); }
+    const sbLayer = $("stage-sb-layer");
+    if (sbLayer) {
+      sbLayer.replaceChildren(...(tr.sponsorSegments || []).map((seg) => el("div", {
+        class: "scrubber-sb-band",
+        dataset: { cat: seg.category || "sponsor" },
+        style: { left: `${(seg.start / tr.durationSec) * 100}%`, width: `${Math.max(1.5, ((seg.end - seg.start) / tr.durationSec) * 100)}%` },
+      })));
+    }
+    applyTrackAtmosphere(tr, shaderEngine);
+    buildLyricRows(wbSlot, tr, "lyric-row", state.romanize, transliterateText, (line) => {
+      state.position = line.t;
+      syncPlaybackUi(true);
+    });
+    renderSignalPanel();
+    syncPlaybackUi(true);
+    drawCover(0.14);
+  }
+
+  function drawCover(energy = 0.12) {
+    if (!coverCtx) return;
+    const tr = curTrack();
+    drawProceduralCover(coverCtx, 0, 0, 224, tr.palette, energy, performance.now() * 0.00035, tr.coverStyle);
+  }
+
+  function syncPlaybackUi(immediate = false) {
+    const tr = curTrack();
+    const frac = tr.durationSec ? Math.max(0, Math.min(1, state.position / tr.durationSec)) : 0;
+    $("stage-scrubber-track")?.style.setProperty("--progress", frac.toFixed(4));
+    const scrub = $("stage-scrubber");
+    if (scrub) scrub.value = String(state.position);
+    setText("stage-elapsed", formatTime(state.position));
+    setText("stage-remaining", `-${formatTime(Math.max(0, tr.durationSec - state.position))}`);
+    $("btn-play")?.classList.toggle("is-playing", state.isPlaying);
+    stepLyricSlots([wbSlot], tr, state.position, immediate, 0.36, 1, 0.06);
+  }
+
+  function renderShots() {
+    const rail = $("shots-rail");
+    if (!rail) return;
+    rail.replaceChildren(...SHOTS.map((sh) => el("article", { class: `shot-card ${sh.wide ? "shot-card--wide" : "shot-card--phone"}` },
+      el("img", { src: state.shotTheme === "light" ? sh.light : sh.dark, alt: `${sh.title} screenshot`, loading: "lazy" }),
+      el("div", { class: "shot-card__meta" },
+        el("span", { class: "shot-card__title", text: sh.title }),
+        el("span", { class: "shot-card__kind", text: sh.kind }),
+      ),
+    )));
+  }
+
+  function loadDemoScript(idx) {
+    state.demoTrackIdx = idx;
+    const tr = SHOWCASE_TRACKS[idx] || SHOWCASE_TRACKS[1];
+    state.demoPos = tr.lyrics[1]?.t ? tr.lyrics[1].t + 1.2 : 2;
+    renderSeg("script-selector", SHOWCASE_TRACKS.slice(0, 4).map((t, i) => [
+      String(i),
+      t.lang === "en" ? "English" : t.lang === "bn" ? "বাংলা" : t.lang === "ur" ? "اردو" : "日本語",
+    ]), "demo-lang", String(idx), "radio", (v) => loadDemoScript(Number(v)));
+    buildLyricRows(demoSlot, tr, "d-lyric", state.demoRomanize, transliterateText, (line) => {
+      state.demoPos = line.t + 0.4;
+      stepLyricSlots([demoSlot], tr, state.demoPos, true, 0.42, 0);
+    });
+    const backend = window.SitaraCore?.getBackend?.() || "js";
+    setText("karaoke-meta", `${tr.scriptLabel} · ${tr.lyricsSource} · Transliterator: ${backend}`);
+    stepLyricSlots([demoSlot], tr, state.demoPos, true, 0.42, 0);
+  }
+
+  function renderPlatform(key) {
+    state.activePlatform = key;
+    const p = PLATFORMS[key] || PLATFORMS.android;
+    $$(".platform-tab").forEach((b) => {
+      const on = b.dataset.platform === key;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", String(on));
+    });
+    setText("platform-heading", p.heading);
+    setText("platform-lead", p.lead);
+    $("platform-bullets")?.replaceChildren(...p.bullets.map((txt) => el("li", { text: txt })));
+    const act = $("platform-action");
+    if (act) {
+      act.textContent = p.actionLabel;
+      act.href = p.actionHref;
+      if (p.actionHref.startsWith("http")) { act.target = "_blank"; act.rel = "noopener"; }
+      else { act.removeAttribute("target"); act.removeAttribute("rel"); }
+    }
+    $("platform-visual")?.replaceChildren(
+      el("img", { src: p.shot, alt: p.caption, loading: "lazy" }),
+      el("p", { class: "platform-visual__caption", text: p.caption }),
+    );
+  }
+
+  function setWbTab(tab) {
+    $$("#tab-playing, #tab-eq, #tab-signal").forEach((b) => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", String(on));
+    });
+    setHidden("panel-playing", tab !== "playing");
+    setHidden("panel-eq", tab !== "eq");
+    setHidden("panel-signal", tab !== "signal");
+    if (tab === "eq") drawEqCurve();
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.1, (now - state.lastRaf) / 1000);
+    state.lastRaf = now;
+    let energy = 0.14;
+    if (state.isPlaying) {
+      const tr = curTrack();
+      state.position += dt;
+      if (state.position >= tr.durationSec) { loadTrack(state.trackIdx + 1, 0); }
+      const stepSec = 60 / ((tr.bpm || 112) * 2);
+      if (now - state.lastStepAt >= stepSec * 1000 && state.audioCtx && state.masterGain) {
+        state.lastStepAt = now;
+        triggerSynthStep(state.audioCtx, state.masterGain, tr, state.synthStepIdx++);
+      }
+      if (state.analyser && state.fftBins) {
+        state.analyser.getByteFrequencyData(state.fftBins);
+        let sum = 0; for (let i = 0; i < 8; i += 1) sum += state.fftBins[i];
+        energy = Math.min(1, 0.2 + (sum / (8 * 255)) * 0.9);
+      } else energy = 0.42 + 0.18 * Math.sin(now * 0.005);
+      syncPlaybackUi(false);
+      drawCover(energy);
+    }
+    if (state.demoSweep) {
+      const dtr = SHOWCASE_TRACKS[state.demoTrackIdx] || SHOWCASE_TRACKS[1];
+      const maxT = (dtr.lyrics[dtr.lyrics.length - 1]?.t || 80) + 10;
+      state.demoPos += dt * 1.15;
+      if (state.demoPos > maxT) state.demoPos = 0;
+      stepLyricSlots([demoSlot], dtr, state.demoPos, false, 0.42, 0, 0.08);
+    }
+    shaderEngine?.render(now, energy);
+    requestAnimationFrame(frame);
+  }
+
+  function init() {
+    bindClicks([
+      ["home-theme-toggle", () => {
+        const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+        document.documentElement.dataset.theme = next;
+        shaderEngine?.setLightMode(next === "light");
+        drawEqCurve();
+      }],
+      ["nav-toggle", () => {
+        const nav = $("primary-nav");
+        const open = nav.classList.toggle("is-open");
+        $("nav-toggle")?.setAttribute("aria-expanded", String(open));
+      }],
+      ["hero-signal-pill", () => setWbTab("signal")],
+      ["btn-play", () => { ensureAudio(); state.isPlaying = !state.isPlaying; syncPlaybackUi(true); }],
+      ["btn-prev", () => loadTrack(state.trackIdx - 1, 0)],
+      ["btn-next", () => loadTrack(state.trackIdx + 1, 0)],
+      ["shots-prev", () => $("shots-rail")?.scrollBy({ left: -360, behavior: "smooth" })],
+      ["shots-next", () => $("shots-rail")?.scrollBy({ left: 360, behavior: "smooth" })],
+      ["demo-sweep-toggle", () => {
+        state.demoSweep = !state.demoSweep;
+        setText("demo-sweep-toggle", state.demoSweep ? "Pause sweep" : "Resume sweep");
+      }],
+    ]);
+
+    $$("#tab-playing, #tab-eq, #tab-signal").forEach((b) => b.addEventListener("click", () => setWbTab(b.dataset.tab)));
+    $$(".track-pill").forEach((b) => b.addEventListener("click", () => loadTrack(Number(b.dataset.trackIdx), 0)));
+    $$("#shots-theme .segmented__item").forEach((b) => b.addEventListener("click", () => {
+      state.shotTheme = b.dataset.themeShot;
+      $$("#shots-theme .segmented__item").forEach((x) => x.classList.toggle("is-active", x === b));
+      renderShots();
+    }));
+    $$(".platform-tab").forEach((b) => b.addEventListener("click", () => renderPlatform(b.dataset.platform)));
+
+    bindEv("stage-scrubber", "input", (t) => { state.position = Number(t.value); syncPlaybackUi(true); });
+    bindChange("stage-romanize", (t) => { state.romanize = t.checked; loadTrack(state.trackIdx, state.position); });
+    bindChange("hero-pure-toggle", (t) => { state.pureMode = t.checked; applyEqAudio(); renderSignalPanel(); });
+    bindChange("stage-autoeq", (t) => { state.autoEqId = t.value; applyEqAudio(); renderSignalPanel(); });
+    bindChange("demo-romanize", (t) => { state.demoRomanize = t.checked; loadDemoScript(state.demoTrackIdx); });
+
+    renderSeg("stage-eq-presets", EQ_PRESETS.slice(0, 6).map((p) => [p.id, p.en]), "eq-preset", state.eqPreset, "radio", (id) => {
+      state.eqPreset = id;
+      const preset = EQ_PRESETS.find((p) => p.id === id);
+      if (preset) {
+        state.eqBands = [...preset.bands];
+        state.eqBands.forEach((v, i) => {
+          const inp = $(`hero-eq-${i}`);
+          if (inp) inp.value = String(v);
+          setText(`hero-db-${i}`, v > 0 ? `+${v}` : String(v));
+        });
+      }
+      applyEqAudio();
+    });
+    fillSelect("stage-autoeq", AUTOEQ_PROFILES.map((p) => [p.id, p.label]), state.autoEqId);
+    buildEqBands("stage-eq-bands", { col: "eq-fader-col", db: "eq-fader-db tabular", dbId: "hero-db", wrap: "eq-fader-wrap", inId: "hero-eq", hz: "eq-fader-hz tabular" }, state.eqBands, (i, v) => {
+      state.eqPreset = "custom";
+      state.eqBands[i] = v;
+      setText(`hero-db-${i}`, v > 0 ? `+${v}` : String(v));
+      applyEqAudio();
+    });
+
+    $("craft-list")?.replaceChildren(...CRAFT.map(([t, c]) => el("li", { class: "craft-item" },
+      el("h3", { class: "craft-item__title", text: t }),
+      el("p", { class: "craft-item__copy", text: c }),
+    )));
+    $("compare-tbody")?.replaceChildren(...COMPARE_ROWS.map((row) => el("tr", {},
+      ...row.map((cell, i) => el(i === 0 ? "th" : "td", { class: i === 1 ? "is-sitara" : "", text: cell })),
+    )));
+
+    window.addEventListener("resize", () => shaderEngine?.resize());
+    renderShots();
+    loadTrack(0, 13.5);
+    applyEqAudio();
+    loadDemoScript(1);
+    renderPlatform("android");
+
+    window.SitaraCore?.initWasm?.().then(() => {
+      renderSignalPanel();
+      loadDemoScript(state.demoTrackIdx);
+    }).catch(() => {});
+
+    requestAnimationFrame(frame);
+  }
+
+  init();
 })();

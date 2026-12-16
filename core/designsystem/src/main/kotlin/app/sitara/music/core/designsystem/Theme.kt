@@ -38,8 +38,8 @@ import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.SurfaceMaterial
 import app.sitara.music.core.model.SurfaceTone
 
-object SitaraSpacing { val Gutter = 20.dp; val Section = 28.dp; val DockBottom = 12.dp; val NavigationHeight = 64.dp; val MiniPlayerHeight = 64.dp; val TouchTarget = 48.dp }
-object SitaraRadius { val Cover = 8.dp; val Tile = 14.dp; val Artwork = 20.dp; val Dock = 32.dp }
+object SitaraSpacing { val Gutter = 20.dp; val Section = 28.dp; val DockBottom = 12.dp; val NavigationHeight = 56.dp; val MiniPlayerHeight = 54.dp; val TouchTarget = 48.dp }
+object SitaraRadius { val Cover = 8.dp; val Tile = 14.dp; val Artwork = 20.dp; val Dock = 28.dp }
 
 object SitaraMotion {
     const val FADE_MEDIUM_MS = 250; const val FADE_LONG_MS = 400; const val LYRIC_FOCUS_MS = 220
@@ -52,12 +52,13 @@ val Inter = FontFamily(Font(R.font.inter_regular, FontWeight.Normal), Font(R.fon
 val InterDisplay = FontFamily(Font(R.font.inter_display_bold, FontWeight.Bold), Font(R.font.inter_display_extrabold, FontWeight.ExtraBold))
 private fun display(size: Int, line: Int, track: Float, w: FontWeight = FontWeight.ExtraBold) = TextStyle(fontFamily = InterDisplay, fontSize = size.sp, lineHeight = line.sp, fontWeight = w, letterSpacing = track.sp)
 private fun body(size: Int, line: Int, w: FontWeight = FontWeight.Normal, track: Float = 0f) = TextStyle(fontFamily = Inter, fontSize = size.sp, lineHeight = line.sp, fontWeight = w, letterSpacing = track.sp)
-val LyricStyle = display(32, 37, -0.7f)
-val SectionStyle = display(20, 25, -0.5f, FontWeight.Bold)
+val LyricStyle = display(31, 37, -0.35f)
+val SectionStyle = display(20, 26, -0.3f, FontWeight.Bold)
+val TabularMonoStyle = body(12, 16, FontWeight.SemiBold, 0.3f).copy(fontFeatureSettings = "tnum")
 val SitaraTypography = Typography(
-    displayLarge = display(44, 48, -1.1f), displayMedium = display(38, 42, -1.0f), displaySmall = display(34, 38, -1.0f),
-    headlineLarge = display(30, 34, -0.8f), headlineMedium = display(26, 31, -0.7f), headlineSmall = display(22, 27, -0.5f, FontWeight.Bold),
-    titleLarge = display(21, 26, -0.4f, FontWeight.Bold), titleMedium = body(16, 22, FontWeight.SemiBold, -0.2f), titleSmall = body(14, 20, FontWeight.SemiBold),
+    displayLarge = display(44, 50, -0.5f), displayMedium = display(38, 44, -0.45f), displaySmall = display(34, 40, -0.4f),
+    headlineLarge = display(30, 36, -0.35f), headlineMedium = display(26, 32, -0.3f), headlineSmall = display(22, 28, -0.3f, FontWeight.Bold),
+    titleLarge = display(21, 26, -0.25f, FontWeight.Bold), titleMedium = body(16, 22, FontWeight.SemiBold, -0.15f), titleSmall = body(14, 20, FontWeight.SemiBold),
     bodyLarge = body(16, 24), bodyMedium = body(15, 22), bodySmall = body(13, 18, FontWeight.Medium),
     labelLarge = body(13, 18, FontWeight.SemiBold), labelMedium = body(12, 16, FontWeight.SemiBold, 0.2f), labelSmall = body(11, 14, FontWeight.SemiBold, 0.2f),
 )

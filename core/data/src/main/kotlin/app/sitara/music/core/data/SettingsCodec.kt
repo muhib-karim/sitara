@@ -35,6 +35,7 @@ object SettingsCodec {
     const val AMBIENT_CANVAS = "ambient_canvas"; const val WAVEFORM_SCRUBBER = "waveform_scrubber"; const val SHOW_TRANSLITERATION = "show_transliteration"
     const val LAN_CONNECT_ENABLED = "lan_connect_enabled"; const val PURE_BYPASS = "pure_bypass"; const val SURFACE_MATERIAL = "surface_material"
     const val AMBIENT_INTENSITY = "ambient_intensity"; const val VOCAL_CUT = "vocal_cut"; const val CROSSFEED = "crossfeed"
+    const val SPONSOR_BLOCK = "sponsor_block"; const val PLAYER_ART_STYLE = "player_art_style"; const val AUTO_EQ_PROFILE = "auto_eq_profile"
 
     fun encode(s: SitaraSettings): Map<String, String> = mapOf(
         DARK to s.darkMode.name, PURE_BLACK to "${s.pureBlack}", DYNAMIC_COLOR to "${s.dynamicColor}", ACCENT to s.accent.name,
@@ -50,6 +51,7 @@ object SettingsCodec {
         LYRICS_OFFSET to "${s.lyricsOffsetMs}", AMBIENT_CANVAS to "${s.ambientCanvas}", WAVEFORM_SCRUBBER to "${s.waveformScrubber}",
         SHOW_TRANSLITERATION to "${s.showTransliteration}", LAN_CONNECT_ENABLED to "${s.lanConnectEnabled}", PURE_BYPASS to "${s.pureBypass}",
         SURFACE_MATERIAL to s.surfaceMaterial.name, AMBIENT_INTENSITY to "${s.ambientIntensity}", VOCAL_CUT to "${s.vocalCut}", CROSSFEED to s.crossfeed.name,
+        SPONSOR_BLOCK to "${s.sponsorBlockEnabled}", PLAYER_ART_STYLE to s.playerArtStyle.name, AUTO_EQ_PROFILE to s.autoEqProfile.orEmpty(),
     )
 
     fun decode(map: Map<String, String>): SitaraSettings {
@@ -78,6 +80,8 @@ object SettingsCodec {
             showTransliteration = map.b(SHOW_TRANSLITERATION, d.showTransliteration), lanConnectEnabled = map.b(LAN_CONNECT_ENABLED, d.lanConnectEnabled),
             pureBypass = map.b(PURE_BYPASS, d.pureBypass), surfaceMaterial = map.e(SURFACE_MATERIAL, d.surfaceMaterial),
             ambientIntensity = map.unit(AMBIENT_INTENSITY, d.ambientIntensity), vocalCut = map.unit(VOCAL_CUT, d.vocalCut), crossfeed = map.e(CROSSFEED, d.crossfeed),
+            sponsorBlockEnabled = map.b(SPONSOR_BLOCK, d.sponsorBlockEnabled), playerArtStyle = map.e(PLAYER_ART_STYLE, d.playerArtStyle),
+            autoEqProfile = map[AUTO_EQ_PROFILE]?.trim()?.takeIf { it.isNotEmpty() && it.length <= 64 && !it.any(Char::isISOControl) } ?: d.autoEqProfile,
         )
     }
 

@@ -105,4 +105,9 @@
     <string name="ds_label_crossfeed_natural">স্বাভাবিক</string>
     <string name="ds_label_crossfeed_studio">স্টুডিও মনিটর</string>
     <string name="ds_label_crossfeed_open_back">ওপেন-ব্যাক</string>
+
+    <!-- PlayerArtStyle -->
+    <string name="ds_label_art_style_full_bleed">ফুল ব্লিড</string>
+    <string name="ds_label_art_style_floating_sleeve">ভাসমান স্লিভ</string>
+    <string name="ds_label_art_style_vinyl">ঘূর্ণায়মান ভিনাইল</string>
 </resources>

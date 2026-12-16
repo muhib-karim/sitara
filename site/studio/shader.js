@@ -35,7 +35,7 @@ uniform vec2 uResolution; uniform float uTime,uEnergy,uReducedMotion,uAmoled,uCi
 void main(){
   if(uAmoled>0.5){${gl2 ? "fragColor" : "gl_FragColor"}=vec4(vec3(uLightMode>0.5?1.0:0.0),1.0);return;}
   vec2 uv=vUv; float aspect=uResolution.x/max(uResolution.y,1.0); vec2 p=vec2((uv.x-0.5)*aspect,uv.y-0.5);
-  float t=mix(uTime,14.7,uReducedMotion), en=clamp(uEnergy,0.0,1.0), boost=1.0+en*0.22+uCinema*0.12;
+  float t=mix(uTime,14.7,uReducedMotion), en=clamp(uEnergy,0.0,1.0), boost=1.0+en*0.28+uCinema*0.44;
   vec2 c0=vec2(cos(t*0.173+0.4)*0.42*aspect,sin(t*0.112+0.9)*0.34), c1=vec2(sin(t*0.141+2.1)*0.46*aspect,cos(t*0.162+1.3)*0.36);
   vec2 c2=vec2(cos(t*0.124+4.2)*0.44*aspect,sin(t*0.193+3.1)*0.38), c3=vec2(sin(t*0.097+5.1)*0.36*aspect,cos(t*0.132+4.7)*0.32);
   vec3 field=uColor0*exp(-dot(p-c0,p-c0)/(0.42+en*0.08))*(0.38*boost)+uColor1*exp(-dot(p-c1,p-c1)/(0.38+en*0.07))*(0.32*boost)
@@ -49,7 +49,8 @@ void main(){
     ${gl2 ? "fragColor" : "gl_FragColor"}=vec4(clamp(mist+grain*0.8,0.0,1.0),1.0); return;
   }
   vec3 col=vec3(0.035,0.039,0.051)+uColor3*0.10+field; float luma=dot(col,vec3(0.2126,0.7152,0.0722));
-  if(luma>0.12) col*=(0.12+0.09*(1.0-exp(-(luma-0.12)/0.14)))/max(luma,1e-4);
+  float ceilL=mix(0.12,0.22,uCinema), knee=mix(0.09,0.20,uCinema);
+  if(luma>ceilL) col*=(ceilL+knee*(1.0-exp(-(luma-ceilL)/0.18)))/max(luma,1e-4);
   vec2 v=(uv-0.5)*vec2(1.18,1.12); col*=mix(0.62,1.0,1.0-smoothstep(0.24,0.96,dot(v,v)));
   ${gl2 ? "fragColor" : "gl_FragColor"}=vec4(clamp(col+grain,0.0,1.0),1.0);
 }`;

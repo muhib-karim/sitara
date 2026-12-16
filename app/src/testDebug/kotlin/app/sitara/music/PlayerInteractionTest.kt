@@ -571,7 +571,7 @@ class PlayerInteractionTest {
             override fun setEqualiser(equaliser: EqualiserSettings) { picked += equaliser }
         })
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Equaliser").performClick()
+        compose.onNodeWithText("Equalizer").performClick()
         compose.onNodeWithText("Rock").performScrollTo().performClick()
         val band = compose.onNodeWithContentDescription("1 kHz").performScrollTo()
         band.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "0 dB"))
@@ -588,7 +588,7 @@ class PlayerInteractionTest {
         render(expanded = true, equaliser = EqualiserSettings().withPreset(EqualiserPreset.BASS_BOOST))
         compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("Bass boost").assertIsDisplayed()
-        compose.onNodeWithText("Equaliser").performClick()
+        compose.onNodeWithText("Equalizer").performClick()
         listOf("31 Hz", "62 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz").zip(EqualiserPreset.BASS_BOOST.bandsDb).forEach { (name, db) ->
             compose.onNodeWithContentDescription(name).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, if (db > 0) "+$db dB" else "$db dB"))
                 // Layout bounds are measured before the fader's quarter turn, so its length runs across.
@@ -606,11 +606,11 @@ class PlayerInteractionTest {
             override fun setEqualiser(equaliser: EqualiserSettings) { picked += equaliser }
         })
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Phone equaliser").assertIsDisplayed()
-        compose.onNodeWithText("Equaliser").performClick()
+        compose.onNodeWithText("Phone equalizer").assertIsDisplayed()
+        compose.onNodeWithText("Equalizer").performClick()
         compose.onNodeWithContentDescription("1 kHz").assertDoesNotExist()
-        compose.onNodeWithText("Open phone equaliser").performClick()
-        compose.onNodeWithText("Use phone equaliser").performClick()
+        compose.onNodeWithText("Open phone equalizer").performClick()
+        compose.onNodeWithText("Use phone equalizer").performClick()
         assertEquals(1, opened)
         assertEquals(listOf(system.copy(useSystem = false)), picked)
     }
@@ -619,8 +619,8 @@ class PlayerInteractionTest {
     fun withoutAPhoneEqualiserItIsNotOffered() {
         render(expanded = true)
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Equaliser").performClick()
-        compose.onNodeWithText("Use phone equaliser").assertDoesNotExist()
+        compose.onNodeWithText("Equalizer").performClick()
+        compose.onNodeWithText("Use phone equalizer").assertDoesNotExist()
     }
 
     @Test
@@ -647,8 +647,8 @@ class PlayerInteractionTest {
             override fun setEqualiser(equaliser: EqualiserSettings) { picked += equaliser }
         })
         compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithTag("settings-content").performScrollToNode(hasText("Equaliser"))
-        compose.onNodeWithText("Equaliser").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("settings-content").performScrollToNode(hasText("Equalizer"))
+        compose.onNodeWithText("Equalizer").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("Late night").performScrollTo().performClick()
         assertEquals(listOf(EqualiserSettings().withPreset(EqualiserPreset.LATE_NIGHT)), picked)
         compose.runOnIdle { backDispatcher.onBackPressed() }

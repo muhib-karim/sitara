@@ -9,6 +9,7 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import app.sitara.music.core.common.SitaraNativeCore
+import app.sitara.music.core.model.AudioOutputRoute
 import app.sitara.music.core.model.AudioSignalPath
 import app.sitara.music.core.model.BitExactVerdict
 import app.sitara.music.core.model.CrossfeedMode
@@ -194,12 +195,25 @@ class AudioSpectrumTap(val bandCount: Int = DEFAULT_BAND_COUNT) {
                 for (b in 0 until bandCount) { val lo = max(1, floor(minHz * ratio.pow(b.toDouble() / bandCount) * FFT_SIZE / sampleRate).toInt()).coerceAtMost(maxBin); bandStartBin[b] = lo; bandEndBin[b] = max(lo, min(maxBin, ceil(minHz * ratio.pow((b + 1).toDouble() / bandCount) * FFT_SIZE / sampleRate).toInt())) }
             }
             var analyzed = false
-            for (f in 0 until frames) { var mono = 0f; val base = f * channels; for (c in 0 until channels) mono += read(base + c); ringBuffer[writePos++] = mono * invCh; if (writePos == FFT_SIZE) { analyzeWindow(); writePos = 0; analyzed = true } }
+            for (f in 0 until frames) { var mono = 0f; val base = f * channels; for (c in 0 until channels) mono += read(base + c); ringBuffer[writePos++] = mono * invCh; if (writePos == FFT_SIZE) { analyzeWindow(sampleRate); writePos = 0; analyzed = true } }
             if (analyzed) SpectrumFrame(List(bandCount) { smoothedBands[it] }, smoothedBass, smoothedMid, smoothedTreble, smoothedRms) else null
         }?.let { _spectrum.value = it }
     }
     fun reset() { synchronized(lock) { ringBuffer.fill(0f); writePos = 0; smoothedBands.fill(0f); smoothedBass = 0f; smoothedMid = 0f; smoothedTreble = 0f; smoothedRms = 0f }; _spectrum.value = SpectrumFrame.silent(bandCount) }
-    private fun analyzeWindow() {
+    private fun analyzeWindow(sampleRate: Int) {
+        if (SitaraNativeCore.isNativeActive) {
+            val native = runCatching {
+                SitaraNativeCore.analyzeSpectrum(ringBuffer, FFT_SIZE, 1, sampleRate, bandCount)
+            }.getOrNull()
+            if (native != null && native.size >= bandCount + 4 && native.all { it.isFinite() }) {
+                for (b in 0 until bandCount) smoothedBands[b] = native[b].coerceIn(0f, 1f)
+                smoothedBass = native[bandCount].coerceIn(0f, 1f)
+                smoothedMid = native[bandCount + 1].coerceIn(0f, 1f)
+                smoothedTreble = native[bandCount + 2].coerceIn(0f, 1f)
+                smoothedRms = native[bandCount + 3].coerceIn(0f, 1f)
+                return
+            }
+        }
         var sumSq = 0.0; for (i in 0 until FFT_SIZE) { val s = ringBuffer[i]; sumSq += s.toDouble() * s.toDouble(); fftRe[i] = s * hannWindow[i]; fftIm[i] = 0f }
         fft(fftRe, fftIm); val scale = 4f / FFT_SIZE; for (k in 0..FFT_SIZE / 2) magnitudes[k] = sqrt(fftRe[k] * fftRe[k] + fftIm[k] * fftIm[k]) * scale
         var bassSq = 0.0; var bassN = 0; var midSq = 0.0; var midN = 0; var trebleSq = 0.0; var trebleN = 0
@@ -231,6 +245,7 @@ class SoundAudioProcessor(private val leveller: LoudnessLeveller, private val eq
     @Volatile var outputGainDb = 0f; private set; @Volatile var spatialWidth = 0f; @Volatile var bassWarmth = 0f; @Volatile var vocalCut = 0f; @Volatile var crossfeedStrength = 0f; @Volatile var pureBypass = false
     @Volatile var lastSampleRateHz = 48_000; private set; @Volatile var lastChannelCount = 2; private set; @Volatile var lastIsFloat = false; private set
     private var samples = FloatArray(0)
+    private val bandsDb = FloatArray(EqualiserSettings.BAND_COUNT)
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat) = when (inputAudioFormat.encoding) {
         C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT -> inputAudioFormat.also { lastSampleRateHz = it.sampleRate.takeIf { r -> r > 0 } ?: 48_000; lastChannelCount = it.channelCount.takeIf { c -> c > 0 } ?: 2; lastIsFloat = it.encoding == C.ENCODING_PCM_FLOAT }
         else -> AudioProcessor.AudioFormat.NOT_SET
@@ -238,14 +253,42 @@ class SoundAudioProcessor(private val leveller: LoudnessLeveller, private val eq
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) { outputGainDb = 0f; equaliser.reset(); spatial?.reset(); spectrumTap?.reset() }
     override fun queueInput(inputBuffer: ByteBuffer) {
         val size = inputBuffer.remaining(); if (size == 0) return; val output = replaceOutputBuffer(size); val bypass = pureBypass
-        val w = if (bypass) 0f else spatialWidth; val b = if (bypass) 0f else bassWarmth; val vc = if (bypass) 0f else vocalCut; val cf = if (bypass) 0f else crossfeedStrength
+        val w = if (bypass || spatial == null) 0f else spatialWidth
+        val b = if (bypass || spatial == null) 0f else bassWarmth
+        val vc = if (bypass || spatial == null) 0f else vocalCut
+        val cf = if (bypass || spatial == null) 0f else crossfeedStrength
         val spatialActive = spatial != null && inputAudioFormat.channelCount == 2 && (w > 0f || b > 0f || vc > 0f || cf > 0f); val tapActive = spectrumTap?.hasSubscribers == true
         if ((bypass || (leveller.isUnity && equaliser.isUnity && !spatialActive)) && !tapActive) { outputGainDb = 0f; output.put(inputBuffer).flip(); return }
         val isFloat = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT; val count = size / (if (isFloat) 4 else 2); if (samples.size < count) samples = FloatArray(count)
         if (bypass) { val ro = inputBuffer.duplicate(); for (i in 0 until count) samples[i] = if (isFloat) ro.getFloat() else ro.getShort() / 32_768f; spectrumTap?.feedFloat(samples, count, inputAudioFormat.channelCount, inputAudioFormat.sampleRate); outputGainDb = 0f; output.put(inputBuffer).flip(); return }
         var inE = 0.0; for (i in 0 until count) { val s = if (isFloat) inputBuffer.getFloat() else inputBuffer.getShort() / 32_768f; samples[i] = s; inE += s.toDouble() * s }
-        leveller.process(samples, count, inputAudioFormat.channelCount, inputAudioFormat.sampleRate); equaliser.process(samples, count, inputAudioFormat.channelCount, inputAudioFormat.sampleRate)
-        if (spatialActive) spatial?.processStereo(samples, count / 2, inputAudioFormat.sampleRate, w, b, vc, cf)
+        leveller.process(samples, count, inputAudioFormat.channelCount, inputAudioFormat.sampleRate)
+        val eqSet = equaliser.settings
+        val trim = equaliser.trimDb
+        val eqActive = eqSet.enabled || trim != 0
+        for (i in 0 until EqualiserSettings.BAND_COUNT) bandsDb[i] = if (eqSet.enabled) eqSet.bandsDb[i].toFloat() else 0f
+        val preampDb = (if (eqSet.enabled) eqSet.preampDb else 0).toFloat() + trim.toFloat()
+        val usedNative = isFloat &&
+            inputAudioFormat.channelCount == 2 &&
+            SitaraNativeCore.isNativeActive &&
+            runCatching {
+                SitaraNativeCore.processStudioChain(
+                    samples = samples,
+                    frameCount = count / 2,
+                    sampleRate = inputAudioFormat.sampleRate,
+                    bandsDb = bandsDb,
+                    preampDb = preampDb,
+                    spatialWidth = w,
+                    bassWarmth = b,
+                    vocalCut = vc,
+                    crossfeedStrength = cf,
+                    eqEnabled = eqActive,
+                )
+            }.getOrDefault(false)
+        if (!usedNative) {
+            equaliser.process(samples, count, inputAudioFormat.channelCount, inputAudioFormat.sampleRate)
+            if (spatialActive) spatial?.processStereo(samples, count / 2, inputAudioFormat.sampleRate, w, b, vc, cf)
+        }
         if (tapActive) spectrumTap?.feedFloat(samples, count, inputAudioFormat.channelCount, inputAudioFormat.sampleRate)
         var outE = 0.0; for (i in 0 until count) { val s = samples[i]; outE += s.toDouble() * s; if (isFloat) output.putFloat(s) else output.putShort((s * 32_768f).roundToInt().coerceIn(-32_768, 32_767).toShort()) }
         if (inE > count * 1e-10 && outE > 0) outputGainDb = (10 * log10(outE / inE)).toFloat()
@@ -258,11 +301,14 @@ object AudioSignalPathBuilder {
     fun build(
         stream: StreamFormat?, settings: SitaraSettings, sampleRateHz: Int = 48_000, channelCount: Int = 2, isFloat: Boolean = true,
         outputGainDb: Float = 0f, isLocal: Boolean = false, bluetoothOutput: Boolean = false, camelotKey: String? = null, nativeEngine: String? = null,
+        outputRoute: AudioOutputRoute? = null, bitExactHardware: Boolean = false,
     ): AudioSignalPath {
         val rate = sampleRateHz.takeIf { it > 0 } ?: 48_000; val ch = channelCount.takeIf { it > 0 } ?: 2
         val rateKhz = if (rate % 1_000 == 0) "${rate / 1_000} kHz" else String.format(Locale.US, "%.1f kHz", rate / 1_000.0)
         val bitLabel = if (isFloat) "32-bit float" else "16-bit PCM"; val chLabel = when (ch) { 1 -> "Mono"; 2 -> "Stereo"; else -> "${ch}ch" }
-        val codec = stream?.codec?.uppercase(Locale.ROOT); val bitrate = stream?.bitrateKbps ?: 0; val lossless = codec in LOSSLESS_CODECS; val origin = if (isLocal) "Local file" else "Direct stream"
+        val codec = stream?.codec?.uppercase(Locale.ROOT); val bitrate = stream?.bitrateKbps ?: 0
+        val lossless = isLocal && codec in LOSSLESS_CODECS
+        val origin = if (isLocal) "Local file" else "Direct stream"
         val srcDetail = when { codec != null && bitrate > 0 -> "$codec · $bitrate kbps · $origin"; codec != null -> "$codec · $origin"; isLocal -> "Local audio file"; else -> "Adaptive network stream" }
         val decDetail = when (codec) { "OPUS" -> "Media3 Opus / libopus float decoder"; "FLAC" -> "Media3 lossless FLAC decoder"; "AAC", "MP4A" -> "Media3 AAC hardware/software decoder"; else -> "Media3 native audio decoder" }
         val badges = buildList {
@@ -277,15 +323,56 @@ object AudioSignalPathBuilder {
             when { settings.automix -> add("AutoMix DJ"); settings.crossfadeSeconds > 0 -> add("Crossfade ${settings.crossfadeSeconds}s") }
             if (settings.skipSilence) add("Skip silence")
         }
+        val effectiveRoute = outputRoute ?: if (bluetoothOutput) AudioOutputRoute.BLUETOOTH_AAC else null
+        val isBluetooth = bluetoothOutput || effectiveRoute == AudioOutputRoute.BLUETOOTH_LDAC || effectiveRoute == AudioOutputRoute.BLUETOOTH_APTX || effectiveRoute == AudioOutputRoute.BLUETOOTH_AAC
+        val usbDirectPcm = !isBluetooth && effectiveRoute == AudioOutputRoute.USB_DAC && isLocal && (lossless || bitExactHardware)
+        val hardwareBitExact = bitExactHardware && isLocal && !isBluetooth && (effectiveRoute == AudioOutputRoute.USB_DAC || effectiveRoute == AudioOutputRoute.WIRED_HEADPHONES || effectiveRoute == null)
         val pureBypass = settings.pureBypass; val dspActive = !pureBypass && badges.isNotEmpty()
         val dspNode = SignalNode(SignalNodeKind.DSP, "Sitara Studio DSP", when { pureBypass -> "Pure bypass active — zero-copy passthrough"; dspActive -> "${badges.size} stage${if (badges.size == 1) "" else "s"} active"; else -> "Unity gain — bit-exact passthrough" }, when { pureBypass -> SignalNodeStatus.BYPASSED; dspActive -> SignalNodeStatus.ENHANCED; else -> SignalNodeStatus.PURE }, if (pureBypass) listOf("Bypassed") else badges)
-        val outDetail = when { bluetoothOutput -> "Bluetooth A2DP transport (lossy wireless link)"; pureBypass -> "Android AudioTrack · Direct PCM output"; else -> "Android AudioTrack · $rateKhz system mixer" }
+        val outDetail = when {
+            effectiveRoute == AudioOutputRoute.BLUETOOTH_LDAC -> "Bluetooth LDAC transport (lossy wireless link)"
+            effectiveRoute == AudioOutputRoute.BLUETOOTH_APTX -> "Bluetooth aptX transport (lossy wireless link)"
+            isBluetooth -> "Bluetooth A2DP transport (lossy wireless link)"
+            usbDirectPcm -> "USB DAC · Direct PCM"
+            effectiveRoute == AudioOutputRoute.USB_DAC -> "USB DAC · $rateKhz system mixer"
+            effectiveRoute == AudioOutputRoute.WIRED_HEADPHONES -> if (pureBypass) "Wired headphones · Direct PCM output" else "Wired headphones · $rateKhz system mixer"
+            effectiveRoute == AudioOutputRoute.SPEAKER -> if (pureBypass) "Device speaker · Direct PCM output" else "Device speaker · $rateKhz system mixer"
+            pureBypass -> "Android AudioTrack · Direct PCM output"
+            else -> "Android AudioTrack · $rateKhz system mixer"
+        }
         val (verdict, reason) = when {
-            bluetoothOutput -> BitExactVerdict.LOSSY_TRANSPORT to "Bluetooth wireless transport re-encodes audio before reaching your headphones."
+            isBluetooth -> BitExactVerdict.LOSSY_TRANSPORT to when (effectiveRoute) {
+                AudioOutputRoute.BLUETOOTH_LDAC -> "Bluetooth LDAC wireless transport re-encodes audio before reaching your headphones."
+                AudioOutputRoute.BLUETOOTH_APTX -> "Bluetooth aptX wireless transport re-encodes audio before reaching your headphones."
+                else -> "Bluetooth wireless transport re-encodes audio before reaching your headphones."
+            }
             dspActive -> BitExactVerdict.DSP_ACTIVE to "Shaped cleanly in 32-bit float by ${badges.first()}."
-            pureBypass -> BitExactVerdict.PURE_PASSTHROUGH to "Pure Bypass engaged — Sitara DSP skipped with zero-copy PCM handoff."
+            pureBypass || (usbDirectPcm && hardwareBitExact) -> BitExactVerdict.PURE_PASSTHROUGH to when {
+                usbDirectPcm -> "USB DAC Direct PCM engaged — zero-copy lossless hardware handoff."
+                else -> "Pure Bypass engaged — Sitara DSP skipped with zero-copy PCM handoff."
+            }
             else -> BitExactVerdict.OS_RESAMPLED to "Unity Sitara DSP; handed cleanly to the system AudioTrack mixer."
         }
-        return AudioSignalPath(listOf(SignalNode(SignalNodeKind.SOURCE, "Source Stream", srcDetail, if (lossless) SignalNodeStatus.PURE else SignalNodeStatus.PROCESSED), SignalNode(SignalNodeKind.DECODER, "Audio Decoder", decDetail, SignalNodeStatus.PURE), SignalNode(SignalNodeKind.FORMAT, "PCM Pipeline", "$rateKhz · $bitLabel · $chLabel", if (rate == 48_000 || lossless) SignalNodeStatus.PURE else SignalNodeStatus.PROCESSED), dspNode, SignalNode(SignalNodeKind.OUTPUT, "Output Sink", outDetail, if (!bluetoothOutput && pureBypass) SignalNodeStatus.PURE else SignalNodeStatus.PROCESSED)), verdict, reason, pureBypass, if (pureBypass) 0f else outputGainDb, rate, ch, bitLabel, camelotKey, nativeEngine)
+        val outputPure = !isBluetooth && (pureBypass || (usbDirectPcm && !dspActive))
+        return AudioSignalPath(
+            nodes = listOf(
+                SignalNode(SignalNodeKind.SOURCE, "Source Stream", srcDetail, if (lossless) SignalNodeStatus.PURE else SignalNodeStatus.PROCESSED),
+                SignalNode(SignalNodeKind.DECODER, "Audio Decoder", decDetail, SignalNodeStatus.PURE),
+                SignalNode(SignalNodeKind.FORMAT, "PCM Pipeline", "$rateKhz · $bitLabel · $chLabel", if (rate == 48_000 || lossless) SignalNodeStatus.PURE else SignalNodeStatus.PROCESSED),
+                dspNode,
+                SignalNode(SignalNodeKind.OUTPUT, "Output Sink", outDetail, if (outputPure) SignalNodeStatus.PURE else SignalNodeStatus.PROCESSED),
+            ),
+            verdict = verdict,
+            verdictReason = reason,
+            pureBypass = pureBypass,
+            outputGainDb = if (pureBypass) 0f else outputGainDb,
+            sampleRateHz = rate,
+            channelCount = ch,
+            bitDepthLabel = bitLabel,
+            camelotKey = camelotKey,
+            nativeEngine = nativeEngine,
+            outputRoute = effectiveRoute,
+            bitExactHardware = hardwareBitExact,
+        )
     }
 }

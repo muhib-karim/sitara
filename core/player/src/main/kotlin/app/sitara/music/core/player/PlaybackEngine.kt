@@ -10,6 +10,7 @@ import app.sitara.music.core.model.LoopRange
 import app.sitara.music.core.model.PlaybackTuning
 import app.sitara.music.core.model.RepeatMode
 import app.sitara.music.core.model.SavedQueue
+import app.sitara.music.core.model.SponsorSegment
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.model.harmonicCompatibility
 import com.google.common.util.concurrent.ListenableFuture
@@ -231,14 +232,18 @@ private data class DedupeUndo(val queue: QueueState, val positionMs: Long, val r
 class PlaybackEngine(private val port: PlayerPort, scope: CoroutineScope, timeSource: TimeSource, onListen: (Listen) -> Unit = {}, onPlayStart: (Track) -> Unit = {}, private val prepareAhead: (Track) -> Unit = {}) {
     private val _state = MutableStateFlow(PlaybackSnapshot()); val state: StateFlow<PlaybackSnapshot> = _state.asStateFlow()
     private val _loopRange = MutableStateFlow<LoopRange?>(null); val loopRange: StateFlow<LoopRange?> = _loopRange.asStateFlow()
+    private val _sponsorSegments = MutableStateFlow<List<SponsorSegment>>(emptyList())
+    val sponsorSegments: StateFlow<List<SponsorSegment>> = _sponsorSegments.asStateFlow()
     private val sleepTimer = SleepTimer(scope, timeSource, onExpire = { port.pause(); port.setSleepGain(1f) }, onFade = port::setSleepGain)
     val sleepTimerState: StateFlow<SleepTimerState> = sleepTimer.state; private val queue get() = _state.value.queue
     private val listening = ListeningTracker(timeSource, System::currentTimeMillis, onListen, onPlayStart)
     private var preparedUid: Long? = null; private var removed: Pair<Int, QueueEntry>? = null; private var dedupeUndo: DedupeUndo? = null
     private var smartOrderUndo: Pair<Long, List<QueueEntry>>? = null; private var pendingLoopA: Long? = null
+    private var sponsorEntryUid: Long? = null; private var sponsorTrackId: String? = null
+    private val skippedSponsorSegments = HashSet<SponsorSegment>()
 
-    fun play(tracks: List<Track>, index: Int) { removed = null; dedupeUndo = null; clearLoop(); val n = queue.setQueue(tracks, index); publish(n); if (n.currentIndex >= 0) port.setQueue(n.entries, n.currentIndex, true) }
-    fun shuffle(tracks: List<Track>, random: Random = Random.Default) { if (tracks.isEmpty()) return; removed = null; dedupeUndo = null; clearLoop(); val n = queue.setQueue(tracks, random.nextInt(tracks.size)).toggleShuffle(random); publish(n); port.setQueue(n.entries, n.currentIndex, true) }
+    fun play(tracks: List<Track>, index: Int) { removed = null; dedupeUndo = null; clearLoop(); clearSponsorState(); val n = queue.setQueue(tracks, index); publish(n); if (n.currentIndex >= 0) port.setQueue(n.entries, n.currentIndex, true) }
+    fun shuffle(tracks: List<Track>, random: Random = Random.Default) { if (tracks.isEmpty()) return; removed = null; dedupeUndo = null; clearLoop(); clearSponsorState(); val n = queue.setQueue(tracks, random.nextInt(tracks.size)).toggleShuffle(random); publish(n); port.setQueue(n.entries, n.currentIndex, true) }
     fun append(tracks: List<Track>, fromRadio: Boolean = false) { val q = queue; if (tracks.isEmpty() || q.currentEntry == null) return; val at = if (fromRadio) q.entries.size else q.entries.size - q.upNextFromRadio; val n = tracks.fold(q) { a, t -> a.add(t, fromRadio) }.copy(ended = q.ended); publish(n); port.insert(at, n.entries.subList(at, at + tracks.size)) }
     fun addToQueue(tracks: List<Track>) = if (queue.currentEntry == null) play(tracks, 0) else append(tracks)
     fun playNext(tracks: List<Track>) { val q = queue; if (q.currentEntry == null) return play(tracks, 0); if (tracks.isEmpty()) return; val n = q.playNext(tracks); publish(n); port.insert(q.currentIndex + 1, n.entries.subList(q.currentIndex + 1, q.currentIndex + 1 + tracks.size)) }
@@ -250,12 +255,12 @@ class PlaybackEngine(private val port: PlayerPort, scope: CoroutineScope, timeSo
     fun undoReorderUpNext(): Boolean { val (uid, prior) = smartOrderUndo ?: return false; smartOrderUndo = null; val now = queue; if (now.currentEntry?.uid != uid || now.entries.drop(now.currentIndex + 1).map { it.uid }.toSet() != prior.map { it.uid }.toSet()) return false; val r = now.copy(entries = now.entries.take(now.currentIndex + 1) + prior); publish(r); if (r.currentIndex >= 0) port.reorder(r.entries, r.currentIndex); return true }
     fun dedupeUpNext(): Int { val b = queue; val r = b.dedupeUpNext(); if (r.removed.isEmpty()) return 0; val p = port.positionMs; dedupeUndo = DedupeUndo(b, p, r.removed.mapTo(HashSet()) { it.uid }); removed = null; replaceQueueAt(r.queue, p, port.isPlaying); return r.removedCount }
     fun undoDedupeUpNext(): Boolean { val u = dedupeUndo ?: return false; dedupeUndo = null; val now = queue; if (now.currentEntry?.uid != u.queue.currentEntry?.uid || now.entries.map { it.uid } != u.queue.entries.map { it.uid }.filterNot { it in u.removedUids }) return false; replaceQueueAt(u.queue, u.positionMs, port.isPlaying); return true }
-    fun restore(saved: SavedQueue) { if (queue.currentEntry != null) return; removed = null; dedupeUndo = null; val r = saved.toQueueState() ?: return; port.setRepeatMode(r.repeatMode); replaceQueueAt(r, saved.positionMs, false) }
+    fun restore(saved: SavedQueue) { if (queue.currentEntry != null) return; removed = null; dedupeUndo = null; clearSponsorState(); val r = saved.toQueueState() ?: return; port.setRepeatMode(r.repeatMode); replaceQueueAt(r, saved.positionMs, false) }
     private fun replaceQueueAt(n: QueueState, posMs: Long, play: Boolean) { publish(n); port.setQueue(n.entries, n.currentIndex, play); port.seekToItem(n.currentIndex, posMs); refresh() }
     fun markQueueRestored() = _state.update { it.copy(queueRestored = true) }
     fun savedQueue() = queue.toSaved(port.positionMs)
 
-    fun togglePlay() { val q = queue; if (q.currentEntry == null) return; if (_state.value.failed) return retry(); when { q.ended -> { listening.startOver(q.entries[q.currentIndex].uid); publish(q.copy(ended = false)); port.seekToItem(q.currentIndex, 0); port.play() }; port.isPlaying -> port.pause(); else -> port.play() }; refresh() }
+    fun togglePlay() { val q = queue; if (q.currentEntry == null) return; if (_state.value.failed) return retry(); when { q.ended -> { clearSponsorState(q.entries[q.currentIndex].uid); listening.startOver(q.entries[q.currentIndex].uid); publish(q.copy(ended = false)); port.seekToItem(q.currentIndex, 0); port.play() }; port.isPlaying -> port.pause(); else -> port.play() }; refresh() }
     fun retry() { if (queue.currentEntry != null) { _state.update { it.copy(failedUid = null) }; port.play(); refresh() } }
     fun next() = moveTo(queue.skipNext()); fun previous() { if (port.positionMs > 3_000L) seekTo(0) else moveTo(queue.previous()); refresh() }
     fun playUpNext(i: Int) = moveTo(queue.skipTo(queue.currentIndex + 1 + i)); fun seekTo(ms: Long) { publish(queue.copy(ended = false)); port.seekTo(ms); refresh() }
@@ -268,18 +273,86 @@ class PlaybackEngine(private val port: PlayerPort, scope: CoroutineScope, timeSo
     fun clearLoop() { pendingLoopA = null; _loopRange.value = null }
     fun startSleepTimer(minutes: Int) { port.setPauseAtEndOfItem(false); sleepTimer.start(minutes); prepareFollowing() }; fun extendSleepTimer(minutes: Int) = sleepTimer.extend(minutes)
     fun sleepAtEndOfTrack() { sleepTimer.startEndOfTrack(); port.setPauseAtEndOfItem(true); prepareFollowing() }; fun cancelSleepTimer() { sleepTimer.cancel(); port.setPauseAtEndOfItem(false); prepareFollowing() }
-    fun onItemTransition(uid: Long) { clearLoop(); listening.startOver(uid); publish(queue.select(uid)); refresh() }
+    fun onItemTransition(uid: Long) { clearLoop(); clearSponsorState(uid); listening.startOver(uid); publish(queue.select(uid)); refresh() }
     fun onPlaybackStateChanged(ended: Boolean) { publish(queue.copy(ended = ended)); refresh() }
     fun onPlayerError() { _state.update { it.copy(failedUid = queue.currentEntry?.uid) }; refresh() }
     fun onPausedAtEndOfItem() { if (sleepTimer.onTrackEnded()) port.setPauseAtEndOfItem(false); refresh() }
     fun checkpointListening() = listening.checkpoint()
+
+    fun setSponsorSegments(trackId: String?, segments: List<SponsorSegment>) {
+        val current = queue.currentEntry
+        if (trackId != null && current?.track?.id != trackId) return
+        if (current == null && segments.isNotEmpty()) return
+        val valid = segments
+            .asSequence()
+            .filter { it.startMs >= 0L && it.endMs > it.startMs }
+            .sortedBy { it.startMs }
+            .distinct()
+            .toList()
+        if (sponsorEntryUid != current?.uid || sponsorTrackId != trackId) {
+            skippedSponsorSegments.clear()
+        }
+        sponsorEntryUid = current?.uid
+        sponsorTrackId = current?.track?.id
+        _sponsorSegments.value = valid
+    }
+
+    fun checkSponsorSkip(positionMs: Long): Long? {
+        val current = queue.currentEntry ?: return null
+        if (sponsorEntryUid != current.uid || _sponsorSegments.value.isEmpty() || positionMs < 0L) return null
+        var probe = positionMs
+        var target: Long? = null
+        while (true) {
+            val hit = _sponsorSegments.value.firstOrNull {
+                it !in skippedSponsorSegments && probe >= it.startMs && probe < it.endMs
+            } ?: break
+            skippedSponsorSegments += hit
+            target = hit.endMs
+            probe = hit.endMs
+        }
+        return target
+    }
+
+    fun onProgress(positionMs: Long) {
+        val curUid = queue.currentEntry?.uid
+        if (sponsorEntryUid != null && sponsorEntryUid != curUid) clearSponsorState()
+        val pos = positionMs.coerceAtLeast(0L)
+        if (port.isPlaying) {
+            val loop = _loopRange.value
+            if (loop != null && pos >= loop.endMs) {
+                port.seekTo(loop.startMs)
+            } else {
+                checkSponsorSkip(pos)?.let { target ->
+                    port.seekTo(if (loop != null && target >= loop.endMs) loop.startMs else target)
+                }
+            }
+        }
+        _state.update { it.copy(positionMs = port.positionMs.coerceAtLeast(0L)) }
+    }
+
     fun refresh() {
-        val loop = _loopRange.value; if (loop != null && port.isPlaying && port.positionMs >= loop.endMs) port.seekTo(loop.startMs)
+        val curUid = queue.currentEntry?.uid
+        if (sponsorEntryUid != null && sponsorEntryUid != curUid) clearSponsorState()
+        val loop = _loopRange.value
+        if (loop != null && port.isPlaying && port.positionMs >= loop.endMs) port.seekTo(loop.startMs)
+        if (port.isPlaying) {
+            checkSponsorSkip(port.positionMs.coerceAtLeast(0L))?.let { target ->
+                port.seekTo(if (loop != null && target >= loop.endMs) loop.startMs else target)
+            }
+        }
         _state.update { it.copy(isPlaying = port.isPlaying, positionMs = port.positionMs.coerceAtLeast(0), durationMs = port.durationMs.takeIf { d -> d > 0 } ?: (it.queue.current?.durationMs ?: 0), failedUid = it.failedUid.takeUnless { port.isPlaying }) }
         listening.update(queue.currentEntry, port.isPlaying); prepareFollowing()
     }
+    private fun clearSponsorState(keepSegmentsForSameUid: Long? = null) {
+        skippedSponsorSegments.clear()
+        if (keepSegmentsForSameUid == null || sponsorEntryUid != keepSegmentsForSameUid) {
+            sponsorEntryUid = null
+            sponsorTrackId = null
+            _sponsorSegments.value = emptyList()
+        }
+    }
     private fun prepareFollowing() { if (!port.isPlaying) return; val f = queue.followingEntry.takeUnless { sleepTimer.state.value == SleepTimerState.EndOfTrack }; if (f?.uid == preparedUid) return; preparedUid = f?.uid; f?.let { prepareAhead(it.track) } }
-    private fun moveTo(next: QueueState) { clearLoop(); publish(next); if (next.currentIndex < 0) return; if (next.ended) port.pause() else { port.seekToItem(next.currentIndex, 0); port.play() }; refresh() }
+    private fun moveTo(next: QueueState) { clearLoop(); clearSponsorState(next.currentEntry?.uid); publish(next); if (next.currentIndex < 0) return; if (next.ended) port.pause() else { port.seekToItem(next.currentIndex, 0); port.play() }; refresh() }
     private fun tune(tuning: PlaybackTuning) { _state.update { it.copy(tuning = tuning) }; port.setTuning(tuning) }
     private fun publish(next: QueueState) { _state.update { it.copy(queue = next) }; prepareFollowing() }
 }
@@ -290,6 +363,7 @@ class PlayerController(private val context: Context, private val scope: Coroutin
     val state: StateFlow<PlaybackSnapshot> = PlaybackEngineRegistry.engine.flatMapLatest { it?.state ?: flowOf(PlaybackSnapshot()) }.stateIn(scope, SharingStarted.Eagerly, PlaybackSnapshot())
     val sleepTimerState: StateFlow<SleepTimerState> = PlaybackEngineRegistry.engine.flatMapLatest { it?.sleepTimerState ?: flowOf(SleepTimerState.Off) }.stateIn(scope, SharingStarted.Eagerly, SleepTimerState.Off)
     val loopRange: StateFlow<LoopRange?> = PlaybackEngineRegistry.engine.flatMapLatest { it?.loopRange ?: flowOf(null) }.stateIn(scope, SharingStarted.Eagerly, null)
+    val sponsorSegments: StateFlow<List<SponsorSegment>> = PlaybackEngineRegistry.engine.flatMapLatest { it?.sponsorSegments ?: flowOf(emptyList()) }.stateIn(scope, SharingStarted.Eagerly, emptyList())
     val audioSessionId get() = PlaybackEngineRegistry.audioSessionId; val spectrum get() = PlaybackEngineRegistry.spectrum
     init { scope.launch { PlaybackEngineRegistry.engine.collect(gate::attach) } }
     fun connect() {
@@ -310,4 +384,5 @@ class PlayerController(private val context: Context, private val scope: Coroutin
     fun resetTuning() = gate.run { it.resetTuning() }; fun setLoopRange(range: LoopRange?) = gate.run { it.setLoopRange(range) }; fun markLoopA() = gate.run { it.markLoopA() }
     fun markLoopB() = gate.run { it.markLoopB() }; fun clearLoop() = gate.run { it.clearLoop() }; fun startSleepTimer(minutes: Int) = gate.run { it.startSleepTimer(minutes) }
     fun extendSleepTimer(minutes: Int) = gate.run { it.extendSleepTimer(minutes) }; fun sleepAtEndOfTrack() = gate.run { it.sleepAtEndOfTrack() }; fun cancelSleepTimer() = gate.run { it.cancelSleepTimer() }
+    fun setSponsorSegments(trackId: String?, segments: List<SponsorSegment>) = gate.run { it.setSponsorSegments(trackId, segments) }
 }

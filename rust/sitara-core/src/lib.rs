@@ -16,7 +16,7 @@ mod tests {
     use std::ptr;
     use std::time::Instant;
 
-    use crate::dsp::{analyze_pcm_frame, StreamingDsp, VocalCrossfeedProcessor};
+    use crate::dsp::{analyze_pcm_frame, StreamingDsp, StudioDspChain, VocalCrossfeedProcessor};
     use crate::ffi::{
         sitara_dsp_bpm, sitara_dsp_camelot_key, sitara_dsp_copy_bands, sitara_dsp_feed_f32,
         sitara_dsp_feed_i16, sitara_dsp_free, sitara_dsp_metrics, sitara_dsp_new,
@@ -25,18 +25,24 @@ mod tests {
         sitara_vocal_crossfeed_new, sitara_vocal_crossfeed_process_f32,
     };
     use crate::jni::{
+        Java_app_sitara_music_core_common_SitaraNativeCore_nativeAnalyzeSpectrum,
+        Java_app_sitara_music_core_common_SitaraNativeCore_nativeCreateLibraryIndex,
         Java_app_sitara_music_core_common_SitaraNativeCore_nativeDetectCamelotAndBpm,
         Java_app_sitara_music_core_common_SitaraNativeCore_nativeExtractOklchPalette,
+        Java_app_sitara_music_core_common_SitaraNativeCore_nativeFreeLibraryIndex,
         Java_app_sitara_music_core_common_SitaraNativeCore_nativeProcessSingCrossfeed,
+        Java_app_sitara_music_core_common_SitaraNativeCore_nativeProcessStudioChain,
+        Java_app_sitara_music_core_common_SitaraNativeCore_nativeQueryLibraryIndex,
         Java_app_sitara_music_core_common_SitaraNativeCore_nativeSearchScore,
         Java_app_sitara_music_core_common_SitaraNativeCore_nativeTransliterate, JArray, JBoolean,
-        JFloat, JFloatArray, JInt, JIntArray, JSize, JString, JniEnv, JniNativeInterface,
+        JByte, JByteArray, JFloat, JFloatArray, JInt, JIntArray, JSize, JString, JniEnv,
+        JniNativeInterface,
     };
     use crate::lyrics::{find_active_line_index, parse_lrc, parse_ttml};
     use crate::palette::{
         contrast, extract_oklch_palette, oklch_to_srgb, relative_luminance, srgb_to_oklch,
     };
-    use crate::search::{search_library, LibraryIndex, TrackMeta};
+    use crate::search::{search_library, LibraryIndex, SearchScratch, TrackMeta};
     use crate::translit::transliterate_text;
 
     #[test]
@@ -643,5 +649,427 @@ mod tests {
             assert!(parts[2].parse::<i32>().unwrap_or(0) > 0);
             drop(Box::from_raw(mono_ptr as *mut MockArray<f32>));
         }
+    }
+
+    #[test]
+    fn library_index_packed_records_and_scratch_reuse() {
+        let packed = concat!(
+            "Café de Lune\x1FSora\x1FNight\x1E",
+            "Starlight Orbit\x1FSitara Ensemble\x1FAPEX\x1E",
+            "Meghla Raat\x1FAarav\x1FMonsoon\x1E",
+            "Dark Moon\x1FEchoes\x1FDusk\x1E"
+        );
+        let idx = LibraryIndex::from_packed_records(packed);
+        assert_eq!(idx.len(), 4);
+
+        let mut scratch = SearchScratch::new();
+        let h_cafe = idx.search_with_scratch("cafe", 10, &mut scratch);
+        assert_eq!(h_cafe.len(), 1);
+        assert_eq!(h_cafe[0].index, 0);
+
+        let h_subseq = idx.search_with_scratch("strlght", 10, &mut scratch);
+        assert_eq!(h_subseq.len(), 1);
+        assert_eq!(h_subseq[0].index, 1);
+
+        let h_short = idx.search_with_scratch("da", 10, &mut scratch);
+        assert_eq!(h_short.len(), 1);
+        assert_eq!(h_short[0].index, 3);
+
+        let h_multi = idx.search_with_scratch("sitara orbit", 10, &mut scratch);
+        assert_eq!(h_multi.len(), 1);
+        assert_eq!(h_multi[0].index, 1);
+    }
+
+    #[test]
+    fn studio_dsp_chain_eq_sing_crossfeed_limiter_and_spectrum() {
+        let sr = 48_000u32;
+        let frames = 2048usize;
+        let make_stereo = |freq: f32, amp: f32, right_amp: f32| -> Vec<f32> {
+            let mut buf = vec![0.0f32; frames * 2];
+            for i in 0..frames {
+                let ph = 2.0 * PI * freq * i as f32 / sr as f32;
+                buf[i * 2] = amp * ph.sin();
+                buf[i * 2 + 1] = right_amp * ph.sin();
+            }
+            buf
+        };
+        let rms_tail = |buf: &[f32]| -> f32 {
+            let tail = &buf[buf.len() / 2..];
+            (tail.iter().map(|v| v * v).sum::<f32>() / tail.len() as f32).sqrt()
+        };
+
+        // 1. Flat / disabled bypass invariance (<= 0.891)
+        let mut chain = StudioDspChain::new();
+        let orig = make_stereo(1000.0, 0.4, 0.4);
+        let mut flat = orig.clone();
+        let zero_bands = [0.0f32; 10];
+        chain.process_interleaved_f32(&mut flat, sr, &zero_bands, 0.0, 0.0, 0.0, 0.0, 0.0, false);
+        assert!(flat.iter().zip(orig.iter()).all(|(a, b)| (a - b).abs() < 1e-6));
+
+        // 2. 10-band RBJ peaking EQ at 1 kHz (band 5)
+        chain.reset();
+        let mut boosted = make_stereo(1000.0, 0.25, 0.25);
+        let mut cut = boosted.clone();
+        let base_rms = rms_tail(&boosted);
+        let mut boost_bands = [0.0f32; 10];
+        boost_bands[5] = 6.0;
+        chain.process_interleaved_f32(&mut boosted, sr, &boost_bands, 0.0, 0.0, 0.0, 0.0, 0.0, true);
+        assert!(rms_tail(&boosted) > base_rms * 1.5, "1kHz boost should raise RMS");
+
+        chain.reset();
+        let mut cut_bands = [0.0f32; 10];
+        cut_bands[5] = -6.0;
+        chain.process_interleaved_f32(&mut cut, sr, &cut_bands, 0.0, 0.0, 0.0, 0.0, 0.0, true);
+        assert!(rms_tail(&cut) < base_rms * 0.7, "1kHz cut should lower RMS");
+
+        // 3. Sitara Sing LR4 vocal cut suppresses 1kHz centered vocal
+        chain.reset();
+        let mut vocal = make_stereo(1000.0, 0.5, 0.5);
+        chain.process_interleaved_f32(&mut vocal, sr, &zero_bands, 0.0, 0.0, 0.0, 1.0, 0.5, false);
+        assert!(rms_tail(&vocal) < 0.09, "Sing vocal cut rms={}", rms_tail(&vocal));
+
+        // 4. Bauer BS2B crossfeed bleeds left channel into silent right channel
+        chain.reset();
+        let mut left_only = make_stereo(400.0, 0.5, 0.0);
+        chain.process_interleaved_f32(&mut left_only, sr, &zero_bands, 0.0, 0.0, 0.0, 0.0, 0.9, false);
+        let right_peak = left_only[frames..]
+            .chunks_exact(2)
+            .map(|f| f[1].abs())
+            .fold(0.0f32, f32::max);
+        assert!(right_peak > 0.05, "Crossfeed should energize silent right channel, peak={right_peak}");
+
+        // 5. Soft limiter (0.891 knee to 0.999 ceiling)
+        chain.reset();
+        let mut hot = vec![2.5f32; 512];
+        chain.process_interleaved_f32(&mut hot, sr, &zero_bands, 12.0, 0.4, 0.3, 0.0, 0.2, true);
+        assert!(hot.iter().all(|v| v.is_finite() && v.abs() <= 0.999));
+
+        // 6. Streaming 256-pt FFT analyze_spectrum_f32
+        chain.reset();
+        let partial = vec![0.25f32; 128];
+        assert!(chain.analyze_spectrum_f32(&partial, 1, sr, 24).is_none());
+        let sine_440: Vec<f32> = (0..512)
+            .map(|i| 0.5 * (2.0 * PI * 440.0 * i as f32 / sr as f32).sin())
+            .collect();
+        let spec = chain
+            .analyze_spectrum_f32(&sine_440, 1, sr, 24)
+            .expect("256-sample FFT window should complete");
+        assert_eq!(spec.len(), 28);
+        assert!(spec[25] > spec[26], "440Hz mid={} should exceed treble={}", spec[25], spec[26]);
+        assert!(spec[27] > 0.2 && spec[27] < 0.5, "rms={}", spec[27]);
+    }
+
+    #[test]
+    fn jni_v5_library_index_and_studio_dsp_roundtrip() {
+        unsafe {
+            assert_eq!(
+                Java_app_sitara_music_core_common_SitaraNativeCore_nativeCreateLibraryIndex(
+                    ptr::null(),
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                ),
+                0
+            );
+            assert!(
+                Java_app_sitara_music_core_common_SitaraNativeCore_nativeQueryLibraryIndex(
+                    ptr::null(),
+                    ptr::null_mut(),
+                    1,
+                    ptr::null_mut(),
+                    10,
+                )
+                .is_null()
+            );
+            assert_eq!(
+                Java_app_sitara_music_core_common_SitaraNativeCore_nativeFreeLibraryIndex(
+                    ptr::null(),
+                    ptr::null_mut(),
+                    0,
+                ),
+                0
+            );
+            assert_eq!(
+                Java_app_sitara_music_core_common_SitaraNativeCore_nativeProcessStudioChain(
+                    ptr::null(),
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    256,
+                    48_000,
+                    ptr::null_mut(),
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0,
+                ),
+                0
+            );
+            assert!(
+                Java_app_sitara_music_core_common_SitaraNativeCore_nativeAnalyzeSpectrum(
+                    ptr::null(),
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    256,
+                    1,
+                    48_000,
+                    24,
+                )
+                .is_null()
+            );
+
+            #[repr(C)]
+            struct MockArray<T> {
+                len: JSize,
+                data: Vec<T>,
+            }
+            unsafe extern "system" fn mock_get_string_utf_chars(
+                _env: JniEnv,
+                jstr: JString,
+                is_copy: *mut JBoolean,
+            ) -> *const c_char {
+                if !is_copy.is_null() {
+                    *is_copy = 1;
+                }
+                let s = &*(jstr as *const String);
+                CString::new(s.as_str()).unwrap().into_raw()
+            }
+            unsafe extern "system" fn mock_release_string_utf_chars(
+                _env: JniEnv,
+                _jstr: JString,
+                chars: *const c_char,
+            ) {
+                if !chars.is_null() {
+                    drop(CString::from_raw(chars as *mut c_char));
+                }
+            }
+            unsafe extern "system" fn mock_get_array_len(_env: JniEnv, arr: JArray) -> JSize {
+                *(arr as *const JSize)
+            }
+            unsafe extern "system" fn mock_new_int_array(_env: JniEnv, len: JSize) -> JIntArray {
+                Box::into_raw(Box::new(MockArray {
+                    len,
+                    data: vec![0i32; len as usize],
+                }))
+                .cast()
+            }
+            unsafe extern "system" fn mock_new_float_array(_env: JniEnv, len: JSize) -> JFloatArray {
+                Box::into_raw(Box::new(MockArray {
+                    len,
+                    data: vec![0.0f32; len as usize],
+                }))
+                .cast()
+            }
+            unsafe extern "system" fn mock_get_byte_region(
+                _env: JniEnv,
+                arr: JByteArray,
+                start: JSize,
+                len: JSize,
+                buf: *mut JByte,
+            ) {
+                let m = &*(arr as *const MockArray<i8>);
+                let dst = std::slice::from_raw_parts_mut(buf, len as usize);
+                dst.copy_from_slice(&m.data[start as usize..start as usize + len as usize]);
+            }
+            unsafe extern "system" fn mock_get_float_region(
+                _env: JniEnv,
+                arr: JFloatArray,
+                start: JSize,
+                len: JSize,
+                buf: *mut JFloat,
+            ) {
+                let m = &*(arr as *const MockArray<f32>);
+                let dst = std::slice::from_raw_parts_mut(buf, len as usize);
+                dst.copy_from_slice(&m.data[start as usize..start as usize + len as usize]);
+            }
+            unsafe extern "system" fn mock_set_int_region(
+                _env: JniEnv,
+                arr: JIntArray,
+                start: JSize,
+                len: JSize,
+                buf: *const JInt,
+            ) {
+                let m = &mut *(arr as *mut MockArray<i32>);
+                let src = std::slice::from_raw_parts(buf, len as usize);
+                m.data[start as usize..start as usize + len as usize].copy_from_slice(src);
+            }
+            unsafe extern "system" fn mock_set_float_region(
+                _env: JniEnv,
+                arr: JFloatArray,
+                start: JSize,
+                len: JSize,
+                buf: *const JFloat,
+            ) {
+                let m = &mut *(arr as *mut MockArray<f32>);
+                let src = std::slice::from_raw_parts(buf, len as usize);
+                m.data[start as usize..start as usize + len as usize].copy_from_slice(src);
+            }
+
+            let mut table = JniNativeInterface {
+                slots: [ptr::null(); 233],
+            };
+            table.slots[169] = mock_get_string_utf_chars as *const _;
+            table.slots[170] = mock_release_string_utf_chars as *const _;
+            table.slots[171] = mock_get_array_len as *const _;
+            table.slots[179] = mock_new_int_array as *const _;
+            table.slots[181] = mock_new_float_array as *const _;
+            table.slots[200] = mock_get_byte_region as *const _;
+            table.slots[205] = mock_get_float_region as *const _;
+            table.slots[211] = mock_set_int_region as *const _;
+            table.slots[213] = mock_set_float_region as *const _;
+            let env_ptr: *const JniNativeInterface = &table;
+            let env: JniEnv = &env_ptr;
+
+            let packed_bytes: Vec<i8> =
+                "Track Zero\x1FArtist A\x1FAlbum 0\x1EStarlight Orbit\x1FSitara\x1FAPEX"
+                    .as_bytes()
+                    .iter()
+                    .map(|&b| b as i8)
+                    .collect();
+            let packed_ptr = Box::into_raw(Box::new(MockArray {
+                len: packed_bytes.len() as JSize,
+                data: packed_bytes,
+            }))
+            .cast();
+            let handle = Java_app_sitara_music_core_common_SitaraNativeCore_nativeCreateLibraryIndex(
+                env,
+                ptr::null_mut(),
+                packed_ptr,
+            );
+            assert!(handle >= 1);
+            drop(Box::from_raw(packed_ptr as *mut MockArray<i8>));
+
+            let q = Box::into_raw(Box::new("starlight orbit".to_string())).cast();
+            let hits_ptr = Java_app_sitara_music_core_common_SitaraNativeCore_nativeQueryLibraryIndex(
+                env,
+                ptr::null_mut(),
+                handle,
+                q,
+                10,
+            );
+            assert!(!hits_ptr.is_null());
+            let hits_arr = Box::from_raw(hits_ptr as *mut MockArray<i32>);
+            assert_eq!(hits_arr.data, vec![1, 20_000]);
+            drop(Box::from_raw(q as *mut String));
+
+            assert_eq!(
+                Java_app_sitara_music_core_common_SitaraNativeCore_nativeFreeLibraryIndex(
+                    env,
+                    ptr::null_mut(),
+                    handle,
+                ),
+                1
+            );
+            assert_eq!(
+                Java_app_sitara_music_core_common_SitaraNativeCore_nativeFreeLibraryIndex(
+                    env,
+                    ptr::null_mut(),
+                    handle,
+                ),
+                0
+            );
+
+            let q2 = Box::into_raw(Box::new("star".to_string())).cast();
+            assert!(
+                Java_app_sitara_music_core_common_SitaraNativeCore_nativeQueryLibraryIndex(
+                    env,
+                    ptr::null_mut(),
+                    handle,
+                    q2,
+                    10,
+                )
+                .is_null()
+            );
+            drop(Box::from_raw(q2 as *mut String));
+
+            let frame_count = 512usize;
+            let mut stereo = vec![0.0f32; frame_count * 2];
+            for i in 0..frame_count {
+                let s = 0.4 * (2.0 * PI * 440.0 * i as f32 / 48_000.0).sin();
+                stereo[i * 2] = s;
+                stereo[i * 2 + 1] = s;
+            }
+            let stereo_ptr = Box::into_raw(Box::new(MockArray {
+                len: stereo.len() as JSize,
+                data: stereo,
+            }))
+            .cast();
+            let bands_ptr = Box::into_raw(Box::new(MockArray {
+                len: 10,
+                data: vec![0.0f32, 0.0, 0.0, 0.0, 2.0, 3.0, 0.0, 0.0, 0.0, 0.0],
+            }))
+            .cast();
+            assert_eq!(
+                Java_app_sitara_music_core_common_SitaraNativeCore_nativeProcessStudioChain(
+                    env,
+                    ptr::null_mut(),
+                    stereo_ptr,
+                    frame_count as JInt,
+                    48_000,
+                    bands_ptr,
+                    -3.0,
+                    0.3,
+                    0.2,
+                    0.4,
+                    0.25,
+                    1,
+                ),
+                1
+            );
+            let spec_ptr = Java_app_sitara_music_core_common_SitaraNativeCore_nativeAnalyzeSpectrum(
+                env,
+                ptr::null_mut(),
+                stereo_ptr,
+                frame_count as JInt,
+                2,
+                48_000,
+                24,
+            );
+            assert!(!spec_ptr.is_null());
+            let spec_arr = Box::from_raw(spec_ptr as *mut MockArray<f32>);
+            assert_eq!(spec_arr.data.len(), 28);
+            assert!(spec_arr.data.iter().all(|v| v.is_finite()));
+            drop(Box::from_raw(stereo_ptr as *mut MockArray<f32>));
+            drop(Box::from_raw(bands_ptr as *mut MockArray<f32>));
+        }
+    }
+}
+
+#[cfg(all(test, feature = "wasm"))]
+mod wasm_tests {
+    use std::f32::consts::PI;
+
+    use crate::wasm::{
+        wasm_analyze_spectrum_f32, wasm_process_studio_chain, WasmLibraryIndex,
+        WasmStudioDspChain,
+    };
+
+    #[test]
+    fn wasm_library_index_and_studio_dsp_roundtrip() {
+        let packed = "Café de Lune\x1FSora\x1FNight\x1EStarlight Orbit\x1FSitara\x1FAPEX";
+        let mut idx = WasmLibraryIndex::from_packed_records(packed);
+        assert_eq!(idx.len(), 2);
+        assert_eq!(idx.search("starlight", 5), vec![1]);
+        assert_eq!(idx.search_scored("starlight orbit", 5), vec![1, 20_000]);
+        idx.clear();
+        assert!(idx.is_empty());
+
+        let mut chain = WasmStudioDspChain::new();
+        let mut buf = vec![0.4f32; 512];
+        let bands = [0.0f32; 10];
+        chain.process_f32(&mut buf, 48_000, &bands, 0.0, 0.2, 0.1, 0.5, 0.3, true);
+        assert!(buf.iter().all(|v| v.is_finite() && v.abs() <= 0.999));
+
+        let spec = chain.analyze_spectrum_f32(&buf, 2, 48_000, 16);
+        assert_eq!(spec.len(), 20);
+
+        let mut global_buf: Vec<f32> = (0..1024)
+            .map(|i| 0.5 * (2.0 * PI * 1000.0 * (i / 2) as f32 / 48_000.0).sin())
+            .collect();
+        wasm_process_studio_chain(&mut global_buf, 48_000, &bands, 0.0, 0.0, 0.0, 1.0, 0.0, false);
+        assert!(global_buf.iter().all(|v| v.is_finite() && v.abs() <= 0.999));
+
+        let g_spec = wasm_analyze_spectrum_f32(&global_buf, 2, 48_000, 24);
+        assert_eq!(g_spec.len(), 28);
     }
 }

@@ -13,9 +13,11 @@ import app.sitara.music.core.model.SourceSongList
 import app.sitara.music.core.model.SpotifyLink
 import app.sitara.music.core.model.Track
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -308,5 +310,50 @@ class PlaylistImporterTest {
             assertEquals(ImportProblem.NOTHING_TO_IMPORT, (failure as ImportFailedException).problem)
         }
         assertNull(importer.unfinished.first())
+    }
+
+    @Test
+    fun `match runs up to six concurrent lookups per batch and preserves row order`() = runTest {
+        val inFlight = AtomicInteger(0)
+        val maxInFlight = AtomicInteger(0)
+        val parallelCatalogue = object : ImportCatalogue {
+            override suspend fun playlist(id: String) = throw UnsupportedOperationException()
+            override suspend fun song(link: String): Track? = null
+            override suspend fun search(query: String): List<Track> {
+                val nowActive = inFlight.incrementAndGet()
+                maxInFlight.updateAndGet { maxOf(it, nowActive) }
+                delay(20)
+                inFlight.decrementAndGet()
+                val title = query.removePrefix("Artist ")
+                return listOf(song("id-$title", title, "Artist"))
+            }
+        }
+        val rows = (1..15).joinToString("\n") { "Track $it,Artist" }
+        val parallelImporter = PlaylistImporter(db.imports(), parallelCatalogue)
+        val id = parallelImporter.open(ImportSource.PlaylistFile("batch.csv", "title,artist\n$rows\n"))
+        parallelImporter.match(id)
+
+        assertTrue("expected concurrent lookups, max was ${maxInFlight.get()}", maxInFlight.get() in 2..6)
+        val finished = parallelImporter.finish(id)
+        assertEquals(15, finished.added)
+        assertEquals((1..15).map { "Track $it" }, playlists.playlist(finished.playlistId).first()!!.tracks.map { it.title })
+    }
+
+    @Test
+    fun `a single Spotify track link resolves cleanly when a track reader is wired`() = runTest {
+        catalogue.results["Orchid Lane Rain on Tin"] = listOf(song("yt-rain", "Rain on Tin", "Orchid Lane", 214_000))
+        val trackImporter = PlaylistImporter(
+            dao = db.imports(),
+            catalogue = catalogue,
+            spotifyTrack = { trackId ->
+                assertEquals("6OmhkSOpvYBokMKQxpIGx2", trackId)
+                SourceSongList("Rain on Tin", listOf(SourceSong("Rain on Tin", "Orchid Lane", durationMs = 214_000)))
+            },
+        )
+        val id = trackImporter.open(ImportSource.SpotifyTrack("6OmhkSOpvYBokMKQxpIGx2"))
+        trackImporter.match(id)
+        val result = trackImporter.finish(id)
+        assertEquals(1, result.added)
+        assertEquals("Rain on Tin", result.name)
     }
 }

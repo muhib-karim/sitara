@@ -1,22 +1,20 @@
-# Sitara identity: Star and Orbit v2
+# Sitara identity: Star and Orbit v5
 
-Sitara's visual mark is an original **Split Four-Point Star and Precision Orbit** set on deep obsidian (`#09090D`) with luminous saffron-gold (`#FFD166` to `#FF9F1C` to `#D97706`). Two curved hyperbolic star lobes are cleaved cleanly along a `-22°` orbital channel, suggesting starlight, acoustic motion, and multi-platform continuity without music-note clichés.
+Sitara's visual mark pairs an **Obsidian Liquid Glass squircle** (`#1D2234` → `#0E111B` → `#05060A`) and upper-left Fresnel highlight with a luminous **Starlight Gold Split Four-Point Star & Precision Orbit** (`#FFF9E6` → `#F5B841` → `#B86206`), cleaved cleanly along a `-22°` orbital channel.
 
 ## Unified brand assets
 
 | Surface | Canonical source | Notes |
 | --- | --- | --- |
 | Android adaptive icon | `app/src/main/res/drawable/ic_launcher_{background,foreground,monochrome}.xml` | 108dp vector layers; foreground and monochrome lobes stay strictly inside the `[22..86]` safe zone. |
-| Master square mark | `docs/brand/sitara-logo.svg`, `docs/assets/icon.svg` | 108×108 vector with obsidian dusk backdrop, tilted orbital hairline, faceted starlight highlight blade, and satellite spark. |
-| Brand icon (256px) | `docs/assets/brand/logo.svg` | High-precision 256×256 emblem shared across README, Desktop window icons, and Web Studio PWA icons. |
-| Editorial banner | `docs/assets/brand/banner.svg`, `docs/assets/banner.svg` | 1600×480 dark obsidian hero banner for README and Open Graph previews. |
-| Architecture poster | `docs/assets/brand/poster.svg` | 1600×900 multi-platform diagram covering Android, Desktop, Web Studio, and Shared Kotlin Core. |
-| Action pills | `docs/assets/brand/btn-{site,quickstart,features,studio}.svg` | Obsidian and saffron pill links styled to match Star and Orbit v2. |
+| Master square mark & SVG favicon | `docs/assets/brand/logo.svg`, `docs/assets/icon.svg`, `site/assets/icon.svg`, `.github/assets/logo.svg`, `docs/brand/sitara-logo.svg` | 108×108 v5.0 Fresnel-bevelled jewel Obsidian squircle + Starlight Gold emblem. |
+| High-resolution PNG icon | `docs/assets/brand/logo.png`, `docs/assets/icon-512.png`, `site/assets/icon-512.png` | 512×512 transparent-corner Chromium HiDPI export (`216,571 B`). |
+| Editorial multi-device banner | `docs/assets/brand/banner.svg`, `docs/assets/banner.svg`, `docs/assets/brand/banner.png`, `docs/assets/banner.png`, `.github/assets/banner.png` | 1600×520 Obsidian hero compositing real v5.0 Desktop Stage, Android Player, and Web Studio Cinema renders (`558,120 B`). |
+| Architecture poster | `docs/assets/brand/poster.svg`, `docs/assets/brand/poster.png` | 1600×1420 architectural blueprint detailing Android, Desktop, Web Studio, Shared Kotlin Core, and verified OpenJDK 21 JNI & WASM benchmarks (`1,001,126 B`). |
+| Action pills | `docs/assets/brand/btn-{site,studio,quickstart,features}.svg` | Frosted Obsidian Glass & Starlight Gold pills (`rx=19.25`, `154–184×40`) for README header navigation. |
 
 ## Typography provenance
 
-Bundled app fonts are static instances of the official Inter 4.001 variable font (embedded version `4.001;git-66647c0bb`, project https://github.com/rsms/inter). Body instances use optical size 14 at weights 400/500/600/700; display instances use optical size 32 at 700/800. The original font's embedded copyright and OFL metadata are preserved. Official download: https://rsms.me/inter/ . See `OFL.txt`.
+Bundled app and self-hosted web fonts (`app`, `site/assets/fonts/`) use static instances of the official **Inter 4.001** typeface (`inter_{regular,medium,semibold,bold}.ttf`, `inter_display_{bold,extrabold}.ttf`, project https://github.com/rsms/inter) under the SIL Open Font License (`OFL.txt`).
 
-Web surfaces pair Plus Jakarta Sans for architectural display headlines with Inter for body copy and tabular numeric readouts.
-
-No reference-app font, image, logo, or source file is shipped.
+No competitor font, image, logo, or source file is shipped.

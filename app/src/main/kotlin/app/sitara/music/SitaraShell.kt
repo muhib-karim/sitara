@@ -60,10 +60,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -101,6 +101,7 @@ import app.sitara.music.core.model.DownloadState
 import app.sitara.music.core.model.LibrarySort
 import app.sitara.music.core.model.LocalFolder
 import app.sitara.music.core.model.PlayCount
+import app.sitara.music.core.model.PlayerArtStyle
 import app.sitara.music.core.model.PlaylistSummary
 import app.sitara.music.core.model.SearchFilter
 import app.sitara.music.core.model.ShareTarget
@@ -141,6 +142,7 @@ import app.sitara.music.feature.library.lastPlayedLabel
 import app.sitara.music.feature.library.playsLabel
 import app.sitara.music.feature.library.songSourceLabel
 import app.sitara.music.feature.library.trackFacts
+import app.sitara.music.feature.player.AudioPipelineSheet
 import app.sitara.music.feature.player.EqualiserScreen
 import app.sitara.music.feature.player.PlayerActions
 import app.sitara.music.feature.player.PlayerSheet
@@ -190,7 +192,7 @@ private val DetailStackSaver = listSaver<List<DetailRoute>, String>({ it.map(Det
 ) {
     var tab by rememberSaveable { mutableStateOf(if (initialSettingsOpen) Tab.SETTINGS else initialTab) }; var detailStack by rememberSaveable(stateSaver = DetailStackSaver) { mutableStateOf(listOfNotNull(initialDetail)) }
     val browseState = rememberSaveableStateHolder(); var menuTrack by remember { mutableStateOf<Track?>(null) }; var infoTrack by remember { mutableStateOf<Track?>(null) }
-    var playlistTrack by remember { mutableStateOf<Track?>(null) }; var queueToSave by remember { mutableStateOf<List<Track>?>(null) }; var equaliserOpen by rememberSaveable { mutableStateOf(false) }; var dockFolded by rememberSaveable { mutableStateOf(false) }
+    var playlistTrack by remember { mutableStateOf<Track?>(null) }; var queueToSave by remember { mutableStateOf<List<Track>?>(null) }; var equaliserOpen by rememberSaveable { mutableStateOf(false) }; var signalPathOpen by rememberSaveable { mutableStateOf(false) }; var dockFolded by rememberSaveable { mutableStateOf(false) }
     val foldOnScroll = remember { object : NestedScrollConnection { override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = Offset.Zero.also { if (consumed.y < -2f) {
         dockFolded = true
     } else if (consumed.y > 2f) {
@@ -215,10 +217,20 @@ private val DetailStackSaver = listSaver<List<DetailRoute>, String>({ it.map(Det
             val haze = rememberHazeState(); val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(); val fontScale = LocalDensity.current.fontScale
             val miniHeight = SitaraSpacing.MiniPlayerHeight * fontScale.coerceAtLeast(1f); val minDock = SitaraSpacing.NavigationHeight + if (player.track != null) miniHeight + 8.dp else 0.dp
             var measuredDock by remember(player.track != null, fontScale) { mutableStateOf(0.dp) }; val dockHeight = maxOf(minDock, measuredDock)
-            val effectivePlayer = remember(player, settings) { val t = player.track; if (t != null && player.signalPath == null) (player.pureBypass || settings.pureBypass).let { b -> player.copy(pureBypass = b, signalPath = AudioSignalPathBuilder.build(player.stream, settings.copy(pureBypass = b, equaliser = player.equaliser), isLocal = t.isLocal)) } else player }
+            val effectivePlayer = remember(player, settings) {
+                val t = player.track
+                val base = if (player.playerArtStyle == PlayerArtStyle.FULL_BLEED && settings.playerArtStyle != PlayerArtStyle.FULL_BLEED) player.copy(playerArtStyle = settings.playerArtStyle) else player
+                val withEq = if (base.autoEqProfile == null && settings.autoEqProfile != null) base.copy(autoEqProfile = settings.autoEqProfile) else base
+                if (t != null && withEq.signalPath == null) {
+                    val b = withEq.pureBypass || settings.pureBypass
+                    withEq.copy(pureBypass = b, signalPath = AudioSignalPathBuilder.build(withEq.stream, settings.copy(pureBypass = b, equaliser = withEq.equaliser), isLocal = t.isLocal))
+                } else {
+                    withEq
+                }
+            }
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 val wide = maxWidth >= 600.dp; val dockClearance = (if (wide) (if (player.track != null) miniHeight else 0.dp) else dockHeight) + navBottom + SitaraSpacing.DockBottom
-                val contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = dockClearance + SitaraSpacing.Section + if (wide) 12.dp else 22.dp)
+                val contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = dockClearance + SitaraSpacing.Section + if (wide) 14.dp else 26.dp)
                 val ambientAccent = MaterialTheme.colorScheme.primary
                 val ambientModifier = if (settings.artworkColorsAcrossApp && !settings.pureBlack) Modifier.drawWithCache { val w = Brush.radialGradient(listOf(ambientAccent.copy(0.05f), Color.Transparent), Offset(size.width * 0.5f, 0f), size.maxDimension * 0.55f); onDrawBehind { drawRect(w) } } else Modifier
                 Box(Modifier.fillMaxSize().then(ambientModifier).hazeSource(haze).nestedScroll(foldOnScroll).padding(start = if (wide) 112.dp else 0.dp), contentAlignment = Alignment.TopCenter) {
@@ -236,10 +248,10 @@ private val DetailStackSaver = listSaver<List<DetailRoute>, String>({ it.map(Det
                                 DetailRoute.OnThisPhone -> { LifecycleResumeEffect(Unit) { localActions.rescan(); onPauseOrDispose {} }; LocalScreen(local, settings.libraryLayout, settings.librarySort, (library as? LibraryState.Ready)?.library?.counts.orEmpty(), popBack, onPlay, onShuffle, openMenu, { k, g -> open(DetailRoute.LocalGroup(k, g.key)) }, { askMusicAccess.launch(musicPermission) }, { pickFolder.launch(null) }, { relinking = it; pickFolder.launch(Uri.parse(it.uri)) }, localActions, libraryActions, contentPadding) }
                                 is DetailRoute.LocalGroup -> LocalGroupScreen(remember(local.songs, route) { local.songs.groups(route.kind, LibrarySort.RECENTLY_ADDED).firstOrNull { it.key == route.key } }, popBack, onPlay, onShuffle, openMenu, contentPadding)
                                 null -> when (tab) {
-                                    Tab.HOME -> HomeScreen(greetingText, home, homeActions, onPlay, openMenu, openAlbum, { openPlaylist(it.id) }, openArtist, { openUserPlaylist(it.id) }, onShelfLink, contentPadding = contentPadding)
+                                    Tab.HOME -> HomeScreen(greetingText, home, homeActions, onPlay, openMenu, openAlbum, { openPlaylist(it.id) }, openArtist, { openUserPlaylist(it.id) }, onShelfLink, contentPadding = contentPadding, onOpenSignalPath = effectivePlayer.signalPath?.let { { signalPathOpen = true } }, signalBadge = effectivePlayer.signalPath?.compactBadge, onOpenConnect = { equaliserOpen = false; tab = Tab.SETTINGS }, connectRunning = connectStatus is ConnectStatus.Running)
                                     Tab.SEARCH -> SearchScreen(query, onQueryChange, searchFilter, onSearchFilterChange, search, onRetrySearch, searchLanding, searchActions, onPlay, openAlbum, openArtist, { openPlaylist(it.id) }, { open(DetailRoute.Mood(it.params, it.title)) }, openMenu, contentPadding = contentPadding, onThisPhone = remember(query, local.songs) { matchLocalSongs(local.songs, query) })
                                     Tab.LIBRARY -> LibraryScreen(library, downloads, settings.libraryLayout, settings.librarySort, onPlay, { open(DetailRoute.LikedSongs) }, { open(DetailRoute.Stats) }, { open(DetailRoute.Import) }, { open(DetailRoute.OnThisPhone) }, { openUserPlaylist(it.id) }, openAlbum, openArtist, { libraryActions.createPlaylist(it, emptyList()) }, openMenu, { tab = Tab.SEARCH }, libraryActions, contentPadding = contentPadding, localSongs = local.songs.size, export = export, onExportDownloads = { pickExportFolder.launch(null) })
-                                    Tab.SETTINGS -> if (equaliserOpen) EqualiserScreen(player.equaliser, player.systemEqualiser, actions::setEqualiser, actions::openSystemEqualiser, { equaliserOpen = false }, contentPadding) else SettingsScreen(settings, onSettingsChange, downloads, onRemoveAllDownloads, { tab = Tab.HOME }, likedIds = savedIds.tracks, equaliserSummary = equaliserSummary(player.equaliser, player.systemEqualiser), onOpenEqualiser = { equaliserOpen = true }, onOpenStats = { open(DetailRoute.Stats) }, onClearHistory = onClearHistory, onImportPlaylist = { open(DetailRoute.Import) }, onOpenBackup = { open(DetailRoute.Backup) }, scrobblingSummary = scrobbling.summary, onOpenScrobbling = { open(DetailRoute.Scrobbling) }, contentPadding = contentPadding, export = export, onExportDownloads = { pickExportFolder.launch(null) }, connectStatus = connectStatus, showBack = false)
+                                    Tab.SETTINGS -> if (equaliserOpen) EqualiserScreen(player.equaliser, player.systemEqualiser, actions::setEqualiser, actions::openSystemEqualiser, { equaliserOpen = false }, contentPadding, autoEqProfile = effectivePlayer.autoEqProfile, onAutoEqChange = actions::setAutoEqProfile) else SettingsScreen(settings, onSettingsChange, downloads, onRemoveAllDownloads, { tab = Tab.HOME }, likedIds = savedIds.tracks, equaliserSummary = equaliserSummary(player.equaliser, player.systemEqualiser), onOpenEqualiser = { equaliserOpen = true }, onOpenStats = { open(DetailRoute.Stats) }, onClearHistory = onClearHistory, onImportPlaylist = { open(DetailRoute.Import) }, onOpenBackup = { open(DetailRoute.Backup) }, scrobblingSummary = scrobbling.summary, onOpenScrobbling = { open(DetailRoute.Scrobbling) }, contentPadding = contentPadding, export = export, onExportDownloads = { pickExportFolder.launch(null) }, connectStatus = connectStatus, showBack = false)
                                 }
                                 else -> DetailScreen(remember(details, route) { details.state(route) }.collectAsState().value, settings, savedIds, libraryActions, popBack, { details.retry(route) }, onPlay, onShuffle, { open(DetailRoute.Artist(it)) }, { open(DetailRoute.Album(it)) }, openMenu, contentPadding, { shareTarget = it })
                             }
@@ -254,6 +266,7 @@ private val DetailStackSaver = listSaver<List<DetailRoute>, String>({ it.map(Det
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(start = if (wide) 112.dp else 0.dp, bottom = dockClearance))
                 previewing?.let { pv -> val r = pv.route(); val st by remember(details, r) { details.state(r) }.collectAsState(); SitaraSheet({ previewing = null }) { close -> CollectionPreviewSheet(pv, st, { tr, i -> close { onPlay(tr, i) } }, { tr -> close { onShuffle(tr) } }, { close { open(r) } }, { details.retry(r) }, pv.shareTarget()?.let { t -> { close { shareTarget = t } } }, saved = when (val x = st) { is DetailState.AlbumReady -> x.album.id in savedIds.albums; is DetailState.ArtistReady -> x.page.artist.id in savedIds.artists; else -> false }, onSave = when (val x = st) { is DetailState.AlbumReady -> ({ libraryActions.setSaved(x.album, x.album.id !in savedIds.albums) }); is DetailState.ArtistReady -> ({ libraryActions.setSaved(x.page.artist, x.page.artist.id !in savedIds.artists) }); is DetailState.PlaylistReady -> ({ close { libraryActions.createPlaylist(x.playlist.title, x.playlist.tracks) } }); else -> null }) } }
                 shareTarget?.let { t -> val ctx = LocalContext.current; val lt = stringResource(R.string.app_share_link); SitaraSheet({ shareTarget = null }) { close -> ShareSheetContent(t, { close { shareText(ctx, "${t.title}: ${t.link}", lt) } }, { close { scope.launch { try { shareQrImage(ctx, t) } catch (e: Exception) { if (e is CancellationException) throw e; snackbar.showSnackbar(imageFailure) } } } }) } }
+                if (signalPathOpen) effectivePlayer.signalPath?.let { AudioPipelineSheet(it, actions::togglePureBypass, { signalPathOpen = false; detailStack = emptyList(); tab = Tab.SETTINGS; equaliserOpen = true }) { signalPathOpen = false } }
                 queueToSave?.let { tr -> PlaylistNameSheet(stringResource(R.string.app_save_queue_as_playlist), "", stringResource(R.string.app_save), { queueToSave = null; libraryActions.createPlaylist(it, tr) }) { queueToSave = null } }
                 playlistTrack?.let { t -> SitaraSheet({ playlistTrack = null }) { close -> AddToPlaylist(t, playlists, { close { libraryActions.addToPlaylist(it, t) } }, { close { libraryActions.createPlaylist(it, listOf(t)) } }) } }
             }
@@ -263,23 +276,33 @@ private val DetailStackSaver = listSaver<List<DetailRoute>, String>({ it.map(Det
 
 @Composable private fun FloatingNav(selected: Tab, folded: Boolean, onSelect: (Tab) -> Unit, onUnfold: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary; val content = MaterialTheme.colorScheme.onSurface; val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f; val red = LocalReducedMotion.current
-    val fill = if (dark) accent.copy(0.16f).compositeOver(Color.White.copy(0.08f)) else accent.copy(0.14f).compositeOver(Color.Black.copy(0.04f))
-    val rim = Brush.verticalGradient(0f to Color.White.copy(if (dark) 0.34f else 0.78f), 0.5f to Color.White.copy(if (dark) 0.08f else 0.24f), 1f to Color.White.copy(if (dark) 0.18f else 0.42f))
+    val pillFill = if (dark) {
+        Brush.linearGradient(0f to accent.copy(0.24f), 1f to Color(0xFF1D202A).copy(0.88f))
+    } else {
+        Brush.verticalGradient(0f to Color(0xFFFDFDFF), 1f to Color(0xF2F5F5F9))
+    }
+    val rim = if (dark) {
+        Brush.linearGradient(0f to Color.White.copy(0.42f), 0.5f to accent.copy(0.32f), 1f to Color.White.copy(0.14f))
+    } else {
+        Brush.linearGradient(0f to Color.White, 0.55f to accent.copy(0.24f), 1f to Color.Black.copy(0.10f))
+    }
+    val pillShadow = if (!dark) Modifier.shadow(4.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(0.08f), spotColor = Color.Black.copy(0.10f)) else Modifier
     if (folded) {
         val label = stringResource(R.string.app_tab_show_all, stringResource(selected.label))
-        Box(Modifier.padding(start = 8.dp).size(SitaraSpacing.TouchTarget).tactilePressScale(0.94f).clip(CircleShape).background(fill).border(0.75.dp, rim, CircleShape).clickable(role = Role.Button, onClick = onUnfold).semantics { contentDescription = label }, Alignment.Center) { Icon(selected.icon, null, tint = accent, modifier = Modifier.size(22.dp)) }; return
+        Box(Modifier.padding(start = 8.dp).size(SitaraSpacing.TouchTarget).tactilePressScale(0.94f).then(pillShadow).clip(CircleShape).background(pillFill).border(0.75.dp, rim, CircleShape).clickable(role = Role.Button, onClick = onUnfold).semantics { contentDescription = label }, Alignment.Center) { Icon(selected.icon, null, tint = accent, modifier = Modifier.size(22.dp)) }; return
     }
     val tabs = Tab.entries; val frac by animateFloatAsState(tabs.indexOf(selected).coerceAtLeast(0).toFloat(), SitaraMotion.orReduced(red, spring(0.78f, 420f)), label = "navLens"); val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    BoxWithConstraints(Modifier.fillMaxWidth().height(SitaraSpacing.NavigationHeight).padding(horizontal = 6.dp, vertical = 5.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(SitaraSpacing.NavigationHeight).padding(horizontal = 5.dp, vertical = 3.dp)) {
         val sw = maxWidth / tabs.size
-        Box(Modifier.align(Alignment.CenterStart).width(sw).fillMaxHeight().graphicsLayer { translationX = (sw.toPx() * frac).let { if (rtl) -it else it } }.clip(CircleShape).background(fill).border(0.75.dp, rim, CircleShape))
-        Row(Modifier.fillMaxSize()) { tabs.forEach { t -> val a = t == selected; Column(Modifier.weight(1f).fillMaxHeight().tactilePressScale(0.96f).clip(CircleShape).selectable(a, role = Role.Tab) { onSelect(t) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Icon(t.icon, null, tint = if (a) accent else content.copy(0.62f), modifier = Modifier.size(21.dp)); Text(stringResource(t.label), color = if (a) accent else content.copy(0.62f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) } } }
+        Box(Modifier.align(Alignment.CenterStart).width(sw).fillMaxHeight().graphicsLayer { translationX = (sw.toPx() * frac).let { if (rtl) -it else it } }.then(pillShadow).clip(CircleShape).background(pillFill).border(0.75.dp, rim, CircleShape))
+        Row(Modifier.fillMaxSize()) { tabs.forEach { t -> val a = t == selected; Column(Modifier.weight(1f).fillMaxHeight().tactilePressScale(0.96f).clip(CircleShape).selectable(a, role = Role.Tab) { onSelect(t) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Icon(t.icon, null, tint = if (a) accent else content.copy(0.64f), modifier = Modifier.size(20.dp)); Text(stringResource(t.label), color = if (a) accent else content.copy(0.64f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) } } }
     }
 }
 
 @Composable private fun FloatingNavRail(selected: Tab, onSelect: (Tab) -> Unit) = MaterialTheme.colorScheme.let { c ->
+    val dark = c.background.luminance() < 0.5f
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Tab.entries.forEach { t -> val a = t == selected; Column(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(20.dp)).selectable(a, role = Role.Tab) { onSelect(t) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Box(Modifier.width(56.dp).height(32.dp).clip(CircleShape).background(if (a) c.primary.copy(0.16f) else Color.Transparent), Alignment.Center) { Icon(t.icon, null, tint = if (a) c.primary else c.onSurface.copy(0.65f), modifier = Modifier.size(22.dp)) }; Text(stringResource(t.label), color = if (a) c.primary else c.onSurface.copy(0.65f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+        Tab.entries.forEach { t -> val a = t == selected; Column(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(20.dp)).selectable(a, role = Role.Tab) { onSelect(t) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Box(Modifier.width(56.dp).height(32.dp).clip(CircleShape).background(if (a) (if (dark) c.primary.copy(0.20f) else Color(0xF5FFFFFF)) else Color.Transparent).border(if (a && !dark) 0.6.dp else 0.dp, if (a && !dark) Color.Black.copy(0.08f) else Color.Transparent, CircleShape), Alignment.Center) { Icon(t.icon, null, tint = if (a) c.primary else c.onSurface.copy(0.65f), modifier = Modifier.size(22.dp)) }; Text(stringResource(t.label), color = if (a) c.primary else c.onSurface.copy(0.65f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
     }
 }
 

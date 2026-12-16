@@ -1,6 +1,7 @@
 package app.sitara.music.core.common
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -105,5 +106,55 @@ class FuzzySearchTest {
 
         assertEquals(emptyList<ScoredMatch<Song>>(), FuzzySearch.rank("song", songs, limit = 0) { listOf(it.title) })
         assertEquals(emptyList<ScoredMatch<Song>>(), FuzzySearch.rank("   ", songs, limit = 10) { listOf(it.title) })
+    }
+
+    @Test
+    fun `native library index and large list ranking preserve parity and close cleanly`() {
+        val large = (0 until 200).map { i ->
+            when (i) {
+                42 -> Song(42, "Café de Lune", "Sora Takahashi", "Midnight")
+                111 -> Song(111, "Starlight Orbit", "Sitara Ensemble", "APEX")
+                155 -> Song(155, "Night Echoes", "Starlight", "Vol. 1")
+                else -> Song(i, "Track $i Horizon", "Aarav Sen", "Dawn Acoustic")
+            }
+        }
+
+        NativeLibraryIndex(large) { listOf(it.title, it.artist, it.album) }.use { idx ->
+            assertEquals(200, idx.size)
+            val hits = idx.search("starlight", limit = 10)
+            assertTrue(hits.size >= 2)
+            assertEquals(111, hits[0].item.id)
+            assertEquals(155, hits[1].item.id)
+            assertTrue(hits[0].score > hits[1].score)
+
+            assertEquals(listOf(42), idx.search("cafe", limit = 5).map { it.item.id })
+            assertEquals(listOf(111), idx.search("sitara apex", limit = 5).map { it.item.id })
+            assertEquals(emptyList<ScoredMatch<Song>>(), idx.search("   ", limit = 5))
+            assertEquals(emptyList<ScoredMatch<Song>>(), idx.search("starlight", limit = 0))
+            idx.close()
+            assertFalse(idx.isNative)
+        }
+
+        // Warm and cold FuzzySearch.rank calls on >= 128 items
+        FuzzySearch.clearNativeCache()
+        val cold = FuzzySearch.rank("starlight", large, limit = 5) { listOf(it.title, it.artist, it.album) }
+        val warm = FuzzySearch.rank("starlight", large, limit = 5) { listOf(it.title, it.artist, it.album) }
+        assertEquals(cold.map { it.item.id }, warm.map { it.item.id })
+        assertEquals(111, warm.first().item.id)
+        FuzzySearch.clearNativeCache()
+    }
+
+    @Test
+    fun `packRecordsUtf8 sanitizes control delimiters and preserves indices`() {
+        val songs = listOf(
+            Song(1, "A\u001EB", "C\u001FD", "Album"),
+            Song(2, "Two", "Artist", "Alb"),
+        )
+        val packed = FuzzySearch.packRecordsUtf8(songs) { listOf(it.title, it.artist, it.album, "Extra") }
+            .toString(Charsets.UTF_8)
+        val records = packed.split('\u001E')
+        assertEquals(2, records.size)
+        assertEquals(listOf("A B", "C D", "Album Extra"), records[0].split('\u001F'))
+        assertEquals(listOf("Two", "Artist", "Alb Extra"), records[1].split('\u001F'))
     }
 }

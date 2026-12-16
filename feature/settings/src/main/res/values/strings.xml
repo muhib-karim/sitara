@@ -9,7 +9,7 @@
     <string name="settings_reduced_motion_description">Instant transitions, without blur</string>
     <string name="settings_playback">Playback</string>
     <string name="settings_sound">Sound</string>
-    <string name="settings_equaliser">Equaliser</string>
+    <string name="settings_equaliser">Equalizer</string>
     <string name="settings_normalise_loudness">Normalise loudness</string>
     <string name="settings_normalise_loudness_description">Songs play at a similar volume</string>
     <string name="settings_skip_silence">Skip silence</string>
@@ -208,6 +208,13 @@
     <string name="settings_ambient_canvas">Living ambient canvas</string>
     <string name="settings_ambient_canvas_description">Slow artwork-derived aurora blooms and orbital starlight behind Now Playing and Lyrics</string>
     <string name="settings_material">Surface material</string>
+    <string name="settings_material_liquid_glass_hint">Optical frosted chrome with directional Fresnel highlights and live haze refraction</string>
+    <string name="settings_material_studio_minimal_hint">Quiet precision surfaces with crisp hairlines and reduced visual haze</string>
+    <string name="settings_material_pure_oled_hint">True #000000 void backdrop crafted for maximum OLED contrast</string>
+    <string name="settings_player_art_style">Now Playing artwork style</string>
+    <string name="settings_player_art_style_description">Choose between full-bleed sleeve framing, floating shadow card, or spinning vinyl</string>
+    <string name="settings_sponsor_block">Skip intros &amp; non-music sections</string>
+    <string name="settings_sponsor_block_description">Automatically skips SponsorBlock non-music segments during YouTube Music playback</string>
     <string name="settings_ambient_intensity">Ambient glow intensity</string>
     <string name="settings_preview_mini_dock">Optical dock</string>
     <string name="settings_waveform_scrubber">Waveform scrubber</string>

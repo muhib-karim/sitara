@@ -110,4 +110,27 @@ class SpotifyTest {
         assertEquals(SpotifyException.Reason.NOT_FOUND, assertThrows<SpotifyException> { reader(404, "").read(SpotifyLink(SpotifyLink.Kind.ALBUM, id)) }.reason)
         assertThrows<IOException> { reader(503, "").read(SpotifyLink(SpotifyLink.Kind.ALBUM, id)) }
     }
+
+    @Test
+    fun `spotify track links and URIs are extracted and resolved via embed track endpoint`() = runTest {
+        val trackId = "6OmhkSOpvYBokMKQxpIGx2"
+        assertEquals(trackId, spotifyTrackIdFrom("https://open.spotify.com/track/$trackId?si=abc"))
+        assertEquals(trackId, spotifyTrackIdFrom("https://open.spotify.com/intl-fr/embed/track/$trackId"))
+        assertEquals(trackId, spotifyTrackIdFrom("Check this song spotify:track:$trackId"))
+        assertNull(spotifyTrackIdFrom("https://open.spotify.com/playlist/$id"))
+        assertNull(spotifyTrackIdFrom("https://open.spotify.com/track/short"))
+
+        val trackPage = """<html><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"state":{"data":{"entity":{"type":"track","name":"Starlight","artists":[{"name":"Orchid Lane"},{"name":"Lumen\u00a0Drift"}],"albumOfTrack":{"name":"Paper Lanterns"},"duration":198000}}}}}}</script></body></html>"""
+        val resolved = reader(200, trackPage).readTrack("https://open.spotify.com/track/$trackId?si=share")
+        assertEquals("https://open.spotify.com/embed/track/$trackId", sent.single().url.toString())
+        assertEquals("Starlight", resolved.name)
+        assertFalse(resolved.truncated)
+        assertEquals(listOf(SourceSong("Starlight", "Orchid Lane, Lumen Drift", "Paper Lanterns", 198_000)), resolved.songs)
+
+        sent.clear()
+        val subtitlePage = """<html><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"state":{"data":{"entity":{"entityType":"track","title":"Afterglow","subtitle":"Sitara\u00a0Collective","duration":210000}}}}}}</script></body></html>"""
+        val viaReadAny = reader(200, subtitlePage).readAny("spotify:track:$trackId")!!
+        assertEquals("https://open.spotify.com/embed/track/$trackId", sent.single().url.toString())
+        assertEquals(listOf(SourceSong("Afterglow", "Sitara Collective", "", 210_000)), viaReadAny.songs)
+    }
 }

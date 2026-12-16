@@ -5,6 +5,8 @@ import app.sitara.music.core.model.Listen
 import app.sitara.music.core.model.PlaybackTuning
 import app.sitara.music.core.model.RepeatMode
 import app.sitara.music.core.model.SavedQueue
+import app.sitara.music.core.model.SponsorCategory
+import app.sitara.music.core.model.SponsorSegment
 import app.sitara.music.core.model.Track
 import kotlin.random.Random
 import kotlin.time.AbstractLongTimeSource
@@ -742,5 +744,42 @@ class PlaybackEngineTest {
         assertFalse(engine.undoDedupeUpNext())
         assertEquals(listOf("t1", "t3", "t4", "t5"), engine.state.value.queue.items.map { it.id })
         assertEquals(engine.state.value.queue.entries, port.entries)
+    }
+
+    @Test
+    fun `sponsor segments skip once per queue entry uid and allow manual seek back without trap loop`() = runTest {
+        val engine = engine()
+        val songs = listOf(t(1).copy(durationMs = 120_000), t(2).copy(durationMs = 120_000), t(1).copy(durationMs = 120_000))
+        engine.play(songs, 0)
+
+        val segs = listOf(
+            SponsorSegment(10_000L, 25_000L, SponsorCategory.SPONSOR),
+            SponsorSegment(25_000L, 32_000L, SponsorCategory.SELF_PROMO),
+        )
+        // Stale trackId is ignored.
+        engine.setSponsorSegments("other-track", segs)
+        assertEquals(emptyList<SponsorSegment>(), engine.sponsorSegments.value)
+
+        engine.setSponsorSegments("t1", segs)
+        assertEquals(segs, engine.sponsorSegments.value)
+
+        // Adjacent sponsor segments skip forward in one jump.
+        port.positionMs = 12_000L
+        engine.refresh()
+        assertEquals(32_000L, port.positionMs)
+
+        // Manual seek back inside the already-skipped segment does not re-skip.
+        port.positionMs = 15_000L
+        engine.refresh()
+        assertEquals(15_000L, port.positionMs)
+
+        // Advancing to t2 clears segments; advancing to a fresh uid of t1 allows skipping again.
+        engine.onItemTransition(port.entries[1].uid)
+        assertEquals(emptyList<SponsorSegment>(), engine.sponsorSegments.value)
+
+        engine.onItemTransition(port.entries[2].uid)
+        engine.setSponsorSegments("t1", listOf(SponsorSegment(10_000L, 20_000L, SponsorCategory.INTRO)))
+        assertEquals(20_000L, engine.checkSponsorSkip(11_000L))
+        assertEquals(null, engine.checkSponsorSkip(11_000L))
     }
 }

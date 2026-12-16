@@ -44,6 +44,8 @@ data class DesktopAppData(
     val playHistory: List<Listen> = emptyList(), val settings: SitaraSettings = SitaraSettings(darkMode = DarkMode.DARK),
     val transliterationEnabled: Boolean = true, val languageCode: String = DesktopLanguage.ENGLISH.code,
     val volume: Float = 0.85f, val savedQueue: SavedQueue? = null,
+    val autoEqProfile: AutoEqProfile = AutoEqProfile.OFF, val sponsorBlockEnabled: Boolean = true,
+    val discordRpcEnabled: Boolean = false,
 ) {
     val likedTrackIds: Set<String> get() = likedTracks.mapTo(LinkedHashSet()) { it.id }
 }
@@ -69,7 +71,7 @@ class DesktopStore(val configDir: Path = defaultConfigDir(), private val clock: 
             "playlists" to data.playlists.toJsonArray { pl -> jsonObj("name" to pl.name, "createdAt" to now, "updatedAt" to now, "songs" to pl.tracks.toJsonArray { jsonObj("track" to it.toJson(), "addedAt" to now) }) },
             "history" to data.playHistory.toJsonArray { jsonObj("track" to it.track.toJson(), "playedAt" to it.startedAtMs, "listenedMs" to it.listenedMs) },
             "songVolume" to JsonArray(), "lyricsSource" to JsonArray(),
-            "settings" to JsonObject().apply { encodeSettingsMap(data.settings, data.recentSearches).forEach(::put); put(KEY_TRANSLIT, data.transliterationEnabled.toString()); put(KEY_LANG, data.languageCode) },
+            "settings" to JsonObject().apply { encodeSettingsMap(data.settings, data.recentSearches).forEach(::put); put(KEY_TRANSLIT, data.transliterationEnabled.toString()); put(KEY_LANG, data.languageCode); put(KEY_AUTOEQ, data.autoEqProfile.name); put(KEY_SPONSORBLOCK, data.sponsorBlockEnabled.toString()); put(KEY_DISCORD_RPC, data.discordRpcEnabled.toString()) },
         )
         return JsonWriter.string(root) to DesktopBackupSummary(data.likedTracks.size, data.playlists.size, data.playHistory.size)
     }
@@ -84,7 +86,7 @@ class DesktopStore(val configDir: Path = defaultConfigDir(), private val clock: 
         val e = parseEntities(root, true, "liked", "history", "playedAt")
         val sMap = (root["settings"] as? JsonObject ?: damaged()).entries.associate { (k, v) -> k to (v as? String ?: damaged()) }
         val dec = decodeSettingsMap(sMap)
-        val out = current.copy(likedTracks = e.liked.map { it.first }, likedAtMs = e.liked.associate { it.first.id to it.second }, savedAlbums = e.albums, savedArtists = e.artists, playlists = e.playlists, playHistory = e.history, recentSearches = dec.recentSearches.ifEmpty { current.recentSearches }, settings = dec, transliterationEnabled = sMap[KEY_TRANSLIT]?.toBooleanStrictOrNull() ?: current.transliterationEnabled, languageCode = sMap[KEY_LANG]?.takeIf(String::isNotBlank) ?: current.languageCode)
+        val out = current.copy(likedTracks = e.liked.map { it.first }, likedAtMs = e.liked.associate { it.first.id to it.second }, savedAlbums = e.albums, savedArtists = e.artists, playlists = e.playlists, playHistory = e.history, recentSearches = dec.recentSearches.ifEmpty { current.recentSearches }, settings = dec, transliterationEnabled = sMap[KEY_TRANSLIT]?.toBooleanStrictOrNull() ?: current.transliterationEnabled, languageCode = sMap[KEY_LANG]?.takeIf(String::isNotBlank) ?: current.languageCode, autoEqProfile = enumByName(sMap[KEY_AUTOEQ], AutoEqProfile.entries, current.autoEqProfile), sponsorBlockEnabled = sMap[KEY_SPONSORBLOCK]?.toBooleanStrictOrNull() ?: current.sponsorBlockEnabled, discordRpcEnabled = sMap[KEY_DISCORD_RPC]?.toBooleanStrictOrNull() ?: current.discordRpcEnabled)
         return DesktopBackupImport(out, DesktopBackupSummary(out.likedTracks.size, out.playlists.size, out.playHistory.size))
     }
 
@@ -93,6 +95,7 @@ class DesktopStore(val configDir: Path = defaultConfigDir(), private val clock: 
     private fun encodeStateJson(data: DesktopAppData): String = JsonWriter.string(
         jsonObj(
             "version" to 1, "transliterationEnabled" to data.transliterationEnabled, "languageCode" to data.languageCode, "volume" to data.volume.toDouble(),
+            "autoEqProfile" to data.autoEqProfile.name, "sponsorBlockEnabled" to data.sponsorBlockEnabled, "discordRpcEnabled" to data.discordRpcEnabled,
             "likedTracks" to data.likedTracks.toJsonArray { jsonObj("track" to it.toJson(), "likedAt" to (data.likedAtMs[it.id] ?: 0L)) },
             "savedAlbums" to data.savedAlbums.toJsonArray { it.toJson() }, "savedArtists" to data.savedArtists.toJsonArray { it.toJson() },
             "playlists" to data.playlists.toJsonArray { pl -> jsonObj("id" to pl.id, "name" to pl.name, "tracks" to pl.tracks.toJsonArray { it.toJson() }) },
@@ -110,7 +113,7 @@ class DesktopStore(val configDir: Path = defaultConfigDir(), private val clock: 
         val sMap = (root["settings"] as? JsonObject)?.entries?.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }?.toMap().orEmpty()
         val settings = decodeSettingsMap(sMap).let { if (recent.isNotEmpty()) it.copy(recentSearches = recent) else it }
         val sq = (root["savedQueue"] as? JsonObject)?.let { q -> q.optArr("tracks").mapNotNull { (it as? JsonObject)?.toTrack(false) }.takeIf { it.isNotEmpty() }?.let { tracks -> SavedQueue(tracks, ((q["currentIndex"] as? Number)?.toInt() ?: 0).coerceIn(0, tracks.lastIndex), ((q["positionMs"] as? Number)?.toLong() ?: 0L).coerceAtLeast(0L), enumByName(q["repeatMode"] as? String, RepeatMode.entries, RepeatMode.OFF), (q["unshuffledOrder"] as? JsonArray)?.mapNotNull { (it as? Number)?.toInt() }?.takeIf { it.size == tracks.size }) } }
-        return DesktopAppData(e.liked.map { it.first }, e.liked.associate { it.first.id to it.second }, e.albums, e.artists, e.playlists, recent.ifEmpty { settings.recentSearches }, e.history, settings, root["transliterationEnabled"] as? Boolean ?: true, root.optStr("languageCode") ?: DesktopLanguage.ENGLISH.code, ((root["volume"] as? Number)?.toFloat() ?: 0.85f).coerceIn(0f, 1f), sq)
+        return DesktopAppData(e.liked.map { it.first }, e.liked.associate { it.first.id to it.second }, e.albums, e.artists, e.playlists, recent.ifEmpty { settings.recentSearches }, e.history, settings, root["transliterationEnabled"] as? Boolean ?: true, root.optStr("languageCode") ?: DesktopLanguage.ENGLISH.code, ((root["volume"] as? Number)?.toFloat() ?: 0.85f).coerceIn(0f, 1f), sq, enumByName(root.optStr("autoEqProfile"), AutoEqProfile.entries, AutoEqProfile.OFF), root["sponsorBlockEnabled"] as? Boolean ?: true, root["discordRpcEnabled"] as? Boolean ?: false)
     }
 
     private data class ParsedEntities(val liked: List<Pair<Track, Long>>, val albums: List<Album>, val artists: List<Artist>, val playlists: List<UserPlaylist>, val history: List<Listen>)
@@ -126,8 +129,9 @@ class DesktopStore(val configDir: Path = defaultConfigDir(), private val clock: 
     }
 
     companion object {
-        const val APP_VERSION = "4.0.0"; const val BACKUP_FORMAT = "sitara-backup"; const val BACKUP_SCHEMA_VERSION = 2; const val STATE_FILE_NAME = "sitara-desktop-state.json"
+        const val APP_VERSION = "5.0.0"; const val BACKUP_FORMAT = "sitara-backup"; const val BACKUP_SCHEMA_VERSION = 2; const val STATE_FILE_NAME = "sitara-desktop-state.json"
         private const val KEY_TRANSLIT = "desktop_transliteration"; private const val KEY_LANG = "desktop_language"
+        private const val KEY_AUTOEQ = "auto_eq_profile"; private const val KEY_SPONSORBLOCK = "sponsor_block_enabled"; private const val KEY_DISCORD_RPC = "discord_rpc_enabled"
         fun defaultConfigDir(osName: String = System.getProperty("os.name").orEmpty(), userHome: String = System.getProperty("user.home").orEmpty(), env: Map<String, String> = System.getenv()): Path = when { osName.contains("mac", true) -> Paths.get(userHome, "Library", "Application Support", "Sitara"); osName.contains("win", true) -> env["APPDATA"]?.takeIf(String::isNotBlank)?.let { Paths.get(it, "Sitara") } ?: Paths.get(userHome, "AppData", "Roaming", "Sitara"); else -> env["XDG_CONFIG_HOME"]?.takeIf(String::isNotBlank)?.let { Paths.get(it, "sitara") } ?: Paths.get(userHome, ".config", "sitara") }
     }
 }

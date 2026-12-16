@@ -154,6 +154,7 @@ import app.sitara.music.core.model.PlaybackTuning
 import app.sitara.music.core.model.RepeatMode
 import app.sitara.music.core.model.SignalNode
 import app.sitara.music.core.model.SignalNodeStatus
+import app.sitara.music.core.model.SponsorSegment
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.model.isLocal
 import dev.chrisbanes.haze.HazeState
@@ -206,14 +207,14 @@ private const val TWO_PI = (2.0 * PI).toFloat()
                 Box(Modifier.fillMaxSize()) {
                     val wash = LocalArtworkWash.current; val c = MaterialTheme.colorScheme; val dark = c.background.luminance() < 0.5f
                     val accent = if (track != null && wash) animateArtworkColor(rememberArtworkTheme(track.artwork, dark).accent, "dock accent") else c.primary
-                    fun tint(dw: Float, lw: Float): Color = (if (dark) Color(0xFF101219) else SitaraColors.AlabasterElevated).let { b -> if (track != null && wash) accent.copy(if (dark) dw else lw).compositeOver(b) else b }.let { t -> if (dark) t.copy(0.58f) else t }
-                    val dockTint = tint(0.10f, 0.06f); val navTint = tint(0.06f, 0.04f)
+                    fun tint(dw: Float, lw: Float, da: Float): Color = (if (dark) Color(0xFF101219) else SitaraColors.AlabasterElevated).let { b -> if (track != null && wash) accent.copy(if (dark) dw else lw).compositeOver(b) else b }.let { t -> if (dark) t.copy(da) else t }
+                    val dockTint = tint(0.10f, 0.06f, 0.86f); val navTint = tint(0.06f, 0.04f, 0.72f)
                     val liftPx = remember(track?.id) { Animatable(0f) }; val maxLiftPx = with(density) { 28.dp.toPx() }; val scope = rememberCoroutineScope()
                     val resetLift = { scope.launch { if (reduced) liftPx.snapTo(0f) else liftPx.animateTo(0f, SitaraMotion.smooth()) } }
                     val dockMeasure = Modifier.testTag("playback-dock").onSizeChanged { onDockHeightChanged(with(density) { it.height.toDp() }) }
                     val liftLayer = Modifier.graphicsLayer { val l = liftPx.value; translationY = l; val s = 1f + 0.02f * (-l / maxLiftPx.coerceAtLeast(1f)).coerceIn(0f, 1f); scaleX = s; scaleY = s }
                     val mini: @Composable (Modifier) -> Unit = { p -> if (track != null) MiniPlayer(state, actions, coverMod, if (wide) false else folded, p.tactilePressScale(1.02f).pointerInput(track.id) { var dx = 0f; var dy = 0f; detectDragGestures(onDragStart = { dx = 0f; dy = 0f }, onDragCancel = { resetLift() }, onDragEnd = { val th = 48.dp.toPx(); when { abs(dx) > th && abs(dx) > abs(dy) -> { resetLift(); if (dx < 0) currentActions.next() else currentActions.previous() }; dy < -th -> { scope.launch { liftPx.snapTo(0f) }; expanded = true }; else -> resetLift() } }) { ch, d -> ch.consume(); dx += d.x; dy += d.y; if (!reduced && dy < 0f && abs(dy) > abs(dx) * 0.5f) { val pull = -dy; scope.launch { liftPx.snapTo(-maxLiftPx * pull / (pull + maxLiftPx * 2f)) } } } }) { expanded = true } }
-                    if (!wide) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomReserved + if (track != null && !folded) 166.dp else 110.dp).background(c.background.let { bg -> Brush.verticalGradient(0f to Color.Transparent, 0.16f to bg.copy(0.62f), 0.38f to bg.copy(0.96f), 0.52f to bg, 1f to bg) }))
+                    if (!wide) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomReserved + if (track != null && !folded) 174.dp else 118.dp).background(c.background.let { bg -> Brush.verticalGradient(0f to Color.Transparent, 0.14f to bg.copy(0.76f), 0.34f to bg.copy(0.97f), 0.48f to bg, 1f to bg) }))
                     val resize = SitaraMotion.orReduced<IntSize>(reduced, SitaraMotion.smooth())
                     when {
                         wide -> { GlassSurface(Modifier.align(Alignment.CenterStart).statusBarsPadding().navigationBarsPadding().padding(start = 16.dp, top = 12.dp, bottom = 12.dp).width(88.dp).testTag("navigation-rail"), haze = haze, tint = navTint, elevated = true) { navigation(accent, false) }; if (track != null) GlassSurface(Modifier.align(Alignment.BottomEnd).padding(end = SitaraSpacing.Gutter, bottom = bottomReserved).widthIn(300.dp, 380.dp).then(liftLayer).animateContentSize(resize), haze = haze, tint = dockTint, elevated = true) { mini(dockMeasure) } }
@@ -230,12 +231,18 @@ private const val TWO_PI = (2.0 * PI).toFloat()
     val track = state.track ?: return; val c = MaterialTheme.colorScheme; val ink = c.onSurface; val h = SitaraSpacing.MiniPlayerHeight * LocalDensity.current.fontScale.coerceAtLeast(1f)
     val openPlayer = stringResource(R.string.player_open_player); val next = stringResource(R.string.player_next_track); val prev = stringResource(R.string.player_previous_track)
     Column(modifier.fillMaxWidth().height(h)) {
-        Row(Modifier.weight(1f).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, onClick = onExpand).semantics { contentDescription = openPlayer; customActions = listOf(CustomAccessibilityAction(next) { actions.next(); true }, CustomAccessibilityAction(prev) { actions.previous(); true }) }, verticalAlignment = Alignment.CenterVertically) {
-                ArtworkImage(track.artwork, artworkModifier.size(if (folded) 36.dp else 44.dp), cornerRadius = SitaraRadius.Cover); Spacer(Modifier.width(12.dp))
+                ArtworkImage(track.artwork, artworkModifier.size(if (folded) 36.dp else 40.dp), cornerRadius = SitaraRadius.Cover); Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) { Text(track.title, color = ink, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); if (!folded || state.failed) Text(if (state.failed) stringResource(R.string.player_playback_failed) else track.artist, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
             }
-            if (state.failed) { IconButton(actions::retryPlayback, Modifier.size(48.dp)) { Icon(SitaraIcons.Retry, stringResource(R.string.player_try_again), tint = ink) }; IconButton(actions::next, Modifier.size(48.dp)) { Icon(SitaraIcons.Next, stringResource(R.string.player_skip_to_next), tint = ink) } } else IconButton(actions::togglePlay, Modifier.size(48.dp)) { Icon(if (state.isPlaying) SitaraIcons.Pause else SitaraIcons.Play, stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play), tint = ink) }
+            if (state.failed) {
+                IconButton(actions::retryPlayback, Modifier.size(48.dp)) { Icon(SitaraIcons.Retry, stringResource(R.string.player_try_again), tint = ink) }
+                IconButton(actions::next, Modifier.size(48.dp)) { Icon(SitaraIcons.Next, stringResource(R.string.player_skip_to_next), tint = ink) }
+            } else {
+                IconButton(actions::togglePlay, Modifier.size(48.dp)) { Icon(if (state.isPlaying) SitaraIcons.Pause else SitaraIcons.Play, stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play), tint = ink) }
+                if (!folded) IconButton(actions::next, Modifier.size(48.dp)) { Icon(SitaraIcons.Next, stringResource(R.string.player_next_track), tint = ink.copy(0.84f), modifier = Modifier.size(20.dp)) }
+            }
         }
         val f = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
         Box(Modifier.fillMaxWidth().height(2.dp).background(if (c.background.luminance() < 0.5f) Color.White.copy(0.12f) else ink.copy(0.10f))) { Box(Modifier.fillMaxWidth(f).height(2.dp).background(c.primary)) }
@@ -290,6 +297,23 @@ private fun DrawScope.drawLoopMarkers(loop: LoopRange?, duration: Long, startX: 
     drawLine(SitaraColors.DspGold, Offset(aX, 2.dp.toPx()), Offset(aX, height - 2.dp.toPx()), 1.8.dp.toPx(), StrokeCap.Round); drawLine(SitaraColors.DspGold, Offset(bX, 2.dp.toPx()), Offset(bX, height - 2.dp.toPx()), 1.8.dp.toPx(), StrokeCap.Round)
 }
 
+private fun DrawScope.drawSponsorMarkers(segments: List<SponsorSegment>, duration: Long, startX: Float, endX: Float, cy: Float, strokePx: Float) {
+    if (segments.isEmpty() || duration <= 0) return
+    segments.forEach { seg ->
+        if (seg.endMs <= seg.startMs) return@forEach
+        val x1 = lerpX(startX, endX, (seg.startMs.toFloat() / duration).coerceIn(0f, 1f))
+        val x2 = lerpX(startX, endX, (seg.endMs.toFloat() / duration).coerceIn(0f, 1f))
+        val tag = seg.category.name.uppercase()
+        val color = when {
+            "SPONSOR" in tag -> Color(0xFF4ADE80)
+            "INTRO" in tag -> Color(0xFF38BDF8)
+            "OUTRO" in tag -> Color(0xFFC084FC)
+            else -> SitaraColors.DspGold
+        }
+        drawLine(color.copy(0.76f), Offset(x1, cy), Offset(x2, cy), (strokePx * 1.15f).coerceAtLeast(3.dp.toPx()), StrokeCap.Round)
+    }
+}
+
 @Composable private fun Scrubber(state: PlayerUiState, actions: PlayerActions, onSignalPath: (() -> Unit)? = null, compact: Boolean = false) {
     var dragging by remember(state.track?.id) { mutableStateOf(false) }; var dragValue by remember(state.track?.id) { mutableFloatStateOf(0f) }
     val dur = state.durationMs.coerceAtLeast(0); val v = if (dragging) {
@@ -306,6 +330,7 @@ private fun DrawScope.drawLoopMarkers(loop: LoopRange?, duration: Long, startX: 
         Canvas(Modifier.fillMaxSize()) {
             val ins = 6.dp.toPx(); val s = if (rtl) size.width - ins else ins; val e = if (rtl) ins else size.width - ins; val cy = size.height / 2f; val t = lerpX(s, e, v); val px = th.toPx()
             drawLoopMarkers(state.loopRange, dur, s, e, size.height); drawLine(Color.White.copy(0.22f), Offset(s, cy), Offset(e, cy), px, StrokeCap.Round)
+            drawSponsorMarkers(state.sponsorSegments, dur, s, e, cy, px)
             if (v > 0f) drawLine(Brush.horizontalGradient(listOf(Color.White.copy(0.84f), Color.White), minOf(s, t), maxOf(s, t).coerceAtLeast(minOf(s, t) + 1f)), Offset(s, cy), Offset(t, cy), px, StrokeCap.Round)
             if (seekable && dragging) { val halo = px * 1.9f; drawCircle(Brush.radialGradient(listOf(accent.copy(0.45f), Color.Transparent), Offset(t, cy), halo), halo, Offset(t, cy)); drawCircle(Color.White, px * 0.68f, Offset(t, cy)) }
         }
@@ -332,6 +357,7 @@ private fun DrawScope.drawLoopMarkers(loop: LoopRange?, duration: Long, startX: 
             val sw = (step * 0.56f).coerceIn(2.dp.toPx(), 4.dp.toPx()); val cy = size.height / 2f; val maxH = (size.height * 0.36f).coerceAtLeast(sw)
             val ap = v * bars.lastIndex.coerceAtLeast(1); val ai = ap.roundToInt().coerceIn(0, bars.lastIndex); val boost = if (state.isPlaying && !reduced) energy().coerceIn(0f, 1f) * 0.20f else 0f
             drawLoopMarkers(state.loopRange, dur, if (rtl) size.width - ins else ins, if (rtl) ins else size.width - ins, size.height)
+            drawSponsorMarkers(state.sponsorSegments, dur, if (rtl) size.width - ins else ins, if (rtl) ins else size.width - ins, cy, 4.dp.toPx())
             for (i in bars.indices) {
                 val f = if (bars.size > 1) i.toFloat() / bars.lastIndex else 0f; val x = if (rtl) size.width - ins - f * span else ins + f * span; val d = abs(i - ap); val p = if (d < 2.6f) 1f + (dragScale - 1f + boost) * (1f - d / 2.6f) else 1f
                 val half = (bars[i] * maxH * p).coerceIn(sw * 0.5f, size.height * 0.46f)
@@ -399,20 +425,52 @@ internal fun waveformBars(trackId: String?, count: Int = WAVEFORM_BARS): FloatAr
     val vt = stringResource(when (path.verdict) { BitExactVerdict.PURE_PASSTHROUGH -> R.string.player_verdict_pure; BitExactVerdict.DSP_ACTIVE -> R.string.player_verdict_dsp; BitExactVerdict.OS_RESAMPLED -> R.string.player_verdict_os_mixer; BitExactVerdict.LOSSY_TRANSPORT -> R.string.player_verdict_bluetooth })
     val ch = when (path.channelCount) { 1 -> stringResource(R.string.player_channels_mono); 2 -> stringResource(R.string.player_channels_stereo); else -> stringResource(R.string.player_channels_multi, path.channelCount) }
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = SitaraSpacing.Gutter).padding(bottom = 20.dp).testTag("audio-pipeline-sheet"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Icon(SitaraIcons.SignalPath, null, tint = accent, modifier = Modifier.size(22.dp)); Text(stringResource(R.string.player_signal_path), style = MaterialTheme.typography.titleLarge, color = c.onSurface, modifier = Modifier.weight(1f)); Text(stringResource(R.string.player_signal_headroom, formatGainDb(path.outputGainDb)), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = accent, maxLines = 1) }
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.size(8.dp).clip(CircleShape).background(accent)); Text(vt, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = accent, modifier = Modifier.weight(1f)); Text("${formatSampleRate(path.sampleRateHz)} · ${path.bitDepthLabel} · $ch", style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Icon(SitaraIcons.SignalPath, null, tint = accent, modifier = Modifier.size(22.dp)); Text(stringResource(R.string.player_signal_path), style = MaterialTheme.typography.titleLarge, color = c.onSurface, modifier = Modifier.weight(1f).semantics { heading() }); Text(stringResource(R.string.player_signal_headroom, formatGainDb(path.outputGainDb)), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = accent, maxLines = 1) }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.size(8.dp).clip(CircleShape).background(accent)); Text(vt, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Text("${formatSampleRate(path.sampleRateHz)} · ${path.bitDepthLabel} · $ch", style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1, softWrap = false) }
             Text(path.verdictReason, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            listOfNotNull(path.camelotKey?.let { stringResource(R.string.player_signal_key, it) }, path.nativeEngine).takeIf { it.isNotEmpty() }?.let { meta -> FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { meta.forEach { Text(it, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = accent) } } }
+            val meta = listOfNotNull(
+                path.outputRoute?.label,
+                if (path.bitExactHardware) stringResource(R.string.player_bit_exact_hw) else null,
+                path.camelotKey?.let { stringResource(R.string.player_signal_key, it) },
+                path.nativeEngine,
+            )
+            if (meta.isNotEmpty()) {
+                FlowRow(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    meta.forEach { label ->
+                        Box(Modifier.clip(CircleShape).background(accent.copy(0.14f)).border(0.5.dp, accent.copy(0.28f), CircleShape).padding(horizontal = 9.dp, vertical = 4.dp)) {
+                            Text(label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
         }
+        SignalHeadroomMeter(path.outputGainDb, accent)
         Row(Modifier.fillMaxWidth().heightIn(min = SitaraSpacing.TouchTarget).toggleable(path.pureBypass, role = Role.Switch, onValueChange = { onTogglePureBypass() }).padding(vertical = 4.dp).testTag("pure-bypass-toggle"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(stringResource(R.string.player_pure_bypass_title), style = MaterialTheme.typography.titleMedium, color = c.onSurface); Text(stringResource(if (path.pureBypass) R.string.player_pure_bypass_on else R.string.player_pure_bypass_off), style = MaterialTheme.typography.bodySmall, color = if (path.pureBypass) SitaraColors.PureEmerald else c.onSurfaceVariant) }
             SitaraSwitch(path.pureBypass)
         }
         HorizontalDivider(thickness = 0.5.dp, color = c.onSurface.copy(0.10f))
         Column(Modifier.fillMaxWidth()) { path.nodes.forEachIndexed { idx, node -> ConduitNode(node, idx, path.nodes.size, photon, accent) } }
-        PillButton(stringResource(R.string.player_open_equaliser), onOpenEqualiser, Modifier.fillMaxWidth().padding(top = 4.dp).tactilePressScale(0.98f))
+        PillButton(stringResource(R.string.player_open_equaliser), onOpenEqualiser, Modifier.fillMaxWidth().padding(top = 4.dp).tactilePressScale(0.98f), accent = true)
     } }
+
+@Composable private fun SignalHeadroomMeter(gainDb: Float, accent: Color) = MaterialTheme.colorScheme.let { c ->
+    val dark = c.background.luminance() < 0.5f; val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    val level = ((gainDb + 12f) / 18f).coerceIn(0.06f, 1f)
+    Column(Modifier.fillMaxWidth().clip(shape).background(c.onSurface.copy(if (dark) 0.06f else 0.04f)).border(0.5.dp, c.onSurface.copy(0.10f), shape).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.player_signal_lufs_meter), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text(formatGainDb(gainDb), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold), color = accent)
+        }
+        Canvas(Modifier.fillMaxWidth().height(8.dp)) {
+            val cy = size.height / 2f; val zeroX = size.width * (12f / 18f); val fillW = size.width * level
+            drawRoundRect(c.onSurface.copy(0.12f), Offset.Zero, size, androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
+            drawRoundRect(Brush.horizontalGradient(listOf(SitaraColors.PureEmerald, SitaraColors.DspGold, accent), 0f, fillW.coerceAtLeast(1f)), Offset.Zero, Size(fillW, size.height), androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
+            drawLine(c.onSurface.copy(0.45f), Offset(zeroX, 0f), Offset(zeroX, size.height), 1.5.dp.toPx(), StrokeCap.Round)
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun ConduitNode(node: SignalNode, index: Int, total: Int, photonProgress: Float, photonColor: Color) = MaterialTheme.colorScheme.let { c ->
@@ -424,10 +482,18 @@ internal fun waveformBars(trackId: String?, count: Int = WAVEFORM_BARS): FloatAr
         if (index < total - 1) drawLine(l, Offset(cx, (cy + r + 2.dp.toPx()).coerceAtMost(size.height)), Offset(cx, size.height), 2.dp.toPx(), StrokeCap.Round)
         if (photonProgress >= 0f && total > 0) { val t = photonProgress * total - index; if (t in 0f..1f) { val p = Offset(cx, size.height * t); val g = 10.dp.toPx(); drawCircle(Brush.radialGradient(listOf(photonColor.copy(0.85f), Color.Transparent), p, g), g, p); drawCircle(Color.White, 2.5.dp.toPx(), p) } }
         drawCircle(sc.copy(0.18f), r + 3.dp.toPx(), Offset(cx, cy)); drawCircle(sc, r, Offset(cx, cy), style = Stroke(1.6.dp.toPx())); drawCircle(sc, 2.5.dp.toPx(), Offset(cx, cy))
-    }) { Column(Modifier.fillMaxWidth().padding(start = 34.dp, top = 6.dp, bottom = if (index < total - 1) 10.dp else 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    }) { Column(Modifier.fillMaxWidth().padding(start = 34.dp, top = 6.dp, bottom = if (index < total - 1) 10.dp else 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(stringResource(R.string.player_signal_step, index + 1, node.title), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Text(sl, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = sc, maxLines = 1) }
         Text(node.detail, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-        if (node.activeBadges.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { node.activeBadges.forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = sc, maxLines = 1) } }
+        if (node.activeBadges.isNotEmpty()) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                node.activeBadges.forEach { badge ->
+                    Box(Modifier.clip(CircleShape).background(sc.copy(0.12f)).border(0.5.dp, sc.copy(0.24f), CircleShape).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                        Text(badge, style = MaterialTheme.typography.labelSmall, color = sc, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
     } } }
 
 internal fun verdictColor(verdict: BitExactVerdict) = if (verdict == BitExactVerdict.PURE_PASSTHROUGH) SitaraColors.PureEmerald else SitaraColors.DspGold

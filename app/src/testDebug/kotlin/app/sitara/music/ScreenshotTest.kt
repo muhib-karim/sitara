@@ -33,6 +33,7 @@ import app.sitara.music.core.designsystem.SitaraTheme
 import app.sitara.music.core.designsystem.preview
 import app.sitara.music.core.model.AccentColor
 import app.sitara.music.core.model.Artwork
+import app.sitara.music.core.model.AudioOutputRoute
 import app.sitara.music.core.model.AutomixBlend
 import app.sitara.music.core.model.DarkMode
 import app.sitara.music.core.model.DownloadCap
@@ -178,7 +179,7 @@ class ScreenshotTest {
     // The sample catalogue answers each filter on its own; merged, every result group shows at once.
     private fun allKinds(query: String) = runBlocking {
         SearchFilter.entries.map { source.search(query, it) }
-            .reduce { all, more -> all.copy(tracks = all.tracks + more.tracks, albums = all.albums + more.albums, artists = all.artists + more.artists) }
+            .reduce { all, more -> all.copy(tracks = all.tracks + more.tracks, albums = all.albums + more.albums, artists = all.artists + more.artists, playlists = all.playlists + more.playlists) }
     }
 
     private val cardLines = listOf("Every window keeps a spark", "Sitara, light the dark")
@@ -414,7 +415,7 @@ class ScreenshotTest {
                 equaliser = EqualiserSettings(enabled = true, bandsDb = EqualiserPreset.BASS_BOOST.bandsDb, preampDb = EqualiserPreset.BASS_BOOST.preampDb, spatialWidth = 0.35f, bassWarmth = 0.45f),
             ),
             outputGainDb = -1.4f,
-        )
+        ).copy(outputRoute = AudioOutputRoute.USB_DAC, bitExactHardware = true)
         AudioPipelineContent(samplePath, {}, {})
     }
     @Test fun lyricCardFiveLines() = sheet("lyric_card_five_lines") { LyricShareCard(LyricCardStyle.ARTWORK, sampleLyrics.lines.take(5).map { it.text }, track, "Lyrics from LRCLIB") }
@@ -506,9 +507,17 @@ class ScreenshotTest {
 
     @Test fun homeLight() = shot("home", dark = false)
 
-    @Test fun searchDark() = shot("search", dark = true, tab = Tab.SEARCH, query = "night")
+    private val richSearchResults = SearchResults(
+        query = "night",
+        tracks = SampleCatalog.tracks.take(4),
+        albums = SampleCatalog.albums.take(2),
+        artists = SampleCatalog.artists.take(2),
+        playlists = SampleCatalog.playlists.take(2),
+    )
 
-    @Test fun searchLight() = shot("search", dark = false, tab = Tab.SEARCH, query = "night")
+    @Test fun searchDark() = shot("search", dark = true, tab = Tab.SEARCH, query = "night", search = SearchState.Loaded("night", richSearchResults))
+
+    @Test fun searchLight() = shot("search", dark = false, tab = Tab.SEARCH, query = "night", search = SearchState.Loaded("night", richSearchResults))
 
     @Test fun libraryDark() = shot("library", dark = true, tab = Tab.LIBRARY)
 
@@ -810,7 +819,7 @@ class ScreenshotTest {
     // The Sound group at the top, so its first row is clear of the dock; then make sure the page opened before capturing.
     private fun openEqualiser() {
         compose.onNodeWithTag("settings-content").performScrollToKey("sound")
-        compose.onNodeWithText("Equaliser").performClick()
+        compose.onNodeWithText("Equalizer").performClick()
         compose.onNodeWithContentDescription("Preamp").assertExists()
     }
 

@@ -49,7 +49,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Sitara"
-            packageVersion = "3.0.0"
+            packageVersion = "5.0.0"
             description = "Sitara Multi-Platform Music Player"
             vendor = "Sitara Open Source"
             licenseFile.set(rootProject.file("LICENSE"))
@@ -71,7 +71,7 @@ tasks.test {
 
 tasks.register<JavaExec>("renderDesktopScreenshots") {
     group = "verification"
-    description = "Renders 5 deterministic HiDPI Desktop screenshots via headless Skia ImageComposeScene."
+    description = "Renders 6 deterministic HiDPI Desktop screenshots via headless Skia ImageComposeScene."
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("app.sitara.music.desktop.DesktopScreenshotHarnessKt")
     val outDir = (project.findProperty("screenshotDir") as? String) ?: "/tmp/sitara-desktop-screens"

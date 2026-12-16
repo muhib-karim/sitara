@@ -1,76 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Sitara logo">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-labelledby="sitara-v5-logo-title">
+  <title id="sitara-v5-logo-title">Sitara v5.0 Star and Orbit jewel mark</title>
   <defs>
-    <radialGradient id="logo-obsidian" cx="50%" cy="48%" r="62%">
-      <stop offset="0%" stop-color="#301D09"/>
-      <stop offset="40%" stop-color="#151218"/>
-      <stop offset="78%" stop-color="#0C0C11"/>
-      <stop offset="100%" stop-color="#09090D"/>
+    <radialGradient id="s5-obsidian" cx="34%" cy="24%" r="78%">
+      <stop offset="0%" stop-color="#1D2234"/>
+      <stop offset="46%" stop-color="#0E111B"/>
+      <stop offset="86%" stop-color="#08090F"/>
+      <stop offset="100%" stop-color="#05060A"/>
     </radialGradient>
-    <radialGradient id="logo-aura" cx="50%" cy="50%" r="48%">
-      <stop offset="0%" stop-color="#FF9F1C" stop-opacity="0.28"/>
-      <stop offset="50%" stop-color="#FF9F1C" stop-opacity="0.07"/>
-      <stop offset="100%" stop-color="#FF9F1C" stop-opacity="0"/>
+    <radialGradient id="s5-aura" cx="50%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#F5B841" stop-opacity="0.30"/>
+      <stop offset="48%" stop-color="#C97E18" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#090A0D" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="logo-upper" x1="22" y1="22" x2="65" y2="58" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFD166"/>
-      <stop offset="55%" stop-color="#FF9F1C"/>
-      <stop offset="100%" stop-color="#E6840A"/>
+    <linearGradient id="s5-rim" x1="12" y1="6" x2="96" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="42%" stop-color="#F5B841" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
     </linearGradient>
-    <linearGradient id="logo-blade" x1="28" y1="22" x2="52" y2="54" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFF2C2"/>
-      <stop offset="46%" stop-color="#FFD166"/>
-      <stop offset="100%" stop-color="#FFA62B"/>
+    <linearGradient id="s5-fresnel" x1="16" y1="4" x2="72" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="logo-lower" x1="43" y1="50" x2="86" y2="86" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFB63D"/>
-      <stop offset="52%" stop-color="#FF9F1C"/>
-      <stop offset="100%" stop-color="#D97706"/>
+    <linearGradient id="s5-orbit" x1="10" y1="54" x2="98" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF4D2" stop-opacity="0.12"/>
+      <stop offset="28%" stop-color="#F5B841" stop-opacity="0.72"/>
+      <stop offset="68%" stop-color="#FFF8DF" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#D98316" stop-opacity="0.16"/>
     </linearGradient>
-    <linearGradient id="logo-bevel" x1="56" y1="56" x2="86" y2="86" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#E6840A"/>
-      <stop offset="100%" stop-color="#B45309"/>
+    <linearGradient id="s5-star-upper" x1="22" y1="20" x2="66" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF9E6"/>
+      <stop offset="48%" stop-color="#F5B841"/>
+      <stop offset="100%" stop-color="#D47A08"/>
     </linearGradient>
-    <linearGradient id="logo-orbit" x1="11" y1="54" x2="97" y2="54" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFD166" stop-opacity="0.06"/>
-      <stop offset="28%" stop-color="#FFD166" stop-opacity="0.52"/>
-      <stop offset="72%" stop-color="#FF9F1C" stop-opacity="0.62"/>
-      <stop offset="100%" stop-color="#FFD166" stop-opacity="0.1"/>
+    <linearGradient id="s5-star-blade" x1="28" y1="22" x2="53" y2="53" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="45%" stop-color="#FFF1C2"/>
+      <stop offset="100%" stop-color="#F5B841"/>
     </linearGradient>
-    <linearGradient id="logo-rim" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFD166" stop-opacity="0.28"/>
-      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.08"/>
-      <stop offset="100%" stop-color="#FF9F1C" stop-opacity="0.18"/>
+    <linearGradient id="s5-star-lower" x1="42" y1="50" x2="86" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFD46E"/>
+      <stop offset="55%" stop-color="#F5B841"/>
+      <stop offset="100%" stop-color="#B86206"/>
     </linearGradient>
-    <filter id="logo-glow" x="-25%" y="-25%" width="150%" height="150%">
-      <feGaussianBlur stdDeviation="2.4" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
+    <linearGradient id="s5-star-bevel" x1="56" y1="56" x2="86" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CC720A"/>
+      <stop offset="100%" stop-color="#8C4803"/>
+    </linearGradient>
   </defs>
 
-  <rect width="256" height="256" rx="58" fill="url(#logo-obsidian)"/>
-  <rect x="1.5" y="1.5" width="253" height="253" rx="56.5" fill="none" stroke="url(#logo-rim)" stroke-width="2"/>
-  <circle cx="128" cy="128" r="108" fill="url(#logo-aura)"/>
+  <rect width="108" height="108" rx="26" fill="url(#s5-obsidian)"/>
+  <path d="M26,2 H82 A24,24 0 0 1 104,18 C82,28 40,28 8,44 V26 A24,24 0 0 1 26,2 Z" fill="url(#s5-fresnel)"/>
+  <rect x="0.85" y="0.85" width="106.3" height="106.3" rx="25.15" fill="none" stroke="url(#s5-rim)" stroke-width="1.2"/>
+  <circle cx="54" cy="54" r="46" fill="url(#s5-aura)"/>
 
-  <!-- Scale canonical 108x108 Star and Orbit geometry cleanly to 256x256 -->
-  <g transform="scale(2.3703704)">
-    <circle cx="54" cy="54" r="40.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="0.65"/>
-    <g transform="rotate(-22 54 54)">
-      <ellipse cx="54" cy="54" rx="43.5" ry="14.5" fill="none" stroke="url(#logo-orbit)" stroke-width="1.05"/>
-      <ellipse cx="54" cy="54" rx="35.5" ry="11.2" fill="none" stroke="#FFD166" stroke-opacity="0.14" stroke-width="0.55"/>
-    </g>
-
-    <g filter="url(#logo-glow)">
-      <path d="M54.00,22.00 Q55.00,38.74 64.72,46.76 Q51.65,53.33 37.67,57.69 Q31.13,54.54 22.00,54.00 Q52.20,52.20 54.00,22.00 Z" fill="url(#logo-upper)"/>
-      <path d="M54.00,22.00 Q52.60,46.40 51.42,52.78 Q46.40,52.60 22.00,54.00 Q52.20,52.20 54.00,22.00 Z" fill="url(#logo-blade)"/>
-      <path d="M70.33,50.31 Q76.87,53.46 86.00,54.00 Q55.80,55.80 54.00,86.00 Q53.00,69.26 43.28,61.24 Q57.25,56.89 70.33,50.31 Z" fill="url(#logo-lower)"/>
-      <path d="M86.00,54.00 Q61.60,55.40 57.03,56.34 Q55.40,61.60 54.00,86.00 Q55.80,55.80 86.00,54.00 Z" fill="url(#logo-bevel)"/>
-    </g>
-
-    <!-- Orbital satellite node -->
-    <circle cx="77.4" cy="40.9" r="3.4" fill="#FFD166" fill-opacity="0.22"/>
-    <circle cx="77.4" cy="40.9" r="1.8" fill="#FFF0B8"/>
+  <circle cx="54" cy="54" r="40" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="0.8"/>
+  <g transform="rotate(-22 54 54)">
+    <ellipse cx="54" cy="54" rx="43" ry="14.5" fill="none" stroke="url(#s5-orbit)" stroke-width="1.5"/>
+    <ellipse cx="54" cy="54" rx="34.5" ry="10.8" fill="none" stroke="#FFF4D2" stroke-opacity="0.16" stroke-width="0.7"/>
   </g>
+
+  <path d="M54.00,20.50 Q55.05,38.05 65.25,46.45 Q51.60,53.30 37.00,57.85 Q30.25,54.56 20.50,54.00 Q52.10,52.10 54.00,20.50 Z" fill="url(#s5-star-upper)"/>
+  <path d="M54.00,20.50 Q52.50,45.85 51.30,52.55 Q45.85,52.50 20.50,54.00 Q52.10,52.10 54.00,20.50 Z" fill="url(#s5-star-blade)"/>
+  <path d="M71.00,50.15 Q77.75,53.44 87.50,54.00 Q55.90,55.90 54.00,87.50 Q52.95,69.95 42.75,61.55 Q57.35,57.00 71.00,50.15 Z" fill="url(#s5-star-lower)"/>
+  <path d="M87.50,54.00 Q62.15,55.50 57.15,56.50 Q55.50,62.15 54.00,87.50 Q55.90,55.90 87.50,54.00 Z" fill="url(#s5-star-bevel)"/>
+
+  <circle cx="77.8" cy="40.6" r="4.0" fill="#F5B841" fill-opacity="0.28"/>
+  <circle cx="77.8" cy="40.6" r="2.0" fill="#FFF9E6"/>
 </svg>

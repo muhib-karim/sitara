@@ -12,6 +12,7 @@ import app.sitara.music.core.model.Playlist
 import app.sitara.music.core.model.Scrobble
 import app.sitara.music.core.model.SearchFilter
 import app.sitara.music.core.model.SearchResults
+import app.sitara.music.core.model.SponsorSegment
 import app.sitara.music.core.model.Track
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -32,6 +33,7 @@ data class HealthReport(val sourceId: String, val status: HealthStatus, val late
 interface HealthCheck { suspend fun check(): HealthReport }
 enum class SendOutcome { SENT, TRY_LATER, SIGN_IN_AGAIN, REFUSED }
 interface ScrobbleClient { suspend fun nowPlaying(track: Track): SendOutcome; suspend fun submit(scrobbles: List<Scrobble>): SendOutcome }
+fun interface SponsorBlockSource { suspend fun segments(videoId: String): List<SponsorSegment> }
 
 class FallbackStreamResolver(private val resolvers: List<StreamResolver>) : StreamResolver {
     init { require(resolvers.isNotEmpty()) { "At least one resolver is required" } }

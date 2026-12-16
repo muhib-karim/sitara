@@ -98,6 +98,7 @@ import app.sitara.music.feature.settings.SignInStep
 import app.sitara.music.source.api.ResolvedStream
 import app.sitara.music.source.api.ScrobbleClient
 import app.sitara.music.source.api.SendOutcome
+import app.sitara.music.source.api.SponsorBlockSource
 import app.sitara.music.source.api.StreamResolver
 import app.sitara.music.source.lyrics.LyricsCache
 import app.sitara.music.source.lyrics.LyricsChoices
@@ -120,6 +121,7 @@ import app.sitara.music.source.youtube.YouTubeMusicSource
 import app.sitara.music.source.youtube.installNewPipe
 import app.sitara.music.source.youtube.lyricsProvider
 import app.sitara.music.source.youtube.playlistIdFromLink
+import app.sitara.music.source.youtube.sponsorBlockClient
 import app.sitara.music.source.youtube.videoIdFromLink
 import app.sitara.music.source.youtube.youTubeStreamResolver
 import app.sitara.music.widget.SitaraWidget
@@ -170,7 +172,7 @@ internal inline fun <T> runSafe(fallback: T, block: () -> T): T = try { block() 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SitaraApplication : Application(), PlaybackDependencies, DownloadDependencies, SingletonImageLoader.Factory {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val youtube by lazy { YouTubeMusicSource() }; val settings by lazy { SettingsRepository(this) }; val library by lazy { LibraryStore(this) }
+    val youtube by lazy { YouTubeMusicSource() }; override val sponsorBlock: SponsorBlockSource by lazy { sponsorBlockClient() }; val settings by lazy { SettingsRepository(this) }; val library by lazy { LibraryStore(this) }
     private val lyricProviders by lazy { listOf(lrclibLyrics(lyricsCache("lrclib")), kugouLyrics(lyricsCache("kugou")), youtube.lyricsProvider(lyricsCache("youtube-music"))) }
     val lyrics: LyricsSources by lazy { LyricsSources(lyricProviders, object : LyricsChoices { override suspend fun get(trackId: String) = library.lyrics.choice(trackId); override suspend fun put(trackId: String, providerId: String) = library.lyrics.choose(trackId, providerId) }) }
     val translator by lazy { myMemoryTranslator(object : TranslationCache { override suspend fun get(trackId: String, providerId: String, language: String) = library.lyrics.translation(trackId, providerId, language); override suspend fun put(trackId: String, providerId: String, translation: LyricsTranslation) = library.lyrics.putTranslation(trackId, providerId, translation) }) }

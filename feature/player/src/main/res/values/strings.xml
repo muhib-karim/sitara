@@ -38,7 +38,7 @@
 
     <!-- More options and song volume -->
     <string name="player_add_to_playlist">Add to playlist</string>
-    <string name="player_equaliser">Equaliser</string>
+    <string name="player_equaliser">Equalizer</string>
     <string name="player_song_volume">Volume for this song</string>
     <string name="player_reset">Reset</string>
     <string name="player_trim">Trim</string>
@@ -156,15 +156,18 @@
 
     <!-- Equaliser -->
     <string name="player_band_khz">%1$d kHz</string>
+    <string name="player_band_short_khz">%1$dk</string>
     <string name="player_band_hz">%1$d Hz</string>
     <string name="player_db_boost">+%1$d dB</string>
     <string name="player_db_cut">−%1$d dB</string>
     <string name="player_db_zero">0 dB</string>
-    <string name="player_phone_equaliser">Phone equaliser</string>
+    <string name="player_equaliser_enable">Enable 10-band EQ</string>
+    <string name="player_autoeq_profiles">AutoEQ headphone profiles</string>
+    <string name="player_phone_equaliser">Phone equalizer</string>
     <string name="player_back">Back</string>
-    <string name="player_use_phone_equaliser">Use phone equaliser</string>
-    <string name="player_use_phone_equaliser_summary">Sitara\'s bands turn off while your phone\'s equaliser shapes the sound</string>
-    <string name="player_open_phone_equaliser">Open phone equaliser</string>
+    <string name="player_use_phone_equaliser">Use phone equalizer</string>
+    <string name="player_use_phone_equaliser_summary">Sitara\'s bands turn off while your phone\'s equalizer shapes the sound</string>
+    <string name="player_open_phone_equaliser">Open phone equalizer</string>
     <string name="player_equaliser_off_summary">Songs play as they were mastered</string>
     <string name="player_preamp">Preamp</string>
     <string name="player_preamp_hint">Lower the preamp if loud songs sound squashed: a limiter keeps boosts from clipping.</string>
@@ -179,6 +182,8 @@
     <string name="player_signal_path">Signal path</string>
     <string name="player_signal_path_pill_description">Audio signal path: %1$s</string>
     <string name="player_signal_headroom">Headroom %1$s</string>
+    <string name="player_signal_lufs_meter">Headroom &amp; gain trim</string>
+    <string name="player_bit_exact_hw">Bit-exact hardware</string>
     <string name="player_verdict_pure">Bit-Exact Pure</string>
     <string name="player_verdict_dsp">Studio DSP Active</string>
     <string name="player_verdict_os_mixer">OS Mixer</string>
@@ -193,7 +198,7 @@
     <string name="player_node_status_enhanced">Enhanced</string>
     <string name="player_node_status_processed">Processed</string>
     <string name="player_node_status_bypassed">Bypassed</string>
-    <string name="player_open_equaliser">Open Equaliser</string>
+    <string name="player_open_equaliser">Open Equalizer</string>
     <string name="player_cinema_stage">Cinema stage</string>
     <string name="player_cinema_exit">Exit cinema stage</string>
     <string name="player_card_style_vinyl">Vinyl</string>

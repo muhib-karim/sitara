@@ -1,8 +1,10 @@
 package app.sitara.music.core.common
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -60,5 +62,52 @@ class OklchPaletteAndNativeTest {
             env * sin(2.0 * PI * 440.0 * i / rate).toFloat()
         }
         assertNotNull(SitaraNativeCore.detectCamelotAndBpm(pulse, rate))
+    }
+
+    @Test
+    fun `bundledNativeSpec maps all supported OS and arch combinations`() {
+        assertEquals("/native/linux-x86_64/libsitara_core.so" to ".so", SitaraNativeCore.bundledNativeSpec("Linux", "amd64"))
+        assertEquals("/native/linux-x86_64/libsitara_core.so" to ".so", SitaraNativeCore.bundledNativeSpec("Linux", "x86_64"))
+        assertEquals("/native/linux-aarch64/libsitara_core.so" to ".so", SitaraNativeCore.bundledNativeSpec("Linux", "aarch64"))
+        assertEquals("/native/macos-aarch64/libsitara_core.dylib" to ".dylib", SitaraNativeCore.bundledNativeSpec("Mac OS X", "aarch64"))
+        assertEquals("/native/macos-x86_64/libsitara_core.dylib" to ".dylib", SitaraNativeCore.bundledNativeSpec("Darwin", "x86_64"))
+        assertEquals("/native/windows-x86_64/sitara_core.dll" to ".dll", SitaraNativeCore.bundledNativeSpec("Windows 11", "amd64"))
+        assertNull(SitaraNativeCore.bundledNativeSpec("Solaris", "sparc"))
+    }
+
+    @Test
+    fun `v5 native wrappers validate bounds and operate safely regardless of native availability`() {
+        assertEquals(0L, SitaraNativeCore.createLibraryIndex(ByteArray(0)))
+        assertEquals(0, SitaraNativeCore.queryLibraryIndex(0L, "star", 10).size)
+        assertFalse(SitaraNativeCore.freeLibraryIndex(0L))
+        assertFalse(SitaraNativeCore.processStudioChain(FloatArray(8), 0, 48_000, FloatArray(10), 0f, 0f, 0f, 0f, 0f, false))
+        assertNull(SitaraNativeCore.analyzeSpectrum(FloatArray(8), 0, 2, 48_000, 24))
+
+        val payload = "Track A\u001FArtist A\u001FAlbum A\u001EStarlight Orbit\u001FSitara\u001FAPEX".toByteArray(Charsets.UTF_8)
+        val handle = SitaraNativeCore.createLibraryIndex(payload)
+        val stereo = FloatArray(512 * 2) { i ->
+            0.4f * sin(2.0 * PI * 440.0 * (i / 2) / 48_000.0).toFloat()
+        }
+        val bands = FloatArray(10).apply { this[5] = 3f }
+        val processed = SitaraNativeCore.processStudioChain(stereo, 512, 48_000, bands, -3f, 0.25f, 0.2f, 0.4f, 0.3f, true)
+        val spectrum = SitaraNativeCore.analyzeSpectrum(stereo, 512, 2, 48_000, 24)
+
+        if (SitaraNativeCore.isNativeActive) {
+            assertTrue(handle >= 1L)
+            val hits = SitaraNativeCore.queryLibraryIndex(handle, "starlight orbit", 10)
+            assertEquals(2, hits.size)
+            assertEquals(1, hits[0])
+            assertTrue(hits[1] in 15_000..20_000)
+            assertTrue(SitaraNativeCore.freeLibraryIndex(handle))
+            assertFalse(SitaraNativeCore.freeLibraryIndex(handle))
+            assertTrue(processed)
+            assertTrue(stereo.all { it.isFinite() && abs(it) <= 0.999f })
+            assertNotNull(spectrum)
+            assertEquals(28, spectrum!!.size)
+        } else {
+            assertEquals(0L, handle)
+            assertFalse(processed)
+            assertNull(spectrum)
+        }
     }
 }

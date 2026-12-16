@@ -1,9 +1,11 @@
 package app.sitara.music.feature.search
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,10 +45,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -66,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.sitara.music.core.designsystem.ArtworkImage
 import app.sitara.music.core.designsystem.ArtworkPalette
 import app.sitara.music.core.designsystem.CollectionRow
 import app.sitara.music.core.designsystem.GlassIconButton
@@ -111,7 +119,7 @@ private const val MAX_RECENT_SEARCHES = 20
 private const val MAX_SUGGESTIONS = 6
 private const val SHOWN_RECENT_SEARCHES = 8
 private const val OPAQUE = 0xFF000000.toInt()
-private val MOOD_TILE_HEIGHT = 64.dp
+private val MOOD_TILE_HEIGHT = 76.dp
 private val WHITESPACE = Regex("\\s+")
 
 sealed interface SearchState { val query: String; data object Idle : SearchState { override val query = "" }; data class Loading(override val query: String, val filter: SearchFilter = SearchFilter.SONGS) : SearchState; data class Loaded(override val query: String, val results: SearchResults, val filter: SearchFilter = SearchFilter.SONGS) : SearchState; data class Failed(override val query: String, val filter: SearchFilter = SearchFilter.SONGS) : SearchState }
@@ -179,7 +187,18 @@ fun searchStates(queries: Flow<String>, retries: Flow<Unit>, debounceMs: Long, f
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(stringResource(R.string.search_empty_title), style = MaterialTheme.typography.titleMedium, color = c.onSurface); Text(stringResource(R.string.search_empty_description), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant); PillButton(stringResource(R.string.search_start), onStart, Modifier.padding(top = 8.dp), primary = false) }
     } }
 @Composable private fun MoodTile(mood: Mood, onClick: () -> Unit, modifier: Modifier) = (mood.colorArgb or OPAQUE).let { b ->
-    Box(modifier.height(MOOD_TILE_HEIGHT).clip(RoundedCornerShape(SitaraRadius.Tile)).background(Color(b)).border(0.5.dp, Color.White.copy(0.14f), RoundedCornerShape(SitaraRadius.Tile)).clickable(role = Role.Button, onClick = onClick), Alignment.BottomStart) { Text(mood.title, color = Color(ArtworkPalette.inkOn(b)), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(14.dp)) } }
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val shape = RoundedCornerShape(SitaraRadius.Tile)
+    val base = Color(b); val hi = lerp(base, Color.White, 0.14f); val ink = Color(ArtworkPalette.inkOn(b))
+    val rim = Brush.linearGradient(0f to Color.White.copy(if (dark) 0.34f else 0.72f), 0.55f to Color.White.copy(0.08f), 1f to Color.Black.copy(0.16f))
+    val cast = if (!dark) Modifier.shadow(4.dp, shape, clip = false, ambientColor = base.copy(0.28f), spotColor = Color.Black.copy(0.16f)) else Modifier
+    Box(modifier.height(MOOD_TILE_HEIGHT).then(cast).clip(shape).background(Brush.verticalGradient(0f to hi, 1f to base)).drawWithCache {
+        val g = Brush.radialGradient(listOf(ink.copy(0.14f), Color.Transparent), Offset(size.width * 0.88f, size.height * 0.16f), size.maxDimension * 0.72f)
+        onDrawBehind { drawRect(g) }
+    }.border(0.6.dp, rim, shape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), Alignment.BottomStart) {
+        Text(mood.title, color = ink, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
 @Composable private fun MoodsSkeleton() = rememberPlaceholderPulse().let { p ->
     val loading = stringResource(R.string.search_moods_loading)
     Column(Modifier.padding(top = 12.dp).clearAndSetSemantics { contentDescription = loading }) { PlaceholderBlock(p, Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 12.dp).size(160.dp, 20.dp)); repeat(3) { Row(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { repeat(2) { PlaceholderBlock(p, Modifier.weight(1f).height(MOOD_TILE_HEIGHT), RoundedCornerShape(SitaraRadius.Tile)) } } } } }
@@ -190,18 +209,121 @@ private fun <T> LazyListScope.collectionSection(key: String, @StringRes titleRes
     if (items.isEmpty()) return; item("${key}s-title") { SectionHeader(stringResource(titleRes), modifier = Modifier.padding(top = 20.dp)) }; items(items, key = { "$key-${id(it)}" }) { row(it) }
 }
 
+private sealed interface TopSearchMatch {
+    val artwork: app.sitara.music.core.model.Artwork
+    val title: String
+    val isArtist: Boolean get() = false
+    data class Song(val track: Track) : TopSearchMatch { override val artwork get() = track.artwork; override val title get() = track.title }
+    data class AlbumMatch(val album: Album) : TopSearchMatch { override val artwork get() = album.artwork; override val title get() = album.title }
+    data class ArtistMatch(val artist: Artist) : TopSearchMatch { override val artwork get() = artist.artwork; override val title get() = artist.name; override val isArtist get() = true }
+    data class PlaylistMatch(val playlist: Playlist) : TopSearchMatch { override val artwork get() = playlist.artwork; override val title get() = playlist.title }
+}
+
+private fun pickTopMatch(results: SearchResults, filter: SearchFilter): TopSearchMatch? = when (filter) {
+    SearchFilter.SONGS -> results.tracks.firstOrNull()?.let(TopSearchMatch::Song)
+        ?: results.artists.firstOrNull()?.let(TopSearchMatch::ArtistMatch)
+        ?: results.albums.firstOrNull()?.let(TopSearchMatch::AlbumMatch)
+        ?: results.playlists.firstOrNull()?.let(TopSearchMatch::PlaylistMatch)
+    SearchFilter.ALBUMS -> results.albums.firstOrNull()?.let(TopSearchMatch::AlbumMatch)
+        ?: results.tracks.firstOrNull()?.let(TopSearchMatch::Song)
+        ?: results.artists.firstOrNull()?.let(TopSearchMatch::ArtistMatch)
+        ?: results.playlists.firstOrNull()?.let(TopSearchMatch::PlaylistMatch)
+    SearchFilter.ARTISTS -> results.artists.firstOrNull()?.let(TopSearchMatch::ArtistMatch)
+        ?: results.tracks.firstOrNull()?.let(TopSearchMatch::Song)
+        ?: results.albums.firstOrNull()?.let(TopSearchMatch::AlbumMatch)
+        ?: results.playlists.firstOrNull()?.let(TopSearchMatch::PlaylistMatch)
+    SearchFilter.PLAYLISTS -> results.playlists.firstOrNull()?.let(TopSearchMatch::PlaylistMatch)
+        ?: results.tracks.firstOrNull()?.let(TopSearchMatch::Song)
+        ?: results.albums.firstOrNull()?.let(TopSearchMatch::AlbumMatch)
+        ?: results.artists.firstOrNull()?.let(TopSearchMatch::ArtistMatch)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable private fun TopResultHeroCard(match: TopSearchMatch, onClick: () -> Unit, onLongClick: () -> Unit) = MaterialTheme.colorScheme.let { c ->
+    val dark = c.background.luminance() < 0.5f; val shape = RoundedCornerShape(SitaraRadius.Artwork)
+    val typeLabel = when (match) {
+        is TopSearchMatch.Song -> stringResource(R.string.search_song)
+        is TopSearchMatch.AlbumMatch -> stringResource(R.string.search_album)
+        is TopSearchMatch.ArtistMatch -> stringResource(R.string.search_artist)
+        is TopSearchMatch.PlaylistMatch -> stringResource(R.string.search_playlist)
+    }
+    val subtitle = when (match) {
+        is TopSearchMatch.Song -> match.track.artist
+        is TopSearchMatch.AlbumMatch -> match.album.byline
+        is TopSearchMatch.ArtistMatch -> ""
+        is TopSearchMatch.PlaylistMatch -> match.playlist.curator
+    }
+    val rim = Brush.linearGradient(0f to Color.White.copy(if (dark) 0.28f else 0.96f), 0.5f to c.primary.copy(if (dark) 0.18f else 0.14f), 1f to if (dark) Color.White.copy(0.08f) else Color.Black.copy(0.09f))
+    val cast = if (!dark) Modifier.shadow(6.dp, shape, clip = false, ambientColor = Color.Black.copy(0.08f), spotColor = Color.Black.copy(0.10f)) else Modifier
+    Row(
+        Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 4.dp).fillMaxWidth().then(cast).clip(shape)
+            .background(if (dark) Color(0xCC161923) else Color(0xF5FFFFFF))
+            .drawWithCache {
+                val glow = Brush.radialGradient(listOf(c.primary.copy(if (dark) 0.18f else 0.08f), Color.Transparent), Offset(size.width * 0.14f, size.height * 0.2f), size.maxDimension * 0.72f)
+                onDrawBehind { drawRect(glow) }
+            }
+            .border(0.6.dp, rim, shape)
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+            .semantics(mergeDescendants = true) {}
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        ArtworkImage(match.artwork, Modifier.size(68.dp), cornerRadius = if (match.isArtist) 34.dp else SitaraRadius.Tile)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(typeLabel, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = c.primary, maxLines = 1)
+            Text(match.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.size(40.dp).clip(CircleShape).background(if (match is TopSearchMatch.Song) c.primary else c.onSurface.copy(if (dark) 0.10f else 0.07f)), Alignment.Center) {
+            Icon(if (match is TopSearchMatch.Song) SitaraIcons.Play else SitaraIcons.ChevronRight, null, tint = if (match is TopSearchMatch.Song) c.onPrimary else c.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
 private fun LazyListScope.searchResults(results: SearchResults, filter: SearchFilter, onPlay: (List<Track>, Int) -> Unit, onAlbum: (Album) -> Unit, onArtist: (Artist) -> Unit, onPlaylist: (Playlist) -> Unit, onTrackMenu: (Track) -> Unit) {
     if (results.isEmpty) { item("no-results") { SearchMessage(stringResource(when (filter) { SearchFilter.SONGS -> R.string.search_no_songs; SearchFilter.ALBUMS -> R.string.search_no_albums; SearchFilter.ARTISTS -> R.string.search_no_artists; SearchFilter.PLAYLISTS -> R.string.search_no_playlists }, results.query)) }; return }
-    if (results.tracks.isNotEmpty()) { item("songs-title") { SectionHeader(stringResource(R.string.search_songs), subtitle = pluralStringResource(R.plurals.search_results, results.tracks.size, results.tracks.size), modifier = Modifier.padding(top = 20.dp)) }; itemsIndexed(results.tracks, key = { _, t -> "song-${t.id}" }) { i, t -> TrackRow(t, { onPlay(results.tracks, i) }, onMore = { onTrackMenu(t) }) } }
+    val top = pickTopMatch(results, filter)
+    if (top != null) {
+        item("top-result-title") { SectionHeader(stringResource(R.string.search_top_result), Modifier.padding(top = 12.dp)) }
+        item("top-result") {
+            val previewLongClick = when (top) {
+                is TopSearchMatch.Song -> { { onTrackMenu(top.track) } }
+                is TopSearchMatch.AlbumMatch -> previewOnLongClick(top.album.preview())
+                is TopSearchMatch.ArtistMatch -> previewOnLongClick(top.artist.preview())
+                is TopSearchMatch.PlaylistMatch -> previewOnLongClick(top.playlist.preview())
+            }
+            TopResultHeroCard(
+                match = top,
+                onClick = {
+                    when (top) {
+                        is TopSearchMatch.Song -> onPlay(results.tracks, 0)
+                        is TopSearchMatch.AlbumMatch -> onAlbum(top.album)
+                        is TopSearchMatch.ArtistMatch -> onArtist(top.artist)
+                        is TopSearchMatch.PlaylistMatch -> onPlaylist(top.playlist)
+                    }
+                },
+                onLongClick = previewLongClick,
+            )
+        }
+    }
+    val songOffset = if (top is TopSearchMatch.Song) 1 else 0
+    val remainingTracks = results.tracks.drop(songOffset)
+    val remainingAlbums = if (top is TopSearchMatch.AlbumMatch) results.albums.drop(1) else results.albums
+    val remainingArtists = if (top is TopSearchMatch.ArtistMatch) results.artists.drop(1) else results.artists
+    val remainingPlaylists = if (top is TopSearchMatch.PlaylistMatch) results.playlists.drop(1) else results.playlists
+    if (remainingTracks.isNotEmpty()) { item("songs-title") { SectionHeader(stringResource(R.string.search_songs), subtitle = pluralStringResource(R.plurals.search_results, remainingTracks.size, remainingTracks.size), modifier = Modifier.padding(top = 16.dp)) }; itemsIndexed(remainingTracks, key = { _, t -> "song-${t.id}" }) { i, t -> TrackRow(t, { onPlay(results.tracks, i + songOffset) }, onMore = { onTrackMenu(t) }) } }
     val pad = Modifier.padding(horizontal = SitaraSpacing.Gutter)
-    collectionSection("album", R.string.search_albums, results.albums, { it.id }) { a -> CollectionRow(a.title, a.byline, a.artwork, { onAlbum(a) }, pad, onLongClick = previewOnLongClick(a.preview())) }
-    collectionSection("artist", R.string.search_artists, results.artists, { it.id }) { a -> CollectionRow(a.name, stringResource(R.string.search_artist), a.artwork, { onArtist(a) }, pad, onLongClick = previewOnLongClick(a.preview())) }
-    collectionSection("playlist", R.string.search_playlists, results.playlists, { it.id }) { p -> CollectionRow(p.title, p.curator.ifEmpty { stringResource(R.string.search_playlist) }, p.artwork, { onPlaylist(p) }, pad, onLongClick = previewOnLongClick(p.preview())) }
+    collectionSection("album", R.string.search_albums, remainingAlbums, { it.id }) { a -> CollectionRow(a.title, a.byline, a.artwork, { onAlbum(a) }, pad, onLongClick = previewOnLongClick(a.preview())) }
+    collectionSection("artist", R.string.search_artists, remainingArtists, { it.id }) { a -> CollectionRow(a.name, stringResource(R.string.search_artist), a.artwork, { onArtist(a) }, pad, onLongClick = previewOnLongClick(a.preview())) }
+    collectionSection("playlist", R.string.search_playlists, remainingPlaylists, { it.id }) { p -> CollectionRow(p.title, p.curator.ifEmpty { stringResource(R.string.search_playlist) }, p.artwork, { onPlaylist(p) }, pad, onLongClick = previewOnLongClick(p.preview())) }
 }
 
 @Composable private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSearch: () -> Unit, modifier: Modifier) = MaterialTheme.colorScheme.let { c ->
     val dark = c.background.luminance() < 0.5f; val desc = stringResource(R.string.search_title)
-    Row(Modifier.padding(horizontal = SitaraSpacing.Gutter).fillMaxWidth().defaultMinSize(minHeight = 56.dp).clip(CircleShape).background(if (dark) Color.White.copy(0.08f) else Color.White.copy(0.86f)).border(0.5.dp, if (dark) Color.White.copy(0.16f) else Color.Black.copy(0.10f), CircleShape).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    val rim = Brush.linearGradient(0f to Color.White.copy(if (dark) 0.28f else 0.96f), 0.5f to Color.White.copy(0.08f), 1f to if (dark) Color.White.copy(0.14f) else Color.Black.copy(0.10f))
+    val cast = if (!dark) Modifier.shadow(4.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(0.07f), spotColor = Color.Black.copy(0.09f)) else Modifier
+    Row(Modifier.padding(horizontal = SitaraSpacing.Gutter).fillMaxWidth().defaultMinSize(minHeight = 56.dp).then(cast).clip(CircleShape).background(if (dark) Color(0xD9161922) else Color(0xF5FFFFFF)).border(0.6.dp, rim, CircleShape).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(SitaraIcons.Search, null, tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp))
         BasicTextField(query, onQueryChange, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch() }), modifier = modifier.weight(1f).padding(vertical = 16.dp).semantics { contentDescription = desc }.onPreviewKeyEvent { e -> (e.key == Key.Enter || e.key == Key.NumPadEnter).also { if (it && e.type == KeyEventType.KeyUp) onSearch() } }, decorationBox = { input -> Box { if (query.isEmpty()) Text(stringResource(R.string.search_hint), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge); input() } })
         if (query.isNotEmpty()) GlassIconButton(SitaraIcons.Close, stringResource(R.string.search_clear_search), { onQueryChange("") }) else Spacer(Modifier.width(12.dp))

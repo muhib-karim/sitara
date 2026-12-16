@@ -4,6 +4,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import app.sitara.music.core.model.AudioOutputRoute
 import app.sitara.music.core.model.BitExactVerdict
 import app.sitara.music.core.model.EqualiserPreset
 import app.sitara.music.core.model.EqualiserSettings
@@ -99,5 +100,47 @@ class AudioSignalPathTest {
             bluetoothOutput = true,
         )
         assertEquals(BitExactVerdict.LOSSY_TRANSPORT, btPath.verdict)
+
+        val usbDacLocalPath = AudioSignalPathBuilder.build(
+            stream = StreamFormat("FLAC", 1411),
+            settings = SitaraSettings(normalisation = false, pureBypass = false),
+            sampleRateHz = 96_000,
+            channelCount = 2,
+            isFloat = true,
+            isLocal = true,
+            outputRoute = AudioOutputRoute.USB_DAC,
+            bitExactHardware = true,
+        )
+        assertEquals(BitExactVerdict.PURE_PASSTHROUGH, usbDacLocalPath.verdict)
+        assertEquals(AudioOutputRoute.USB_DAC, usbDacLocalPath.outputRoute)
+        assertTrue(usbDacLocalPath.bitExactHardware)
+        val usbOutNode = usbDacLocalPath.nodes.first { it.kind == SignalNodeKind.OUTPUT }
+        assertEquals("USB DAC · Direct PCM", usbOutNode.detail)
+        assertEquals(SignalNodeStatus.PURE, usbOutNode.status)
+
+        val ytOverUsbDac = AudioSignalPathBuilder.build(
+            stream = StreamFormat("OPUS", 160),
+            settings = SitaraSettings(normalisation = false, pureBypass = true),
+            sampleRateHz = 48_000,
+            isLocal = false,
+            outputRoute = AudioOutputRoute.USB_DAC,
+            bitExactHardware = true,
+        )
+        assertEquals(BitExactVerdict.PURE_PASSTHROUGH, ytOverUsbDac.verdict)
+        assertEquals(SignalNodeStatus.PROCESSED, ytOverUsbDac.nodes.first { it.kind == SignalNodeKind.SOURCE }.status)
+        assertTrue(!ytOverUsbDac.nodes.first { it.kind == SignalNodeKind.OUTPUT }.detail.contains("Direct PCM"))
+        assertTrue(!ytOverUsbDac.bitExactHardware)
+
+        val ldacPath = AudioSignalPathBuilder.build(
+            stream = StreamFormat("FLAC", 960),
+            settings = SitaraSettings(normalisation = false, pureBypass = true),
+            isLocal = true,
+            outputRoute = AudioOutputRoute.BLUETOOTH_LDAC,
+            bitExactHardware = true,
+        )
+        assertEquals(BitExactVerdict.LOSSY_TRANSPORT, ldacPath.verdict)
+        assertEquals(AudioOutputRoute.BLUETOOTH_LDAC, ldacPath.outputRoute)
+        assertTrue(ldacPath.nodes.first { it.kind == SignalNodeKind.OUTPUT }.detail.contains("LDAC"))
+        assertTrue(!ldacPath.bitExactHardware)
     }
 }

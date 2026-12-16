@@ -41,12 +41,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Validate scripts and PWA manifest
+      - name: Validate scripts, PWA manifest & Rust/WASM parity
         run: |
+          node --check site/shared.js
           node --check site/app.js
+          node --check site/studio/sitara-core-bridge.js
+          node --check site/studio/shader.js
+          node --check site/studio/poster.js
           node --check site/studio/studio.js
           node --check site/studio/sw.js
           node -e "const m = JSON.parse(require('fs').readFileSync('site/studio/manifest.webmanifest','utf8')); if (!m.name || !m.start_url) process.exit(1);"
+          SITARA_FORCE_JS=1 node rust/sitara-core/bench/bench_parity.mjs
 
   desktop:
     name: Desktop multiplatform build & tests

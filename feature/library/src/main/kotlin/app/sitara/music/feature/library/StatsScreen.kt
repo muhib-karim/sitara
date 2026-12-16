@@ -43,12 +43,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -90,6 +93,9 @@ import app.sitara.music.core.model.computeSonicDna
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.launch
 
 private const val CARD_SONGS = 5
@@ -122,11 +128,11 @@ sealed interface StatsState { data object Loading : StatsState; data object Fail
 }
 
 private fun LazyListScope.statsSections(stats: ListeningStats, range: StatsRange, equaliser: EqualiserSettings, onPlay: (List<Track>, Int) -> Unit, onArtist: (String) -> Unit) {
-    item("sonic-dna") { SonicDnaHeroCard(remember(stats, equaliser) { computeSonicDna(stats, equaliser) }) }
+    item("sonic-dna") { SonicDnaHeroCard(remember(stats, equaliser) { computeSonicDna(stats, equaliser) }, stats) }
     item("totals") { Totals(stats, range) }
-    item("hours-heading") { SectionHeader(stringResource(R.string.library_stats_when), Modifier.padding(top = 12.dp), subtitle = stats.peakHour?.let { stringResource(R.string.library_stats_peak, hourLabel(it)) }) }
+    item("hours-heading") { SectionHeader(stringResource(R.string.library_stats_when), Modifier.padding(top = 6.dp), subtitle = stats.peakHour?.let { stringResource(R.string.library_stats_peak, hourLabel(it)) }) }
     item("hours") { HourChart(stats) }
-    item("songs-heading") { SectionHeader(stringResource(R.string.library_top_songs), Modifier.padding(top = 12.dp)) }
+    item("songs-heading") { SectionHeader(stringResource(R.string.library_top_songs), Modifier.padding(top = 6.dp)) }
     val tracks = stats.topSongs.map { it.track }
     itemsIndexed(stats.topSongs, key = { _, song -> "song-${song.track.id}" }) { i, song -> RankedSong(i + 1, song) { onPlay(tracks, i) } }
     item("artists-heading") { SectionHeader(stringResource(R.string.library_stats_top_artists), Modifier.padding(top = 12.dp)) }
@@ -134,17 +140,60 @@ private fun LazyListScope.statsSections(stats: ListeningStats, range: StatsRange
     if (stats.topAlbums.isNotEmpty()) { item("albums-heading") { SectionHeader(stringResource(R.string.library_stats_top_albums), Modifier.padding(top = 12.dp)) }; item("albums") { StatRail(stats.topAlbums, { "${it.title}|${it.artist}" }) { a -> StatTile(a.title, stringResource(R.string.library_joined, a.artist, playsAndTime(a.plays, a.listenedMs)), a.artwork, false, null) } } }
 }
 
-@Composable private fun SonicDnaHeroCard(dna: SonicDna) = MaterialTheme.colorScheme.let { c ->
+@Composable private fun SonicDnaHeroCard(dna: SonicDna, stats: ListeningStats) = MaterialTheme.colorScheme.let { c ->
     val dark = c.background.luminance() < 0.5f; val p = c.primary; val aura = if (dark) Color(0xFF7C6BFF) else Color(0xFF5D4EE0); val shape = RoundedCornerShape(SitaraRadius.Artwork)
-    val rim = Brush.verticalGradient(0f to Color.White.copy(if (dark) 0.24f else 0.85f), 0.5f to p.copy(0.20f), 1f to if (dark) Color.White.copy(0.10f) else Color.Black.copy(0.08f))
-    Column(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp).fillMaxWidth().clip(shape).background(if (dark) Color(0xFF101219).copy(0.88f) else Color.White.copy(0.88f)).drawWithCache { val g1 = Brush.radialGradient(listOf(p.copy(if (dark) 0.24f else 0.14f), Color.Transparent), Offset(size.width * 0.18f, size.height * 0.16f), size.maxDimension * 0.78f); val g2 = Brush.radialGradient(listOf(aura.copy(if (dark) 0.18f else 0.10f), Color.Transparent), Offset(size.width * 0.88f, size.height * 0.86f), size.maxDimension * 0.68f); val sh = Brush.verticalGradient(0f to Color.White.copy(if (dark) 0.06f else 0.30f), 0.45f to Color.Transparent); onDrawBehind { drawRect(g1); drawRect(g2); drawRect(sh) } }.border(0.5.dp, rim, shape).semantics(mergeDescendants = true) {}.padding(18.dp).testTag("sonic-dna-card"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val rim = Brush.linearGradient(0f to Color.White.copy(if (dark) 0.28f else 0.96f), 0.5f to p.copy(0.22f), 1f to if (dark) Color.White.copy(0.10f) else Color.Black.copy(0.09f))
+    val cast = if (!dark) Modifier.shadow(6.dp, shape, clip = false, ambientColor = Color.Black.copy(0.08f), spotColor = Color.Black.copy(0.10f)) else Modifier
+    Column(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp).fillMaxWidth().then(cast).clip(shape).background(if (dark) Color(0xFF12151E).copy(0.90f) else Color(0xF5FFFFFF)).drawWithCache { val g1 = Brush.radialGradient(listOf(p.copy(if (dark) 0.24f else 0.14f), Color.Transparent), Offset(size.width * 0.18f, size.height * 0.16f), size.maxDimension * 0.78f); val g2 = Brush.radialGradient(listOf(aura.copy(if (dark) 0.18f else 0.10f), Color.Transparent), Offset(size.width * 0.88f, size.height * 0.86f), size.maxDimension * 0.68f); val sh = Brush.verticalGradient(0f to Color.White.copy(if (dark) 0.06f else 0.30f), 0.45f to Color.Transparent); onDrawBehind { drawRect(g1); drawRect(g2); drawRect(sh) } }.border(0.6.dp, rim, shape).semantics(mergeDescendants = true) {}.padding(18.dp).testTag("sonic-dna-card"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(SitaraIcons.Star, null, tint = p, modifier = Modifier.size(16.dp)); Text(stringResource(R.string.library_sonic_dna), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = p, modifier = Modifier.weight(1f))
             Box(Modifier.clip(CircleShape).background(c.onSurface.copy(if (dark) 0.10f else 0.06f)).padding(horizontal = 9.dp, vertical = 3.dp)) { Text(stringResource(R.string.library_sonic_dna_local), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1) }
         }
-        Text(dna.archetype, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold), color = c.onSurface)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(dna.archetype, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold), color = c.onSurface, modifier = Modifier.weight(1f))
+            SonicDnaRadarEmblem(dna, stats, p, aura, c.onSurface)
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { SonicDnaMetric(stringResource(R.string.library_sonic_dna_chronotype), dna.chronotype, Modifier.weight(1f)); SonicDnaMetric(stringResource(R.string.library_sonic_dna_peak_hour), dna.peakHourLabel, Modifier.weight(1f)) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { SonicDnaMetric(stringResource(R.string.library_sonic_dna_diversity), stringResource(R.string.library_sonic_dna_diversity_value, dna.diversityScore), Modifier.weight(1f)); SonicDnaMetric(stringResource(R.string.library_sonic_dna_signature), dna.soundSignature, Modifier.weight(1f)) }
+    }
+}
+
+@Composable private fun SonicDnaRadarEmblem(dna: SonicDna, stats: ListeningStats, accent: Color, secondary: Color, ink: Color) {
+    val axes = remember(dna, stats) {
+        val peakBucket = stats.listenedByHour.max().coerceAtLeast(1L).toFloat()
+        val hourBlocks = List(4) { b ->
+            stats.listenedByHour.subList(b * 6, (b + 1) * 6).maxOrNull()?.toFloat()?.div(peakBucket)?.coerceIn(0.32f, 1f) ?: 0.5f
+        }
+        val div = (dna.diversityScore / 100f).coerceIn(0.35f, 1f)
+        val depth = (stats.topSongs.size / 10f).coerceIn(0.40f, 1f)
+        listOf(div, hourBlocks[0], hourBlocks[1], depth, hourBlocks[2], hourBlocks[3])
+    }
+    Canvas(Modifier.size(58.dp).clearAndSetSemantics {}) {
+        val cx = size.width * 0.5f; val cy = size.height * 0.5f; val rMax = size.minDimension * 0.45f
+        val sides = axes.size; val ringStroke = 0.8.dp.toPx()
+        listOf(1f, 0.64f, 0.32f).forEach { scale ->
+            val ring = Path()
+            for (i in 0 until sides) {
+                val a = -PI.toFloat() / 2f + i * (2f * PI.toFloat() / sides)
+                val x = cx + rMax * scale * cos(a); val y = cy + rMax * scale * sin(a)
+                if (i == 0) ring.moveTo(x, y) else ring.lineTo(x, y)
+            }
+            ring.close()
+            drawPath(ring, ink.copy(0.14f), style = Stroke(ringStroke))
+        }
+        val shape = Path(); val nodes = ArrayList<Offset>(sides)
+        for (i in 0 until sides) {
+            val a = -PI.toFloat() / 2f + i * (2f * PI.toFloat() / sides)
+            val rx = cx + rMax * axes[i] * cos(a); val ry = cy + rMax * axes[i] * sin(a)
+            nodes += Offset(rx, ry)
+            drawLine(ink.copy(0.12f), Offset(cx, cy), Offset(cx + rMax * cos(a), cy + rMax * sin(a)), ringStroke)
+            if (i == 0) shape.moveTo(rx, ry) else shape.lineTo(rx, ry)
+        }
+        shape.close()
+        drawPath(shape, Brush.radialGradient(listOf(accent.copy(0.48f), secondary.copy(0.24f)), Offset(cx, cy), rMax))
+        drawPath(shape, accent, style = Stroke(1.5.dp.toPx()))
+        nodes.forEach { pt -> drawCircle(accent, 2.2.dp.toPx(), pt) }
+        drawCircle(ink.copy(0.85f), 2.dp.toPx(), Offset(cx, cy))
     }
 }
 
@@ -156,17 +205,26 @@ private fun LazyListScope.statsSections(stats: ListeningStats, range: StatsRange
 @Composable private fun Totals(stats: ListeningStats, range: StatsRange) = MaterialTheme.colorScheme.let { c ->
     val dark = c.background.luminance() < 0.5f; val shape = RoundedCornerShape(SitaraRadius.Artwork)
     val inRes = when (range) { StatsRange.WEEK -> R.string.library_stats_listened_week; StatsRange.MONTH -> R.string.library_stats_listened_month; StatsRange.YEAR -> R.string.library_stats_listened_year; StatsRange.ALL_TIME -> R.string.library_stats_listened_all_time }
-    Column(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp).fillMaxWidth().clip(shape).background(if (dark) Color(0xFF101219).copy(0.84f) else Color.White.copy(0.86f)).border(0.5.dp, if (dark) Color.White.copy(0.14f) else Color.Black.copy(0.08f), shape).semantics(mergeDescendants = true) {}.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(formatListening(stats.listenedMs), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold, color = c.primary); Text(stringResource(inRes), style = MaterialTheme.typography.bodyLarge, color = c.onSurface); Text(plays(stats.plays), style = MaterialTheme.typography.titleMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-    } }
+    val rim = Brush.linearGradient(0f to Color.White.copy(if (dark) 0.24f else 0.96f), 1f to if (dark) Color.White.copy(0.10f) else Color.Black.copy(0.08f))
+    val cast = if (!dark) Modifier.shadow(4.dp, shape, clip = false, ambientColor = Color.Black.copy(0.06f), spotColor = Color.Black.copy(0.08f)) else Modifier
+    Row(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 6.dp).fillMaxWidth().then(cast).clip(shape).background(if (dark) Color(0xFF12151E).copy(0.86f) else Color(0xF5FFFFFF)).border(0.6.dp, rim, shape).semantics(mergeDescendants = true) {}.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(formatListening(stats.listenedMs), style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.SemiBold, color = c.primary)
+            Text(stringResource(inRes), style = MaterialTheme.typography.bodyMedium, color = c.onSurface)
+        }
+        Box(Modifier.clip(CircleShape).background(c.primary.copy(if (dark) 0.14f else 0.10f)).border(0.5.dp, c.primary.copy(0.24f), CircleShape).padding(horizontal = 12.dp, vertical = 7.dp)) {
+            Text(plays(stats.plays), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = c.primary, maxLines = 1)
+        }
+    }
+}
 
 @Composable private fun HourChart(stats: ListeningStats) {
     val hours = stats.listenedByHour; val peakHour = stats.peakHour; val busiest = hours.indices.filter { hours[it] > 0 }.sortedByDescending { hours[it] }.take(3)
     val entries = busiest.map { stringResource(R.string.library_stats_hour_entry, hourLabel(it), formatListening(hours[it])) }.joinToString("; ")
     val summary = stringResource(R.string.library_stats_hours_summary, entries)
     val peak = MaterialTheme.colorScheme.primary; val rest = peak.copy(0.45f); val base = MaterialTheme.colorScheme.outlineVariant
-    Column(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp).clearAndSetSemantics { contentDescription = summary }) {
-        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+    Column(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 4.dp).clearAndSetSemantics { contentDescription = summary }) {
+        Canvas(Modifier.fillMaxWidth().height(92.dp)) {
             val most = hours.max().coerceAtLeast(1); val slot = size.width / hours.size; val bar = slot * 0.62f; val floor = 3.dp.toPx()
             hours.forEachIndexed { h, ms -> val ht = if (ms == 0L) floor else maxOf(floor, size.height * ms / most); drawRoundRect(when { ms == 0L -> base; h == peakHour -> peak; else -> rest }, Offset(h * slot + (slot - bar) / 2, size.height - ht), Size(bar, ht), CornerRadius(bar / 2)) }
         }

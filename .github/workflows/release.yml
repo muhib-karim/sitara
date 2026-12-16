@@ -32,6 +32,11 @@ jobs:
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Install Rust toolchain & verify crate tests
+        run: |
+          rustup default stable
+          cargo test --manifest-path rust/sitara-core/Cargo.toml --release
+          cargo test --manifest-path rust/sitara-core/Cargo.toml --release --features wasm
       - name: Assemble release
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
@@ -41,19 +46,20 @@ jobs:
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_SHARED_SECRET: ${{ secrets.LASTFM_SHARED_SECRET }}
         run: gradle :app:assembleRelease --stacktrace
-      - name: Collect artifacts
+      - name: Package Rust WASM bundle & checksums
         run: |
           mkdir -p dist
           apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
           cp "$apk" "dist/sitara-${GITHUB_REF_NAME}.apk"
-          (cd dist && sha256sum *.apk > SHA256SUMS)
+          tar -czf "dist/sitara-core-wasm-${GITHUB_REF_NAME}.tar.gz" -C site/studio/pkg .
+          (cd dist && sha256sum sitara-* > SHA256SUMS)
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
             echo "Signed release build." > notes.md
           else
-            echo "**Unsigned build:** signing secrets are not configured, so this APK is unsigned and must be signed before installing." > notes.md
+            echo "**Unsigned APK:** signing secrets are not configured, so the Android APK is unsigned and must be signed before installing." > notes.md
           fi
           echo "" >> notes.md
-          echo "Verify with \`sha256sum -c SHA256SUMS\`." >> notes.md
+          echo "Verify all downloads with \`sha256sum -c SHA256SUMS\`." >> notes.md
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -89,6 +95,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "9.8.1"
+      - name: Build native Rust JNI core for current OS
+        shell: bash
+        run: |
+          cargo build --manifest-path rust/sitara-core/Cargo.toml --release
+          t="rust/sitara-core/target/release"
+          case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64) dst="desktop/src/main/resources/native/linux-x86_64/libsitara_core.so"; src="$t/libsitara_core.so" ;;
+            Linux-aarch64|Linux-arm64) dst="desktop/src/main/resources/native/linux-aarch64/libsitara_core.so"; src="$t/libsitara_core.so" ;;
+            Darwin-arm64|Darwin-aarch64) dst="desktop/src/main/resources/native/macos-aarch64/libsitara_core.dylib"; src="$t/libsitara_core.dylib" ;;
+            Darwin-x86_64) dst="desktop/src/main/resources/native/macos-x86_64/libsitara_core.dylib"; src="$t/libsitara_core.dylib" ;;
+            MINGW*|MSYS*|CYGWIN*|Windows_NT*) dst="desktop/src/main/resources/native/windows-x86_64/sitara_core.dll"; src="$t/sitara_core.dll" ;;
+            *) echo "Skipping unknown host $(uname -s)-$(uname -m)"; exit 0 ;;
+          esac
+          if [ -f "$src" ]; then mkdir -p "$(dirname "$dst")"; cp "$src" "$dst"; fi
       - name: Package desktop installer
         run: gradle :desktop:${{ matrix.task }} :desktop:packageUberJarForCurrentOS --stacktrace
       - name: Upload desktop assets to release

@@ -55,6 +55,9 @@ class DesktopStoreTest {
             transliterationEnabled = false,
             languageCode = DesktopLanguage.BENGALI.code,
             volume = 0.62f,
+            autoEqProfile = AutoEqProfile.HD650,
+            sponsorBlockEnabled = false,
+            discordRpcEnabled = true,
             savedQueue = SavedQueue(
                 tracks = tracks,
                 currentIndex = 1,
@@ -85,6 +88,10 @@ class DesktopStoreTest {
         assertFalse(reloaded.transliterationEnabled)
         assertEquals(DesktopLanguage.BENGALI.code, reloaded.languageCode)
         assertEquals(0.62f, reloaded.volume, 0.001f)
+        assertEquals(AutoEqProfile.HD650, reloaded.autoEqProfile)
+        assertFalse(reloaded.sponsorBlockEnabled)
+        assertTrue(reloaded.discordRpcEnabled)
+        assertEquals("5.0.0", DesktopStore.APP_VERSION)
         assertNotNull(reloaded.savedQueue)
         assertEquals(1, reloaded.savedQueue?.currentIndex)
         assertEquals(45_000L, reloaded.savedQueue?.positionMs)
@@ -126,6 +133,9 @@ class DesktopStoreTest {
             ),
             transliterationEnabled = true,
             languageCode = DesktopLanguage.BENGALI.code,
+            autoEqProfile = AutoEqProfile.HARMAN_2019,
+            sponsorBlockEnabled = false,
+            discordRpcEnabled = true,
         )
 
         val backupPath = tempDir.resolve("sitara-backup.json")
@@ -147,6 +157,9 @@ class DesktopStoreTest {
         assertEquals(EqualiserPreset.VOCAL.bandsDb, imported.data.settings.equaliser.bandsDb)
         assertEquals(1_000L, imported.data.settings.lyricsOffsetMs)
         assertEquals(DesktopLanguage.BENGALI.code, imported.data.languageCode)
+        assertEquals(AutoEqProfile.HARMAN_2019, imported.data.autoEqProfile)
+        assertFalse(imported.data.sponsorBlockEnabled)
+        assertTrue(imported.data.discordRpcEnabled)
     }
 
     @Test

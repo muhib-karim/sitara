@@ -1,6 +1,12 @@
 /* @ts-self-types="./sitara_core.d.ts" */
 
 export class WasmLibraryIndex {
+    static __wrap(ptr) {
+        const obj = Object.create(WasmLibraryIndex.prototype);
+        obj.__wbg_ptr = ptr;
+        WasmLibraryIndexFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
         this.__wbg_ptr = 0;
@@ -10,6 +16,19 @@ export class WasmLibraryIndex {
     free() {
         const ptr = this.__destroy_into_raw();
         wasm.__wbg_wasmlibraryindex_free(ptr, 0);
+    }
+    clear() {
+        wasm.wasmlibraryindex_clear(this.__wbg_ptr);
+    }
+    /**
+     * @param {string} packed
+     * @returns {WasmLibraryIndex}
+     */
+    static from_packed_records(packed) {
+        const ptr0 = passStringToWasm0(packed, wasm.__wbindgen_export, wasm.__wbindgen_export3);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wasmlibraryindex_from_packed_records(ptr0, len0);
+        return WasmLibraryIndex.__wrap(ret);
     }
     /**
      * @returns {boolean}
@@ -57,6 +76,27 @@ export class WasmLibraryIndex {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
     }
+    /**
+     * @param {string} query
+     * @param {number} limit
+     * @returns {Uint32Array}
+     */
+    search_scored(query, limit) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val2 = +limit;
+            const ptr0 = passStringToWasm0(query, wasm.__wbindgen_export, wasm.__wbindgen_export3);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.wasmlibraryindex_search_scored(retptr, this.__wbg_ptr, ptr0, len0, val2);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v3 = getArrayU32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export2(r0, r1 * 4, 4);
+            return v3;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
 }
 if (Symbol.dispose) WasmLibraryIndex.prototype[Symbol.dispose] = WasmLibraryIndex.prototype.free;
 
@@ -70,6 +110,29 @@ export class WasmSitaraDsp {
     free() {
         const ptr = this.__destroy_into_raw();
         wasm.__wbg_wasmsitaradsp_free(ptr, 0);
+    }
+    /**
+     * @param {Float32Array | number[]} samples
+     * @param {number} channels
+     * @param {number} sample_rate
+     * @returns {Float32Array}
+     */
+    analyze_spectrum_f32(samples, channels, sample_rate) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val2 = +channels;
+            const val3 = +sample_rate;
+            const ptr0 = passArrayF32ToWasm0(samples, wasm.__wbindgen_export);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.wasmsitaradsp_analyze_spectrum_f32(retptr, this.__wbg_ptr, ptr0, len0, val2, val3);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v4 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export2(r0, r1 * 4, 4);
+            return v4;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
     }
     /**
      * @returns {Float32Array}
@@ -166,6 +229,112 @@ export class WasmSitaraDsp {
     }
 }
 if (Symbol.dispose) WasmSitaraDsp.prototype[Symbol.dispose] = WasmSitaraDsp.prototype.free;
+
+export class WasmStudioDspChain {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WasmStudioDspChainFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wasmstudiodspchain_free(ptr, 0);
+    }
+    /**
+     * @param {Float32Array | number[]} samples
+     * @param {number} channels
+     * @param {number} sample_rate
+     * @param {number} band_count
+     * @returns {Float32Array}
+     */
+    analyze_spectrum_f32(samples, channels, sample_rate, band_count) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val2 = +channels;
+            const val3 = +sample_rate;
+            const val4 = +band_count;
+            const ptr0 = passArrayF32ToWasm0(samples, wasm.__wbindgen_export);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.wasmstudiodspchain_analyze_spectrum_f32(retptr, this.__wbg_ptr, ptr0, len0, val2, val3, val4);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v5 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export2(r0, r1 * 4, 4);
+            return v5;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    constructor() {
+        const ret = wasm.wasmstudiodspchain_new();
+        this.__wbg_ptr = ret;
+        WasmStudioDspChainFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @param {Float32Array} samples
+     * @param {number} sample_rate
+     * @param {Float32Array | number[]} bands_db
+     * @param {number} preamp_db
+     * @param {number} spatial_width
+     * @param {number} bass_warmth
+     * @param {number} vocal_cut
+     * @param {number} crossfeed_strength
+     * @param {boolean} eq_enabled
+     */
+    process_f32(samples, sample_rate, bands_db, preamp_db, spatial_width, bass_warmth, vocal_cut, crossfeed_strength, eq_enabled) {
+        const val3 = +sample_rate;
+        const val4 = +preamp_db;
+        const val5 = +spatial_width;
+        const val6 = +bass_warmth;
+        const val7 = +vocal_cut;
+        const val8 = +crossfeed_strength;
+        const val9 = +eq_enabled;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArrayF32ToWasm0(samples, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(bands_db, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        wasm.wasmstudiodspchain_process_f32(this.__wbg_ptr, ptr0, len0, samples, val3, ptr1, len1, val4, val5, val6, val7, val8, val9);
+    }
+    reset() {
+        wasm.wasmstudiodspchain_reset(this.__wbg_ptr);
+    }
+}
+if (Symbol.dispose) WasmStudioDspChain.prototype[Symbol.dispose] = WasmStudioDspChain.prototype.free;
+
+/**
+ * @param {Float32Array | number[]} samples
+ * @param {number} channels
+ * @param {number} sample_rate
+ * @param {number} band_count
+ * @returns {Float32Array}
+ */
+export function wasm_analyze_spectrum_f32(samples, channels, sample_rate, band_count) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        const val2 = +channels;
+        const val3 = +sample_rate;
+        const val4 = +band_count;
+        const ptr0 = passArrayF32ToWasm0(samples, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.wasm_analyze_spectrum_f32(retptr, ptr0, len0, val2, val3, val4);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var v5 = getArrayF32FromWasm0(r0, r1).slice();
+        wasm.__wbindgen_export2(r0, r1 * 4, 4);
+        return v5;
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
 
 /**
  * @param {Uint8Array | number[]} rgba
@@ -331,6 +500,39 @@ export function wasm_process_sing_crossfeed(samples, sample_rate, vocal_cut, cro
 }
 
 /**
+ * @param {Float32Array} samples
+ * @param {number} sample_rate
+ * @param {Float32Array | number[]} bands_db
+ * @param {number} preamp_db
+ * @param {number} spatial_width
+ * @param {number} bass_warmth
+ * @param {number} vocal_cut
+ * @param {number} crossfeed_strength
+ * @param {boolean} eq_enabled
+ */
+export function wasm_process_studio_chain(samples, sample_rate, bands_db, preamp_db, spatial_width, bass_warmth, vocal_cut, crossfeed_strength, eq_enabled) {
+    const val3 = +sample_rate;
+    const val4 = +preamp_db;
+    const val5 = +spatial_width;
+    const val6 = +bass_warmth;
+    const val7 = +vocal_cut;
+    const val8 = +crossfeed_strength;
+    const val9 = +eq_enabled;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF32ToWasm0(samples, wasm.__wbindgen_export);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF32ToWasm0(bands_db, wasm.__wbindgen_export);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 4, 4); }
+        if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 4, 4); }
+        throw e;
+    }
+    wasm.wasm_process_studio_chain(ptr0, len0, samples, val3, ptr1, len1, val4, val5, val6, val7, val8, val9);
+}
+
+/**
  * @param {string} query
  * @param {string} tracks_json
  * @param {number} limit
@@ -447,6 +649,9 @@ const WasmLibraryIndexFinalization = (typeof FinalizationRegistry === 'undefined
 const WasmSitaraDspFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wasmsitaradsp_free(ptr, 1));
+const WasmStudioDspChainFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wasmstudiodspchain_free(ptr, 1));
 
 function getArrayF32FromWasm0(ptr, len) {
     ptr = ptr >>> 0;

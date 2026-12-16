@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -102,6 +103,7 @@ import app.sitara.music.core.model.DownloadCap
 import app.sitara.music.core.model.DownloadExport
 import app.sitara.music.core.model.DownloadState
 import app.sitara.music.core.model.Palette
+import app.sitara.music.core.model.PlayerArtStyle
 import app.sitara.music.core.model.ScrobbleAccount
 import app.sitara.music.core.model.ScrobbleService
 import app.sitara.music.core.model.SitaraSettings
@@ -166,6 +168,16 @@ interface ScrobblingActions { fun connectListenBrainz(token: String) = Unit; fun
             switch(R.string.settings_ambient_canvas, R.string.settings_ambient_canvas_description, settings.ambientCanvas, "setting-ambient-canvas") { onChange(settings.copy(ambientCanvas = it)) }
             switch(R.string.settings_waveform_scrubber, R.string.settings_waveform_scrubber_description, settings.waveformScrubber, "setting-waveform-scrubber") { onChange(settings.copy(waveformScrubber = it)) }
             switch(R.string.settings_transliterate_lyrics, R.string.settings_transliterate_lyrics_description, settings.showTransliteration, "setting-transliterate-lyrics") { onChange(settings.copy(showTransliteration = it)) }
+            row {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LabelBlock(stringResource(R.string.settings_player_art_style), stringResource(R.string.settings_player_art_style_description))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PlayerArtStyle.entries.forEach { style ->
+                            Segment(style.displayName(), settings.playerArtStyle == style, Modifier.weight(1f)) { onChange(settings.copy(playerArtStyle = style)) }
+                        }
+                    }
+                }
+            }
         }
     }
     item("connect") {
@@ -185,7 +197,15 @@ interface ScrobblingActions { fun connectListenBrainz(token: String) = Unit; fun
         row {
             AppearancePreview()
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(DarkMode.SYSTEM to R.string.settings_theme_system, DarkMode.LIGHT to R.string.settings_theme_light, DarkMode.DARK to R.string.settings_theme_dark).forEach { (m, r) -> Segment(stringResource(r), settings.darkMode == m, Modifier.weight(1f)) { onChange(settings.copy(darkMode = m)) } } }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) { TitleText(stringResource(R.string.settings_material)); Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { SurfaceMaterial.entries.forEach { m -> Segment(m.displayName(), settings.surfaceMaterial == m, Modifier.weight(1f)) { onChange(settings.copy(surfaceMaterial = m)) } } } }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                TitleText(stringResource(R.string.settings_material))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { SurfaceMaterial.entries.forEach { m -> Segment(m.displayName(), settings.surfaceMaterial == m, Modifier.weight(1f)) { onChange(settings.copy(surfaceMaterial = m)) } } }
+                SubText(stringResource(when (settings.surfaceMaterial) {
+                    SurfaceMaterial.LIQUID_GLASS -> R.string.settings_material_liquid_glass_hint
+                    SurfaceMaterial.STUDIO_MINIMAL -> R.string.settings_material_studio_minimal_hint
+                    SurfaceMaterial.PURE_OLED -> R.string.settings_material_pure_oled_hint
+                }), modifier = Modifier.padding(top = 2.dp))
+            }
         }
         row { val pct = "${(settings.ambientIntensity * 100f).roundToInt()}%"; SliderSettingRow(stringResource(R.string.settings_ambient_intensity), pct, null, pct, settings.ambientIntensity, 0f..1f, 19) { onChange(settings.copy(ambientIntensity = (it * 20f).roundToInt() / 20f)) } }
         switch(R.string.settings_pure_black, R.string.settings_pure_black_description, settings.pureBlack) { onChange(settings.copy(pureBlack = it)) }
@@ -206,23 +226,29 @@ interface ScrobblingActions { fun connectListenBrainz(token: String) = Unit; fun
 }
 
 @Composable private fun AppearancePreview() = MaterialTheme.colorScheme.let { c ->
-    val desc = stringResource(R.string.settings_preview_description)
-    Column(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(SitaraRadius.Tile)).background(Brush.linearGradient(listOf(c.background, c.primary.copy(0.16f), c.surfaceContainerLow))).padding(12.dp).testTag("appearance-preview").clearAndSetSemantics { contentDescription = desc }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), tint = c.surfaceContainerHigh, elevated = true) { Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(SitaraRadius.Cover)).background(Brush.linearGradient(listOf(c.primary, c.surfaceContainerHighest))))
-                LabelBlock(stringResource(R.string.settings_preview_song_title), stringResource(R.string.settings_preview_artist), Modifier.weight(1f).padding(horizontal = 10.dp))
-                Box(Modifier.size(34.dp).clip(CircleShape).background(c.primary), Alignment.Center) { Icon(SitaraIcons.Play, null, tint = c.onPrimary, modifier = Modifier.size(18.dp)) }
+    val dark = c.background.luminance() < 0.5f; val desc = stringResource(R.string.settings_preview_description)
+    val cardTint = if (dark) Color(0xCC161923) else Color(0xF2FFFFFF)
+    val navFill = if (dark) c.primary.copy(0.22f) else Color.White
+    val navRim = if (dark) c.primary.copy(0.40f) else Color.Black.copy(0.08f)
+    Column(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(SitaraRadius.Tile)).background(Brush.linearGradient(listOf(c.background, c.primary.copy(if (dark) 0.16f else 0.10f), c.surfaceContainerLow))).border(0.5.dp, if (dark) Color.White.copy(0.10f) else Color.Black.copy(0.08f), RoundedCornerShape(SitaraRadius.Tile)).padding(12.dp).testTag("appearance-preview").clearAndSetSemantics { contentDescription = desc }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(SitaraRadius.Dock), tint = cardTint, elevated = true) { Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(SitaraRadius.Cover)).background(Brush.linearGradient(listOf(c.primary, c.surfaceContainerHighest))))
+                LabelBlock(stringResource(R.string.settings_preview_song_title), stringResource(R.string.settings_preview_artist), Modifier.weight(1f))
+                Icon(SitaraIcons.Play, null, tint = c.onSurface, modifier = Modifier.size(18.dp))
+                Icon(SitaraIcons.Next, null, tint = c.onSurface.copy(0.76f), modifier = Modifier.size(18.dp))
             }
-            Box(Modifier.fillMaxWidth().height(2.dp).background(c.onSurface.copy(0.12f))) { Box(Modifier.fillMaxWidth(0.46f).height(2.dp).background(c.primary)) }
+            Box(Modifier.fillMaxWidth().height(2.dp).background(if (dark) Color.White.copy(0.12f) else c.onSurface.copy(0.10f))) { Box(Modifier.fillMaxWidth(0.46f).height(2.dp).background(c.primary)) }
         } }
-        GlassSurface(Modifier.fillMaxWidth(), shape = CircleShape, tint = c.surfaceContainerHigh) { Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            listOf(SitaraIcons.Home to true, SitaraIcons.Search to false, SitaraIcons.Library to false, SitaraIcons.Settings to false).forEach { (ic, sel) -> Box(Modifier.clip(CircleShape).background(if (sel) c.primary.copy(0.18f) else Color.Transparent).padding(horizontal = 14.dp, vertical = 4.dp), Alignment.Center) { Icon(ic, null, tint = if (sel) c.primary else c.onSurfaceVariant, modifier = Modifier.size(16.dp)) } }
+        GlassSurface(Modifier.fillMaxWidth(), shape = CircleShape, tint = cardTint) { Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            listOf(SitaraIcons.Home to true, SitaraIcons.Search to false, SitaraIcons.Library to false, SitaraIcons.Settings to false).forEach { (ic, sel) -> Box(Modifier.weight(1f).clip(CircleShape).background(if (sel) navFill else Color.Transparent).border(if (sel) 0.6.dp else 0.dp, if (sel) navRim else Color.Transparent, CircleShape).padding(vertical = 6.dp), Alignment.Center) { Icon(ic, null, tint = if (sel) c.primary else c.onSurfaceVariant, modifier = Modifier.size(16.dp)) } }
         } }
     } }
 
 @Composable private fun Segment(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) = MaterialTheme.colorScheme.let { c ->
-    Box(modifier.heightIn(min = SitaraSpacing.TouchTarget).clip(CircleShape).background(if (selected) c.primary else c.surfaceContainerHigh).selectable(selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = 6.dp, vertical = 10.dp), Alignment.Center) { Text(label, style = MaterialTheme.typography.labelMedium, color = if (selected) c.onPrimary else c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    val dark = c.background.luminance() < 0.5f
+    val border = if (!selected) Modifier.border(0.5.dp, if (dark) Color.White.copy(0.12f) else Color.Black.copy(0.08f), CircleShape) else Modifier
+    Box(modifier.heightIn(min = SitaraSpacing.TouchTarget).clip(CircleShape).background(if (selected) c.primary else c.surfaceContainerHigh).then(border).selectable(selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp), Alignment.Center) { Text(label, style = MaterialTheme.typography.labelMedium, color = if (selected) c.onPrimary else c.onSurface, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable private fun PaletteCard(palette: Palette, dark: Boolean, selected: Boolean, onClick: () -> Unit) {
@@ -240,7 +266,11 @@ interface ScrobblingActions { fun connectListenBrainz(token: String) = Unit; fun
 
 @Composable private fun PlaybackSettings(settings: SitaraSettings, onChange: (SitaraSettings) -> Unit) {
     var picking by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    SettingsGroup(R.string.settings_playback) { link(R.string.settings_quality_wifi, settings.wifiQuality.displayName()) { picking = true }; link(R.string.settings_quality_mobile, settings.mobileQuality.displayName()) { picking = false } }
+    SettingsGroup(R.string.settings_playback) {
+        link(R.string.settings_quality_wifi, settings.wifiQuality.displayName()) { picking = true }
+        link(R.string.settings_quality_mobile, settings.mobileQuality.displayName()) { picking = false }
+        switch(R.string.settings_sponsor_block, R.string.settings_sponsor_block_description, settings.sponsorBlockEnabled, "setting-sponsor-block") { onChange(settings.copy(sponsorBlockEnabled = it)) }
+    }
     picking?.let { w ->
         val cur = if (w) settings.wifiQuality else settings.mobileQuality
         val opts = AudioQuality.entries.map { q -> Triple(q.displayName(), stringResource(when (q) { AudioQuality.AUTO -> if (w) R.string.settings_quality_auto_wifi else R.string.settings_quality_auto_mobile; AudioQuality.HIGH -> R.string.settings_quality_high_description; AudioQuality.NORMAL -> R.string.settings_quality_normal_description; AudioQuality.DATA_SAVER -> R.string.settings_quality_data_saver_description }), q == cur) }
@@ -396,6 +426,13 @@ private class SettingsGroupScope(private val col: ColumnScope) { private var cou
 @Composable private fun LinkRow(@StringRes titleRes: Int, value: String, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) { TitleText(stringResource(titleRes), Modifier.weight(1f).padding(end = 12.dp)); BodyText(value); Icon(SitaraIcons.Back, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp).size(20.dp).graphicsLayer { rotationZ = 180f }) }
 @Composable private fun SwitchRow(@StringRes titleRes: Int, @StringRes descRes: Int, checked: Boolean, modifier: Modifier = Modifier, onCheckedChange: (Boolean) -> Unit) = Row(modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange).padding(16.dp), verticalAlignment = Alignment.CenterVertically) { LabelBlock(stringResource(titleRes), stringResource(descRes), Modifier.weight(1f).padding(end = 12.dp)); SitaraSwitch(checked) }
 @Composable private fun SettingsGroup(@StringRes titleRes: Int, content: @Composable SettingsGroupScope.() -> Unit) = SettingsGroup(stringResource(titleRes), content)
-@Composable private fun SettingsGroup(title: String, content: @Composable SettingsGroupScope.() -> Unit) = Column(Modifier.padding(bottom = 20.dp)) { SectionHeader(title); Column(Modifier.padding(horizontal = SitaraSpacing.Gutter).fillMaxWidth().clip(RoundedCornerShape(SitaraRadius.Tile)).background(MaterialTheme.colorScheme.surfaceContainer)) { SettingsGroupScope(this).content() } }
+@Composable private fun SettingsGroup(title: String, content: @Composable SettingsGroupScope.() -> Unit) = MaterialTheme.colorScheme.let { c ->
+    val dark = c.background.luminance() < 0.5f; val shape = RoundedCornerShape(SitaraRadius.Tile)
+    val cast = if (!dark) Modifier.shadow(2.dp, shape, clip = false, ambientColor = Color.Black.copy(0.05f), spotColor = Color.Black.copy(0.06f)) else Modifier
+    Column(Modifier.padding(bottom = 20.dp)) {
+        SectionHeader(title)
+        Column(Modifier.padding(horizontal = SitaraSpacing.Gutter).fillMaxWidth().then(cast).clip(shape).background(if (dark) c.surfaceContainer else Color(0xF5FFFFFF)).border(0.5.dp, if (dark) Color.White.copy(0.08f) else Color.Black.copy(0.08f), shape)) { SettingsGroupScope(this).content() }
+    }
+}
 @Composable private fun InsetDivider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 @Composable private fun Choice(label: String, selected: Boolean, description: String? = null, onClick: () -> Unit) = MaterialTheme.colorScheme.let { c -> Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).selectable(selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(label, style = MaterialTheme.typography.bodyLarge, color = c.onSurface); description?.let { SubText(it) } }; RadioButton(selected, null, colors = RadioButtonDefaults.colors(selectedColor = c.primary, unselectedColor = c.onSurfaceVariant)) } }

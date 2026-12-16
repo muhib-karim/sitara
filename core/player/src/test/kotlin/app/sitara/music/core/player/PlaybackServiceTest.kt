@@ -1,9 +1,12 @@
 package app.sitara.music.core.player
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ResolveInfo
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.audiofx.AudioEffect
 import android.os.Bundle
 import android.os.Looper
@@ -25,6 +28,7 @@ import androidx.media3.session.SessionError
 import app.sitara.music.core.model.Album
 import app.sitara.music.core.model.Artist
 import app.sitara.music.core.model.Artwork
+import app.sitara.music.core.model.AudioOutputRoute
 import app.sitara.music.core.model.EqualiserPreset
 import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.Listen
@@ -32,9 +36,14 @@ import app.sitara.music.core.model.PlaylistSummary
 import app.sitara.music.core.model.RepeatMode
 import app.sitara.music.core.model.SavedQueue
 import app.sitara.music.core.model.SitaraSettings
+import app.sitara.music.core.model.SponsorCategory
+import app.sitara.music.core.model.SponsorSegment
 import app.sitara.music.core.model.Track
 import app.sitara.music.source.api.ResolvedStream
+import app.sitara.music.source.api.SponsorBlockSource
 import app.sitara.music.source.api.StreamResolver
+import io.mockk.every
+import io.mockk.mockk
 import java.io.IOException
 import java.time.Duration
 import kotlin.io.path.createTempDirectory
@@ -72,6 +81,8 @@ class PlaybackServiceTest {
         override val downloadCache: Cache by lazy { SimpleCache(createTempDirectory().toFile(), NoOpCacheEvictor(), StandaloneDatabaseProvider(this)) }
 
         override val playbackSettings = MutableStateFlow(SitaraSettings())
+        var sponsorBlockSource: SponsorBlockSource? = null
+        override val sponsorBlock: SponsorBlockSource? get() = sponsorBlockSource
 
         val trims = MutableStateFlow(mapOf<String, Int>())
 
@@ -414,6 +425,40 @@ class PlaybackServiceTest {
         checkNotNull(PlaybackEngineRegistry.engine.value).next()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals("the next song has no trim", 0, service.equaliser.trimDb)
+
+        controller.destroy()
+    }
+
+    @Test
+    fun `detectAudioHardwareRoute prioritizes USB DAC, wired, bluetooth, then speaker`() {
+        fun device(type: Int) = mockk<AudioDeviceInfo> { every { this@mockk.type } returns type }
+        fun contextWith(vararg types: Int): Context {
+            val am = mockk<AudioManager> {
+                every { getDevices(AudioManager.GET_DEVICES_OUTPUTS) } returns types.map(::device).toTypedArray()
+            }
+            return mockk { every { getSystemService(AudioManager::class.java) } returns am }
+        }
+
+        assertEquals(AudioOutputRoute.USB_DAC, detectAudioHardwareRoute(contextWith(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_USB_DEVICE)).first)
+        assertEquals(AudioOutputRoute.WIRED_HEADPHONES, detectAudioHardwareRoute(contextWith(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_WIRED_HEADPHONES)).first)
+        assertEquals(AudioOutputRoute.BLUETOOTH_AAC, detectAudioHardwareRoute(contextWith(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)).first)
+        assertEquals(AudioOutputRoute.SPEAKER, detectAudioHardwareRoute(contextWith(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)).first)
+    }
+
+    @Test
+    fun `sponsorBlock segments load for current track and clear when disabled`() {
+        val app = RuntimeEnvironment.getApplication() as TestApp
+        app.saved = SavedQueue(songs, currentIndex = 0, positionMs = 0, repeatMode = RepeatMode.OFF)
+        val expected = listOf(SponsorSegment(5_000L, 12_000L, SponsorCategory.SPONSOR))
+        app.sponsorBlockSource = SponsorBlockSource { id -> if (id == "id1") expected else emptyList() }
+        app.playbackSettings.value = SitaraSettings(sponsorBlockEnabled = true)
+
+        val controller = Robolectric.buildService(PlaybackService::class.java).create()
+        val engine = checkNotNull(PlaybackEngineRegistry.engine.value)
+        idleUntil { engine.sponsorSegments.value == expected }
+
+        app.playbackSettings.value = SitaraSettings(sponsorBlockEnabled = false)
+        idleUntil { engine.sponsorSegments.value.isEmpty() }
 
         controller.destroy()
     }

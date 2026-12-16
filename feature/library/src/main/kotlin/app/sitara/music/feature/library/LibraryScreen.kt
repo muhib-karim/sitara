@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -186,7 +187,7 @@ interface ImportActions { fun setLink(text: String) = Unit; fun importLink() = U
                         item("recent") { LazyRow(Modifier.testTag("rail-recent"), contentPadding = PaddingValues(horizontal = SitaraSpacing.Gutter, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(TileGap)) { itemsIndexed(saved.recent, key = { _, t -> t.id }) { i, t -> ArtworkTile(t.title, t.artist, t.artwork, { onPlay(saved.recent, i) }, Modifier.width(TileWidth), onLongClick = { onTrackMenu(t) }) } } }
                     }
                     item("kinds") { PillBar(LibraryKind.entries, kind, { stringResource(KIND_TITLES.getValue(it)) }, { kind = it }, Modifier.padding(top = 8.dp)) }
-                    item("controls") { OrderAndLayout(kind.sorts.size > 1, order, layout.takeIf { kind != LibraryKind.DOWNLOADS }, { sorting = true }, library::setLibraryLayout) { if (kind == LibraryKind.PLAYLISTS) PillButton(stringResource(R.string.library_new_playlist), { naming = true }, primary = false) } }
+                    item("controls") { OrderAndLayout(kind.sorts.size > 1, order, layout.takeIf { kind != LibraryKind.DOWNLOADS }, { sorting = true }, library::setLibraryLayout) { if (kind == LibraryKind.PLAYLISTS) NewPlaylistPill { naming = true } } }
                     val grid = if (kind == LibraryKind.DOWNLOADS) null else layout.takeIf { it == LibraryLayout.GRID }?.let { columns }
                     when (kind) {
                         LibraryKind.PLAYLISTS -> collection(saved.playlists.inOrder(order), grid, R.string.library_empty_playlists, { "playlist-${it.id}" }, { p, m -> ArtworkTile(p.name, songCount(p.songCount), EmptyCollectionArtwork, { onPlaylist(p) }, m, covers = p.covers, onLongClick = previewOnLongClick(p.preview())) }, { p -> CollectionRow(p.name, songCount(p.songCount), EmptyCollectionArtwork, { onPlaylist(p) }, Modifier.libraryRow(), covers = p.covers, onLongClick = previewOnLongClick(p.preview())) })
@@ -216,15 +217,16 @@ interface ImportActions { fun setLink(text: String) = Unit; fun importLink() = U
 
 @Composable private fun PinnedTile(icon: ImageVector, title: String, detail: String, onClick: () -> Unit, modifier: Modifier, compact: Boolean = false) = MaterialTheme.colorScheme.let { c ->
     val dark = c.background.luminance() < 0.5f; val shape = RoundedCornerShape(if (compact) 13.dp else 15.dp); val lines = if (LocalDensity.current.fontScale >= LARGE_TEXT) 2 else 1
-    val rim = Brush.verticalGradient(0f to Color.White.copy(if (dark) 0.22f else 0.90f), 1f to if (dark) Color.White.copy(0.06f) else Color.Black.copy(0.08f))
-    Row(modifier.defaultMinSize(minHeight = if (compact) SitaraSpacing.TouchTarget else 52.dp).clip(shape).background(if (dark) Color(0xFF101219).copy(0.84f) else Color.White.copy(0.86f)).border(0.5.dp, rim, shape).clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+    val rim = Brush.linearGradient(0f to Color.White.copy(if (dark) 0.28f else 0.96f), 0.55f to Color.White.copy(0.06f), 1f to if (dark) Color.White.copy(0.10f) else Color.Black.copy(0.09f))
+    val cast = if (!dark) Modifier.shadow(3.dp, shape, clip = false, ambientColor = Color.Black.copy(0.06f), spotColor = Color.Black.copy(0.08f)) else Modifier
+    Row(modifier.defaultMinSize(minHeight = if (compact) SitaraSpacing.TouchTarget else 58.dp).then(cast).clip(shape).background(if (dark) Color(0xFF12151E).copy(0.86f) else Color(0xF5FFFFFF)).border(0.6.dp, rim, shape).clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         Box(Modifier.size(if (compact) 30.dp else 32.dp).clip(RoundedCornerShape(8.dp)).background(c.primary.copy(0.14f)), Alignment.Center) { Icon(icon, null, tint = c.primary, modifier = Modifier.size(17.dp)) }
         if (compact) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Icon(SitaraIcons.ChevronRight, null, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp))
         } else {
-            Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = lines, overflow = TextOverflow.Ellipsis); Text(detail, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = lines, overflow = TextOverflow.Ellipsis) }
+            Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = lines, overflow = TextOverflow.Ellipsis); Text(detail, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -409,17 +411,41 @@ private fun <T> LazyListScope.collection(values: List<T>, columns: Int?, @String
 @Composable internal fun LibraryFlowRow(modifier: Modifier = Modifier, gap: Dp = 8.dp, horizontalAlignment: Alignment.Horizontal = Alignment.Start, content: @Composable FlowRowScope.() -> Unit) =
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(gap, horizontalAlignment), verticalArrangement = Arrangement.spacedBy(gap), content = content)
 
-@Composable private fun OrderAndLayout(sortable: Boolean, order: LibrarySort, layout: LibraryLayout?, onSort: () -> Unit, onLayout: (LibraryLayout) -> Unit, action: @Composable () -> Unit = {}) =
-    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (sortable) {
-            val orderName = order.displayName(); val desc = stringResource(R.string.library_order_description, orderName)
-            Row(Modifier.defaultMinSize(minHeight = SitaraSpacing.TouchTarget).clip(CircleShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.library_change_order), onClick = onSort).semantics(mergeDescendants = true) { contentDescription = desc }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(SitaraIcons.Sort, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)); Text(orderName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
-            }
+@Composable private fun NewPlaylistPill(onClick: () -> Unit) = MaterialTheme.colorScheme.let { c ->
+    val dark = c.background.luminance() < 0.5f
+    val fill = c.primary.copy(if (dark) 0.16f else 0.10f)
+    Row(
+        Modifier.defaultMinSize(minHeight = SitaraSpacing.TouchTarget).clip(CircleShape).background(fill)
+            .border(0.6.dp, c.primary.copy(if (dark) 0.34f else 0.26f), CircleShape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(SitaraIcons.Add, null, tint = c.primary, modifier = Modifier.size(16.dp))
+        Text(stringResource(R.string.library_new_playlist), style = MaterialTheme.typography.labelLarge, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable private fun OrderAndLayout(sortable: Boolean, order: LibrarySort, layout: LibraryLayout?, onSort: () -> Unit, onLayout: (LibraryLayout) -> Unit, action: @Composable () -> Unit = {}) {
+    val stack = LocalDensity.current.fontScale >= LARGE_TEXT
+    val sortChip: @Composable () -> Unit = {
+        val orderName = order.displayName(); val desc = stringResource(R.string.library_order_description, orderName)
+        Row(Modifier.defaultMinSize(minHeight = SitaraSpacing.TouchTarget).clip(CircleShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.library_change_order), onClick = onSort).semantics(mergeDescendants = true) { contentDescription = desc }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(SitaraIcons.Sort, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)); Text(orderName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
         }
-        Spacer(Modifier.weight(1f)); action()
+    }
+    val layoutBtn: @Composable () -> Unit = {
         if (layout != null) { val g = layout == LibraryLayout.GRID; IconButton({ onLayout(if (g) LibraryLayout.LIST else LibraryLayout.GRID) }) { Icon(if (g) SitaraIcons.List else SitaraIcons.Grid, stringResource(if (g) R.string.library_show_list else R.string.library_show_grid), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
     }
+    if (stack) {
+        LibraryFlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), gap = 6.dp) { if (sortable) sortChip(); action(); layoutBtn() }
+    } else {
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (sortable) sortChip()
+            Spacer(Modifier.weight(1f)); action(); layoutBtn()
+        }
+    }
+}
 
 @Composable private fun SortSheet(title: String, sorts: List<LibrarySort>, order: LibrarySort, onSort: (LibrarySort) -> Unit, onDismiss: () -> Unit) = SitaraSheet(onDismiss) { close ->
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 8.dp).selectableGroup()) {

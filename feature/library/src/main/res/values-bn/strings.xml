@@ -32,11 +32,11 @@
     <string name="library_liked_songs">পছন্দের গান</string>
     <string name="library_downloads">ডাউনলোড</string>
     <string name="library_your_stats">আপনার পরিসংখ্যান</string>
-    <string name="library_stats_detail">সেরা গান, শিল্পী আর কখন শোনেন</string>
+    <string name="library_stats_detail">সেরা গান ও Sonic DNA</string>
     <string name="library_on_this_phone">এই ফোনে</string>
-    <string name="library_on_this_phone_detail">আপনার ফোনের গান ও ফোল্ডার</string>
+    <string name="library_on_this_phone_detail">ফোনের গান ও ফোল্ডার</string>
     <string name="library_import_playlist">প্লেলিস্ট আমদানি</string>
-    <string name="library_import_detail">YouTube বা Spotify লিংক, কিংবা একটি ফাইল</string>
+    <string name="library_import_detail">YouTube, Spotify বা ফাইল</string>
     <string name="library_recently_played">সম্প্রতি শোনা</string>
     <string name="library_kind_playlists">প্লেলিস্ট</string>
     <string name="library_kind_songs">গান</string>

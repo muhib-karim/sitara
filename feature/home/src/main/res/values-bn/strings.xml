@@ -24,4 +24,8 @@
     <string name="home_back">ফিরে যান</string>
     <string name="home_loading_title">%1$s লোড হচ্ছে</string>
     <string name="home_title_failed">%1$s লোড হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।</string>
+    <string name="home_featured">বিশেষ নির্বাচন</string>
+    <string name="home_play_featured">%1$s চালান</string>
+    <string name="home_signal_path">সিগন্যাল পাথ</string>
+    <string name="home_connect">কানেক্ট</string>
 </resources>

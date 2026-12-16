@@ -156,10 +156,13 @@
 
     <!-- Equaliser -->
     <string name="player_band_khz">%1$d kHz</string>
+    <string name="player_band_short_khz">%1$dk</string>
     <string name="player_band_hz">%1$d Hz</string>
     <string name="player_db_boost">+%1$d dB</string>
     <string name="player_db_cut">−%1$d dB</string>
     <string name="player_db_zero">0 dB</string>
+    <string name="player_equaliser_enable">১০-ব্যান্ড EQ চালু করুন</string>
+    <string name="player_autoeq_profiles">AutoEQ হেডফোন প্রোফাইল</string>
     <string name="player_phone_equaliser">ফোনের ইকুয়ালাইজার</string>
     <string name="player_back">ফিরে যান</string>
     <string name="player_use_phone_equaliser">ফোনের ইকুয়ালাইজার ব্যবহার করুন</string>
@@ -179,6 +182,8 @@
     <string name="player_signal_path">সিগন্যাল পাথ</string>
     <string name="player_signal_path_pill_description">অডিও সিগন্যাল পাথ: %1$s</string>
     <string name="player_signal_headroom">হেডরুম %1$s</string>
+    <string name="player_signal_lufs_meter">হেডরুম ও গেইন ট্রিম</string>
+    <string name="player_bit_exact_hw">বিট-এক্স্যাক্ট হার্ডওয়্যার</string>
     <string name="player_verdict_pure">বিট-এক্স্যাক্ট পিওর</string>
     <string name="player_verdict_dsp">স্টুডিও DSP চালু</string>
     <string name="player_verdict_os_mixer">সিস্টেম মিক্সার</string>

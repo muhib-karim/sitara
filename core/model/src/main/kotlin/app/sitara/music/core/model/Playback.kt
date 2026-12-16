@@ -11,6 +11,23 @@ enum class SurfaceTone { NEUTRAL, WARM, COOL, INK, GREEN }
 enum class SurfaceMaterial(val label: String) { LIQUID_GLASS("Liquid Glass"), STUDIO_MINIMAL("Studio Minimal"), PURE_OLED("Pure OLED") }
 enum class CrossfeedMode(val label: String, val strength: Float) { OFF("Off", 0f), NATURAL("Natural", 0.35f), STUDIO("Studio Monitor", 0.55f), OPEN_BACK("Open-Back", 0.72f) }
 
+enum class SponsorCategory(val apiName: String, val label: String) {
+    MUSIC_OFFTOPIC("music_offtopic", "Non-music"),
+    INTRO("intro", "Intro"),
+    OUTRO("outro", "Outro"),
+    SPONSOR("sponsor", "Sponsor"),
+    SELF_PROMO("selfpromo", "Self-promo"),
+    INTERACTION("interaction", "Reminder"),
+}
+
+data class SponsorSegment(val startMs: Long, val endMs: Long, val category: SponsorCategory)
+
+enum class PlayerArtStyle(val label: String) {
+    FULL_BLEED("Full-bleed"),
+    FLOATING_SLEEVE("Floating sleeve"),
+    VINYL("Vinyl turntable"),
+}
+
 enum class Palette(val label: String, val accent: AccentColor, val tone: SurfaceTone) {
     SITARA("Sitara", AccentColor.SAFFRON, SurfaceTone.NEUTRAL),
     SAFFRON_DUSK("Saffron dusk", AccentColor.SAFFRON, SurfaceTone.WARM),
@@ -61,6 +78,8 @@ data class SitaraSettings(
     val showTransliteration: Boolean = false, val lanConnectEnabled: Boolean = false, val pureBypass: Boolean = false,
     val surfaceMaterial: SurfaceMaterial = SurfaceMaterial.LIQUID_GLASS, val ambientIntensity: Float = 0.75f,
     val vocalCut: Float = 0f, val crossfeed: CrossfeedMode = CrossfeedMode.OFF,
+    val sponsorBlockEnabled: Boolean = true, val playerArtStyle: PlayerArtStyle = PlayerArtStyle.FULL_BLEED,
+    val autoEqProfile: String? = null,
 ) {
     init { require(crossfadeSeconds in 0..MAX_CROSSFADE_SECONDS) { "crossfade out of range: $crossfadeSeconds" } }
     companion object { const val MAX_CROSSFADE_SECONDS = 12; const val DEFAULT_TARGET_LUFS = -14f; const val MAX_LYRICS_OFFSET_MS = 5_000L }
