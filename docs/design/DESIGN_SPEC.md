@@ -1,9 +1,9 @@
-# Sitara design spec v4 NOVA: Theme Engine 4.0 & optical Liquid Glass
+# Sitara design spec v6: Carbon Studio & Archival Gallery Paper
 
-Status: active across Android, Desktop, and Web Studio PWA (2026-12-16; supersedes static v2 palette/blur constants where noted below). References set a quality bar, never a template. All Sitara code, marks and artwork are authored for this project; Inter remains under its own OFL licence.
+Status: active across Android Phone/Tablet/Auto, Android TV Leanback, Desktop & Big-Picture TV, Homepage, Web Studio PWA, and Smart TV Web (`site/tv/`) as of 2026-12-16 (supersedes v4 NOVA / v5 chrome tokens). References set a quality bar, never a template. All Sitara code, photography covers, shaders, and acoustic marks are authored for this project; Inter remains under its own OFL licence.
 
 ## 0. Identity and intent
-Sitara is an independent GPL-3.0 Android music player. Its identity is a split four-point star: two offset rays separated by a clear diagonal channel. The mark suggests a star and forward motion without a music-note cliché. It works as a single silhouette at 48dp and as a monochrome adaptive icon.
+Sitara is an open-source GPL-3.0 seven-surface music player. Its v6 mark is a flat architectural ivory split-orbital acoustic emblem (`#F5F5F7`) set on a Carbon Studio Obsidian ground (`#08080A`), paired with bespoke `512x512` editorial photography covers and quiet hairline geometry. No pastel candy chrome, plastic bevels, generic gradient blobs, or opaque text collisions.
 
 The visual language is **star and orbit**: precise Inter lettering, a true-black stage, saffron signals, squared artwork with soft corners, and one continuous glass dock. Rounded controls belong to navigation and transport; content has quiet edges. No violet chrome, generic gradient branding, imitation iOS rows, copied screen compositions, or unimplemented controls.
 
@@ -25,9 +25,9 @@ These are design targets, not verified comparative claims.
 
 ## 2. Foundations
 ### 2.1 Color
-- Dark (**Obsidian**): background `#090A0D`, elevated optical glass layers with clamped OKLCH ambient mesh, primary text `#FFFFFF`, secondary `#B0B4C0`. Pure OLED material (`#000000`) available everywhere.
-- Light (**Warm Alabaster**): background `#FAF9F7`, crisp paper cards `#FFFFFF` with subtle warm hairlines, primary text `#141418`, secondary `#5A5C66`.
-- Accent (**Luminous Starlight Gold**): `#F5B841` in Dark mode, WCAG-compliant amber `#9A5600` in Light mode; Emerald `#2DD4BF` signals bit-transparent Pure Bypass & affirmative statuses across all platforms. Use for active selection, photon spines, progress and small signals; never a full-screen fill.
+- Dark (**Carbon Studio**): canvas `#08080A`, elevated cards `#111114` / `#18181C`, `0.5dp–1px` neutral hairlines (`rgba(255,255,255,0.08)`), primary text `#F5F5F7`, secondary `#9A9AA3`. Pure OLED (`#000000`) available across platforms.
+- Light (**Archival Gallery Paper**): canvas `#F6F5F2`, paper cards `#FFFFFF` with subtle dark hairlines (`rgba(17,17,19,0.08)`), primary ink `#111113`, secondary `#5A5C66`.
+- Accent (**Luminous Starlight Gold**): high-contrast Ivory primary action buttons (`#F5F5F7` fill / `#08080A` label in dark mode) paired with Starlight Gold `#F5B841` in Dark mode and `#874B00` in Light mode for focus rings, active selection, photon spines, and seek tracks; Emerald `#2DD4BF` signals bit-transparent Pure Bypass across all platforms.
 - Three Material Modes (`SurfaceMaterial`): `LIQUID_GLASS` (optical refraction/blur + Fresnel rim), `STUDIO_MINIMAL` (quiet flat editorial hairlines), and `PURE_OLED` (true `#000000` black).
 - Palette extraction uses Rust `extract_oklch_palette` (`<= 32×32` stride, `fast_cbrt_pos`) clamping OKLCH chroma to preserve WCAG `>= 4.5:1` legibility and smooth dark stage washes; player/lyrics stay a dark listening stage in both app themes so white kinetic lyrics retain contrast.
 

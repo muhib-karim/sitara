@@ -4,6 +4,23 @@ All notable changes to Sitara are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.0.0] - 2026-12-16
+
+**Sitara v6.0.0** — open-source seven-surface flagship redesign across **Android Phone/Tablet/Auto** (`versionCode = 60`), **Android TV Leanback** (`SitaraTvActivity` / `SitaraTvShell`), **Desktop** (`packageVersion = "6.0.0"`, macOS/Windows/Linux), **Desktop Big-Picture TV Mode** (`DesktopTvMode`), **Homepage**, **WebGL2 Web Studio PWA** (`sitara-studio-v9`), and **Smart TV 10-Foot Web App** (`site/tv/`), replacing generic chrome with the **Carbon Studio** (`#08080A` / `#111114`) & **Archival Gallery Paper** (`#F6F5F2` / `#FFFFFF`) design system, `10` bespoke `512x512` editorial photographs, a flat ivory acoustic emblem, and **32/32 Visual QA PASS (`0 POLISH · 0 FAIL`)**.
+
+### Added
+
+- **Living-Room TV Trio Across Android, Desktop & Web**:
+  - **Android TV Leanback (`SitaraTvActivity`, `SitaraTvShell`, `tv_banner.xml`)**: Native `1920x1080` D-Pad spatial focus engine, featured hero card, un-dimmed carousels, Search/Library/Connect rail destinations, and `1080p` Cinema Lyrics stage (`tv_home_dark.png`, `tv_cinema_dark.png`).
+  - **Desktop Big-Picture TV Mode (`DesktopTvMode`)**: Full-screen living-room SkSL TV mode with keyboard/remote focus ring (`desktop_tv_bigpicture.png`).
+  - **Smart TV 10-Foot Web App (`site/tv/`)**: Standalone `1920x1080` D-Pad & Gamepad web experience (`index.html`, `tv.css`, `tv.js`) verified with live Playwright arrow/Enter/Escape transitions (`tv_web_home_1080p.png`, `tv_web_cinema_1080p.png`).
+- **Editorial Photography & Flat Ivory Brand System**: Generated `10` deterministic `512x512` photographs (`site/assets/covers/`, `desktop/src/main/resources/covers/`, `app/src/debug/assets/covers/`, excluded from release APK) plus unified `#F5F5F7` split-orbital vector/adaptive drawables (`[18..90]` safe zone), `512x512` PNG icons, `1600x520` multi-device banner, and `1600x1240` seven-surface architecture poster.
+
+### Changed & Polished
+
+- **Carbon Studio & Archival Gallery Paper Overhaul (`32/32 PASS · 0 POLISH · 0 FAIL`)**: Aligned Web EQ canvas nodes strictly to DOM `.eq-fader-col` centers (`<= 0.75 CSS px` drift), removed shelf edge-mask darkening on Android TV & Smart TV Web, guarded Desktop `styledLine` word boundaries against trailing-space highlights, anchored Android `SyncedLyrics` top scroll at `active <= 3` so line 0 stays unclipped, tuned Android Tablet shelf spacing cleanly above the bottom-right MiniPlayer (`28px` clearance), balanced Android Equalizer spacing (`104px` clear above MiniPlayer while preserving `140dp` fader touch bounds), eliminated bottom-edge TV overscan slicing (`67px` clear margin), and removed inner clip truncation on homepage karaoke lines (full verification in [REPORT_v600.md](docs/reports/REPORT_v600.md)).
+- **Verification**: Passed `1,484/1,484` Kotlin/Gradle tests (`946` module + `23` `:desktop:test` + `515` `:app` tests with `204` Roborazzi baselines), `ktlint 1.8.0` (`0` errors), all `8` Web scripts (`node --check`), Node v22 `PARITY_OK` (`4.17 µs` 100k WASM / `4.41 µs` 10k fuzzy), OpenJDK 21 live `JniProbe` (`1.82 µs` / `490,165.4×` vs JVM fuzzy), Playwright Chromium `WEB_AUDIT_GREEN` (`overflows=(0,0,0,0,0) errors=0 fails=0`), `gitleaks` (`0` leaks), and built `sitara-v6.0.0.apk` (`6.4 MiB`, `RELEASE_COVERS=0`), `Sitara-linux-x64-6.0.0.jar` (`42.6 MiB`), `sitara_6.0.0_amd64.deb` (`58.6 MiB`), `sitara-core-native-v6.0.0.tar.gz`, `sitara-core-wasm-v6.0.0.tar.gz`, and `SHA256SUMS`.
+
 ## [5.0.0] - 2026-12-16
 
 **Sitara v5.0.0** — production-grade multi-platform release across **Android** (`versionCode = 50`), **Desktop (macOS, Windows, Linux)**, and **Web Studio PWA** (`sitara-studio-v8`), upgrading the fat-LTO Rust SIMD128/JNI core (`rust/sitara-core` v5.0.0), AutoEQ headphone profiles, SponsorBlock skipping, Spotify track resolution, multi-format PLS/XSPF imports, Desktop Discord RPC, LAN Jam v2, and refreshed v5.0 Brand Kit verified with **23/23 Visual QA PASS (`0 POLISH · 0 FAIL`)**.

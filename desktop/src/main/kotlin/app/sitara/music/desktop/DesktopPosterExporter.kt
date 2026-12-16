@@ -62,7 +62,7 @@ object DesktopPosterExporter {
     fun renderTasteDnaPng(request: TasteDnaCardRequest) = renderSurface(request.aspect) { c, w, h -> drawTasteDnaCard(c, w, h, request) }.encodePng("Taste DNA"); fun renderTasteDnaPreview(request: TasteDnaCardRequest): ImageBitmap = renderSurface(request.aspect) { c, w, h -> drawTasteDnaCard(c, w, h, request) }.use(Image::toComposeImageBitmap)
     fun defaultExportDir(userHome: String = System.getProperty("user.home").orEmpty()): Path = Paths.get(userHome, "Pictures", "Sitara")
     fun savePng(pngBytes: ByteArray, prefix: String, targetDir: Path = defaultExportDir()): Path { Files.createDirectories(targetDir); val safe = prefix.lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), "-").trim('-').take(36).ifBlank { "sitara-export" }; val stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.US).withZone(ZoneId.systemDefault()).format(Instant.now()); return targetDir.resolve("sitara-$safe-$stamp.png").also { Files.write(it, pngBytes) } }
-    private fun renderLyricsImage(req: LyricsPosterRequest) = renderSurface(req.aspect) { c, w, h -> extractPalette(req.track.artwork).let { p -> req.lines.filter(String::isNotBlank).take(4).ifEmpty { listOf("Sitara, light the dark") }.let { l -> when (req.style) { LyricsPosterStyle.LIQUID_GLASS -> drawLiquidGlassPoster(c, w, h, req, l, p); LyricsPosterStyle.VINYL -> drawVinylPoster(c, w, h, req, l, p); LyricsPosterStyle.EDITORIAL -> drawEditorialPoster(c, w, h, req, l, p); LyricsPosterStyle.NEON_MESH -> drawNeonMeshPoster(c, w, h, req, l, p) } } } }
+    private fun renderLyricsImage(req: LyricsPosterRequest) = renderSurface(req.aspect) { c, w, h -> extractPalette(req.track.artwork).let { p -> req.lines.filter(String::isNotBlank).take(4).ifEmpty { listOf("After rain along the river quay") }.let { l -> when (req.style) { LyricsPosterStyle.LIQUID_GLASS -> drawLiquidGlassPoster(c, w, h, req, l, p); LyricsPosterStyle.VINYL -> drawVinylPoster(c, w, h, req, l, p); LyricsPosterStyle.EDITORIAL -> drawEditorialPoster(c, w, h, req, l, p); LyricsPosterStyle.NEON_MESH -> drawNeonMeshPoster(c, w, h, req, l, p) } } } }
 
     private inline fun renderSurface(aspect: PosterAspect, draw: (Canvas, Float, Float) -> Unit) = Surface.makeRasterN32Premul(aspect.width, aspect.height).use { s -> draw(s.canvas, aspect.width.toFloat(), aspect.height.toFloat()); s.makeImageSnapshot() }
     private fun Image.encodePng(label: String) = use { (encodeToData(EncodedImageFormat.PNG) ?: error("Skia failed to encode $label PNG")).use { it.bytes } }
@@ -79,7 +79,7 @@ object DesktopPosterExporter {
         c.hairline(ix, hy + 162f, ix + iw, hy + 162f, WHITE.alpha(0.15f))
         val quoteTop = hy + 206f; val quoteBot = vp + ch - 134f
         drawLyricStack(c, lines, req, ix, quoteTop, iw, quoteBot, sized(lines.size, 76f, 64f, 52f), WHITE, 28f, lerpArgb(0xFFF6D5A8.toInt(), pal.accent, 0.32f).alpha(0.92f), 1.18f, -1.2f, verticalCenter = true)
-        drawColophon(c, ix, vp + ch - 88f, iw, 40f, STARLIGHT_GOLD, "SITARA v5.0 · LIQUID GLASS", 22f, WHITE.alpha(0.76f))
+        drawColophon(c, ix, vp + ch - 88f, iw, 40f, 0xFFF5F5F7.toInt(), "SITARA · LIQUID GLASS", 22f, WHITE.alpha(0.76f))
     }
 
     private fun drawVinylPoster(c: Canvas, w: Float, h: Float, req: LyricsPosterRequest, lines: List<String>, pal: PosterPalette) {
@@ -114,7 +114,7 @@ object DesktopPosterExporter {
         val cx = w * 0.5f; val pad = 70f; val ix = pad + 56f; val iw = w - ix * 2f; val py = h - pad - 154f; val frame = rrect(pad, pad, w - pad * 2f, h - pad * 2f, 44f)
         c.drawRings(cx, h * 0.44f, listOf(Triple(w * 0.38f, 2f, pal.accent.alpha(0.32f)), Triple(w * 0.50f, 2f, WHITE.alpha(0.12f))))
         c.strokeRRect(frame, 10f, shader = lin(pad, pad, w - pad, h - pad, intArrayOf(pal.accent, pal.secondary, pal.primary)), blur = 18f); c.strokeRRect(frame, 2.2f, shader = lin(pad, pad, w - pad, h - pad, intArrayOf(WHITE, STARLIGHT_GOLD, pal.secondary)))
-        drawStar(c, cx, pad + 84f, 54f, STARLIGHT_GOLD); drawPara(c, "SITARA v5.0 · NEON MESH", ix, pad + 126f, iw, 20f, WHITE.alpha(0.82f), FontStyle.BOLD, letterSpacing = 4.0f, alignment = Alignment.CENTER)
+        drawStar(c, cx, pad + 84f, 54f, 0xFFF5F5F7.toInt()); drawPara(c, "SITARA · STUDIO EDITION", ix, pad + 126f, iw, 20f, WHITE.alpha(0.82f), FontStyle.BOLD, letterSpacing = 4.0f, alignment = Alignment.CENTER)
         drawLyricStack(c, lines, req, ix, pad + 186f, iw, py - 42f, sized(lines.size, 78f, 64f, 54f), WHITE, 28f, lerpArgb(WHITE, pal.secondary, 0.42f), 1.18f, -0.8f, alignment = Alignment.CENTER, verticalCenter = true)
         val pill = rrect(ix, py, iw, 112f, 28f); withPaint { it.color = 0xFF090A0D.toInt().alpha(0.76f); c.drawRRect(pill, it) }; c.strokeRRect(pill, 1.5f, color = STARLIGHT_GOLD.alpha(0.52f))
         drawTrackBanner(c, req.track, pal, ix + 18f, py + 18f, iw - 38f, 76f, 16f, 28f, 20f, WHITE, 0xFFD0D4E6.toInt().alpha(0.86f), 20f, 4f, 42f)
@@ -123,7 +123,7 @@ object DesktopPosterExporter {
     private fun drawTasteDnaCard(c: Canvas, w: Float, h: Float, req: TasteDnaCardRequest) {
         val seed = req.stats.topArtists.firstOrNull()?.artwork?.colors?.takeIf { it.isNotEmpty() } ?: listOf(req.accentArgb, 0xFF2DD4BF.toInt(), 0xFF1F2A44.toInt())
         val pal = extractPalette(Artwork(seed)); drawMesh(c, w, h, pal, 1.05f); val pad = 72f; val iw = w - pad * 2f; val ax = w * 0.5f; val ay = if (h > 1500f) 460f else 362f; val ar = 162f
-        drawColophon(c, pad, pad, 516f, 38f, STARLIGHT_GOLD, "SITARA v5.0 · SONIC DNA", 24f, WHITE)
+        drawColophon(c, pad, pad, 516f, 38f, 0xFFF5F5F7.toInt(), "SITARA · SONIC DNA", 24f, WHITE)
         req.rangeLabel.uppercase(Locale.US).let { txt -> val pw = (txt.length * 14f + 52f).coerceIn(136f, 280f); val rr = rrect(w - pad - pw, pad, pw, 46f, 23f); withPaint { it.color = WHITE.alpha(0.12f); c.drawRRect(rr, it) }; c.strokeRRect(rr, 1.5f, WHITE.alpha(0.28f)); drawPara(c, txt, w - pad - pw, pad + 11f, pw, 18f, WHITE, FontStyle.BOLD, letterSpacing = 1.8f, alignment = Alignment.CENTER) }
         c.fillCircle(ax, ay, ar * 1.55f, shader = rad(ax, ay, ar * 1.55f, intArrayOf(pal.accent.alpha(0.45f), pal.secondary.alpha(0.20f), 0), floatArrayOf(0f, 0.55f, 1f)))
         c.drawRings(ax, ay, listOf(0.55f to 0.45f, 0.82f to 0.30f, 1.08f to 0.18f, 1.32f to 0.10f).mapIndexed { i, (m, a) -> Triple(ar * m, if (i == 0) 3.0f else 1.6f, (if (i % 2 == 0) pal.accent else WHITE).alpha(a)) })
@@ -170,18 +170,22 @@ object DesktopPosterExporter {
     private fun drawGlassTile(c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, accent: Int) = rrect(x, y, w, h, r).let { rr -> withPaint { it.color = 0xFF111318.toInt().alpha(0.74f); c.drawRRect(rr, it) }; c.strokeRRect(rr, 1.8f, shader = lin(x, y, x + w, y + h, intArrayOf(WHITE.alpha(0.36f), WHITE.alpha(0.08f), accent.alpha(0.32f)), floatArrayOf(0f, 0.5f, 1f))) }
     private fun drawCover(c: Canvas, x: Float, y: Float, size: Float, r: Float, track: Track, pal: PosterPalette) = drawCover(c, x, y, size, r, track.artwork, pal, track.id)
     private fun drawCover(c: Canvas, x: Float, y: Float, size: Float, r: Float, artwork: Artwork, pal: PosterPalette, coverSeed: String? = null) {
-        val rr = rrect(x, y, size, size, r); val box = rect(x, y, size, size); val c1 = artwork.colors.getOrElse(0) { pal.primary }; val c3 = artwork.colors.getOrElse(2) { pal.secondary }; val sec = artwork.colors.getOrElse(1) { STARLIGHT_GOLD }
-        val style = editorialStyleIndex(artwork, coverSeed)
-        c.save(); c.clipRRect(rr, true); withPaint { it.shader = lin(x, y, x + size, y + size, intArrayOf(c3, c1, 0xFF090A0D.toInt())); c.drawRect(box, it) }
-        when (style) {
-            0 -> { c.fillCircle(x + size * 0.68f, y + size * 0.30f, size * 0.56f, shader = rad(x + size * 0.68f, y + size * 0.30f, size * 0.56f, intArrayOf(sec.alpha(0.40f), 0))); drawStar(c, x + size * 0.50f, y + size * 0.50f, size * 0.30f, STARLIGHT_GOLD) }
-            1 -> { withPaint { it.color = WHITE.alpha(0.10f); c.drawRect(rect(x + size * 0.08f, y + size * 0.08f, size * 0.52f, size * 0.84f), it) }; val vc = x + size * 0.66f; val vy = y + size * 0.50f; val vr = size * 0.36f; c.fillCircle(vc, vy, vr, 0xFF0B0C10.toInt()); c.drawRings(vc, vy, listOf(Triple(vr * 0.66f, 1.5f, WHITE.alpha(0.14f)))); c.fillCircle(vc, vy, vr * 0.34f, sec); c.fillCircle(vc, vy, vr * 0.09f, 0xFF090A0D.toInt()) }
-            2 -> { c.fillCircle(x + size * 0.34f, y + size * 0.36f, size * 0.28f, sec); withPaint { it.color = 0xFF090A0D.toInt(); PathBuilder().use { b -> b.moveTo(x, y + size * 0.66f); b.lineTo(x + size, y + size * 0.38f); b.lineTo(x + size, y + size); b.lineTo(x, y + size); b.close(); b.detach().use { p -> c.drawPath(p, it) } } } }
-            3, 4, 5 -> { c.fillCircle(x + size * 0.50f, y + size * 0.52f, size * 0.30f, sec.alpha(0.82f)); withPaint { it.color = 0xFF090A0D.toInt().alpha(0.88f); c.drawRect(rect(x, y + size * 0.56f, size, size * 0.44f), it) } }
-            6, 8, 11 -> { withPaint { it.color = sec; c.drawRect(rect(x + size * 0.14f, y + size * 0.48f, size * 0.34f, size * 0.36f), it) }; c.fillCircle(x + size * 0.72f, y + size * 0.27f, size * 0.10f, WHITE.alpha(0.88f)) }
-            else -> { c.drawRings(x + size * 0.46f, y + size * 0.54f, listOf(Triple(size * 0.18f, 2.2f, WHITE.alpha(0.28f)), Triple(size * 0.30f, 3.0f, sec))); c.fillCircle(x + size * 0.76f, y + size * 0.26f, size * 0.07f, sec) }
+        val rr = rrect(x, y, size, size, r); val box = rect(x, y, size, size); val c1 = artwork.colors.getOrElse(0) { pal.primary }; val c3 = artwork.colors.getOrElse(2) { pal.secondary }
+        val fallbackIdx = DesktopArtworkCache.fnvIndex(artwork.imageUrl ?: coverSeed ?: artwork.colors.joinToString())
+        val coverImage = DesktopArtworkCache.loadBundledBytes(artwork.imageUrl, fallbackIdx)?.let { bytes ->
+            runCatching { Image.makeFromEncoded(bytes) }.getOrNull()
         }
-        c.restore(); c.strokeRRect(rr, 1.4f, color = WHITE.alpha(0.24f))
+        c.save(); c.clipRRect(rr, true)
+        if (coverImage != null) {
+            coverImage.use { img ->
+                val side = min(img.width.toFloat(), img.height.toFloat()).coerceAtLeast(1f)
+                val sx = (img.width - side) * 0.5f; val sy = (img.height - side) * 0.5f
+                withPaint { p -> c.drawImageRect(img, rect(sx, sy, side, side), box, p, true) }
+            }
+        } else {
+            withPaint { it.shader = lin(x, y, x + size, y + size, intArrayOf(c3, c1, 0xFF08080A.toInt())); c.drawRect(box, it) }
+        }
+        c.restore()
     }
 
     private fun grad(colors: IntArray, pos: FloatArray? = null) = Gradient(Gradient.Colors(colors.map(::Color4f).toTypedArray(), pos, FilterTileMode.CLAMP, null), Gradient.Interpolation())
@@ -192,13 +196,43 @@ object DesktopPosterExporter {
     private fun Canvas.drawRings(cx: Float, cy: Float, rings: List<Triple<Float, Float, Int>>) = withPaint { p -> p.mode = PaintMode.STROKE; rings.forEach { (r, sw, col) -> p.strokeWidth = sw; p.color = col; drawCircle(cx, cy, r, p) } }
     private fun Canvas.strokeRRect(rr: RRect, w: Float, color: Int? = null, shader: Shader? = null, blur: Float = 0f) = withPaint { it.mode = PaintMode.STROKE; it.strokeWidth = w; if (color != null) it.color = color; if (shader != null) it.shader = shader; if (blur > 0f) it.maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, blur); drawRRect(rr, it) }
     private fun Canvas.hairline(x0: Float, y0: Float, x1: Float, y1: Float, color: Int) = withPaint(false) { it.color = color; it.strokeWidth = 1.5f; drawLine(x0, y0, x1, y1, it) }
-    private fun mapStar(v: Float, o: Float, sz: Float) = o + ((v - 22f) / 64f) * sz
     private fun drawStar(c: Canvas, cx: Float, cy: Float, sz: Float, col: Int) {
-        val ox = cx - sz / 2f; val oy = cy - sz / 2f
-        withPaint { p ->
-            if (col == STARLIGHT_GOLD) p.shader = lin(ox, oy, ox + sz, oy + sz, intArrayOf(STARLIGHT_CREAM, STARLIGHT_GOLD, STARLIGHT_BRONZE), floatArrayOf(0f, 0.55f, 1f)) else p.color = col
-            SITARA_STAR_RAYS.forEach { pts -> PathBuilder().use { b -> b.moveTo(mapStar(pts[0], ox, sz), mapStar(pts[1], oy, sz)); for (i in 2 until pts.size step 2) b.lineTo(mapStar(pts[i], ox, sz), mapStar(pts[i + 1], oy, sz)); b.lineTo(mapStar(pts[0], ox, sz), mapStar(pts[1], oy, sz)); b.detach().use { c.drawPath(it, p) } } }
+        val scale = sz / 58f
+        val rOut = 28.5f * scale
+        val rIn = 19.0f * scale
+        val rCore = 8.0f * scale
+        val fillCol = if (col == STARLIGHT_GOLD) 0xFFF5F5F7.toInt() else col
+        fun drawSector(startDeg: Float, endDeg: Float, paint: Paint) {
+            val steps = 32
+            PathBuilder().use { b ->
+                var firstX = 0f
+                var firstY = 0f
+                for (i in 0..steps) {
+                    val rad = (startDeg + (endDeg - startDeg) * (i.toFloat() / steps)) * (PI / 180.0)
+                    val px = cx + (cos(rad) * rOut).toFloat()
+                    val py = cy + (sin(rad) * rOut).toFloat()
+                    if (i == 0) {
+                        firstX = px
+                        firstY = py
+                        b.moveTo(px, py)
+                    } else {
+                        b.lineTo(px, py)
+                    }
+                }
+                for (i in steps downTo 0) {
+                    val rad = (startDeg + (endDeg - startDeg) * (i.toFloat() / steps)) * (PI / 180.0)
+                    b.lineTo(cx + (cos(rad) * rIn).toFloat(), cy + (sin(rad) * rIn).toFloat())
+                }
+                b.lineTo(firstX, firstY)
+                b.detach().use { c.drawPath(it, paint) }
+            }
         }
+        withPaint { p ->
+            p.color = fillCol
+            drawSector(160f, 308f, p)
+            drawSector(-20f, 128f, p)
+        }
+        c.fillCircle(cx, cy, rCore, fillCol)
     }
     private fun drawPara(c: Canvas, text: String, x: Float, y: Float, maxW: Float, fontSize: Float, color: Int, fontStyle: FontStyle = FontStyle.NORMAL, lineHeight: Float = 1.2f, letterSpacing: Float = 0f, alignment: Alignment = Alignment.LEFT) = ParagraphBuilder(ParagraphStyle().apply { this.alignment = alignment; textStyle = TextStyle().apply { this.color = color; this.fontSize = fontSize; this.fontStyle = fontStyle; this.height = lineHeight; this.letterSpacing = letterSpacing } }, fontCollection).use { b -> b.addText(text); b.build().also { it.layout(maxW.coerceAtLeast(1f)) } }.use { it.paint(c, x, y); it.height }
     private fun Int.alpha(a: Float) = ((a.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255) shl 24) or (this and 0x00FFFFFF)

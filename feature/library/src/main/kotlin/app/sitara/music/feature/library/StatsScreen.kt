@@ -117,14 +117,13 @@ sealed interface StatsState { data object Loading : StatsState; data object Fail
 }
 
 @Composable private fun RangePill(label: String, selected: Boolean, onClick: () -> Unit) = MaterialTheme.colorScheme.let { c ->
-    val dark = c.background.luminance() < 0.5f; val fill = when { selected -> c.primary; dark -> Color.White.copy(0.08f); else -> Color.White.copy(0.84f) }
-    Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) c.onPrimary else c.onSurfaceVariant, modifier = Modifier.defaultMinSize(minHeight = SitaraSpacing.TouchTarget).clip(CircleShape).background(fill).border(0.5.dp, if (selected) {
-        Color.Transparent
-    } else if (dark) {
-        Color.White.copy(0.14f)
-    } else {
-        Color.Black.copy(0.08f)
-    }, CircleShape).selectable(selected, role = Role.Tab, onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp))
+    val dark = c.background.luminance() < 0.5f; val fill = when { selected -> c.primary; dark -> SitaraColors.ObsidianElevated; else -> Color.White }
+    val hairline = when {
+        selected -> Color.Transparent
+        dark -> SitaraColors.ObsidianHairline
+        else -> SitaraColors.AlabasterHairline
+    }
+    Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) c.onPrimary else c.onSurfaceVariant, modifier = Modifier.defaultMinSize(minHeight = SitaraSpacing.TouchTarget).clip(CircleShape).background(fill).border(0.5.dp, hairline, CircleShape).selectable(selected, role = Role.Tab, onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp))
 }
 
 private fun LazyListScope.statsSections(stats: ListeningStats, range: StatsRange, equaliser: EqualiserSettings, onPlay: (List<Track>, Int) -> Unit, onArtist: (String) -> Unit) {
@@ -142,9 +141,9 @@ private fun LazyListScope.statsSections(stats: ListeningStats, range: StatsRange
 
 @Composable private fun SonicDnaHeroCard(dna: SonicDna, stats: ListeningStats) = MaterialTheme.colorScheme.let { c ->
     val dark = c.background.luminance() < 0.5f; val p = c.primary; val aura = if (dark) Color(0xFF7C6BFF) else Color(0xFF5D4EE0); val shape = RoundedCornerShape(SitaraRadius.Artwork)
-    val rim = Brush.linearGradient(0f to Color.White.copy(if (dark) 0.28f else 0.96f), 0.5f to p.copy(0.22f), 1f to if (dark) Color.White.copy(0.10f) else Color.Black.copy(0.09f))
-    val cast = if (!dark) Modifier.shadow(6.dp, shape, clip = false, ambientColor = Color.Black.copy(0.08f), spotColor = Color.Black.copy(0.10f)) else Modifier
-    Column(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp).fillMaxWidth().then(cast).clip(shape).background(if (dark) Color(0xFF12151E).copy(0.90f) else Color(0xF5FFFFFF)).drawWithCache { val g1 = Brush.radialGradient(listOf(p.copy(if (dark) 0.24f else 0.14f), Color.Transparent), Offset(size.width * 0.18f, size.height * 0.16f), size.maxDimension * 0.78f); val g2 = Brush.radialGradient(listOf(aura.copy(if (dark) 0.18f else 0.10f), Color.Transparent), Offset(size.width * 0.88f, size.height * 0.86f), size.maxDimension * 0.68f); val sh = Brush.verticalGradient(0f to Color.White.copy(if (dark) 0.06f else 0.30f), 0.45f to Color.Transparent); onDrawBehind { drawRect(g1); drawRect(g2); drawRect(sh) } }.border(0.6.dp, rim, shape).semantics(mergeDescendants = true) {}.padding(18.dp).testTag("sonic-dna-card"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val hairline = if (dark) SitaraColors.ObsidianHairline else SitaraColors.AlabasterHairline
+    val cast = if (!dark) Modifier.shadow(4.dp, shape, clip = false, ambientColor = Color.Black.copy(0.06f), spotColor = Color.Black.copy(0.08f)) else Modifier
+    Column(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp).fillMaxWidth().then(cast).clip(shape).background(if (dark) SitaraColors.ObsidianElevated else Color.White).drawWithCache { val g1 = Brush.radialGradient(listOf(p.copy(if (dark) 0.10f else 0.06f), Color.Transparent), Offset(size.width * 0.18f, size.height * 0.16f), size.maxDimension * 0.78f); val g2 = Brush.radialGradient(listOf(aura.copy(if (dark) 0.08f else 0.05f), Color.Transparent), Offset(size.width * 0.88f, size.height * 0.86f), size.maxDimension * 0.68f); onDrawBehind { drawRect(g1); drawRect(g2) } }.border(0.5.dp, hairline, shape).semantics(mergeDescendants = true) {}.padding(18.dp).testTag("sonic-dna-card"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(SitaraIcons.Star, null, tint = p, modifier = Modifier.size(16.dp)); Text(stringResource(R.string.library_sonic_dna), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = p, modifier = Modifier.weight(1f))
             Box(Modifier.clip(CircleShape).background(c.onSurface.copy(if (dark) 0.10f else 0.06f)).padding(horizontal = 9.dp, vertical = 3.dp)) { Text(stringResource(R.string.library_sonic_dna_local), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1) }
@@ -205,9 +204,9 @@ private fun LazyListScope.statsSections(stats: ListeningStats, range: StatsRange
 @Composable private fun Totals(stats: ListeningStats, range: StatsRange) = MaterialTheme.colorScheme.let { c ->
     val dark = c.background.luminance() < 0.5f; val shape = RoundedCornerShape(SitaraRadius.Artwork)
     val inRes = when (range) { StatsRange.WEEK -> R.string.library_stats_listened_week; StatsRange.MONTH -> R.string.library_stats_listened_month; StatsRange.YEAR -> R.string.library_stats_listened_year; StatsRange.ALL_TIME -> R.string.library_stats_listened_all_time }
-    val rim = Brush.linearGradient(0f to Color.White.copy(if (dark) 0.24f else 0.96f), 1f to if (dark) Color.White.copy(0.10f) else Color.Black.copy(0.08f))
-    val cast = if (!dark) Modifier.shadow(4.dp, shape, clip = false, ambientColor = Color.Black.copy(0.06f), spotColor = Color.Black.copy(0.08f)) else Modifier
-    Row(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 6.dp).fillMaxWidth().then(cast).clip(shape).background(if (dark) Color(0xFF12151E).copy(0.86f) else Color(0xF5FFFFFF)).border(0.6.dp, rim, shape).semantics(mergeDescendants = true) {}.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val hairline = if (dark) SitaraColors.ObsidianHairline else SitaraColors.AlabasterHairline
+    val cast = if (!dark) Modifier.shadow(3.dp, shape, clip = false, ambientColor = Color.Black.copy(0.05f), spotColor = Color.Black.copy(0.07f)) else Modifier
+    Row(Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 6.dp).fillMaxWidth().then(cast).clip(shape).background(if (dark) SitaraColors.ObsidianElevated else Color.White).border(0.5.dp, hairline, shape).semantics(mergeDescendants = true) {}.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(formatListening(stats.listenedMs), style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.SemiBold, color = c.primary)
             Text(stringResource(inRes), style = MaterialTheme.typography.bodyMedium, color = c.onSurface)

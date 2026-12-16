@@ -15,7 +15,7 @@ import kotlin.math.sin
 object SitaraIcons {
     private fun icon(name: String, filled: Boolean = true, mirror: Boolean = false, block: PathBuilder.() -> Unit): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = mirror).apply {
-            if (filled) path(fill = SolidColor(Color.Black), pathBuilder = block) else path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.85f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = block)
+            if (filled) path(fill = SolidColor(Color.Black), pathBuilder = block) else path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.75f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = block)
         }.build()
 
     private fun PathBuilder.circle(cx: Float, cy: Float, r: Float) { moveTo(cx + r, cy); arcTo(r, r, 0f, true, true, cx - r, cy); arcTo(r, r, 0f, true, true, cx + r, cy) }
@@ -28,9 +28,9 @@ object SitaraIcons {
 
     val Play = icon("play") { moveTo(7f, 4.5f); lineTo(19.5f, 12f); lineTo(7f, 19.5f); close() }
     val Pause = icon("pause") { moveTo(6f, 4.5f); lineTo(10f, 4.5f); lineTo(10f, 19.5f); lineTo(6f, 19.5f); close(); moveTo(14f, 4.5f); lineTo(18f, 4.5f); lineTo(18f, 19.5f); lineTo(14f, 19.5f); close() }
-    val Next = icon("next") { moveTo(4f, 5f); lineTo(13f, 12f); lineTo(4f, 19f); close(); moveTo(12f, 5f); lineTo(21f, 12f); lineTo(12f, 19f); close() }
-    val Previous = icon("previous") { moveTo(20f, 5f); lineTo(11f, 12f); lineTo(20f, 19f); close(); moveTo(12f, 5f); lineTo(3f, 12f); lineTo(12f, 19f); close() }
-    val Home = icon("home", false) { moveTo(4f, 10.5f); lineTo(12f, 4f); lineTo(20f, 10.5f); lineTo(20f, 20f); lineTo(4f, 20f); close(); moveTo(10f, 20f); lineTo(10f, 14f); lineTo(14f, 14f); lineTo(14f, 20f) }
+    val Next = icon("next") { moveTo(5f, 5f); lineTo(15.5f, 12f); lineTo(5f, 19f); close(); moveTo(17f, 5.5f); lineTo(19f, 5.5f); lineTo(19f, 18.5f); lineTo(17f, 18.5f); close() }
+    val Previous = icon("previous") { moveTo(19f, 5f); lineTo(8.5f, 12f); lineTo(19f, 19f); close(); moveTo(5f, 5.5f); lineTo(7f, 5.5f); lineTo(7f, 18.5f); lineTo(5f, 18.5f); close() }
+    val Home = icon("home", false) { moveTo(4f, 10.2f); lineTo(12f, 3.8f); lineTo(20f, 10.2f); lineTo(20f, 19f); quadTo(20f, 20f, 19f, 20f); lineTo(14.5f, 20f); lineTo(14.5f, 14.5f); quadTo(14.5f, 13.5f, 13.5f, 13.5f); lineTo(10.5f, 13.5f); quadTo(9.5f, 13.5f, 9.5f, 14.5f); lineTo(9.5f, 20f); lineTo(5f, 20f); quadTo(4f, 20f, 4f, 19f); close() }
     val Search = icon("search", false) { circle(10.5f, 10.5f, 6.5f); moveTo(15.5f, 15.5f); lineTo(20.5f, 20.5f) }
     val Library = icon("library", false) { moveTo(5f, 4f); lineTo(5f, 20f); moveTo(9.5f, 4f); lineTo(9.5f, 20f); moveTo(14f, 5f); lineTo(19.5f, 19f) }
     val Shuffle = icon("shuffle", false) { moveTo(3f, 7f); lineTo(7f, 7f); curveTo(12f, 7f, 12f, 17f, 17f, 17f); lineTo(21f, 17f); moveTo(3f, 17f); lineTo(7f, 17f); curveTo(12f, 17f, 12f, 7f, 17f, 7f); lineTo(21f, 7f); moveTo(18.5f, 4.5f); lineTo(21f, 7f); lineTo(18.5f, 9.5f); moveTo(18.5f, 14.5f); lineTo(21f, 17f); lineTo(18.5f, 19.5f) }
@@ -54,7 +54,7 @@ object SitaraIcons {
     val DragHandle = icon("drag_handle", false) { for (y in listOf(9f, 15f)) { moveTo(5f, y); lineTo(19f, y) } }
     val Add = icon("add", false) { moveTo(12f, 5f); lineTo(12f, 19f); moveTo(5f, 12f); lineTo(19f, 12f) }
     val Minus = icon("minus", false) { moveTo(5f, 12f); lineTo(19f, 12f) }
-    val Equaliser = icon("equaliser", false) { for ((x, k) in listOf(6f to 14f, 12f to 8f, 18f to 16f)) { moveTo(x, 4f); lineTo(x, k - 2f); moveTo(x, k + 2f); lineTo(x, 20f); moveTo(x - 2f, k - 2f); lineTo(x + 2f, k - 2f); lineTo(x + 2f, k + 2f); lineTo(x - 2f, k + 2f); close() } }
+    val Equaliser = icon("equaliser", false) { for ((x, k) in listOf(6f to 14f, 12f to 8.5f, 18f to 15.5f)) { moveTo(x, 4.5f); lineTo(x, k - 2.1f); moveTo(x, k + 2.1f); lineTo(x, 19.5f); circle(x, k, 2.1f) } }
     val Volume = icon("volume", false) { moveTo(4f, 9.5f); lineTo(7.5f, 9.5f); lineTo(12f, 5.5f); lineTo(12f, 18.5f); lineTo(7.5f, 14.5f); lineTo(4f, 14.5f); close(); moveTo(16f, 8.5f); arcTo(5f, 5f, 0f, false, true, 16f, 15.5f) }
     val Timer = icon("timer", false) { circle(12f, 13f, 7f); moveTo(12f, 13f); lineTo(12f, 9f); moveTo(10f, 3f); lineTo(14f, 3f) }
     val Retry = icon("retry", false) { moveTo(12f, 5f); arcTo(7f, 7f, 0f, true, false, 16.95f, 7.05f); moveTo(9.5f, 2.5f); lineTo(12f, 5f); lineTo(9.5f, 7.5f) }

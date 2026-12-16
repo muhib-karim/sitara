@@ -79,20 +79,57 @@ private val SAMPLE_MOODS = listOf("Relax", "Energise", "Workout", "Focus", "Comm
 private val SAMPLE_MOOD_TILES = listOf("Chill" to 0xFF7FA8D9, "Energise" to 0xFFE8A33D, "Focus" to 0xFF6FBF8E, "Romance" to 0xFFD9668B, "Ambient" to 0xFF8C7FD9, "Jazz" to 0xFFC7894B, "Electronic" to 0xFF4BB8C7, "Classical" to 0xFFB5A6CF).map { (t, c) -> Mood(t, c.toInt(), "sample:mood:$t") }
 
 object SampleCatalog {
-    private fun art(vararg argb: Long) = Artwork(argb.map { it.toInt() }, "sample:cover/" + argb.joinToString("-") { "%08X".format(it) })
-    val artists = listOf(Artist("ar-lumen", "Lumen Drift", art(0xFF6C5CE7, 0xFF00CEC9)), Artist("ar-ondine", "Ondine Vale", art(0xFFFF6B9A, 0xFFFFC371)), Artist("ar-kestrel", "Kestrel & The Tide", art(0xFF0F2027, 0xFF2C5364)), Artist("ar-mira", "Mira Sol", art(0xFFF5C451, 0xFFE17055)), Artist("ar-northbound", "Northbound Static", art(0xFF8B7CFF, 0xFF1E1B4B)))
+    private val COVER_PALETTES = listOf(
+        listOf(0xFFBC866E, 0xFF47444A, 0xFF0C0C0C),
+        listOf(0xFF7B94AC, 0xFF415156, 0xFF0C0C0C),
+        listOf(0xFFD7925D, 0xFFA0785C, 0xFF190C0C),
+        listOf(0xFFD8AC89, 0xFF282721, 0xFF0C0C0C),
+        listOf(0xFF70859F, 0xFF9096A0, 0xFF0C0C13),
+        listOf(0xFFEAD9D4, 0xFF9F9D9F, 0xFF0C0C0C),
+        listOf(0xFFE6D1B6, 0xFF57514A, 0xFF0C0C0C),
+        listOf(0xFFD7B685, 0xFFAA9B86, 0xFF303021),
+        listOf(0xFF8E8E8E, 0xFF3A3A3A, 0xFF0C0C0C),
+        listOf(0xFFAE9368, 0xFF2B2924, 0xFF0C0C0C),
+    )
+
+    private fun coverArt(slot: Int): Artwork {
+        val index = ((slot - 1) % COVER_PALETTES.size + COVER_PALETTES.size) % COVER_PALETTES.size
+        return Artwork(COVER_PALETTES[index].map { it.toInt() }, "sample:cover/cover_%02d.jpg".format(index + 1))
+    }
+
+    val artists = listOf(
+        Artist("ar-lumen", "Lumen Drift", coverArt(3)),
+        Artist("ar-ondine", "Ondine Vale", coverArt(6)),
+        Artist("ar-kestrel", "Kestrel & The Tide", coverArt(8)),
+        Artist("ar-mira", "Mira Sol", coverArt(10)),
+        Artist("ar-northbound", "Northbound Static", coverArt(1)),
+    )
     private var trackCounter = 0
-    private fun album(id: String, title: String, a: Artist, year: Int, artwork: Artwork, vararg songs: Pair<String, Int>) =
-        Album(id, title, a.name, year, artwork, songs.map { (n, s) -> Track("tr-%02d".format(++trackCounter), n, a.name, title, s * 1_000L, artwork, artistId = a.id) }, a.id)
+    private fun album(id: String, title: String, a: Artist, year: Int, albumSlot: Int, vararg songs: Triple<String, Int, Int>) =
+        Album(
+            id,
+            title,
+            a.name,
+            year,
+            coverArt(albumSlot),
+            songs.map { (n, s, trackSlot) ->
+                Track("tr-%02d".format(++trackCounter), n, a.name, title, s * 1_000L, coverArt(trackSlot), artistId = a.id)
+            },
+            a.id,
+        )
     val albums: List<Album> = listOf(
-        album("al-afterglow", "Afterglow Atlas", artists[0], 2025, art(0xFF6C5CE7, 0xFF00CEC9, 0xFF0B0B14), "Starlit Avenue" to 372, "Glass Horizon" to 425, "Low Orbit Lullaby" to 344),
-        album("al-saltwater", "Saltwater Letters", artists[1], 2024, art(0xFFFF6B9A, 0xFFFFC371), "Paper Boats" to 302, "Tidepool Hearts" to 361),
-        album("al-deepwater", "Deep Water Radio", artists[2], 2023, art(0xFF0F2027, 0xFF2C5364, 0xFF4CA1AF), "Lighthouse Frequency" to 290, "Undertow" to 333),
-        album("al-goldhour", "Gold Hour", artists[3], 2026, art(0xFFF5C451, 0xFFE17055), "Marigold" to 318, "Sunroom" to 275),
-        album("al-signal", "Signal / Noise", artists[4], 2025, art(0xFF8B7CFF, 0xFF1E1B4B), "Night Bus Static" to 401, "Neon Transit" to 356),
+        album("al-afterglow", "Afterglow Atlas", artists[0], 2025, 5, Triple("Starlit Avenue", 372, 1), Triple("Glass Horizon", 425, 2), Triple("Low Orbit Lullaby", 344, 3)),
+        album("al-saltwater", "Saltwater Letters", artists[1], 2024, 7, Triple("Paper Boats", 302, 4), Triple("Tidepool Hearts", 361, 5)),
+        album("al-deepwater", "Deep Water Radio", artists[2], 2023, 9, Triple("Lighthouse Frequency", 290, 6), Triple("Undertow", 333, 7)),
+        album("al-goldhour", "Gold Hour", artists[3], 2026, 2, Triple("Marigold", 318, 8), Triple("Sunroom", 275, 9)),
+        album("al-signal", "Signal / Noise", artists[4], 2025, 4, Triple("Night Bus Static", 401, 10), Triple("Neon Transit", 356, 8)),
     )
     val tracks: List<Track> = albums.flatMap { it.tracks }
-    val playlists = listOf(Playlist("pl-night", "Night Drive", "Slow-burning synths for empty roads", art(0xFF1E1B4B, 0xFF8B7CFF, 0xFFFF6B9A), tracks.filterIndexed { i, _ -> i % 2 == 0 }), Playlist("pl-focus", "Deep Focus", "Long tracks, no surprises", art(0xFF0F2027, 0xFF4CA1AF), tracks.take(5)), Playlist("pl-sun", "Sunday Gold", "Warm, bright, unhurried", art(0xFFF5C451, 0xFFFF6B9A), tracks.takeLast(5)))
-    val demoLyricsLrc = "[ti:Starlit Avenue]\n[00:04.00]<00:04.00>Streetlights <00:04.80>hum <00:05.30>a <00:05.60>quiet <00:06.20>tune\n[00:07.60]<00:07.60>Paper <00:08.10>moons <00:08.70>above <00:09.30>the <00:09.60>roofs\n[00:11.20]<00:11.20>Every <00:11.80>window <00:12.50>keeps <00:13.00>a <00:13.30>spark\n[00:14.80]<00:14.80>Sitara, <00:15.80>light <00:16.30>the <00:16.60>dark\n[00:18.60]<00:18.60>Hold <00:19.10>the <00:19.40>chorus <00:20.10>in <00:20.40>your <00:20.80>hands\n[00:22.20]<00:22.20>Fold <00:22.70>the <00:23.00>static <00:23.70>into <00:24.20>plans\n[00:25.80]<00:25.80>We <00:26.20>were <00:26.50>never <00:27.10>out <00:27.50>of <00:27.80>time\n[00:29.40]<00:29.40>Just <00:29.90>a <00:30.20>little <00:30.80>out <00:31.20>of <00:31.50>line\n[00:33.00]<00:33.00>Sitara, <00:34.00>stay, <00:34.80>stay <00:35.60>a <00:35.90>while\n[00:37.40]<00:37.40>Turn <00:37.90>the <00:38.20>whole <00:38.70>night <00:39.20>into <00:39.70>a <00:40.00>smile"
+    val playlists = listOf(
+        Playlist("pl-night", "Night Drive", "Slow-burning synths for empty roads", coverArt(4), tracks.filterIndexed { i, _ -> i % 2 == 0 }),
+        Playlist("pl-focus", "Deep Focus", "Long tracks, no surprises", coverArt(8), tracks.take(5)),
+        Playlist("pl-sun", "Sunday Gold", "Warm, bright, unhurried", coverArt(10), tracks.takeLast(5)),
+    )
+    val demoLyricsLrc = "[ti:Starlit Avenue]\n[00:04.00]<00:04.00>Streetlights <00:04.80>hum <00:05.30>a <00:05.60>quiet <00:06.20>tune\n[00:07.60]<00:07.60>Paper <00:08.10>moons <00:08.70>above <00:09.30>the <00:09.60>roofs\n[00:11.20]<00:11.20>Every <00:11.80>window <00:12.50>keeps <00:13.00>a <00:13.30>spark\n[00:14.80]<00:14.80>Hold <00:15.30>the <00:15.60>midnight <00:16.20>line <00:16.60>a <00:16.90>while\n[00:18.60]<00:18.60>Hold <00:19.10>the <00:19.40>chorus <00:20.10>in <00:20.40>your <00:20.80>hands\n[00:22.20]<00:22.20>Fold <00:22.70>the <00:23.00>static <00:23.70>into <00:24.20>plans\n[00:25.80]<00:25.80>We <00:26.20>were <00:26.50>never <00:27.10>out <00:27.50>of <00:27.80>time\n[00:29.40]<00:29.40>Just <00:29.90>a <00:30.20>little <00:30.80>out <00:31.20>of <00:31.50>line\n[00:33.00]<00:33.00>Sitara, <00:34.00>stay, <00:34.80>stay <00:35.60>a <00:35.90>while\n[00:37.40]<00:37.40>Turn <00:37.90>the <00:38.20>whole <00:38.70>night <00:39.20>into <00:39.70>a <00:40.00>smile"
     fun demoStreamUrl(index: Int) = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-${(index % 16) + 1}.mp3"
 }

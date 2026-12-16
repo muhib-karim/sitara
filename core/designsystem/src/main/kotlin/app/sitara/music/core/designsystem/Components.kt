@@ -58,7 +58,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -75,7 +74,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -99,14 +97,12 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -206,57 +202,41 @@ fun rememberLiquidGlassRenderEffect(size: Size, cornerRadiusPx: Float, bezelWidt
 private fun materialFill(material: SurfaceMaterial, isLight: Boolean): Color = when (material) {
     SurfaceMaterial.PURE_OLED -> if (isLight) Color.White else Color.Black
     SurfaceMaterial.STUDIO_MINIMAL -> if (isLight) SitaraColors.AlabasterElevated else SitaraColors.ObsidianElevated
-    SurfaceMaterial.LIQUID_GLASS -> if (isLight) Color(0xF2FFFFFF) else Color(0xFF101219)
+    SurfaceMaterial.LIQUID_GLASS -> if (isLight) Color(0xECFFFFFF) else Color(0xCC141418)
 }
 
 @Composable
 fun Modifier.glass(state: HazeState?, tint: Color, blurEnabled: Boolean = true): Modifier {
     val material = LocalSurfaceMaterial.current; val isLight = tint.luminance() > 0.5f; val base = materialFill(material, isLight)
+    if (tint.alpha >= 0.95f) return background(tint.copy(alpha = 1f))
     if (material != SurfaceMaterial.LIQUID_GLASS) return background(base)
     return if (state != null && blurEnabled && LocalArtworkWash.current && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val a = if (isLight) {
-            0.88f
+            0.86f
         } else if (tint.alpha < 0.99f) {
-            tint.alpha.coerceIn(0.42f, 0.92f)
+            tint.alpha.coerceIn(0.68f, 0.90f)
         } else {
-            0.56f
+            0.78f
         }
-        hazeEffect(state) { blurRadius = 28.dp; noiseFactor = 0f; tints = listOf(HazeTint(base.copy(a)), HazeTint(Color.White.copy(if (isLight) 0.16f else 0.04f))) }
+        hazeEffect(state) { blurRadius = 26.dp; noiseFactor = 0f; tints = listOf(HazeTint(base.copy(a)), HazeTint(Color.White.copy(if (isLight) 0.14f else 0.025f))) }
     } else {
-        background(base.copy(if (isLight) 0.94f else 0.86f))
+        background(base.copy(if (isLight) 0.94f else 0.88f))
     }
 }
 
 @Composable
 fun GlassSurface(modifier: Modifier = Modifier, haze: HazeState? = LocalGlassHaze.current, shape: Shape = RoundedCornerShape(SitaraRadius.Dock), tint: Color = MaterialTheme.colorScheme.surfaceContainerHigh, elevated: Boolean = false, content: @Composable BoxScope.() -> Unit) {
-    val material = LocalSurfaceMaterial.current; val wash = LocalArtworkWash.current; val density = LocalDensity.current; val isLight = tint.luminance() > 0.5f
+    val material = LocalSurfaceMaterial.current; val isLight = tint.luminance() > 0.5f
     if (material != SurfaceMaterial.LIQUID_GLASS) {
         val rimColor = if (isLight) Color.Black.copy(0.08f) else SitaraColors.ObsidianHairline
         val rim = if (material == SurfaceMaterial.PURE_OLED || isLight) Modifier.border(0.5.dp, rimColor, shape) else Modifier
-        val cast = if (isLight && elevated) Modifier.shadow(4.dp, shape, clip = false, ambientColor = Color.Black.copy(0.08f), spotColor = Color.Black.copy(0.08f)) else Modifier
+        val cast = if (isLight && elevated) Modifier.shadow(4.dp, shape, clip = false, ambientColor = Color.Black.copy(0.06f), spotColor = Color.Black.copy(0.06f)) else Modifier
         Box(modifier.then(cast).clip(shape).background(materialFill(material, isLight)).then(rim)) { content() }; return
     }
-    var sz by remember { mutableStateOf(Size.Zero) }
-    val cornerPx = remember(shape, sz, density) { if (sz.width < 2f || sz.height < 2f) {
-        0f
-    } else if (shape is CornerBasedShape) {
-        shape.topStart.toPx(sz, density)
-    } else {
-        minOf(sz.width, sz.height) * 0.25f
-    } }
-    val optical = if (wash) rememberLiquidGlassRenderEffect(sz, cornerPx, with(density) { (if (elevated) 10.dp else 8.dp).toPx() }, if (elevated) 0.34f else 0.26f, aberration = 0.16f, specularIntensity = if (elevated) 0.28f else 0.22f) else null
-    val bounce = if (isLight) Color.Black.copy(0.10f) else lerp(Color.White, SitaraColors.Saffron, 0.35f).copy(0.14f)
-    val hairline = Brush.linearGradient(0f to Color.White.copy(if (isLight) 0.96f else 0.34f), 0.38f to Color.White.copy(if (isLight) 0.42f else 0.06f), 0.78f to Color.White.copy(if (isLight) 0.14f else 0.04f), 1f to bounce)
-    val cast = if (isLight && elevated) Modifier.shadow(8.dp, shape, clip = false, ambientColor = Color.Black.copy(0.08f), spotColor = Color.Black.copy(0.10f)) else Modifier
-    Box(modifier.then(cast).onSizeChanged { Size(it.width.toFloat(), it.height.toFloat()).let { n -> if (n != sz) sz = n } }.clip(shape).border(0.6.dp, hairline, shape)) {
-        Box(Modifier.matchParentSize().then(if (optical != null) Modifier.graphicsLayer { renderEffect = optical } else Modifier).glass(haze, tint))
-        Box(Modifier.matchParentSize().drawWithCache { val sheen = Brush.linearGradient(0f to Color.White.copy(if (isLight) {
-            0.40f
-        } else if (elevated) {
-            0.12f
-        } else {
-            0.08f
-        }), 0.48f to Color.Transparent); onDrawBehind { drawRect(sheen) } })
+    val hairline = if (isLight) Color.Black.copy(0.08f) else Color.White.copy(if (elevated) 0.11f else 0.08f)
+    val cast = if (isLight && elevated) Modifier.shadow(6.dp, shape, clip = false, ambientColor = Color.Black.copy(0.06f), spotColor = Color.Black.copy(0.08f)) else Modifier
+    Box(modifier.then(cast).clip(shape).border(0.5.dp, hairline, shape)) {
+        Box(Modifier.matchParentSize().glass(haze, tint))
         content()
     }
 }
@@ -264,7 +244,7 @@ fun GlassSurface(modifier: Modifier = Modifier, haze: HazeState? = LocalGlassHaz
 @Composable
 fun GlassIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurface) {
     Box(modifier.size(SitaraSpacing.TouchTarget).tactilePressScale(1.06f).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-        GlassSurface(Modifier.size(38.dp), shape = CircleShape, tint = if (tint.luminance() < 0.35f) Color(0xF2FFFFFF) else Color(0xFF101219), elevated = true) { Icon(icon, label, Modifier.size(19.dp).align(Alignment.Center), tint = tint) }
+        GlassSurface(Modifier.size(38.dp), shape = CircleShape, tint = if (tint.luminance() < 0.35f) Color(0xF2FFFFFF) else Color(0xFF16161B), elevated = true) { Icon(icon, label, Modifier.size(19.dp).align(Alignment.Center), tint = tint) }
     }
 }
 
@@ -272,23 +252,19 @@ fun GlassIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modif
 fun PillButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, accent: Boolean = false) {
     val c = MaterialTheme.colorScheme; val dark = c.background.luminance() < 0.5f
     val bg = when {
-        accent -> c.primary
-        primary -> c.onSurface
-        dark -> Color(0xD8141720)
-        else -> Color(0xF2FFFFFF)
+        accent || primary -> c.primary
+        dark -> Color.White.copy(0.08f)
+        else -> Color.White
     }
-    val rim = when {
-        accent || primary -> Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
-        dark -> Brush.linearGradient(0f to Color.White.copy(0.30f), 0.45f to Color.White.copy(0.06f), 1f to Color.White.copy(0.14f))
-        else -> Brush.linearGradient(0f to Color.White.copy(0.96f), 0.5f to Color.Black.copy(0.06f), 1f to Color.Black.copy(0.11f))
+    val hairline = when {
+        accent || primary -> Color.Transparent
+        dark -> Color.White.copy(0.12f)
+        else -> Color.Black.copy(0.08f)
     }
-    val cast = if (!primary && !accent && !dark) Modifier.shadow(3.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(0.06f), spotColor = Color.Black.copy(0.08f)) else Modifier
-    val fg = when {
-        accent -> c.onPrimary
-        primary -> c.surface
-        else -> c.onSurface
-    }
-    Box(modifier.defaultMinSize(SitaraSpacing.TouchTarget, SitaraSpacing.TouchTarget).tactilePressScale(1.03f).then(cast).clip(CircleShape).background(bg).border(0.6.dp, rim, CircleShape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+    val cast = if (!primary && !accent && !dark) Modifier.shadow(2.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(0.05f), spotColor = Color.Black.copy(0.06f)) else Modifier
+    val fg = if (accent || primary) c.onPrimary else c.onSurface
+    val stroked = if (hairline != Color.Transparent) Modifier.border(0.5.dp, hairline, CircleShape) else Modifier
+    Box(modifier.defaultMinSize(SitaraSpacing.TouchTarget, SitaraSpacing.TouchTarget).tactilePressScale(1.03f).then(cast).clip(CircleShape).background(bg).then(stroked).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
         Text(label, color = fg, style = MaterialTheme.typography.labelLarge)
     }
 }
@@ -315,7 +291,7 @@ fun SitaraSwitch(checked: Boolean, modifier: Modifier = Modifier) {
 
 @Composable fun ScrollEdge(haze: HazeState, modifier: Modifier = Modifier, top: Boolean = true) {
     val fill = MaterialTheme.colorScheme.background
-    if (!top) { Box(modifier.background(Brush.verticalGradient(0f to Color.Transparent, 0.25f to fill.copy(0.12f), 0.65f to fill.copy(0.72f), 1f to fill.copy(0.96f)))); return }
+    if (!top) { Box(modifier.background(Brush.verticalGradient(0f to Color.Transparent, 0.20f to fill.copy(0.28f), 0.56f to fill.copy(0.90f), 1f to fill))); return }
     Box(modifier.glass(haze, fill).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache { val mask = Brush.verticalGradient(0f to Color.Black, 0.50f to Color.Black.copy(0.76f), 0.82f to Color.Black.copy(0.24f), 1f to Color.Transparent); onDrawWithContent { drawContent(); drawRect(mask, blendMode = BlendMode.DstIn) } })
 }
 
@@ -323,8 +299,8 @@ fun Modifier.horizontalFadeEdge(fadeLeft: Boolean, fadeRight: Boolean, edge: Dp 
     this
 } else {
     graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-        drawContent(); val f = (edge.toPx().coerceAtMost(size.width * 0.14f) / size.width.coerceAtLeast(1f)).coerceIn(0.01f, 0.25f)
-        drawRect(Brush.horizontalGradient(0f to Color.Black.copy(if (fadeLeft) 0.08f else 1f), f to Color.Black, 1f - f to Color.Black, 1f to Color.Black.copy(if (fadeRight) 0.08f else 1f)), blendMode = BlendMode.DstIn)
+        drawContent(); val f = (edge.toPx().coerceAtMost(size.width * 0.22f) / size.width.coerceAtLeast(1f)).coerceIn(0.01f, 0.28f)
+        drawRect(Brush.horizontalGradient(0f to Color.Black.copy(if (fadeLeft) 0.02f else 1f), f to Color.Black, 1f - f to Color.Black, 1f to Color.Black.copy(if (fadeRight) 0.02f else 1f)), blendMode = BlendMode.DstIn)
     }
 }
 
@@ -338,21 +314,22 @@ fun Modifier.tactilePressScale(pressedScale: Float = 1.04f, enabled: Boolean = t
 }
 
 @Composable
-fun TravellingGlassPillRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, haze: HazeState? = LocalGlassHaze.current, tint: Color = Color(0xFF101219), activeTextColor: Color = Color.White, inactiveTextColor: Color = SitaraColors.StageSecondary) {
+fun TravellingGlassPillRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, haze: HazeState? = LocalGlassHaze.current, tint: Color = Color(0xFF141418), activeTextColor: Color = Color.White, inactiveTextColor: Color = SitaraColors.StageSecondary) {
     if (labels.isEmpty()) return
-    val reduced = LocalReducedMotion.current; val safe = selectedIndex.coerceIn(0, labels.lastIndex)
-    val lensPos = animateFloatAsState(safe.toFloat(), SitaraMotion.orReduced(reduced, spring(0.72f, 420f)), label = "lensPos")
-    GlassSurface(modifier, haze, CircleShape, tint) {
+    val reduced = LocalReducedMotion.current; val safe = selectedIndex.coerceIn(0, labels.lastIndex); val isLight = tint.luminance() > 0.5f
+    val lensPos = animateFloatAsState(safe.toFloat(), SitaraMotion.orReduced(reduced, spring(0.76f, 440f)), label = "lensPos")
+    Box(modifier.clip(CircleShape).background(if (isLight) Color.Black.copy(0.05f) else Color.White.copy(0.07f))) {
         Box(Modifier.fillMaxWidth().padding(3.dp).drawWithCache {
-            val s = 0.65.dp.toPx(); val count = labels.size.coerceAtLeast(1)
+            val count = labels.size.coerceAtLeast(1)
             onDrawBehind {
                 val sw = size.width / count; val pos = lensPos.value.coerceIn(0f, (count - 1).toFloat())
-                val st = if (reduced) 0f else (sin((pos - floor(pos)) * PI.toFloat()) * 0.14f + abs(safe - pos).coerceAtMost(1f) * 0.06f).coerceAtMost(0.18f)
-                val lw = (sw * (1f + st)).coerceAtMost(size.width); val lh = (size.height * (1f - st * 0.14f)).coerceAtLeast(1f)
+                val st = if (reduced) 0f else (sin((pos - floor(pos)) * PI.toFloat()) * 0.10f + abs(safe - pos).coerceAtMost(1f) * 0.04f).coerceAtMost(0.14f)
+                val lw = (sw * (1f + st)).coerceAtMost(size.width); val lh = (size.height * (1f - st * 0.10f)).coerceAtLeast(1f)
                 val cx = ((pos + 0.5f) * sw).let { if (layoutDirection == LayoutDirection.Rtl) size.width - it else it }
                 val l = (cx - lw * 0.5f).coerceIn(0f, (size.width - lw).coerceAtLeast(0f)); val t = (size.height - lh) * 0.5f; val cr = CornerRadius(lh * 0.5f, lh * 0.5f)
-                drawRoundRect(Brush.linearGradient(0f to Color.White.copy(0.32f), 0.5f to lerp(Color.White, SitaraColors.Saffron, 0.16f).copy(0.14f), 1f to Color.White.copy(0.20f), start = Offset(l, t), end = Offset(l + lw, t + lh)), Offset(l, t), Size(lw, lh), cr)
-                drawRoundRect(Brush.linearGradient(0f to Color.White.copy(0.52f), 0.42f to Color.White.copy(0.10f), 1f to lerp(Color.White, SitaraColors.Saffron, 0.30f).copy(0.26f), start = Offset(l, t), end = Offset(l + lw, t + lh)), Offset(l + s * 0.5f, t + s * 0.5f), Size((lw - s).coerceAtLeast(1f), (lh - s).coerceAtLeast(1f)), cr, style = Stroke(s))
+                val pillFill = if (isLight) Color.White else Color.White.copy(0.15f)
+                drawRoundRect(pillFill, Offset(l, t), Size(lw, lh), cr)
+                drawRoundRect(Color.White.copy(if (isLight) 0.5f else 0.10f), Offset(l, t), Size(lw, lh), cr, style = Stroke(0.5.dp.toPx()))
             }
         }) { Row(Modifier.fillMaxWidth()) { labels.forEachIndexed { i, label -> val sel = i == safe; val c = animateColorAsState(if (sel) activeTextColor else inactiveTextColor, SitaraMotion.orReduced(reduced, SitaraMotion.fade(180)), label = "pillText").value; Box(Modifier.weight(1f).heightIn(min = 34.dp).clip(CircleShape).tactilePressScale(1.03f).selectable(sel, role = Role.Tab) { onSelect(i) }.padding(horizontal = 6.dp, vertical = 6.dp), Alignment.Center) { Text(label, color = c, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis) } } } }
     }
@@ -367,16 +344,17 @@ fun TravellingGlassPillRow(labels: List<String>, selectedIndex: Int, onSelect: (
     val c = MaterialTheme.colorScheme; val dark = c.background.luminance() < 0.5f
     val fill = when {
         selected -> c.primary
-        dark -> Color(0xCC161922)
-        else -> Color(0xF2FFFFFF)
+        dark -> SitaraColors.ObsidianElevated
+        else -> Color.White
     }
-    val rim = when {
-        selected -> Brush.linearGradient(0f to Color.White.copy(if (dark) 0.28f else 0.40f), 1f to Color.Transparent)
-        dark -> Brush.linearGradient(0f to Color.White.copy(0.28f), 0.48f to Color.White.copy(0.06f), 1f to Color.White.copy(0.12f))
-        else -> Brush.linearGradient(0f to Color.White, 0.55f to Color.Black.copy(0.07f), 1f to Color.Black.copy(0.10f))
+    val hairline = when {
+        selected -> Color.Transparent
+        dark -> Color.White.copy(0.10f)
+        else -> Color.Black.copy(0.08f)
     }
-    val cast = if (!selected && !dark) Modifier.shadow(2.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(0.06f), spotColor = Color.Black.copy(0.08f)) else Modifier
-    Text(label, modifier.defaultMinSize(SitaraSpacing.TouchTarget, SitaraSpacing.TouchTarget).then(cast).clip(CircleShape).background(fill).border(0.6.dp, rim, CircleShape).selectable(selected, role = Role.Tab, onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp), color = if (selected) c.onPrimary else c.onSurface, style = MaterialTheme.typography.labelLarge)
+    val cast = if (!selected && !dark) Modifier.shadow(2.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(0.05f), spotColor = Color.Black.copy(0.06f)) else Modifier
+    val stroked = if (hairline != Color.Transparent) Modifier.border(0.5.dp, hairline, CircleShape) else Modifier
+    Text(label, modifier.defaultMinSize(SitaraSpacing.TouchTarget, SitaraSpacing.TouchTarget).then(cast).clip(CircleShape).background(fill).then(stroked).selectable(selected, role = Role.Tab, onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp), color = if (selected) c.onPrimary else c.onSurface, style = MaterialTheme.typography.labelLarge)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -419,7 +397,7 @@ fun TravellingGlassPillRow(labels: List<String>, selectedIndex: Int, onSelect: (
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun SitaraSheet(onDismiss: () -> Unit, content: @Composable (close: (action: () -> Unit) -> Unit) -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true); val scope = rememberCoroutineScope()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) { content { action -> action(); scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } } }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface) { content { action -> action(); scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } } }
 }
 @Composable fun rememberPlaceholderPulse(): State<Float> = if (LocalReducedMotion.current) remember { mutableFloatStateOf(1f) } else rememberInfiniteTransition(label = "placeholder").animateFloat(1f, 0.45f, infiniteRepeatable(tween(900), RepeatMode.Reverse), "placeholderPulse")
 @Composable fun PlaceholderBlock(pulse: State<Float>, modifier: Modifier, shape: Shape = RoundedCornerShape(6.dp)) = Box(modifier.graphicsLayer { alpha = pulse.value }.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest))

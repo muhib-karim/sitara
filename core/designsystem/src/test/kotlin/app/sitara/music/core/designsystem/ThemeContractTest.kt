@@ -73,9 +73,11 @@ class ThemeContractTest {
     }
 
     @Test
-    fun `saffron is the brand primary, so the default look is unchanged`() {
-        assertEquals(sitaraColorScheme(true).primary, accentTone(AccentColor.SAFFRON, dark = true))
-        assertEquals(sitaraColorScheme(false).primary, accentTone(AccentColor.SAFFRON, dark = false))
+    fun `carbon primary is warm ivory in dark and obsidian ink in light, with saffron preserved as an accent`() {
+        assertEquals(Color(0xFFF5F5F7), sitaraColorScheme(true).primary)
+        assertEquals(Color(0xFF111113), sitaraColorScheme(false).primary)
+        assertEquals(SitaraColors.Saffron, accentTone(AccentColor.SAFFRON, dark = true))
+        assertEquals(SitaraColors.SaffronInk, accentTone(AccentColor.SAFFRON, dark = false))
     }
 
     @Test

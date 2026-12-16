@@ -2,6 +2,7 @@ package app.sitara.music
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -10,6 +11,7 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.util.LruCache
 import app.sitara.music.core.model.Artwork
 import coil3.ImageLoader
 import coil3.asImage
@@ -23,19 +25,24 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+private val NAMED_COVER_ASSET = Regex("^cover_(0[1-9]|10)\\.jpg$")
+private val sampleCoverCache = LruCache<String, Bitmap>(16)
+
 /**
- * Serves the sample catalogue's `sample:cover/` images without a network, drawn across 12 art-directed studio cover
- * compositions in the artwork's palette (debug and tests only, never in a release build). Every cover stays richly graded
- * and deterministic so blurred backdrops, typography and screenshots keep full fidelity.
+ * Serves the sample catalogue's `sample:cover/` images without a network from real editorial cover photography
+ * bundled in debug `assets/covers/cover_01.jpg`..`cover_10.jpg` (cached in memory, with deterministic procedural
+ * fallback if assets are unavailable). Debug and benchmark fixtures only — never in a release build.
  */
 internal fun sampleImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)
     .components {
         add(
             Interceptor { chain ->
-                val artwork = chain.request.data as Artwork
-                if (artwork.imageUrl.orEmpty().startsWith("sample:cover/")) {
+                val artwork = chain.request.data as? Artwork ?: return@Interceptor chain.proceed()
+                val url = artwork.imageUrl.orEmpty()
+                if (url.startsWith("sample:cover/")) {
                     // A memory-cache hit is never crossfaded, and a fade timed by the wall clock would make screenshots flaky.
-                    SuccessResult(drawSampleCover(artwork).asImage(), chain.request, DataSource.MEMORY_CACHE)
+                    val bitmap = loadSampleCoverAsset(context, url) ?: drawSampleCover(artwork)
+                    SuccessResult(bitmap.asImage(), chain.request, DataSource.MEMORY_CACHE)
                 } else {
                     ErrorResult(null, chain.request, IOException("No sample cover for ${artwork.imageUrl}"))
                 }
@@ -44,6 +51,23 @@ internal fun sampleImageLoader(context: Context): ImageLoader = ImageLoader.Buil
     }
     .coroutineContext(EmptyCoroutineContext)
     .build()
+
+private fun loadSampleCoverAsset(context: Context, url: String): Bitmap? {
+    val suffix = url.removePrefix("sample:cover/")
+    val assetFile = if (NAMED_COVER_ASSET.matches(suffix)) {
+        suffix
+    } else {
+        val index = ((url.hashCode() and 0x7FFFFFFF) % 10) + 1
+        "cover_%02d.jpg".format(index)
+    }
+    val assetPath = "covers/$assetFile"
+    sampleCoverCache.get(assetPath)?.let { return it }
+    return runCatching {
+        context.assets.open(assetPath).use(BitmapFactory::decodeStream)
+    }.getOrNull()?.also { decoded ->
+        sampleCoverCache.put(assetPath, decoded)
+    }
+}
 
 private fun drawSampleCover(artwork: Artwork): Bitmap {
     val colors = artwork.colors.ifEmpty { listOf(0xFFE5A93B.toInt(), 0xFF6C5CE7.toInt(), 0xFF0E1118.toInt()) }

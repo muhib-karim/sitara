@@ -83,6 +83,7 @@ import app.sitara.music.core.designsystem.PillButton
 import app.sitara.music.core.designsystem.PlaceholderBlock
 import app.sitara.music.core.designsystem.SectionHeader
 import app.sitara.music.core.designsystem.SelectionPill
+import app.sitara.music.core.designsystem.SitaraColors
 import app.sitara.music.core.designsystem.SitaraIcons
 import app.sitara.music.core.designsystem.SitaraRadius
 import app.sitara.music.core.designsystem.SitaraSheet
@@ -90,6 +91,7 @@ import app.sitara.music.core.designsystem.SitaraSpacing
 import app.sitara.music.core.designsystem.TrackRow
 import app.sitara.music.core.designsystem.byline
 import app.sitara.music.core.designsystem.displayName
+import app.sitara.music.core.designsystem.horizontalFadeEdge
 import app.sitara.music.core.designsystem.preview
 import app.sitara.music.core.designsystem.previewOnLongClick
 import app.sitara.music.core.designsystem.rememberPlaceholderPulse
@@ -169,7 +171,7 @@ fun searchStates(queries: Flow<String>, retries: Flow<Unit>, debounceMs: Long, f
             }
         } else {
             if (landing.suggestions.isNotEmpty()) item("suggestions") { Suggestions(landing.suggestions, pick) }
-            item("filters") { Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = SitaraSpacing.Gutter, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { SearchFilter.entries.forEach { SelectionPill(it.displayName(), it == filter, { onFilterChange(it) }) } } }
+            item("filters") { Row(Modifier.horizontalFadeEdge(fadeLeft = false, fadeRight = true, edge = 16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = SitaraSpacing.Gutter, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { SearchFilter.entries.forEach { SelectionPill(it.displayName(), it == filter, { onFilterChange(it) }) } } }
             val current = query.trim(); val kept = { actions.saveSearch(current) }
             if (filter == SearchFilter.SONGS) itemsIndexed(onThisPhone, key = { _, t -> "phone-${t.id}" }) { i, t -> TrackRow(t, { kept(); onPlay(onThisPhone, i) }, onMore = { onTrackMenu(t) }) { OnThisPhoneBadge() } }
             when {
@@ -253,16 +255,16 @@ private fun pickTopMatch(results: SearchResults, filter: SearchFilter): TopSearc
         is TopSearchMatch.ArtistMatch -> ""
         is TopSearchMatch.PlaylistMatch -> match.playlist.curator
     }
-    val rim = Brush.linearGradient(0f to Color.White.copy(if (dark) 0.28f else 0.96f), 0.5f to c.primary.copy(if (dark) 0.18f else 0.14f), 1f to if (dark) Color.White.copy(0.08f) else Color.Black.copy(0.09f))
-    val cast = if (!dark) Modifier.shadow(6.dp, shape, clip = false, ambientColor = Color.Black.copy(0.08f), spotColor = Color.Black.copy(0.10f)) else Modifier
+    val hairline = if (dark) SitaraColors.ObsidianHairline else SitaraColors.AlabasterHairline
+    val cast = if (!dark) Modifier.shadow(4.dp, shape, clip = false, ambientColor = Color.Black.copy(0.06f), spotColor = Color.Black.copy(0.08f)) else Modifier
     Row(
         Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 4.dp).fillMaxWidth().then(cast).clip(shape)
-            .background(if (dark) Color(0xCC161923) else Color(0xF5FFFFFF))
+            .background(if (dark) SitaraColors.ObsidianElevated else Color.White)
             .drawWithCache {
-                val glow = Brush.radialGradient(listOf(c.primary.copy(if (dark) 0.18f else 0.08f), Color.Transparent), Offset(size.width * 0.14f, size.height * 0.2f), size.maxDimension * 0.72f)
+                val glow = Brush.radialGradient(listOf(c.primary.copy(if (dark) 0.08f else 0.05f), Color.Transparent), Offset(size.width * 0.14f, size.height * 0.2f), size.maxDimension * 0.72f)
                 onDrawBehind { drawRect(glow) }
             }
-            .border(0.6.dp, rim, shape)
+            .border(0.5.dp, hairline, shape)
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
             .semantics(mergeDescendants = true) {}
             .padding(14.dp),
@@ -321,9 +323,9 @@ private fun LazyListScope.searchResults(results: SearchResults, filter: SearchFi
 
 @Composable private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSearch: () -> Unit, modifier: Modifier) = MaterialTheme.colorScheme.let { c ->
     val dark = c.background.luminance() < 0.5f; val desc = stringResource(R.string.search_title)
-    val rim = Brush.linearGradient(0f to Color.White.copy(if (dark) 0.28f else 0.96f), 0.5f to Color.White.copy(0.08f), 1f to if (dark) Color.White.copy(0.14f) else Color.Black.copy(0.10f))
-    val cast = if (!dark) Modifier.shadow(4.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(0.07f), spotColor = Color.Black.copy(0.09f)) else Modifier
-    Row(Modifier.padding(horizontal = SitaraSpacing.Gutter).fillMaxWidth().defaultMinSize(minHeight = 56.dp).then(cast).clip(CircleShape).background(if (dark) Color(0xD9161922) else Color(0xF5FFFFFF)).border(0.6.dp, rim, CircleShape).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    val hairline = if (dark) SitaraColors.ObsidianHairline else SitaraColors.AlabasterHairline
+    val cast = if (!dark) Modifier.shadow(3.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(0.05f), spotColor = Color.Black.copy(0.07f)) else Modifier
+    Row(Modifier.padding(horizontal = SitaraSpacing.Gutter).fillMaxWidth().defaultMinSize(minHeight = 54.dp).then(cast).clip(CircleShape).background(if (dark) SitaraColors.ObsidianElevated else Color.White).border(0.5.dp, hairline, CircleShape).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(SitaraIcons.Search, null, tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp))
         BasicTextField(query, onQueryChange, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch() }), modifier = modifier.weight(1f).padding(vertical = 16.dp).semantics { contentDescription = desc }.onPreviewKeyEvent { e -> (e.key == Key.Enter || e.key == Key.NumPadEnter).also { if (it && e.type == KeyEventType.KeyUp) onSearch() } }, decorationBox = { input -> Box { if (query.isEmpty()) Text(stringResource(R.string.search_hint), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge); input() } })
         if (query.isNotEmpty()) GlassIconButton(SitaraIcons.Close, stringResource(R.string.search_clear_search), { onQueryChange("") }) else Spacer(Modifier.width(12.dp))

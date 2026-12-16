@@ -177,4 +177,53 @@ class DesktopV5FeaturesTest {
         val styles = SampleCatalog.tracks.map { editorialStyleIndex(it.artwork, it.id) }.toSet()
         assertTrue(styles.size >= 5, "Expected at least 5 distinct cover styles across sample tracks, got $styles")
     }
+
+    @Test
+    fun `DesktopArtworkCache maps sample and explicit covers to real bundled JPEG photography`() {
+        assertEquals("/covers/cover_03.jpg", DesktopArtworkCache.bundledCoverResource("sample:cover/cover_03.jpg"))
+        assertEquals("/covers/cover_10.jpg", DesktopArtworkCache.bundledCoverResource("sample:cover/cover_10.jpg"))
+        assertEquals("/covers/cover_05.jpg", DesktopArtworkCache.bundledCoverResource(null, fallbackIndex = 5))
+
+        val albumPaths = SampleCatalog.albums.map { DesktopArtworkCache.bundledCoverResource(it.artwork.imageUrl) }.toSet()
+        assertEquals(SampleCatalog.albums.size, albumPaths.size, "Expected distinct covers across SampleCatalog albums, got $albumPaths")
+
+        for (i in 1..10) {
+            val bytes = DesktopArtworkCache.loadBundledBytes(null, fallbackIndex = i)
+            assertNotNull(bytes, "Missing bundled cover resource $i")
+            assertTrue(bytes!!.size > 4_000, "Expected real JPEG payload for cover $i")
+            assertEquals(0xFF.toByte(), bytes[0])
+            assertEquals(0xD8.toByte(), bytes[1])
+        }
+    }
+
+    @Test
+    fun `DesktopController TV mode toggles cleanly and TvNavState navigates spatial zones`(@TempDir tempDir: Path) = runTest {
+        val (controller, _) = createController(tempDir)
+        advanceUntilIdle()
+
+        assertFalse(controller.state.value.isTvModeOpen)
+        controller.setCinemaStageOpen(true)
+        assertTrue(controller.state.value.isCinemaStageOpen)
+
+        controller.toggleTvMode()
+        assertTrue(controller.state.value.isTvModeOpen)
+        assertFalse(controller.state.value.isCinemaStageOpen)
+
+        controller.setTvModeOpen(false)
+        assertFalse(controller.state.value.isTvModeOpen)
+
+        var nav = TvNavState(section = TvSection.HOME, zone = TvFocusZone.ALBUMS, albumIndex = 0)
+        nav = nav.moveRight(albumCount = 5)
+        assertEquals(1, nav.albumIndex)
+        nav = nav.moveLeft()
+        assertEquals(0, nav.albumIndex)
+        nav = nav.moveLeft()
+        assertEquals(TvFocusZone.NAV, nav.zone)
+        nav = nav.moveDown(albumCount = 5, trackCount = 8)
+        assertEquals(TvSection.NOW_PLAYING, nav.section)
+        nav = nav.moveRight(albumCount = 5)
+        assertEquals(TvFocusZone.TRANSPORT, nav.zone)
+
+        controller.shutdown()
+    }
 }

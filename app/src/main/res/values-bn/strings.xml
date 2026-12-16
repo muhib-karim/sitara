@@ -54,4 +54,92 @@
     <string name="app_widget_pause">বিরতি</string>
     <string name="app_widget_play">বাজান</string>
     <string name="app_share_image_failed">ছবিটি শেয়ার করা যায়নি। আবার চেষ্টা করুন।</string>
+
+    <!-- 10-foot Android TV / Google TV Leanback UI -->
+    <string name="tv_edition_badge">লিভিং রুম</string>
+    <string name="tv_nav_home">হোম</string>
+    <string name="tv_nav_search">খুঁজুন</string>
+    <string name="tv_nav_library">লাইব্রেরি</string>
+    <string name="tv_nav_now_playing">এখন বাজছে</string>
+    <string name="tv_nav_connect">কানেক্ট</string>
+
+    <string name="tv_hero_featured">ফিচার্ড</string>
+    <string name="tv_hero_now_playing">এখন বাজছে</string>
+    <string name="tv_hero_play">বাজান</string>
+    <string name="tv_hero_resume">আবার বাজান</string>
+    <string name="tv_hero_shuffle">শাফেল</string>
+    <string name="tv_hero_open_cinema">সিনেমা মোড</string>
+    <string name="tv_home_listen_again">আবার শুনুন</string>
+    <string name="tv_home_new_releases">নতুন রিলিজ</string>
+    <string name="tv_home_mixed_for_you">আপনার জন্য মিক্স</string>
+    <string name="tv_home_quick_picks">কুইক পিকস</string>
+    <string name="tv_home_your_likes">আপনার পছন্দ</string>
+    <string name="tv_home_jump_back_in">ফিরে শুনুন</string>
+    <string name="tv_home_artists">পছন্দের হতে পারে এমন শিল্পী</string>
+    <string name="tv_home_loading">আপনার লিভিং-রুম স্টেজ লোড হচ্ছে…</string>
+    <string name="tv_home_offline">ক্যাটালগে পৌঁছানো যায়নি</string>
+    <string name="tv_retry">আবার চেষ্টা করুন</string>
+    <string name="tv_back">ফিরে যান</string>
+    <string name="tv_play_all">সব বাজান</string>
+    <string name="tv_artist_subtitle">শিল্পী</string>
+    <string name="tv_playlist_subtitle">প্লেলিস্ট</string>
+    <plurals name="tv_songs_count">
+        <item quantity="one">%dটি গান</item>
+        <item quantity="other">%dটি গান</item>
+    </plurals>
+    <string name="tv_rail_now_playing_idle">বাজানোর জন্য প্রস্তুত</string>
+    <string name="tv_rail_choose_track">শুরু করতে যেকোনো কার্ড বেছে নিন</string>
+
+    <string name="tv_cinema_nothing_playing">কিছুই বাজছে না</string>
+    <string name="tv_cinema_choose_prompt">হোম, খুঁজুন বা লাইব্রেরি থেকে একটি গান বেছে নিন</string>
+    <string name="tv_cinema_lyrics_loading">লিরিক্স খোঁজা হচ্ছে…</string>
+    <string name="tv_cinema_lyrics_empty">এই গানের জন্য এখনো সিঙ্ক করা লিরিক্স নেই</string>
+    <string name="tv_cinema_lyrics_credit">লিরিক্স · %1$s</string>
+    <string name="tv_transport_previous">আগেরটি</string>
+    <string name="tv_transport_play">বাজান</string>
+    <string name="tv_transport_pause">বিরতি</string>
+    <string name="tv_transport_next">পরেরটি</string>
+    <string name="tv_transport_shuffle">শাফেল</string>
+    <string name="tv_transport_repeat">রিপিট</string>
+    <string name="tv_transport_repeat_one">একটি রিপিট</string>
+    <string name="tv_transport_like">পছন্দ</string>
+    <string name="tv_transport_unlike">পছন্দ সরান</string>
+    <string name="tv_signal_default">48 kHz · 32-BIT</string>
+    <string name="tv_signal_format">%1$d kHz · %2$s</string>
+    <string name="tv_up_next">এরপর</string>
+
+    <string name="tv_search_title">খুঁজুন</string>
+    <string name="tv_search_hint">গান, অ্যালবাম, শিল্পী, প্লেলিস্ট</string>
+    <string name="tv_search_clear">মুছুন</string>
+    <string name="tv_search_recent">সাম্প্রতিক খোঁজা</string>
+    <string name="tv_search_moods">মুড ও ধরন</string>
+    <string name="tv_search_results_songs">গান</string>
+    <string name="tv_search_results_albums">অ্যালবাম</string>
+    <string name="tv_search_results_artists">শিল্পী</string>
+    <string name="tv_search_results_playlists">প্লেলিস্ট</string>
+    <string name="tv_search_searching">খোঁজা হচ্ছে…</string>
+    <string name="tv_search_empty">“%1$s”-এর কোনো ফলাফল নেই</string>
+    <string name="tv_search_failed">অনুসন্ধান সম্পন্ন হয়নি</string>
+
+    <string name="tv_library_title">লাইব্রেরি</string>
+    <string name="tv_library_liked">পছন্দের গান</string>
+    <string name="tv_library_recent">সম্প্রতি বাজানো</string>
+    <string name="tv_library_playlists">প্লেলিস্ট</string>
+    <string name="tv_library_albums">সেভ করা অ্যালবাম</string>
+    <string name="tv_library_artists">সেভ করা শিল্পী</string>
+    <string name="tv_library_empty">আপনার লিভিং-রুম লাইব্রেরি খালি</string>
+    <string name="tv_library_loading">লাইব্রেরি লোড হচ্ছে…</string>
+    <string name="tv_library_failed">লাইব্রেরি লোড করা যায়নি</string>
+
+    <string name="tv_connect_title">সিতারা কানেক্ট</string>
+    <string name="tv_connect_subtitle">একই ওয়াই-ফাইয়ের যেকোনো ফোন দিয়ে স্ক্যান করে সোফা থেকেই প্লেব্যাক, কিউ ও ভলিউম নিয়ন্ত্রণ করুন।</string>
+    <string name="tv_connect_enable">কানেক্ট সার্ভার চালু করুন</string>
+    <string name="tv_connect_disable">কানেক্ট বন্ধ করুন</string>
+    <string name="tv_connect_status_running">লিভিং-রুম ওয়াই-ফাইয়ে চালু</string>
+    <string name="tv_connect_status_starting">লোকাল সার্ভার চালু হচ্ছে…</string>
+    <string name="tv_connect_status_off">সার্ভার বন্ধ আছে</string>
+    <string name="tv_connect_status_failed">লোকাল সার্ভার চালু করা যায়নি</string>
+    <string name="tv_connect_url_label">সার্ভার ইউআরএল</string>
+    <string name="tv_connect_pin_label">পেয়ারিং পিন</string>
+    <string name="tv_connect_scan_hint">আপনার ফোনের ক্যামেরা বা সিতারা অ্যাপ এখানে ধরুন</string>
 </resources>

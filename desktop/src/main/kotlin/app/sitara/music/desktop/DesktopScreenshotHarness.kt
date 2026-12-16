@@ -37,12 +37,13 @@ object DesktopScreenshotHarness {
         return try {
             seedShowcaseState(ctrl, backend, clock)
             listOf(
-                "desktop_home_stage.png" to { ctrl.navigate(DesktopDestination.HOME); ctrl.setCinemaStageOpen(false); ctrl.closeSignalPath(); ctrl.closePosterStudio(); ctrl.selectRightPanelTab(RightPanelTab.LYRICS); ctrl.setDemoMixTransition(DesktopMixTransition(SampleCatalog.tracks[0].title, SampleCatalog.tracks[1].title, AutomixBlend(118, 122, 8), 0.44f, 0.77f, 0.64f, 3_400L, "8A", "9A")) },
-                "desktop_cinema_lyrics.png" to { ctrl.setDemoMixTransition(null); ctrl.setCinemaStageOpen(true) },
-                "desktop_equalizer.png" to { ctrl.setCinemaStageOpen(false); ctrl.closeSignalPath(); ctrl.navigate(DesktopDestination.EQUALIZER) },
-                "desktop_signal_path.png" to { ctrl.setCinemaStageOpen(false); ctrl.navigate(DesktopDestination.EQUALIZER); ctrl.openSignalPath() },
-                "desktop_poster_studio.png" to { ctrl.closeSignalPath(); ctrl.navigate(DesktopDestination.HOME); ctrl.openPosterStudio() },
-                "desktop_taste_dna.png" to { ctrl.closePosterStudio(); ctrl.navigate(DesktopDestination.LIBRARY); ctrl.selectLibrarySection(LibrarySection.STATS) },
+                "desktop_home_stage.png" to { ctrl.setTvModeOpen(false); ctrl.navigate(DesktopDestination.HOME); ctrl.setCinemaStageOpen(false); ctrl.closeSignalPath(); ctrl.closePosterStudio(); ctrl.selectRightPanelTab(RightPanelTab.LYRICS); ctrl.setDemoMixTransition(DesktopMixTransition(SampleCatalog.tracks[0].title, SampleCatalog.tracks[1].title, AutomixBlend(118, 122, 8), 0.44f, 0.77f, 0.64f, 3_400L, "8A", "9A")) },
+                "desktop_cinema_lyrics.png" to { ctrl.setDemoMixTransition(null); ctrl.setTvModeOpen(false); ctrl.setCinemaStageOpen(true) },
+                "desktop_equalizer.png" to { ctrl.setCinemaStageOpen(false); ctrl.setTvModeOpen(false); ctrl.closeSignalPath(); ctrl.navigate(DesktopDestination.EQUALIZER) },
+                "desktop_signal_path.png" to { ctrl.setCinemaStageOpen(false); ctrl.setTvModeOpen(false); ctrl.navigate(DesktopDestination.EQUALIZER); ctrl.openSignalPath() },
+                "desktop_poster_studio.png" to { ctrl.closeSignalPath(); ctrl.setTvModeOpen(false); ctrl.navigate(DesktopDestination.HOME); ctrl.openPosterStudio() },
+                "desktop_taste_dna.png" to { ctrl.closePosterStudio(); ctrl.setTvModeOpen(false); ctrl.navigate(DesktopDestination.LIBRARY); ctrl.selectLibrarySection(LibrarySection.STATS) },
+                "desktop_tv_bigpicture.png" to { ctrl.closePosterStudio(); ctrl.closeSignalPath(); ctrl.setCinemaStageOpen(false); ctrl.navigate(DesktopDestination.HOME); ctrl.setTvModeOpen(true) },
             ).map { (name, setup) -> setup(); captureScene(outputDir.resolve(name), ctrl) }
         } finally {
             ctrl.shutdown(); scope.cancel(); runCatching { Files.walk(tmp).sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) }
@@ -72,12 +73,12 @@ object DesktopScreenshotHarness {
     private fun w(text: String, s: Long, e: Long) = LyricsWord(text, s, e)
     private fun buildDemoLyrics() = Lyrics(
         listOf(
-            LyricsLine(4_000L, 8_200L, "Streetlights hum a quiet tune", listOf(w("Streetlights", 4_000L, 5_100L), w("hum", 5_100L, 5_700L), w("a", 5_700L, 6_000L), w("quiet", 6_000L, 7_000L), w("tune", 7_000L, 8_200L)), LyricVoice.LEAD),
-            LyricsLine(8_400L, 13_200L, "আকাশ জুড়ে তারার আলোয় ভাসে", voice = LyricVoice.LEAD, backgroundText = "(echoes in the velvet dark)"),
-            LyricsLine(13_400L, 18_800L, "Sitara, light the midnight dark", listOf(w("Sitara,", 13_400L, 14_700L), w("light", 14_700L, 15_500L), w("the", 15_500L, 16_000L), w("midnight", 16_000L, 17_400L), w("dark", 17_400L, 18_800L)), LyricVoice.LEAD, backgroundText = "(stay a little longer with the stars)"),
+            LyricsLine(4_000L, 8_200L, "After rain along the river quay", listOf(w("After ", 4_000L, 4_800L), w("rain ", 4_800L, 5_500L), w("along ", 5_500L, 6_200L), w("the ", 6_200L, 6_700L), w("river ", 6_700L, 7_400L), w("quay", 7_400L, 8_200L)), LyricVoice.LEAD),
+            LyricsLine(8_400L, 13_200L, "আকাশ জুড়ে তারার আলোয় ভাসে", voice = LyricVoice.LEAD, backgroundText = "(soft tide beneath the harbor pier)"),
+            LyricsLine(13_400L, 18_800L, "Warm brass echoes down the quiet hall", listOf(w("Warm ", 13_400L, 14_200L), w("brass ", 14_200L, 14_900L), w("echoes ", 14_900L, 15_800L), w("down ", 15_800L, 16_500L), w("the ", 16_500L, 17_000L), w("quiet ", 17_000L, 17_900L), w("hall", 17_900L, 18_800L)), LyricVoice.LEAD, backgroundText = "(distant chords across the open square)"),
             LyricsLine(19_000L, 23_800L, "আমার সোনার বাংলা সুরে ভেসে যায়", voice = LyricVoice.LEAD),
-            LyricsLine(24_000L, 27_400L, "(hold the chorus in your hands)", voice = LyricVoice.BACKGROUND),
-            LyricsLine(27_600L, 32_600L, "We were never out of time, just glowing out of line", voice = LyricVoice.LEAD),
+            LyricsLine(24_000L, 27_400L, "(hold the cadence till the evening clears)", voice = LyricVoice.BACKGROUND),
+            LyricsLine(27_600L, 32_600L, "Lanterns flicker by the stone canal", voice = LyricVoice.LEAD),
         ),
         synced = true, source = "LRCLIB", licensor = "Sitara Sync",
     )

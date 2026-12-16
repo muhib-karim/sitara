@@ -1,20 +1,21 @@
 {
-  "name": "Sitara Web Studio",
+  "name": "Sitara v6.0 Studio",
   "short_name": "Sitara",
-  "description": "Sitara v5.0 installable studio with 10-band Web Audio EQ, AutoEQ headphone profiles, Rust WASM search & karaoke, SponsorBlock timelines, and LAN Jam.",
+  "description": "Sitara v6.0 installable studio with 10-band Web Audio EQ, AutoEQ headphone profiles, Rust WASM search & karaoke, SponsorBlock timelines, and LAN Jam.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#09090D",
-  "theme_color": "#09090D",
+  "background_color": "#08080A",
+  "theme_color": "#08080A",
   "categories": ["music", "entertainment", "utilities"],
   "icons": [
     { "src": "../assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "../assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ],
   "shortcuts": [
-    { "name": "Open Stage", "short_name": "Stage", "url": "./#stage" },
+    { "name": "Home", "short_name": "Home", "url": "./#home" },
+    { "name": "Now Playing", "short_name": "Playing", "url": "./#stage" },
     { "name": "Equalizer & AutoEQ", "short_name": "Equalizer", "url": "./#eq" },
     { "name": "Local Library", "short_name": "Library", "url": "./#library" }
   ]

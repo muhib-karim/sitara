@@ -114,6 +114,8 @@ import app.sitara.music.source.fake.FakeMusicSource
 import app.sitara.music.source.fake.SampleCatalog
 import app.sitara.music.source.lyrics.LyricsMatch
 import app.sitara.music.source.lyrics.TranslationProblem
+import app.sitara.music.tv.SitaraTvShell
+import app.sitara.music.tv.TvDestination
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -401,7 +403,7 @@ class ScreenshotTest {
     @Test fun translationLanguages() = sheet("translation_languages") { TranslationLanguages("es") {} }
     @Test fun lyricsPicking() = shot("lyrics_picking", dark = true, expanded = true, page = 1) {
         compose.onNodeWithText("Every window keeps a spark").performTouchInput { longClick() }
-        compose.onNodeWithText("Sitara, light the dark").performClick()
+        compose.onNodeWithText("Hold the midnight line a while").performClick()
     }
     @Test fun lyricCardArtwork() = sheet("lyric_card_artwork") { LyricShareCard(LyricCardStyle.ARTWORK, cardLines, track, "Lyrics from LRCLIB") }
     @Test fun lyricCardColour() = sheet("lyric_card_colour") { LyricShareCard(LyricCardStyle.COLOUR, cardLines, track, "Lyrics from LRCLIB") }
@@ -851,6 +853,53 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = "w320dp-h720dp-xxhdpi")
     fun searchNarrowLargeText() = shot("search_narrow_large_text", dark = true, tab = Tab.SEARCH, fontScale = 2f)
+
+    private fun tvShot(
+        name: String,
+        destination: TvDestination = TvDestination.HOME,
+        playerState: PlayerUiState = playing,
+        homeFeed: HomeFeed = home,
+    ) {
+        val settings = SitaraSettings(
+            darkMode = DarkMode.DARK,
+            dynamicColor = false,
+            reducedMotion = true,
+        )
+        compose.setContent {
+            SitaraTvShell(
+                settings = settings,
+                home = homeFeed,
+                library = LibraryState.Ready(sampleSavedLibrary(library)),
+                query = "",
+                searchFilter = SearchFilter.SONGS,
+                search = SearchState.Idle,
+                player = playerState,
+                actions = PlayerActions.None,
+                details = SampleDetailPages(source),
+                onQueryChange = {},
+                onSearchFilterChange = {},
+                onRetrySearch = {},
+                onPlay = { _, _ -> },
+                onShuffle = {},
+                onSettingsChange = {},
+                initialDestination = destination,
+                searchLanding = searchLanding,
+            )
+        }
+        compose.onRoot().captureRoboImage("src/test/screenshots/${name}_dark.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-xhdpi")
+    fun tvHomeDark() = tvShot("tv_home", TvDestination.HOME)
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-xhdpi")
+    fun tvCinemaDark() = tvShot("tv_cinema", TvDestination.NOW_PLAYING)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun tabletHomeDark() = shot("tablet_home", dark = true)
 }
 
 /** Shows one page whatever route is open, so a screenshot needs no catalogue. */

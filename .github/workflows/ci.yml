@@ -45,6 +45,7 @@ jobs:
         run: |
           node --check site/shared.js
           node --check site/app.js
+          node --check site/tv/tv.js
           node --check site/studio/sitara-core-bridge.js
           node --check site/studio/shader.js
           node --check site/studio/poster.js

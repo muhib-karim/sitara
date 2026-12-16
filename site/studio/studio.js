@@ -1,32 +1,47 @@
-/* Sitara Web Studio v4.0 NOVA Runtime */
+/* Sitara Web Studio v6.0 Runtime: Separated Home & Now Playing, Hardware EQ, Auto-Collapsing Drawer & Carbon Cinema */
 (() => {
   "use strict";
 
   const S = window.SitaraShared;
-  const { $, $$, el, setText, setHidden, toggleCls, bindClicks, bindChanges, bindRanges, renderSeg, fillSelect, buildEqBands, renderSignalList, formatTime, isReducedMotion, PALETTES, EQ_LABELS, EQ_PRESETS, AUTOEQ_PROFILES, isRtlText, transliterateText, camelotDistance } = S;
+  const { $, $$, el, setText, setHidden, toggleCls, bindClicks, bindChanges, bindRanges, renderSeg, fillSelect, buildEqBands, renderSignalList, drawLogEqCurve, formatTime, isReducedMotion, PALETTES, EQ_LABELS, EQ_PRESETS, AUTOEQ_PROFILES, isRtlText, trackHasNonLatin, transliterateText, camelotDistance, coverSrc } = S;
   const core = window.SitaraCore || null, dspEngine = core?.createDspEngine?.(256, 24) || null;
   core?.initWasm?.().then(() => { rebuildTrackSearchIndex(); renderTrackLists(true); updateSignalIndicators(); }).catch(() => {});
   if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 
   const sprite = $("sitara-sprite");
   if (sprite) {
-    const p = (d, sw = 1.9) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    sprite.innerHTML = `<defs><linearGradient id="st-u" x1="22" y1="22" x2="86" y2="86" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFF8DF"/><stop offset="55%" stop-color="#F5B841"/><stop offset="100%" stop-color="#B86B0A"/></linearGradient></defs>` + [
-      ["brand", "0 0 108 108", `<rect width="108" height="108" rx="26" fill="#0B0D14"/><rect x="1" y="1" width="106" height="106" rx="25" fill="none" stroke="rgba(245,184,65,0.44)" stroke-width="2"/><ellipse cx="54" cy="54" rx="39" ry="12.5" transform="rotate(-22 54 54)" fill="none" stroke="url(#st-u)" stroke-opacity="0.72" stroke-width="2.2"/><path d="M54,22 Q55,38.74 64.72,46.76 Q51.65,53.33 37.67,57.69 Q31.13,54.54 22,54 Q52.2,52.2 54,22 Z" fill="url(#st-u)"/><path d="M70.33,50.31 Q76.87,53.46 86,54 Q55.8,55.8 54,86 Q53,69.26 43.28,61.24 Q57.25,56.89 70.33,50.31 Z" fill="url(#st-u)"/>`],
-      ["search", 0, `<circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/>${p("M19.5 19.5l-3.6-3.6", 2)}`], ["stage", 0, `<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.2 8.7a.7.7 0 0 1 1-.6l5.2 3.3a.7.7 0 0 1 0 1.2l-5.2 3.3a.7.7 0 0 1-1-.6V8.7z" fill="currentColor"/>`],
-      ["library", 0, p("M4 6.5h16M4 12h16M4 17.5h11", 1.8)], ["eq", 0, `${p("M5 19V9M12 19V5M19 19v-7")}<circle cx="5" cy="9" r="2.1" fill="currentColor"/><circle cx="12" cy="5" r="2.1" fill="currentColor"/><circle cx="19" cy="12" r="2.1" fill="currentColor"/>`],
-      ["connect", 0, `${p("M4 7h16M4 12h16M4 17h16", 1.8)}<circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="17" r="2" fill="currentColor"/>`], ["signal", 0, `${p("M12 3v18M12 6l4 2.5M12 12l-4 2.5", 1.8)}<circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/>`],
-      ["poster", 0, `<rect x="4" y="3.5" width="16" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>${p("M8 9h8M8 13h5M8 17h7", 1.8)}`], ["dna", 0, `<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="10" ry="3.5" transform="rotate(-24 12 12)" fill="none" stroke="currentColor" stroke-width="1.5"/>`],
-      ["plus", 0, p("M12 5v14M5 12h14", 2)], ["upload", 0, p("M12 16V4m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2", 1.85)], ["cinema", 0, p("M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4")], ["lyrics", 0, p("M5 7h14M5 12h10M5 17h12")],
-      ["more", 0, `<circle cx="6" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18" cy="12" r="1.7" fill="currentColor"/>`], ["close", 0, p("M6 6l12 12M18 6L6 18", 2)], ["refresh", 0, p("M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5")], ["shuffle", 0, p("M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5")],
-      ["prev", 0, `<path d="M5.5 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm4.2 6.6a1.1 1.1 0 0 1 0-1.8l8-5.2a1.1 1.1 0 0 1 1.7.9v10.6a1.1 1.1 0 0 1-1.7.9l-8-5.4z" fill="currentColor"/>`], ["play", 0, `<path d="M7 4.9a1.4 1.4 0 0 1 2.1-1.2l11.6 7a1.4 1.4 0 0 1 0 2.4l-11.6 7A1.4 1.4 0 0 1 7 18.9V4.9z" fill="currentColor"/>`],
-      ["pause", 0, `<rect x="5.5" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/><rect x="14" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/>`], ["next", 0, `<path d="M16.3 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm-2 4.8a1.1 1.1 0 0 1 0 1.8l-8 5.4a1.1 1.1 0 0 1-1.7-.9V6.7a1.1 1.1 0 0 1 1.7-.9l8 5.2z" fill="currentColor"/>`],
-      ["repeat", 0, p("M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3")], ["vol", 0, p("M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13", 1.8)], ["chev", 0, p("M9 6l6 6-6 6", 2)],
+    const p = (d, sw = 1.85) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    sprite.innerHTML = [
+      ["brand", "20 20 68 68", `<path d="M 27.22,63.75 A 28.50,28.50 0 0,1 71.55,31.54 L 65.70,39.03 A 19.00,19.00 0 0,0 36.15,60.50 Z" fill="currentColor"/><path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z" fill="currentColor"/><circle cx="54" cy="54" r="8" fill="currentColor"/>`],
+      ["search", 0, `<circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.9"/>${p("M19.5 19.5l-3.6-3.6", 1.9)}`],
+      ["home", 0, p("M3.5 10.5 12 3.8l8.5 6.7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z", 1.8)],
+      ["stage", 0, `<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.2 8.7a.7.7 0 0 1 1-.6l5.2 3.3a.7.7 0 0 1 0 1.2l-5.2 3.3a.7.7 0 0 1-1-.6V8.7z" fill="currentColor"/>`],
+      ["library", 0, p("M4 6.5h16M4 12h16M4 17.5h11", 1.8)],
+      ["eq", 0, `${p("M5 19V9M12 19V5M19 19v-7")}<circle cx="5" cy="9" r="2.1" fill="currentColor"/><circle cx="12" cy="5" r="2.1" fill="currentColor"/><circle cx="19" cy="12" r="2.1" fill="currentColor"/>`],
+      ["connect", 0, `${p("M4 7h16M4 12h16M4 17h16", 1.8)}<circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="17" r="2" fill="currentColor"/>`],
+      ["signal", 0, `${p("M12 3v18M12 6l4 2.5M12 12l-4 2.5", 1.8)}<circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/>`],
+      ["poster", 0, `<rect x="4" y="3.5" width="16" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>${p("M8 9h8M8 13h5M8 17h7", 1.8)}`],
+      ["dna", 0, `<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="10" ry="3.5" transform="rotate(-24 12 12)" fill="none" stroke="currentColor" stroke-width="1.5"/>`],
+      ["tv", 0, `<rect x="3" y="4.5" width="18" height="12.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/>${p("M8.5 20h7", 1.8)}`],
+      ["plus", 0, p("M12 5v14M5 12h14", 2)],
+      ["upload", 0, p("M12 16V4m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2", 1.85)],
+      ["cinema", 0, p("M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4")],
+      ["lyrics", 0, p("M5 7h14M5 12h10M5 17h12")],
+      ["more", 0, `<circle cx="6" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18" cy="12" r="1.7" fill="currentColor"/>`],
+      ["close", 0, p("M6 6l12 12M18 6L6 18", 2)],
+      ["refresh", 0, p("M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5")],
+      ["shuffle", 0, p("M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5")],
+      ["prev", 0, `<path d="M5.5 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm4.2 6.6a1.1 1.1 0 0 1 0-1.8l8-5.2a1.1 1.1 0 0 1 1.7.9v10.6a1.1 1.1 0 0 1-1.7.9l-8-5.4z" fill="currentColor"/>`],
+      ["play", 0, `<path d="M7 4.9a1.4 1.4 0 0 1 2.1-1.2l11.6 7a1.4 1.4 0 0 1 0 2.4l-11.6 7A1.4 1.4 0 0 1 7 18.9V4.9z" fill="currentColor"/>`],
+      ["pause", 0, `<rect x="5.5" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/><rect x="14" y="4.5" width="4.5" height="15" rx="1.6" fill="currentColor"/>`],
+      ["next", 0, `<path d="M16.3 6.2a1.1 1.1 0 0 1 2.2 0v11.6a1.1 1.1 0 0 1-2.2 0V6.2zm-2 4.8a1.1 1.1 0 0 1 0 1.8l-8 5.4a1.1 1.1 0 0 1-1.7-.9V6.7a1.1 1.1 0 0 1 1.7-.9l8 5.2z" fill="currentColor"/>`],
+      ["repeat", 0, p("M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3")],
+      ["vol", 0, p("M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13", 1.8)],
     ].map(([id, vb, body]) => `<symbol id="i-${id}" viewBox="${vb || "0 0 24 24"}">${body}</symbol>`).join("");
   }
 
   const EN_I18N = {}, BN_I18N = Object.fromEntries(
-    "navStage:এখন চলছে|navStageShort:চলছে|navLibrary:লাইব্রেরি|navEq:ইকুয়ালাইজার|navEqShort:ইকিউ|navConnect:কানেক্ট ও সেটিংস|navSettingsShort:সেটিংস|playlistsTitle:প্লেলিস্ট|addFiles:অডিও যোগ করুন|cinemaBtn:সিনেমা|cinemaBtnFull:সিনেমা মোড (C)|drawerBtn:লিরিকস|ambientVisLabel:ভিজ্যুয়ালাইজার|visOff:বন্ধ|visOrbital:কক্ষপথ|visBars:স্পেকট্রাম|speedLabel:গতি|sleepLabel:স্লিপ টাইমার|addToPlaylist:প্লেলিস্টে যোগ|quickQueueHeading:চালানোর জন্য গান|importLocalShort:ফাইল বেছে নিন|dropTitle:অডিও বা LRC ফাইল এখানে ছাড়ুন|dropSub:সব অডিও ব্রাউজারে চলে।|chooseFiles:ফাইল বেছে নিন|libAll:সব গান|libLiked:পছন্দ|libLocal:লোকাল|libPlaylists:প্লেলিস্ট|newPlaylist:নতুন প্লেলিস্ট|eqEnable:১০-ব্যান্ড ইকিউ|eqLimiter:লিমিটার|preampLabel:প্রিঅ্যাম্প|resetBtn:ফ্ল্যাট|connectHeading:Sitara Connect রিমোট|connectDesc:একই ওয়াই-ফাইয়ে ৬-সংখ্যার পিন দিয়ে নিয়ন্ত্রণ করুন।|connectUrlLabel:হোস্ট ঠিকানা|connectPinLabel:৬-সংখ্যার পিন|connectBtn:সংযুক্ত করুন|disconnectBtn:বিচ্ছিন্ন করুন|connectIdle:লোকাল ইঞ্জিন সক্রিয়।|backupHeading:লাইব্রেরি ব্যাকআপ (JSON)|backupDesc:ব্যাকআপ এক্সপোর্ট ও রিস্টোর করুন।|exportBackup:ব্যাকআপ এক্সপোর্ট|importBackup:ব্যাকআপ রিস্টোর|appearHeading:থিম, ম্যাটেরিয়াল ও ভাষা|appearDesc:থিম, ম্যাটেরিয়াল, ৭টি প্যালেট ও ভাষা বেছে নিন।|tabLyrics:লিরিকস|tabQueue:পরবর্তী গান|tabSing:সিং ও ডিজে|translitToggle:অফলাইন লিপ্যন্তর|lrclibBtn:LRCLIB আনুন|timingLabel:টাইমিং|shuffleRemaining:এলোমেলো".split("|").map((p) => { const i = p.indexOf(":"); return [p.slice(0, i), p.slice(i + 1)]; })
+    "navHome:হোম|navHomeShort:হোম|navStage:এখন চলছে|navStageShort:চলছে|navLibrary:লাইব্রেরি|navEq:ইকুয়ালাইজার|navEqShort:ইকিউ|navConnect:সেটিংস|navSettingsShort:সেটিংস|playlistsTitle:প্লেলিস্ট|addFiles:অডিও যোগ করুন|cinemaBtn:সিনেমা|cinemaBtnFull:সিনেমা মোড|drawerBtn:লিরিকস|ambientVisLabel:ভিজ্যুয়ালাইজার|visOff:বন্ধ|visOrbital:কক্ষপথ|visBars:স্পেকট্রাম|speedLabel:গতি|sleepLabel:স্লিপ টাইমার|addToPlaylist:প্লেলিস্টে যোগ|quickQueueHeading:কুইক পিকস|importLocalShort:ফাইল বেছে নিন|dropTitle:অডিও বা LRC ফাইল এখানে ছাড়ুন|dropSub:সব অডিও ব্রাউজারে চলে।|chooseFiles:ফাইল বেছে নিন|libAll:সব গান|libLiked:পছন্দ|libLocal:লোকাল|libPlaylists:প্লেলিস্ট|newPlaylist:নতুন প্লেলিস্ট|eqEnable:১০-ব্যান্ড ইকিউ|eqLimiter:লিমিটার|preampLabel:প্রিঅ্যাম্প|resetBtn:ফ্ল্যাট|connectHeading:Sitara Connect রিমোট|connectDesc:একই ওয়াই-ফাইয়ে ৬-সংখ্যার পিন দিয়ে নিয়ন্ত্রণ করুন।|connectUrlLabel:হোস্ট ঠিকানা|connectPinLabel:৬-সংখ্যার পিন|connectBtn:সংযুক্ত করুন|disconnectBtn:বিচ্ছিন্ন করুন|connectIdle:লোকাল ইঞ্জিন সক্রিয়।|backupHeading:লাইব্রেরি ব্যাকআপ (JSON)|backupDesc:ব্যাকআপ এক্সপোর্ট ও রিস্টোর করুন।|exportBackup:ব্যাকআপ এক্সপোর্ট|importBackup:ব্যাকআপ রিস্টোর|appearHeading:থিম, ম্যাটেরিয়াল ও ভাষা|appearDesc:থিম, ম্যাটেরিয়াল, প্যালেট ও ভাষা বেছে নিন।|tabLyrics:লিরিকস|tabQueue:পরবর্তী গান|tabSing:সিং ও ডিজে|translitToggle:অফলাইন লিপ্যন্তর|lrclibBtn:LRCLIB আনুন|timingLabel:টাইমিং|shuffleRemaining:এলোমেলো".split("|").map((p) => { const i = p.indexOf(":"); return [p.slice(0, i), p.slice(i + 1)]; })
   );
   const tStr = (k) => (state.lang === "bn" ? BN_I18N[k] : EN_I18N[k]) || EN_I18N[k] || k;
 
@@ -46,24 +61,32 @@
     return meta;
   }
 
-  const STORAGE_KEY = "sitara_web_studio_v5", DNA_KEY = "sitara_taste_dna_v4", initialTracks = S.cloneShowcaseTracks();
+  const STORAGE_KEY = "sitara_web_studio_v6", DNA_KEY = "sitara_taste_dna_v4", initialTracks = S.cloneShowcaseTracks();
   const state = {
-    lang: "en", theme: "dark", material: "glass", palette: "sitara", view: "stage", visMode: "off", drawerTab: "lyrics", drawerOpen: window.innerWidth > 1120,
-    tracks: initialTracks, queue: initialTracks.map((t) => t.id), currentIdx: 0, likedIds: new Set(["showcase-starlight", "showcase-hoshizora"]),
-    playlists: [{ id: "pl-midnight", name: "Midnight Orbit", trackIds: ["showcase-starlight", "showcase-hoshizora", "showcase-velvet"] }, { id: "pl-monsoon", name: "Monsoon Evenings", trackIds: ["showcase-meghla", "showcase-shaam", "showcase-safar"] }],
-    activePlaylistId: "pl-midnight", libFilter: "all", libQuery: "", history: [], isPlaying: false, positionSec: 0, shuffle: false, repeat: "off", speed: 1.0,
-    volume: 0.8, muted: false, preMuteVolume: 0.8, pureBypass: false, spatialEnabled: false, warmthEnabled: false, vocalCut: 0, crossfeed: "off", loopA: null, loopB: null,
-    automixSec: 6, eqEnabled: true, eqLimiter: true, eqBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eqPreamp: 0, eqPresetId: "flat", autoEqId: "off", sponsorBlockEnabled: true, lyricsOffsetMs: 0, showTranslit: true, sleepMode: "0", sleepEndAt: 0,
+    lang: "en", theme: "dark", material: "glass", palette: "sitara", view: "home", visMode: "off", drawerTab: "lyrics",
+    drawerOpen: window.innerWidth > 1120, drawerPrefWide: window.innerWidth > 1120,
+    tracks: initialTracks, queue: initialTracks.map((t) => t.id), currentIdx: 0,
+    likedIds: new Set(["showcase-canal", "showcase-shinya"]),
+    playlists: [
+      { id: "pl-night", name: "Late Night", trackIds: ["showcase-canal", "showcase-shinya", "showcase-pavilion"] },
+      { id: "pl-monsoon", name: "Padma & Courtyard", trackIds: ["showcase-meghla", "showcase-lahore", "showcase-cedar"] },
+    ],
+    activePlaylistId: "pl-night", libFilter: "all", libQuery: "", history: [], isPlaying: false, positionSec: 0,
+    shuffle: false, repeat: "off", speed: 1.0, volume: 0.8, muted: false, preMuteVolume: 0.8,
+    pureBypass: false, spatialEnabled: false, warmthEnabled: false, vocalCut: 0, crossfeed: "off", loopA: null, loopB: null,
+    automixSec: 6, eqEnabled: true, eqLimiter: true, eqBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eqPreamp: 0, eqPresetId: "flat", autoEqId: "off",
+    sponsorBlockEnabled: true, lyricsOffsetMs: 0, showTranslit: true, sleepMode: "0", sleepEndAt: 0,
     connect: { active: false, url: "", pin: "", pollId: null },
   };
+
   const emptyDna = () => ({ isDemo: false, tracks: {}, buckets: { dawn: 0, day: 0, dusk: 0, midnight: 0 }, pureSeconds: 0, dspSeconds: 0, eqSamples: { bass: 0, mid: 0, treble: 0, count: 0 } });
-  let tasteDna = { isDemo: true, tracks: Object.fromEntries(initialTracks.map((tr, i) => [tr.id, { title: tr.title, artist: tr.artist, lang: tr.lang, plays: [31, 24, 18, 21, 16, 12, 11, 9][i] || 8, seconds: [7440, 5880, 4120, 5400, 3980, 3120, 2640, 2340][i] || 1800 }])), buckets: { dawn: 12, day: 28, dusk: 44, midnight: 58 }, pureSeconds: 15840, dspSeconds: 19080, eqSamples: { bass: 2.4, mid: 1.1, treble: 1.6, count: 24 } };
+  let tasteDna = { isDemo: true, tracks: Object.fromEntries(initialTracks.map((tr, i) => [tr.id, { title: tr.title, artist: tr.artist, lang: tr.lang, plays: [31, 24, 18, 21, 16, 12, 11, 9, 8, 7][i] || 8, seconds: [7440, 5880, 4120, 5400, 3980, 3120, 2640, 2340, 2100, 1800][i] || 1800 }])), buckets: { dawn: 12, day: 28, dusk: 44, midnight: 58 }, pureSeconds: 15840, dspSeconds: 19080, eqSamples: { bass: 2.4, mid: 1.1, treble: 1.6, count: 24 } };
   const P_BOOLS = ["eqEnabled", "eqLimiter", "pureBypass", "spatialEnabled", "warmthEnabled", "sponsorBlockEnabled"], P_NUMS = ["eqPreamp", "automixSec", "lyricsOffsetMs", "volume", "vocalCut"];
   const saveTasteDna = () => { try { localStorage.setItem(DNA_KEY, JSON.stringify(tasteDna)); } catch { /* Ignore */ } };
   const getDnaEntry = (tr, plays = 0) => (tasteDna.tracks[tr.id] ||= { title: tr.title, artist: tr.artist, lang: tr.lang || "en", plays, seconds: 0 });
   (function loadPersisted() {
     try {
-      const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem("sitara_web_studio_v4") || localStorage.getItem("sitara_web_studio_v3") || "null");
+      const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
       if (s) {
         if (s.lang === "en" || s.lang === "bn") state.lang = s.lang; if (s.theme === "dark" || s.theme === "light") state.theme = s.theme;
         if (["glass", "minimal", "oled"].includes(s.material)) state.material = s.material; else if (s.amoled === true) state.material = "oled";
@@ -94,13 +117,13 @@
     const topB = Object.keys(b).reduce((best, k) => (b[k] > b[best] ? k : best), "midnight"), chrono = { dawn: "Dawn · 05:00-10:00", day: "Daylight · 11:00-16:00", dusk: "Golden-Hour · 17:00-21:00", midnight: "Nocturnal · 22:00-02:00" };
     const pureSec = tasteDna.pureSeconds || 0, purePct = Math.round((pureSec / Math.max(1, pureSec + (tasteDna.dspSeconds || 0))) * 100), langs = new Set(entries.map((e) => e.lang || "en"));
     const eqs = tasteDna.eqSamples || {}, cnt = Math.max(1, eqs.count || 1), pct = (db) => Math.max(12, Math.min(96, Math.round(50 + db * 4.5))), ab = (eqs.bass || 0) / cnt, am = (eqs.mid || 0) / cnt, at = (eqs.treble || 0) / cnt;
-    return { isDemo: Boolean(tasteDna.isDemo), chronotype: chrono[topB], buckets: b, purePct, scriptCount: Math.max(1, langs.size), totalPlays: entries.reduce((s, e) => s + (e.plays || 0), 0), totalMinutes: Math.max(1, Math.round(entries.reduce((s, e) => s + (e.seconds || 0), 0) / 60)), topTracks: entries.slice(0, 4), bassPct: pct(ab), midPct: pct(am), treblePct: pct(at), eqBiasLabel: purePct >= 65 ? "Pure Bit-Clean" : ab >= 2.2 ? "Warm Sub-Bass" : am >= 2 ? "Vocal Clarity" : at >= 2 ? "Crisp Air" : "Balanced Studio", archetype: purePct >= 65 ? "Velvet Audiophile" : langs.size >= 3 ? "Orbital Polyglot" : ab >= 2.5 ? "Bassline Architect" : topB === "dawn" ? "Sunrise Horizon" : topB === "dusk" ? "Monsoon Dreamer" : "Midnight Alchemist", auraColors: currentTrack()?.mesh || ["#1D2D58", "#F5B841", "#3A1B38", "#0E111D"] };
+    return { isDemo: Boolean(tasteDna.isDemo), chronotype: chrono[topB], buckets: b, purePct, scriptCount: Math.max(1, langs.size), totalPlays: entries.reduce((s, e) => s + (e.plays || 0), 0), totalMinutes: Math.max(1, Math.round(entries.reduce((s, e) => s + (e.seconds || 0), 0) / 60)), topTracks: entries.slice(0, 4), bassPct: pct(ab), midPct: pct(am), treblePct: pct(at), eqBiasLabel: purePct >= 65 ? "Pure Bit-Clean" : ab >= 2.2 ? "Warm Sub-Bass" : am >= 2 ? "Vocal Clarity" : at >= 2 ? "Crisp Air" : "Balanced Studio", archetype: purePct >= 65 ? "Velvet Audiophile" : langs.size >= 3 ? "Orbital Polyglot" : ab >= 2.5 ? "Bassline Architect" : topB === "dawn" ? "Sunrise Horizon" : topB === "dusk" ? "Monsoon Dreamer" : "Midnight Alchemist", auraColors: currentTrack()?.mesh || ["#2A211E", "#BC866E", "#141213", "#08080A"] };
   }
 
   /* ---- WebGL2 Shader & Dual-Deck Web Audio DSP ---- */
   const shaderEngine = $("shader-canvas") && window.SitaraShader ? new window.SitaraShader.AmbientShaderEngine($("shader-canvas")) : null;
   const visCanvas = $("studio-visualizer"), visCtx = visCanvas?.getContext("2d"), coverCanvas = $("stage-cover-canvas"), coverCtx = coverCanvas?.getContext("2d"), cinemaCoverCanvas = $("cinema-cover-canvas"), cinemaCoverCtx = cinemaCoverCanvas?.getContext("2d");
-  const drawCover = (c, ctx, tr, energy) => { if (ctx && c && !tr.coverUrl) S.drawProceduralCover(ctx, 0, 0, c.width, tr.palette, energy, performance.now() * 0.0003, tr.coverStyle ?? tr.id); };
+  const drawCover = (c, ctx, tr, energy) => { if (ctx && c && !coverSrc(tr)) S.drawProceduralCover(ctx, 0, 0, c.width, tr.palette, energy, performance.now() * 0.0003, tr.coverStyle ?? tr.id); };
   const audioDecks = [$("local-audio-a"), $("local-audio-b")], XF_GAINS = { off: 0, natural: 0.22, studio: 0.34, open: 0.14 };
   const dsp = { ctx: null, mediaSources: [null, null], deckGains: [null, null], activeDeck: 0, bus: null, pureGain: null, dspSendGain: null, preamp: null, filters: [], singMidDry: null, singMidBass: null, singMidUpper: null, xfDryL: null, xfDryR: null, xfWetL: null, xfWetR: null, spatialDry: null, spatialWet: null, warmthDry: null, warmthWet: null, limiter: null, masterGain: null, sleepGain: null, analyser: null, freqData: null, pcmBuf: null, lastTick: 0, lastStep: 0, stepIdx: 0, mix: { active: false, startMs: 0, durationMs: 6000, fromDeck: 0, toDeck: 1, fromTrack: null, fromStepIdx: 0, fromLastStep: 0, toTrack: null, progress: 0 } };
 
@@ -133,8 +156,10 @@
   function updateSignalIndicators() {
     const tr = currentTrack(), khz = formatSrTag(), sp = `${state.speed.toFixed(2).replace(/\.00$/, ".0")}x`, ae = activeAutoEq();
     ["btn-signal-pill", "dock-btn-signal"].forEach((id) => toggleCls(id, "is-pure", state.pureBypass));
-    setText("signal-pill-text", `${tr.formatLabel || "OPUS 160K"} · ${khz} · ${state.pureBypass ? "PURE" : ae.id !== "off" ? `AutoEQ` : "DSP"}`); setHidden("eq-pure-notice", !state.pureBypass);
-    setText("dsp-status", state.pureBypass ? `Pure Bypass · ${khz} · ${sp}` : [state.eqEnabled ? "10-Band EQ" : "EQ Off", ae.id !== "off" && ae.label.split(" ")[0], state.vocalCut > 0 && `Sing ${state.vocalCut}%`, state.crossfeed !== "off" && `XF ${state.crossfeed}`, state.spatialEnabled && "Spatial", sp].filter(Boolean).join(" · "));
+    setText("signal-pill-text", `${tr.formatLabel || "OPUS 160K"} · ${khz} · ${state.pureBypass ? "PURE" : ae.id !== "off" ? "AutoEQ" : "DSP"}`);
+    setHidden("eq-pure-notice", !state.pureBypass);
+    if ($("eq-pure-toggle")) $("eq-pure-toggle").checked = state.pureBypass;
+    setText("dsp-status", state.pureBypass ? `Pure Direct · ${khz} · ${sp}` : [state.eqEnabled ? "10-Band EQ" : "EQ Off", ae.id !== "off" && ae.label.split(" ")[0], state.vocalCut > 0 && `Sing ${state.vocalCut}%`, state.crossfeed !== "off" && `XF ${state.crossfeed}`, state.spatialEnabled && "Spatial", sp].filter(Boolean).join(" · "));
     if (!$("signal-modal")?.hidden) renderSignalPathModal();
   }
   function applyDspSettings() {
@@ -149,7 +174,7 @@
   /* ---- Track Helpers, Modals, AutoMix & Playback ---- */
   const trackMap = new Map(); let trackMapLen = -1;
   const getTrackById = (id) => { if (trackMapLen !== state.tracks.length) { trackMap.clear(); state.tracks.forEach((t) => trackMap.set(t.id, t)); trackMapLen = state.tracks.length; } return trackMap.get(id) || state.tracks[0]; };
-  const currentTrack = () => getTrackById(state.queue[state.currentIdx] || state.queue[0]), activeAudioEl = () => audioDecks[dsp.activeDeck] || audioDecks[0], getCssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#F5B841";
+  const currentTrack = () => getTrackById(state.queue[state.currentIdx] || state.queue[0]), activeAudioEl = () => audioDecks[dsp.activeDeck] || audioDecks[0];
   const clearDeckEl = (d) => { if (d) { d.pause(); d.removeAttribute("src"); d.load(); } }, sendCmd = (command, extra) => sendConnectCommand("/api/command", { command, ...extra });
   const setDeckGains = (d0, g0, d1, g1, tc = 0.02) => { if (!dsp.ctx) return; const now = dsp.ctx.currentTime; [[d0, g0], [d1, g1]].forEach(([d, v]) => dsp.deckGains[d] && (tc ? dsp.deckGains[d].gain.setTargetAtTime(v, now, tc) : dsp.deckGains[d].gain.setValueAtTime(v, now))); };
   const mountDeck = (d, tr, play) => { if (tr.source === "file" && tr.objectUrl && d) { d.src = tr.objectUrl; d.playbackRate = state.speed; d.currentTime = 0; if (play) { ensureAudioReady(); d.play().catch(() => {}); } else d.pause(); } else { clearDeckEl(d); if (play) { ensureAudioReady(); dsp.lastTick = performance.now(); dsp.lastStep = 0; } } };
@@ -167,7 +192,7 @@
     const pill = $("btn-automix-pill"), label = $("automix-pill-label"), fill = $("automix-pill-fill"); if ($("select-automix")) $("select-automix").value = String(state.automixSec); if (!pill || !label || !fill) return;
     const mixing = dsp.mix.active, armed = mixing || state.automixSec > 0, pct = mixing ? Math.round(dsp.mix.progress * 100) : 0;
     pill.classList.toggle("is-armed", armed); pill.classList.toggle("is-mixing", mixing); pill.setAttribute("aria-pressed", String(armed));
-    label.textContent = mixing ? `${dsp.mix.fromDeck ? "B" : "A"} ⇄ ${dsp.mix.toDeck ? "B" : "A"} · ${pct}%` : armed ? `AutoMix ${state.automixSec}s` : "AutoMix Off"; fill.style.width = `${pct}%`;
+    label.textContent = mixing ? `${dsp.mix.fromDeck ? "B" : "A"} <-> ${dsp.mix.toDeck ? "B" : "A"} · ${pct}%` : armed ? `AutoMix ${state.automixSec}s` : "AutoMix Off"; fill.style.width = `${pct}%`;
   }
   const finishAutomixTransition = () => { if (!dsp.mix.active) return; clearDeckEl(audioDecks[dsp.mix.fromDeck]); setDeckGains(dsp.mix.fromDeck, 0, dsp.mix.toDeck, 1, 0.02); Object.assign(dsp.mix, { active: false, fromTrack: null, toTrack: null, progress: 0 }); syncAutomixUI(); updateSignalIndicators(); };
   function startEqualPowerCrossfade(nextIdx) {
@@ -191,7 +216,7 @@
     ["stage-mobile-sb-layer", "dock-sb-layer", "cinema-sb-layer"].forEach((id) => {
       const box = $(id); if (!box) return;
       box.hidden = !segs.length;
-      if (segs.length) box.replaceChildren(...segs.map((seg) => el("div", { class: "scrubber-sb-band", dataset: { cat: seg.category || "sponsor" }, style: { left: `${((seg.start / dur) * 100).toFixed(2)}%`, width: `${Math.max(1.5, ((seg.end - seg.start) / dur) * 100).toFixed(2)}%` } })));
+      if (segs.length) box.replaceChildren(...segs.map((seg) => el("div", { class: "scrubber-sb-band", dataset: { cat: seg.category || "sponsor" }, style: { left: `${((seg.start / dur) * 100).toFixed(2)}%`, width: `${Math.max(1.2, ((seg.end - seg.start) / dur) * 100).toFixed(2)}%` } })));
       else box.replaceChildren();
     });
   }
@@ -212,7 +237,7 @@
   }
   function startJam(role) {
     leaveJam();
-    const room = ($("jam-room-input")?.value || "STARLIGHT-5").trim() || "STARLIGHT-5";
+    const room = ($("jam-room-input")?.value || "SITARA-ROOM").trim() || "SITARA-ROOM";
     if (typeof BroadcastChannel !== "function") return setText("jam-status", "BroadcastChannel unavailable in this browser.");
     jam.role = role; jam.room = room; jam.ch = new BroadcastChannel("sitara-jam-v5");
     jam.ch.onmessage = (ev) => {
@@ -227,8 +252,8 @@
       }
     };
     setHidden("btn-jam-leave", false);
-    if (role === "host") { broadcastJamState(); setText("jam-status", `Hosting Jam "${room}" — open another tab and click Join.`); }
-    else { jam.ch.postMessage({ type: "hello", room }); setText("jam-status", `Joined Jam "${room}" — listening for host updates.`); }
+    if (role === "host") { broadcastJamState(); setText("jam-status", `Hosting Jam "${room}". Open another tab or Smart TV and click Join.`); }
+    else { jam.ch.postMessage({ type: "hello", room }); setText("jam-status", `Joined Jam "${room}", listening for host updates.`); }
   }
 
   const refreshTrackView = () => { updateNowPlayingUI(); updateSignalIndicators(); renderLyricsUI(); renderQueueUI(); renderAlbumShelf(); renderTrackLists(); renderSingPanel(); syncPlayButtons(); };
@@ -283,7 +308,7 @@
       let meta = { title: "", artist: "", album: "", coverUrl: null }; try { meta = parseId3v2(await file.slice(0, 512 * 1024).arrayBuffer()); } catch { /* Fallback */ }
       const base = file.name.replace(/\.[^.]+$/, ""), parts = base.split(" - "), ext = (file.name.split(".").pop() || "").toUpperCase();
       const fmt = ["FLAC", "WAV", "MP3", "M4A", "OPUS", "OGG", "AAC", "WEBM"].includes(ext) ? ext : "LOCAL", title = meta.title || (parts.length > 1 ? parts.slice(1).join(" - ").trim() : base);
-      const track = { id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, source: "file", formatLabel: fmt, codecDetail: `${fmt} local audio`, camelot: "8A", bpm: 120, fileNameKey: base.toLowerCase(), objectUrl: URL.createObjectURL(file), coverUrl: meta.coverUrl, lang: "en", rtl: isRtlText(title), title, artist: meta.artist || (parts.length > 1 ? parts[0].trim() : "Local File"), album: meta.album || "Local Library", durationSec: 0, palette: ["#243B6B", "#F5B841", "#121629"], mesh: ["#1D2D58", "#7B531B", "#3A1B38", "#0E111D"], glow: "rgba(245, 184, 65, 0.34)", lyricsSource: "No lyrics", lyrics: [] };
+      const track = { id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, source: "file", formatLabel: fmt, codecDetail: `${fmt} local audio`, camelot: "8A", bpm: 120, fileNameKey: base.toLowerCase(), objectUrl: URL.createObjectURL(file), coverUrl: meta.coverUrl, lang: "en", rtl: isRtlText(title), title, artist: meta.artist || (parts.length > 1 ? parts[0].trim() : "Local File"), album: meta.album || "Local Library", durationSec: 0, palette: ["#BC866E", "#47444A", "#0C0C0C"], mesh: ["#2A211E", "#1F1E22", "#141213", "#08080A"], glow: "rgba(0, 0, 0, 0.45)", lyricsSource: "No lyrics", lyrics: [] };
       if (track.coverUrl && window.SitaraShader) window.SitaraShader.extractPaletteFromUrl(track.coverUrl).then((res) => { if (!res) return; track.mesh = res.hex; track.palette = res.hex.slice(0, 3); track.glow = res.glow; if (currentTrack().id === track.id) S.applyTrackAtmosphere(track, shaderEngine); });
       state.tracks.push(track); state.queue.push(track.id); if (firstIdx === -1) firstIdx = state.queue.length - 1;
     }
@@ -311,7 +336,7 @@
 
   function exportSitaraBackup() {
     const pal = PALETTES.find((p) => p.id === state.palette) || PALETTES[0], now = Date.now(), toJson = (tr) => ({ id: tr.id, title: tr.title, artist: tr.artist, album: tr.album || "", durationMs: Math.round((tr.durationSec || 0) * 1000), artworkColors: [16395592, 4854316] });
-    const doc = { format: "sitara-backup", schemaVersion: 2, appVersion: "4.0.0-nova-web", createdAt: now, liked: [...state.likedIds].map((id) => ({ track: toJson(getTrackById(id)), likedAt: now })), playlists: state.playlists.map((pl) => ({ name: pl.name, createdAt: now, updatedAt: now, songs: pl.trackIds.map((id) => ({ track: toJson(getTrackById(id)), addedAt: now })) })), history: state.history.map((h) => ({ track: toJson(getTrackById(h.trackId)), playedAt: h.playedAt, listenedMs: 30000 })), settings: { dark_mode: state.theme === "light" ? "LIGHT" : "DARK", pure_black: String(state.material === "oled"), accent: pal.accent, surface_tone: pal.tone, equaliser_on: String(state.eqEnabled), equaliser_bands: state.eqBands.join(","), equaliser_preamp: String(state.eqPreamp), lyrics_offset_ms: String(state.lyricsOffsetMs) } };
+    const doc = { format: "sitara-backup", schemaVersion: 2, appVersion: "6.0.0-web", createdAt: now, liked: [...state.likedIds].map((id) => ({ track: toJson(getTrackById(id)), likedAt: now })), playlists: state.playlists.map((pl) => ({ name: pl.name, createdAt: now, updatedAt: now, songs: pl.trackIds.map((id) => ({ track: toJson(getTrackById(id)), addedAt: now })) })), history: state.history.map((h) => ({ track: toJson(getTrackById(h.trackId)), playedAt: h.playedAt, listenedMs: 30000 })), settings: { dark_mode: state.theme === "light" ? "LIGHT" : "DARK", pure_black: String(state.material === "oled"), accent: pal.accent, surface_tone: pal.tone, equaliser_on: String(state.eqEnabled), equaliser_bands: state.eqBands.join(","), equaliser_preamp: String(state.eqPreamp), lyrics_offset_ms: String(state.lyricsOffsetMs) } };
     const url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" })); el("a", { href: url, download: `sitara-backup-${new Date().toISOString().slice(0, 10)}.json` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000); setText("backup-status", `Exported ${doc.liked.length} likes and ${doc.playlists.length} playlists.`);
   }
@@ -343,7 +368,7 @@
     if (typeof r.repeatMode === "string") { state.repeat = r.repeatMode.toLowerCase(); syncRepeatUI(); } if (typeof r.positionMs === "number") state.positionSec = r.positionMs / 1000;
     if (r.title) ["now-title", "dock-title", "cinema-title"].forEach((id) => setText(id, r.title));
     if (r.artist) { setText("now-artist", r.album ? `${r.artist} · ${r.album}` : r.artist); setText("dock-artist", r.artist); setText("cinema-artist", r.artist); }
-    if (r.durationMs > 0) { const dur = r.durationMs / 1000; setText("dock-elapsed", formatTime(state.positionSec)); setText("dock-duration", `−${formatTime(Math.max(0, dur - state.positionSec))}`); syncScrubberBars(state.positionSec / dur); }
+    if (r.durationMs > 0) { const dur = r.durationMs / 1000; setText("dock-elapsed", formatTime(state.positionSec)); setText("dock-duration", `-${formatTime(Math.max(0, dur - state.positionSec))}`); syncScrubberBars(state.positionSec / dur); }
     syncPlayButtons();
   }
   const disconnectLan = () => { if (state.connect.pollId) clearInterval(state.connect.pollId); state.connect = { active: false, url: "", pin: "", pollId: null }; setHidden("btn-disconnect", true); setText("connect-status", tStr("connectIdle")); };
@@ -363,11 +388,11 @@
     const cam = (dspEngine && dspEngine.bpm() > 0 ? dspEngine.camelot_key() : tr.camelot) || "8A", backend = core?.getBackend() === "wasm-web" ? "Rust WASM SIMD128" : "Pure-JS Parity";
     setText("signal-modal-telemetry", `${backend} · ${sr.toLocaleString()} Hz · ${(m[4] || -18).toFixed(1)} LUFS · ${cam}`);
     if ($("toggle-pure-bypass")) $("toggle-pure-bypass").checked = pure; ["pure-bypass-bar", "signal-verdict", "photon-bus"].forEach((id) => toggleCls(id, "is-pure", pure));
-    setText("signal-verdict-text", pure ? `Pure Bit-Clean Path: ${tr.formatLabel || "OPUS 160K"} routed straight to output.` : `Studio DSP Active: 32-bit float chain at ${sr.toLocaleString()} Hz.`);
+    setText("signal-verdict-text", pure ? `Pure Direct Path: ${tr.formatLabel || "OPUS 160K"} routed straight to output.` : `Studio DSP Active: 32-bit float chain at ${sr.toLocaleString()} Hz.`);
     const preset = EQ_PRESETS.find((p) => p.id === state.eqPresetId), singXf = state.vocalCut > 0 || state.crossfeed !== "off", ae = activeAutoEq();
     renderSignalList("signal-nodes", [
       ["1. Source Stream", `${tr.title} · ${tr.codecDetail || "32-bit Float"}`, tr.formatLabel || "OPUS 160K", pure ? "pure" : "active"],
-      ["2. AutoEQ Target", pure ? "Bypassed" : ae.id === "off" ? "Off (Direct response)" : `${ae.label} curve`, pure ? "BYPASSED" : ae.id === "off" ? "BYPASSED" : "ACTIVE", pure || ae.id === "off" ? "bypassed" : "active"],
+      ["2. AutoEQ Target", pure ? "Bypassed" : ae.id === "off" ? "Off (Direct response)" : `${ae.label} curve`, pure || ae.id === "off" ? "BYPASSED" : "ACTIVE", pure || ae.id === "off" ? "bypassed" : "active"],
       ["3. 10-Band Biquad EQ", pure ? "Bypassed" : state.eqEnabled ? `${preset ? preset.en : "Custom"} (${state.eqBands.filter(Boolean).length} bands · ${state.eqPreamp} dB)` : "Off", pure || !state.eqEnabled ? "BYPASSED" : "ACTIVE", pure || !state.eqEnabled ? "bypassed" : "active"],
       ["4. Sitara Sing & Bauer Crossfeed", pure ? "Bypassed" : `Sing ${state.vocalCut}% · XF ${state.crossfeed}`, pure || !singXf ? "BYPASSED" : "ACTIVE", pure || !singXf ? "bypassed" : "active"],
       ["5. Spatial, Warmth & Limiter", `${state.spatialEnabled ? "Spatial ON" : "Spatial OFF"} · ${state.warmthEnabled ? "Warmth ON" : "Warmth OFF"} · ${state.eqLimiter ? "Limiter" : "Off"}`, pure ? "BYPASSED" : state.eqLimiter || state.spatialEnabled || state.warmthEnabled ? "ACTIVE" : "BYPASSED", pure ? "pure" : state.eqLimiter ? "active" : "bypassed"],
@@ -380,8 +405,8 @@
   const getActiveLyricIndex = (tr) => (tr?.lyrics?.length && core ? Math.max(0, core.findActiveLyricIndex(tr.lyrics, state.positionSec + state.lyricsOffsetMs / 1000)) : 0);
   function buildPosterPayload() {
     const tr = currentTrack(), lyrics = tr.lyrics?.length ? tr.lyrics : [{ t: 0, text: `${tr.title} · ${tr.artist}`, rom: "" }];
-    const chosen = posterState.selectedIndices.filter((i) => i >= 0 && i < lyrics.length).sort((a, b) => a - b).slice(0, 4).map((i) => ({ text: lyrics[i].text, rom: lyrics[i].rom || transliterateText(lyrics[i].text) }));
-    return { style: posterState.style, ratio: posterState.ratio, title: tr.title, artist: tr.artist, album: tr.album || "", bpm: tr.bpm || null, durationLabel: tr.durationSec ? formatTime(tr.durationSec) : "", palette: tr.palette, mesh: tr.mesh, coverStyle: tr.coverStyle ?? tr.id, rtl: tr.rtl || chosen.some((l) => isRtlText(l.text)), showTranslit: posterState.showRom, lines: chosen.length ? chosen : [lyrics[0]], coverImg: posterState.coverImg, signalTag: `${state.pureBypass ? "Pure" : "Web Audio"} ${formatSrTag()}` };
+    const chosen = posterState.selectedIndices.filter((i) => i >= 0 && i < lyrics.length).sort((a, b) => a - b).slice(0, 4).map((i) => ({ text: lyrics[i].text, rom: trackHasNonLatin(tr) ? (lyrics[i].rom || transliterateText(lyrics[i].text)) : "" }));
+    return { style: posterState.style, ratio: posterState.ratio, title: tr.title, artist: tr.artist, album: tr.album || "", bpm: tr.bpm || null, durationLabel: tr.durationSec ? formatTime(tr.durationSec) : "", palette: tr.palette, mesh: tr.mesh, coverStyle: tr.coverStyle ?? tr.id, rtl: tr.rtl || chosen.some((l) => isRtlText(l.text)), showTranslit: posterState.showRom && trackHasNonLatin(tr), lines: chosen.length ? chosen : [lyrics[0]], coverImg: posterState.coverImg, signalTag: `${state.pureBypass ? "Pure" : "Web Audio"} ${formatSrTag()}` };
   }
   const refreshPosterPreview = () => { window.SitaraPoster?.renderLyricsPoster($("poster-preview-canvas"), buildPosterPayload()); setText("poster-line-count", `${posterState.selectedIndices.length} / 4 selected`); };
   function renderPosterLinePicker() {
@@ -391,15 +416,19 @@
   }
   function openPosterModal() {
     const tr = currentTrack(), ai = getActiveLyricIndex(tr), total = tr.lyrics?.length || 0;
-    posterState.selectedIndices = total >= 2 ? (ai + 1 < total ? [ai, ai + 1] : [Math.max(0, ai - 1), ai]) : [0]; posterState.showRom = state.showTranslit; posterState.coverImg = null;
-    if ($("poster-show-rom")) $("poster-show-rom").checked = posterState.showRom; setText("poster-status", "");
-    if (tr.coverUrl) { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => { posterState.coverImg = img; refreshPosterPreview(); }; img.src = tr.coverUrl; }
+    posterState.selectedIndices = total >= 2 ? (ai + 1 < total ? [ai, ai + 1] : [Math.max(0, ai - 1), ai]) : [0];
+    posterState.showRom = state.showTranslit && trackHasNonLatin(tr);
+    posterState.coverImg = null;
+    if ($("poster-show-rom")) $("poster-show-rom").checked = posterState.showRom;
+    setText("poster-status", "");
+    const cUrl = coverSrc(tr);
+    if (cUrl) { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => { posterState.coverImg = img; refreshPosterPreview(); }; img.src = cUrl; }
     openModal("poster-modal", () => { renderPosterLinePicker(); refreshPosterPreview(); });
   }
   function renderTasteDnaModal() {
     const r = computeTasteDnaReport(), b = r.buckets, maxB = Math.max(1, b.dawn, b.day, b.dusk, b.midnight), bar = (l, pct, v) => el("div", { class: "dna-bar-row" }, el("span", { text: l }), el("div", { class: "dna-bar-track" }, el("div", { class: "dna-bar-fill", style: { width: `${pct}%` } })), el("span", { class: "tabular", text: v }));
     setText("dna-source-note", r.isDemo ? "Demo preview active." : "Live on-device history."); setText("dna-archetype", r.archetype); setText("dna-chronotype", r.chronotype);
-    if ($("dna-aura-orb") && r.auraColors) $("dna-aura-orb").style.background = `radial-gradient(circle at 32% 30%, #fff 0%, ${r.auraColors[1]} 28%, ${r.auraColors[0]} 68%, ${r.auraColors[2]} 100%)`;
+    if ($("dna-aura-orb") && r.auraColors) $("dna-aura-orb").style.background = `radial-gradient(circle at 32% 30%, #F5F5F7 0%, ${r.auraColors[1]} 34%, ${r.auraColors[0]} 70%, ${r.auraColors[2]} 100%)`;
     $("dna-stats")?.replaceChildren(...[`${r.totalMinutes} min`, `${r.totalPlays} plays`, `${r.purePct}% Pure`, `${r.scriptCount} scripts`].map((t) => el("span", { text: t })));
     $("dna-top-tracks")?.replaceChildren(...(r.topTracks.length ? r.topTracks.map((tr, i) => el("li", { class: "dna-top-row" }, el("span", { text: `${i + 1}. ${tr.title}` }), el("span", { class: "dna-top-row__meta tabular", text: `${tr.plays} plays` }))) : [el("li", { class: "panel-note", text: "Play tracks to populate." })]));
     $("dna-circadian-bars")?.replaceChildren(...[["Dawn", b.dawn], ["Day", b.day], ["Dusk", b.dusk], ["Midnight", b.midnight]].map(([l, v]) => bar(l, Math.max(8, Math.round((v / maxB) * 100)), String(v))));
@@ -407,19 +436,53 @@
   }
   const openTasteDnaModal = () => openModal("dna-modal", () => { setText("dna-status", ""); renderTasteDnaModal(); });
 
-  function setView(v) { state.view = v; ["stage", "library", "eq", "connect"].forEach((k) => setHidden(`view-${k}`, k !== v)); $$("[data-view]").forEach((b) => b.classList.toggle("is-active", b.dataset.view === v)); toggleCls("dock-btn-eq", "is-active", v === "eq"); setText("workspace-title", tStr({ stage: "navStage", library: "navLibrary", eq: "navEq", connect: "navConnect" }[v] || "navStage")); if ($("workspace")) $("workspace").scrollTop = 0; if (v === "eq") drawEqCurve(); }
+  const setDrawerOpen = (open, isManual = false) => {
+    state.drawerOpen = open;
+    if (isManual && window.innerWidth > 1120) state.drawerPrefWide = open;
+    toggleCls("studio-app", "is-drawer-collapsed", !open);
+    $("btn-drawer-toggle")?.setAttribute("aria-expanded", String(open));
+  };
+
+  function setView(v) {
+    state.view = v;
+    ["home", "stage", "library", "eq", "connect"].forEach((k) => setHidden(`view-${k}`, k !== v));
+    $$("[data-view]").forEach((b) => b.classList.toggle("is-active", b.dataset.view === v));
+    toggleCls("dock-btn-eq", "is-active", v === "eq");
+    setText("workspace-title", tStr({ home: "navHome", stage: "navStage", library: "navLibrary", eq: "navEq", connect: "navConnect" }[v] || "navHome"));
+    if ($("workspace")) $("workspace").scrollTop = 0;
+
+    // Auto-collapse right Lyrics drawer when navigating to Equalizer or Settings; restore on Home/Now Playing
+    if (v === "eq" || v === "connect") {
+      setDrawerOpen(false);
+    } else if (window.innerWidth > 1120) {
+      setDrawerOpen(state.drawerPrefWide);
+    }
+    if (v === "eq") drawEqCurve();
+  }
+
   $$("[data-view]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
-  const setDrawerOpen = (open) => { state.drawerOpen = open; toggleCls("studio-app", "is-drawer-collapsed", !open); $("btn-drawer-toggle")?.setAttribute("aria-expanded", String(open)); };
-  setDrawerOpen(state.drawerOpen); let lastWide = window.innerWidth > 1120;
-  window.addEventListener("resize", () => { shaderEngine?.resize(); const wide = window.innerWidth > 1120; if (wide !== lastWide) { lastWide = wide; setDrawerOpen(wide); } });
+  setDrawerOpen(state.drawerOpen);
+  let lastWide = window.innerWidth > 1120;
+  window.addEventListener("resize", () => {
+    shaderEngine?.resize();
+    const wide = window.innerWidth > 1120;
+    if (wide !== lastWide) {
+      lastWide = wide;
+      if (state.view === "eq" || state.view === "connect") setDrawerOpen(false);
+      else setDrawerOpen(wide ? state.drawerPrefWide : false);
+    }
+    if (state.view === "eq") drawEqCurve();
+  });
 
   fillSelect("select-speed", [[0.75, "0.75x"], [0.85, "0.85x"], [1, "1.0x"], [1.25, "1.25x"], [1.5, "1.5x"]], 1);
   fillSelect("select-automix", [[0, "Off"], [4, "4 sec"], [6, "6 sec"], [8, "8 sec"]], state.automixSec);
   fillSelect("select-sleep", [[0, "Off"], [1, "1 min"], [15, "15 min"], [30, "30 min"], [60, "60 min"], ["end", "Track end"]], "0");
+  fillSelect("eq-preset-select", [...EQ_PRESETS.map((p) => [p.id, p.en]), ["custom", "Custom"]], state.eqPresetId);
   fillSelect("eq-autoeq", (AUTOEQ_PROFILES || []).map((p) => [p.id, p.label]), state.autoEqId);
+
   const syncLibTabs = renderSeg("library-tabs", [["all", "All tracks", "libAll"], ["liked", "Liked", "libLiked"], ["local", "Local files", "libLocal"], ["playlist", "Playlists", "libPlaylists"]], "lib-filter", "all", "tab", (f) => { state.libFilter = f; renderTrackLists(); renderPlaylistsSidebar(); });
   const syncVisBtns = renderSeg("vis-mode-seg", [["off", "Off", "visOff"], ["orbital", "Orbital", "visOrbital"], ["bars", "Spectrum", "visBars"]], "vis-mode", "off", "radio", (m) => { state.visMode = m; toggleCls("studio-visualizer", "is-active", m !== "off"); });
-  const syncThemeBtns = renderSeg("theme-seg", [["dark", "Obsidian Dark"], ["light", "Warm Alabaster"]], "set-theme", state.theme, "radio", (t) => { state.theme = t; savePersistedState(); applyTheme(); });
+  const syncThemeBtns = renderSeg("theme-seg", [["dark", "Carbon Dark"], ["light", "Archival Paper"]], "set-theme", state.theme, "radio", (t) => { state.theme = t; savePersistedState(); applyTheme(); });
   const syncMaterialBtns = renderSeg("material-seg", [["glass", "Optical Glass"], ["minimal", "Studio Minimal"], ["oled", "Pure OLED"]], "set-material", state.material, "radio", (m) => { state.material = m; savePersistedState(); applyTheme(); });
   const syncLangBtns = renderSeg("lang-seg", [["en", "English"], ["bn", "বাংলা", 0, "bn"]], "set-lang", state.lang, "radio", (l) => { state.lang = l; savePersistedState(); applyTheme(); });
   const applyDrawerTab = (tab) => { state.drawerTab = tab; closeAllPopovers(); ["lyrics", "queue", "sing"].forEach((id) => setHidden(`dpanel-${id}`, id !== tab)); setHidden("lyrics-more-anchor", tab !== "lyrics"); if (tab === "sing") renderSingPanel(); };
@@ -443,43 +506,59 @@
   function applyTheme() {
     const root = document.documentElement; root.dataset.theme = state.theme; root.dataset.material = state.material; root.dataset.palette = state.palette; root.dataset.amoled = String(state.material === "oled"); root.lang = state.lang;
     shaderEngine?.setLightMode(state.theme === "light"); shaderEngine?.setAmoled(state.material === "oled");
-    $("meta-theme-color")?.setAttribute("content", state.material === "oled" && state.theme !== "light" ? "#000000" : state.theme === "light" ? "#FAF9F7" : "#090A0D");
+    S.applyTrackAtmosphere(currentTrack(), shaderEngine, true);
+    $("meta-theme-color")?.setAttribute("content", state.material === "oled" && state.theme !== "light" ? "#000000" : state.theme === "light" ? "#F6F5F2" : "#08080A");
     syncThemeBtns(state.theme); syncMaterialBtns(state.material); syncLangBtns(state.lang); $$("[data-i18n]").forEach((n) => { n.textContent = tStr(n.dataset.i18n); });
     $("studio-palettes")?.replaceChildren(...PALETTES.map((p) => el("button", { type: "button", class: `pal-choice${p.id === state.palette ? " is-active" : ""}`, attrs: { role: "radio", "aria-checked": p.id === state.palette }, onClick: () => { state.palette = p.id; savePersistedState(); applyTheme(); } }, el("span", { class: "pal-dot", style: { background: p.swatch } }), el("span", { text: state.lang === "bn" ? p.bn : p.en }))));
-    renderEqPresets(); setView(state.view); drawEqCurve();
+    fillSelect("eq-preset-select", [...EQ_PRESETS.map((p) => [p.id, state.lang === "bn" ? p.bn : p.en]), ["custom", "Custom"]], state.eqPresetId);
+    setView(state.view); drawEqCurve();
   }
 
   function updateNowPlayingUI() {
-    const tr = currentTrack(), liked = state.likedIds.has(tr.id), sub = `${tr.artist} · ${tr.album}`, hasImg = Boolean(tr.coverUrl), lb = $("btn-stage-like"), thumb = $("dock-thumb");
-    ["now-title", "dock-title", "cinema-title"].forEach((id) => setText(id, tr.title));
-    setText("now-artist", sub); setText("dock-artist", tr.artist); setText("cinema-artist", sub); setText("cinema-caption", sub);
+    const tr = currentTrack(), liked = state.likedIds.has(tr.id), sub = `${tr.artist} · ${tr.album}`, cUrl = coverSrc(tr), hasImg = Boolean(cUrl), lb = $("btn-stage-like"), thumb = $("dock-thumb");
+    ["now-title", "dock-title", "cinema-title", "home-hero-title"].forEach((id) => setText(id, tr.title));
+    setText("now-artist", sub); setText("home-hero-sub", sub); setText("dock-artist", tr.artist); setText("cinema-artist", sub); setText("cinema-caption", sub);
     if (lb) { lb.setAttribute("aria-pressed", String(liked)); lb.setAttribute("aria-label", liked ? "Unlike" : "Like"); }
-    [["stage-cover-img", "stage-cover-canvas"], ["cinema-cover-img", "cinema-cover-canvas"]].forEach(([iId, cId]) => { const im = $(iId); if (im) { if (hasImg) im.src = tr.coverUrl; im.hidden = !hasImg; } setHidden(cId, hasImg); });
-    if (thumb) thumb.style.backgroundImage = hasImg ? `url(${tr.coverUrl})` : S.buildStarCoverSvgDataUrl(tr.palette, tr.coverStyle ?? tr.id);
+    [["stage-cover-img", "stage-cover-canvas"], ["cinema-cover-img", "cinema-cover-canvas"]].forEach(([iId, cId]) => { const im = $(iId); if (im) { if (hasImg) im.src = cUrl; im.hidden = !hasImg; } setHidden(cId, hasImg); });
+    if (hasImg) {
+      if ($("home-hero-art")) $("home-hero-art").src = cUrl;
+      if ($("home-hero-bg")) $("home-hero-bg").src = cUrl;
+    }
+    if (thumb) thumb.style.backgroundImage = hasImg ? `url(${cUrl})` : S.buildStarCoverSvgDataUrl(tr.palette, tr.coverStyle ?? tr.id);
     if (!hasImg) { drawCover(coverCanvas, coverCtx, tr, 0); drawCover(cinemaCoverCanvas, cinemaCoverCtx, tr, 0); }
     renderSponsorMarkers(); updateTimeReadouts(); syncAbLoopUI();
   }
   const syncPlayButtons = () => { ["dock-play", "cinema-play", "stage-mobile-play"].forEach((id) => { const b = $(id); if (b) { b.classList.toggle("is-playing", state.isPlaying); b.setAttribute("aria-label", state.isPlaying ? "Pause" : "Play"); } }); toggleCls("stage-cover-wrap", "is-playing", state.isPlaying); };
   const syncScrubberBars = (p) => { const c = Math.max(0, Math.min(1, p)), v = String(Math.round(c * 1000)), f = c.toFixed(4); ["dock-scrubber", "cinema-scrubber", "stage-mobile-scrubber"].forEach((id) => { if ($(id)) $(id).value = v; }); ["dock-scrubber-track", "cinema-scrubber-track", "stage-mobile-scrubber-track", "dock-mobile-progress"].forEach((id) => $(id)?.style.setProperty("--progress", f)); };
-  const updateTimeReadouts = () => { const dur = currentTrack().durationSec || 1, e = formatTime(state.positionSec), r = `−${formatTime(Math.max(0, dur - state.positionSec))}`; ["dock-elapsed", "cinema-elapsed", "stage-mobile-elapsed"].forEach((id) => setText(id, e)); ["dock-duration", "cinema-remaining", "stage-mobile-remaining"].forEach((id) => setText(id, r)); syncScrubberBars(state.positionSec / dur); highlightActiveLyrics(); };
+  const updateTimeReadouts = () => { const dur = currentTrack().durationSec || 1, e = formatTime(state.positionSec), r = `-${formatTime(Math.max(0, dur - state.positionSec))}`; ["dock-elapsed", "cinema-elapsed", "stage-mobile-elapsed"].forEach((id) => setText(id, e)); ["dock-duration", "cinema-remaining", "stage-mobile-remaining"].forEach((id) => setText(id, r)); syncScrubberBars(state.positionSec / dur); highlightActiveLyrics(); };
 
   const lyricsSlots = [{ id: "drawer-lyrics-list", cls: "d-lyric", host: null, rows: [], lastActive: -1 }, { id: "cinema-lines", cls: "c-line", host: null, rows: [], lastActive: -1 }]; let lastInlineKey = "";
   function renderLyricsUI() {
-    const tr = currentTrack(); setText("lyrics-status", tr.lyricsSource || "No lyrics"); lastInlineKey = ""; if (tr.lyrics?.length && core) core.attachLyricsIndex(tr.lyrics);
-    for (const slot of lyricsSlots) { slot.host = $(slot.id); S.buildLyricRows(slot, tr, slot.cls, state.showTranslit, transliterateText, (ln) => seekTo(Math.max(0, ln.t - state.lyricsOffsetMs / 1000 + 0.05)), "Fetch LRCLIB or drop an .lrc/.ttml file."); }
+    const tr = currentTrack(), hasNonLatin = trackHasNonLatin(tr);
+    setText("lyrics-status", tr.lyricsSource || "No lyrics");
+    setHidden("lyrics-translit-row", !hasNonLatin);
+    if ($("lyrics-translit")) $("lyrics-translit").checked = hasNonLatin ? state.showTranslit : false;
+    lastInlineKey = "";
+    if (tr.lyrics?.length && core) core.attachLyricsIndex(tr.lyrics);
+    for (const slot of lyricsSlots) {
+      slot.host = $(slot.id);
+      S.buildLyricRows(slot, tr, slot.cls, hasNonLatin && state.showTranslit, transliterateText, (ln) => seekTo(Math.max(0, ln.t - state.lyricsOffsetMs / 1000 + 0.05)), "Fetch LRCLIB or drop an .lrc/.ttml file.");
+    }
     highlightActiveLyrics(true);
   }
   function highlightActiveLyrics(immediate = false) {
     const tr = currentTrack(); if (!tr.lyrics?.length) { setText("inline-lyric-text", "Drop an .lrc/.ttml file or fetch LRCLIB"); return setHidden("inline-lyric-rom", true); }
+    const hasNonLatin = trackHasNonLatin(tr);
     S.stepLyricSlots(lyricsSlots, tr, state.positionSec + state.lyricsOffsetMs / 1000, immediate, 0.38, -1, 0.06, (ai, c) => {
       const key = `${tr.id}:${ai}:${state.showTranslit ? 1 : 0}`; if (key === lastInlineKey) return;
-      lastInlineKey = key; const rom = c.rom || transliterateText(c.text); setText("inline-lyric-text", c.text);
-      if (state.showTranslit && rom) { setText("inline-lyric-rom", rom); setHidden("inline-lyric-rom", false); } else setHidden("inline-lyric-rom", true);
+      lastInlineKey = key; const rom = hasNonLatin && state.showTranslit ? (c.rom || transliterateText(c.text)) : "";
+      setText("inline-lyric-text", c.text);
+      if (rom) { setText("inline-lyric-rom", rom); setHidden("inline-lyric-rom", false); } else setHidden("inline-lyric-rom", true);
     });
   }
   function renderQueueUI() {
     const host = $("drawer-queue-list"); if (!host) return; setText("queue-count", `${state.queue.length} tracks`);
-    host.replaceChildren(...state.queue.map((tid, idx) => { const tr = getTrackById(tid); return el("div", { class: `queue-item${idx === state.currentIdx ? " is-current" : ""}` }, el("div", { class: "queue-item__art", style: { backgroundImage: tr.coverUrl ? `url(${tr.coverUrl})` : S.buildStarCoverSvgDataUrl(tr.palette, tr.coverStyle ?? tr.id) } }), el("div", { class: "queue-item__info", onClick: () => { state.currentIdx = idx; loadCurrentTrack(true); } }, el("div", { class: "queue-item__title", text: tr.title }), el("div", { class: "queue-item__artist", text: `${tr.artist} · ${tr.camelot || "8A"}` })), el("div", { class: "queue-item__btns" }, el("button", { type: "button", text: "↑", onClick: () => { if (idx > 0) { [state.queue[idx - 1], state.queue[idx]] = [state.queue[idx], state.queue[idx - 1]]; if (state.currentIdx === idx) state.currentIdx = idx - 1; else if (state.currentIdx === idx - 1) state.currentIdx = idx; renderQueueUI(); } } }), el("button", { type: "button", text: "×", onClick: () => { if (state.queue.length > 1) { state.queue.splice(idx, 1); if (state.currentIdx >= state.queue.length) state.currentIdx = state.queue.length - 1; renderQueueUI(); } } }))); }));
+    host.replaceChildren(...state.queue.map((tid, idx) => { const tr = getTrackById(tid), cUrl = coverSrc(tr); return el("div", { class: `queue-item${idx === state.currentIdx ? " is-current" : ""}` }, el("div", { class: "queue-item__art", style: { backgroundImage: cUrl ? `url(${cUrl})` : S.buildStarCoverSvgDataUrl(tr.palette, tr.coverStyle ?? tr.id) } }), el("div", { class: "queue-item__info", onClick: () => { state.currentIdx = idx; loadCurrentTrack(true); } }, el("div", { class: "queue-item__title", text: tr.title }), el("div", { class: "queue-item__artist", text: `${tr.artist} · ${tr.camelot || "8A"}` })), el("div", { class: "queue-item__btns" }, el("button", { type: "button", text: "↑", onClick: () => { if (idx > 0) { [state.queue[idx - 1], state.queue[idx]] = [state.queue[idx], state.queue[idx - 1]]; if (state.currentIdx === idx) state.currentIdx = idx - 1; else if (state.currentIdx === idx - 1) state.currentIdx = idx; renderQueueUI(); } } }), el("button", { type: "button", text: "×", onClick: () => { if (state.queue.length > 1) { state.queue.splice(idx, 1); if (state.currentIdx >= state.queue.length) state.currentIdx = state.queue.length - 1; renderQueueUI(); } } }))); }));
   }
 
   function addTrackToActivePlaylist(trackId) { const pl = state.playlists.find((p) => p.id === state.activePlaylistId) || state.playlists[0]; if (!pl || pl.trackIds.includes(trackId)) return; pl.trackIds.push(trackId); savePersistedState(); renderPlaylistsSidebar(); if (state.libFilter === "playlist") renderTrackLists(); }
@@ -490,17 +569,22 @@
     for (const tr of state.tracks) { const key = `${tr.album}::${tr.artist}`; if (!seen.has(key)) { seen.add(key); albums.push(tr); } }
     setText("album-shelf-count", `${albums.length} releases`);
     const activeAlbum = currentTrack().album;
-    shelf.replaceChildren(...albums.map((tr) => el("button", { type: "button", class: `album-card${tr.album === activeAlbum ? " is-current" : ""}`, role: "listitem", onClick: () => playTrackById(tr.id, true) },
-      el("div", { class: "album-card__art", style: { backgroundImage: tr.coverUrl ? `url(${tr.coverUrl})` : S.buildStarCoverSvgDataUrl(tr.palette, tr.coverStyle ?? tr.id) } }),
-      el("span", { class: "album-card__title", text: tr.album || tr.title }),
-      el("span", { class: "album-card__sub", text: tr.artist }),
-    )));
+    shelf.replaceChildren(...albums.map((tr) => {
+      const cUrl = coverSrc(tr);
+      const art = el("div", { class: "album-card__art" }, cUrl ? el("img", { src: cUrl, alt: tr.album || tr.title, loading: "lazy" }) : null);
+      if (!cUrl) art.style.backgroundImage = S.buildStarCoverSvgDataUrl(tr.palette, tr.coverStyle ?? tr.id);
+      return el("button", { type: "button", class: `album-card${tr.album === activeAlbum ? " is-current" : ""}`, role: "listitem", onClick: () => playTrackById(tr.id, true) },
+        art,
+        el("span", { class: "album-card__title", text: tr.album || tr.title }),
+        el("span", { class: "album-card__sub", text: tr.artist }),
+      );
+    }));
   }
   function buildTrackRow(tr) {
-    const liked = state.likedIds.has(tr.id), art = el("div", { class: "track-row__art" }, tr.coverUrl ? el("img", { src: tr.coverUrl, alt: "" }) : null);
-    if (!tr.coverUrl) art.style.backgroundImage = S.buildStarCoverSvgDataUrl(tr.palette, tr.coverStyle ?? tr.id);
+    const liked = state.likedIds.has(tr.id), cUrl = coverSrc(tr), art = el("div", { class: "track-row__art" }, cUrl ? el("img", { src: cUrl, alt: "" }) : null);
+    if (!cUrl) art.style.backgroundImage = S.buildStarCoverSvgDataUrl(tr.palette, tr.coverStyle ?? tr.id);
     const addBtn = el("button", { type: "button", class: "row-icon-btn", html: PLUS_SVG, onClick: (e) => { e.stopPropagation(); addTrackToActivePlaylist(tr.id); addBtn.classList.add("is-done"); addBtn.innerHTML = CHECK_SVG; setTimeout(() => { addBtn.classList.remove("is-done"); addBtn.innerHTML = PLUS_SVG; }, 1100); } });
-    return el("div", { class: `track-row${currentTrack().id === tr.id ? " is-current" : ""}`, onClick: () => playTrackById(tr.id, true) }, art, el("div", { class: "track-row__info" }, el("div", { class: "track-row__title", text: tr.title }), el("div", { class: "track-row__sub", text: `${tr.artist} · ${tr.album}` })), el("span", { class: "track-row__dur tabular", text: tr.durationSec ? formatTime(tr.durationSec) : "--:--" }), el("div", { class: "track-row__actions" }, el("button", { type: "button", class: "row-icon-btn", html: HEART_SVG, attrs: { "aria-pressed": liked }, onClick: (e) => { e.stopPropagation(); toggleLike(tr.id); } }), addBtn));
+    return el("div", { class: `track-row${currentTrack().id === tr.id ? " is-current" : ""}`, onClick: () => playTrackById(tr.id, true) }, art, el("div", { class: "track-row__info" }, el("div", { class: "track-row__title", text: tr.title }), el("div", { class: "track-row__sub", text: `${tr.artist} · ${tr.album}` })), el("span", { class: "track-row__dur mono", text: tr.durationSec ? formatTime(tr.durationSec) : "--:--" }), el("div", { class: "track-row__actions" }, el("button", { type: "button", class: "row-icon-btn", html: HEART_SVG, attrs: { "aria-pressed": liked }, onClick: (e) => { e.stopPropagation(); toggleLike(tr.id); } }), addBtn));
   }
   function renderTrackLists(libOnly = false) {
     if (!libOnly) $("stage-track-list")?.replaceChildren(...state.tracks.map(buildTrackRow));
@@ -512,11 +596,11 @@
       if (state.libFilter === "all" && core.searchIndex) {
         const res = core.searchIndex(trackSearchIndex, state.libQuery, 0);
         list = res.items;
-        setText("search-bench-badge", `${list.length} hits · ${res.elapsedUs.toFixed(0)} µs · ${res.backend}`);
+        setText("search-bench-badge", `${list.length} hits · ${res.elapsedUs.toFixed(0)} us · ${res.backend}`);
       } else {
         const t0 = performance.now();
         list = core.searchTracks(state.libQuery, list, 0);
-        setText("search-bench-badge", `${list.length} hits · ${Math.max(1, Math.round((performance.now() - t0) * 1000))} µs`);
+        setText("search-bench-badge", `${list.length} hits · ${Math.max(1, Math.round((performance.now() - t0) * 1000))} us`);
       }
     } else setText("search-bench-badge", `${list.length} tracks · ${core?.getBackend?.() || "js"}`);
     lh.replaceChildren(...(list.length ? list.map(buildTrackRow) : [el("p", { class: "panel-note", text: "No matching tracks yet." })]));
@@ -524,15 +608,20 @@
   const renderPlaylistsSidebar = () => $("sidebar-playlists")?.replaceChildren(...state.playlists.map((pl) => el("li", null, el("button", { type: "button", class: pl.id === state.activePlaylistId && state.libFilter === "playlist" ? "is-active" : "", onClick: () => { state.activePlaylistId = pl.id; state.libFilter = "playlist"; setView("library"); syncLibTabs("playlist"); renderTrackLists(); renderPlaylistsSidebar(); } }, el("span", { text: pl.name }), el("span", { class: "playlist-nav__count", text: String(pl.trackIds.length) })))));
   const toggleLike = (id) => { if (state.connect.active) return sendCmd("toggle_like"); if (state.likedIds.has(id)) state.likedIds.delete(id); else state.likedIds.add(id); savePersistedState(); updateNowPlayingUI(); renderTrackLists(); };
 
-  const renderEqPresets = () => $("eq-presets")?.replaceChildren(...EQ_PRESETS.map((p) => el("button", { type: "button", class: `preset-btn${state.eqPresetId === p.id ? " is-active" : ""}`, attrs: { role: "radio", "aria-checked": state.eqPresetId === p.id }, text: state.lang === "bn" ? p.bn : p.en, onClick: () => applyEqPreset(p) })));
   const applyEqPreset = (p) => { state.eqEnabled = true; state.eqPresetId = p.id; state.eqBands = [...p.bands]; state.eqPreamp = -Math.max(0, ...p.bands); syncEqUI(); applyDspSettings(); savePersistedState(); };
   buildEqBands("eq-faders", { col: "eq-fader-col", db: "eq-fader-db tabular", dbId: "eq-db", wrap: "eq-fader-wrap", inId: "eq-slider", hz: "eq-fader-hz tabular" }, state.eqBands, (i, v) => { state.eqEnabled = true; state.eqPresetId = "custom"; state.eqBands[i] = v; syncEqUI(); applyDspSettings(); savePersistedState(); });
-  function syncEqUI() { [["eq-enabled", state.eqEnabled], ["dsp-spatial", state.spatialEnabled], ["dsp-warmth", state.warmthEnabled], ["eq-limiter", state.eqLimiter], ["toggle-sponsorblock", state.sponsorBlockEnabled]].forEach(([id, v]) => { if ($(id)) $(id).checked = v; }); if ($("eq-autoeq")) $("eq-autoeq").value = state.autoEqId; if ($("eq-preamp-slider")) $("eq-preamp-slider").value = String(state.eqPreamp); setText("eq-preamp-val", `${state.eqPreamp > 0 ? "+" : ""}${state.eqPreamp} dB`); state.eqBands.forEach((v, i) => { if ($(`eq-slider-${i}`)) $(`eq-slider-${i}`).value = String(v); setText(`eq-db-${i}`, v > 0 ? `+${v}` : String(v)); }); renderEqPresets(); drawEqCurve(); }
+  function syncEqUI() {
+    [["eq-enabled", state.eqEnabled], ["dsp-spatial", state.spatialEnabled], ["dsp-warmth", state.warmthEnabled], ["eq-limiter", state.eqLimiter], ["eq-pure-toggle", state.pureBypass], ["toggle-sponsorblock", state.sponsorBlockEnabled]].forEach(([id, v]) => { if ($(id)) $(id).checked = v; });
+    if ($("eq-preset-select")) $("eq-preset-select").value = state.eqPresetId;
+    if ($("eq-autoeq")) $("eq-autoeq").value = state.autoEqId;
+    if ($("eq-preamp-slider")) $("eq-preamp-slider").value = String(state.eqPreamp);
+    setText("eq-preamp-val", `${state.eqPreamp > 0 ? "+" : ""}${state.eqPreamp} dB`);
+    state.eqBands.forEach((v, i) => { if ($(`eq-slider-${i}`)) $(`eq-slider-${i}`).value = String(v); setText(`eq-db-${i}`, v > 0 ? `+${v}` : String(v)); });
+    drawEqCurve();
+  }
   function drawEqCurve() {
-    const c = $("eq-curve-canvas"); if (!c) return; const ctx = c.getContext("2d"), w = c.width, h = c.height, active = state.eqEnabled && !state.pureBypass, accent = getCssVar("--accent"), bright = active ? getCssVar("--accent-bright") : "#2DD4BF", eff = combinedEqBands(), pts = eff.map((db, i) => ({ x: 28 + (i * (w - 56)) / 9, y: h / 2 - (active ? db : 0) * ((h - 28) / 24) }));
-    ctx.clearRect(0, 0, w, h); ctx.strokeStyle = "rgba(128,128,140,0.22)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 0; i < 9; i += 1) ctx.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) * 0.5, (pts[i].y + pts[i + 1].y) * 0.5); ctx.lineTo(pts[9].x, pts[9].y); ctx.strokeStyle = bright; ctx.lineWidth = 2.5; ctx.stroke();
-    pts.forEach((p) => { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = active ? accent : "#2DD4BF"; ctx.lineWidth = 1.5; ctx.stroke(); });
+    const c = $("eq-curve-canvas"); if (!c) return;
+    drawLogEqCurve(c, combinedEqBands(), state.pureBypass || !state.eqEnabled);
   }
 
   /* ---- Cinema Mode, Command Palette & Wiring ---- */
@@ -541,7 +630,7 @@
   function toggleCinema(force) { if (!cinemaOverlay) return; closeAllPopovers(); const open = typeof force === "boolean" ? force : cinemaOverlay.hidden; cinemaOverlay.hidden = !open; document.body.classList.toggle("is-cinema", open); shaderEngine?.setCinema(open); toggleCls("dock-btn-cinema", "is-active", open); if (open) { closeAllModals(); highlightActiveLyrics(true); wakeCinemaHud(); } else if (cinemaHudTimer) { clearTimeout(cinemaHudTimer); cinemaHudTimer = null; cinemaOverlay.classList.remove("is-hud-hidden"); } }
   if (cinemaOverlay) ["mousemove", "mousedown", "touchstart", "keydown"].forEach((ev) => cinemaOverlay.addEventListener(ev, wakeCinemaHud, { passive: true }));
 
-  const buildCommands = () => [[state.isPlaying ? "Pause" : "Play", "Playback", togglePlay], ["Next track", "Playback", () => playNext(false)], ["Previous track", "Playback", playPrev], ["Continuous Signal Path", "Audio", openSignalPathModal], [state.pureBypass ? "Disable Pure Bypass" : "Enable 1-Tap Pure Bypass", "Audio", () => setPureBypass(!state.pureBypass)], ["Sing & DJ Drawer", "Audio", () => { setDrawerOpen(true); setDrawerTab("sing"); }], ["Lyrics Poster Studio", "Studio", openPosterModal], ["Taste DNA Replay", "Replay", openTasteDnaModal], ["Living Cinema Mode", "View", () => toggleCinema(true)], [state.theme === "dark" ? "Warm Alabaster Light" : "Obsidian Dark", "Theme", () => { state.theme = state.theme === "dark" ? "light" : "dark"; savePersistedState(); applyTheme(); }], ...["glass", "minimal", "oled"].map((m) => [`Material: ${m}`, "Material", () => { state.material = m; savePersistedState(); applyTheme(); }]), ...state.tracks.map((tr) => [`Play ${tr.title}`, "Track", () => playTrackById(tr.id)]), ...PALETTES.map((p) => [`Palette: ${p.en}`, "Palette", () => { state.palette = p.id; savePersistedState(); applyTheme(); }])].map(([label, kind, run]) => ({ label, kind, run }));
+  const buildCommands = () => [[state.isPlaying ? "Pause" : "Play", "Playback", togglePlay], ["Next track", "Playback", () => playNext(false)], ["Previous track", "Playback", playPrev], ["Go to Home", "View", () => setView("home")], ["Go to Now Playing", "View", () => setView("stage")], ["Open Smart TV Mode", "View", () => { window.location.href = "../tv/"; }], ["Signal Path", "Audio", openSignalPathModal], [state.pureBypass ? "Disable Pure Direct" : "Enable Pure Direct Bypass", "Audio", () => setPureBypass(!state.pureBypass)], ["Sing & DJ Drawer", "Audio", () => { setDrawerOpen(true, true); setDrawerTab("sing"); }], ["Lyrics Poster Studio", "Studio", openPosterModal], ["Taste DNA Replay", "Replay", openTasteDnaModal], ["Cinema Mode", "View", () => toggleCinema(true)], [state.theme === "dark" ? "Archival Paper Light" : "Carbon Dark", "Theme", () => { state.theme = state.theme === "dark" ? "light" : "dark"; savePersistedState(); applyTheme(); }], ...["glass", "minimal", "oled"].map((m) => [`Material: ${m}`, "Material", () => { state.material = m; savePersistedState(); applyTheme(); }]), ...state.tracks.map((tr) => [`Play ${tr.title}`, "Track", () => playTrackById(tr.id)]), ...PALETTES.map((p) => [`Palette: ${p.en}`, "Palette", () => { state.palette = p.id; savePersistedState(); applyTheme(); }])].map(([label, kind, run]) => ({ label, kind, run }));
   function renderCmdResults(q) {
     if (!cmdResults) return;
     const raw = (q || "").trim(), ql = raw.toLowerCase();
@@ -549,8 +638,8 @@
     if (ql && core?.searchIndex) {
       if (!trackSearchIndex || trackSearchIndex.len !== state.tracks.length) rebuildTrackSearchIndex();
       const res = core.searchIndex(trackSearchIndex, raw, 6);
-      trackHits = res.items.map((tr) => ({ label: `Play ${tr.title} — ${tr.artist}`, kind: tr.album || "Track", run: () => playTrackById(tr.id, true) }));
-      benchTxt = `${res.elapsedUs.toFixed(0)} µs · ${res.backend}`;
+      trackHits = res.items.map((tr) => ({ label: `Play ${tr.title} (${tr.artist})`, kind: tr.album || "Track", run: () => playTrackById(tr.id, true) }));
+      benchTxt = `${res.elapsedUs.toFixed(0)} us · ${res.backend}`;
     }
     setText("cmd-bench-badge", benchTxt);
     const cmds = buildCommands().filter((it) => (!ql || it.label.toLowerCase().includes(ql) || it.kind.toLowerCase().includes(ql)) && !(trackHits.length && it.kind === "Track"));
@@ -563,12 +652,12 @@
 
   const syncShuffleUI = () => $("dock-shuffle")?.setAttribute("aria-pressed", String(state.shuffle)), toggleShuffle = () => { if (state.connect.active) return sendCmd("toggle_shuffle"); state.shuffle = !state.shuffle; syncShuffleUI(); };
   const syncRepeatUI = () => { const b = $("dock-repeat"); if (b) { b.classList.toggle("is-active", state.repeat !== "off"); b.setAttribute("aria-label", `Repeat ${state.repeat}`); } }, cycleRepeat = () => { if (state.connect.active) return sendCmd("cycle_repeat"); state.repeat = ["off", "all", "one"][(["off", "all", "one"].indexOf(state.repeat) + 1) % 3]; syncRepeatUI(); };
-  const KEY_MAP = { s: toggleShuffle, r: cycleRepeat, l: () => { setDrawerOpen(true); setDrawerTab("lyrics"); }, e: () => setView("eq"), c: toggleCinema, f: toggleCinema, p: () => setPureBypass(!state.pureBypass) };
+  const KEY_MAP = { s: toggleShuffle, r: cycleRepeat, l: () => { setDrawerOpen(true, true); setDrawerTab("lyrics"); }, e: () => setView("eq"), c: toggleCinema, f: toggleCinema, p: () => setPureBypass(!state.pureBypass) };
   document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); return cmdModal?.hidden ? openCmdPalette() : setHidden("cmd-modal", true); } if (e.key === "Escape") { closeAllPopovers(); closeAllModals(); return toggleCinema(false); } if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target?.tagName)) return; if (e.code === "Space") { e.preventDefault(); togglePlay(); } else if (e.key === "ArrowRight") { e.preventDefault(); playNext(false); } else if (e.key === "ArrowLeft") { e.preventDefault(); playPrev(); } else KEY_MAP[e.key.toLowerCase()]?.(); });
 
   const stageCoverWrap = $("stage-cover-wrap");
-  stageCoverWrap?.addEventListener("mousemove", (e) => { if (isReducedMotion()) return; const r = stageCoverWrap.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height; stageCoverWrap.classList.add("is-tilting"); [["--tilt-x", `${((0.5 - ny) * 12).toFixed(2)}deg`], ["--tilt-y", `${((nx - 0.5) * 12).toFixed(2)}deg`], ["--glare-x", `${(nx * 100).toFixed(1)}%`], ["--glare-y", `${(ny * 100).toFixed(1)}%`]].forEach(([k, v]) => stageCoverWrap.style.setProperty(k, v)); });
-  stageCoverWrap?.addEventListener("mouseleave", () => { stageCoverWrap.classList.remove("is-tilting"); stageCoverWrap.style.setProperty("--tilt-x", "0deg"); stageCoverWrap.style.setProperty("--tilt-y", "0deg"); });
+  stageCoverWrap?.addEventListener("mousemove", (e) => { if (isReducedMotion()) return; const r = stageCoverWrap.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height; [["--tilt-x", `${((0.5 - ny) * 10).toFixed(2)}deg`], ["--tilt-y", `${((nx - 0.5) * 10).toFixed(2)}deg`]].forEach(([k, v]) => stageCoverWrap.style.setProperty(k, v)); });
+  stageCoverWrap?.addEventListener("mouseleave", () => { stageCoverWrap.style.setProperty("--tilt-x", "0deg"); stageCoverWrap.style.setProperty("--tilt-y", "0deg"); });
 
   const setLyricsOffset = (ms) => { state.lyricsOffsetMs = Math.max(-5000, Math.min(5000, ms)); setText("offset-reset", `${state.lyricsOffsetMs >= 0 ? "+" : ""}${(state.lyricsOffsetMs / 1000).toFixed(1)}s`); savePersistedState(); highlightActiveLyrics(); };
   const syncVolumeUI = () => { const eff = state.muted ? 0 : state.volume; if ($("dock-volume")) $("dock-volume").value = String(Math.round(eff * 100)); $("dock-vol-track")?.style.setProperty("--progress", eff.toFixed(3)); }; syncVolumeUI();
@@ -580,9 +669,12 @@
     ...mapIds(["dock-btn-dna", "side-btn-dna", "btn-stage-dna"], openTasteDnaModal), ...mapIds(["dock-play", "cinema-play", "stage-mobile-play"], togglePlay),
     ...mapIds(["dock-prev", "cinema-prev", "stage-mobile-prev"], playPrev), ...mapIds(["dock-next", "cinema-next", "stage-mobile-next"], () => playNext(false)),
     ...mapIds(["btn-new-playlist", "btn-create-playlist-inline"], () => { const n = window.prompt("New playlist name:", `Mix ${state.playlists.length + 1}`); if (!n?.trim()) return; const pl = { id: `pl-${Date.now()}`, name: n.trim(), trackIds: [currentTrack().id] }; state.playlists.push(pl); state.activePlaylistId = pl.id; savePersistedState(); renderPlaylistsSidebar(); renderTrackLists(); }),
-    ["btn-drawer-toggle", () => setDrawerOpen(!state.drawerOpen)], ["btn-drawer-close", () => setDrawerOpen(false)], ["btn-mobile-upnext", () => { setDrawerOpen(true); setDrawerTab("queue"); }], ["btn-mobile-library", () => setView("library")],
+    ["btn-home-play", () => { playTrackById(currentTrack().id, false); setView("stage"); }],
+    ["btn-home-open-stage", () => setView("stage")],
+    ["btn-drawer-toggle", () => setDrawerOpen(!state.drawerOpen, true)], ["btn-drawer-close", () => setDrawerOpen(false, true)],
+    ["btn-mobile-upnext", () => { setDrawerOpen(true, true); setDrawerTab("queue"); }], ["btn-mobile-library", () => setView("library")],
     ["btn-cinema-close", () => toggleCinema(false)], ["cinema-signal-btn", () => { toggleCinema(false); openSignalPathModal(); }], ["cinema-poster-btn", () => { toggleCinema(false); openPosterModal(); }],
-    ["btn-eq-exit-pure", () => setPureBypass(false)], ["dock-btn-eq", () => setView(state.view === "eq" ? "stage" : "eq")], ["dock-track-btn", () => setView("stage")], ["btn-inline-lyric", () => { setDrawerOpen(true); setDrawerTab("lyrics"); }],
+    ["btn-eq-exit-pure", () => setPureBypass(false)], ["dock-btn-eq", () => setView(state.view === "eq" ? "stage" : "eq")], ["dock-track-btn", () => setView("stage")], ["btn-inline-lyric", () => { setDrawerOpen(true, true); setDrawerTab("lyrics"); }],
     ["dock-shuffle", toggleShuffle], ["dock-repeat", cycleRepeat], ["btn-lrclib", fetchLrclibForCurrent], ["btn-backup-export", exportSitaraBackup], ["btn-disconnect", disconnectLan],
     ["btn-automix-pill", () => { state.automixSec = state.automixSec > 0 ? 0 : 6; savePersistedState(); syncAutomixUI(); updateSignalIndicators(); }],
     ["btn-stage-like", () => toggleLike(currentTrack().id)], ["btn-stage-add-pl", () => { addTrackToActivePlaylist(currentTrack().id); closeAllPopovers(); }],
@@ -601,7 +693,10 @@
   bindChanges([
     ["file-picker", (t) => { handleFiles(t.files); t.value = ""; }], ["backup-import-input", (t) => { if (t.files?.[0]) importSitaraBackup(t.files[0]); t.value = ""; }],
     ["select-sleep", (t) => { state.sleepMode = String(t.value); if (dsp.ctx && dsp.sleepGain) dsp.sleepGain.gain.setTargetAtTime(1, dsp.ctx.currentTime, 0.08); state.sleepEndAt = t.value === "0" || t.value === "end" ? 0 : Date.now() + Number(t.value) * 60000; updateSleepUI(); }],
-    ["select-automix", (t) => { state.automixSec = Number(t.value) || 0; savePersistedState(); syncAutomixUI(); updateSignalIndicators(); }], ["toggle-pure-bypass", (t) => setPureBypass(t.checked)],
+    ["select-automix", (t) => { state.automixSec = Number(t.value) || 0; savePersistedState(); syncAutomixUI(); updateSignalIndicators(); }],
+    ["toggle-pure-bypass", (t) => setPureBypass(t.checked)],
+    ["eq-pure-toggle", (t) => setPureBypass(t.checked)],
+    ["eq-preset-select", (t) => { const p = EQ_PRESETS.find((x) => x.id === t.value); if (p) applyEqPreset(p); }],
     ["eq-autoeq", (t) => { state.autoEqId = String(t.value || "off"); savePersistedState(); applyDspSettings(); }],
     ["toggle-sponsorblock", (t) => { state.sponsorBlockEnabled = t.checked; savePersistedState(); renderSponsorMarkers(); }],
     ["select-speed", (t) => { state.speed = Number(t.value) || 1; audioDecks.forEach((d) => { if (d) d.playbackRate = state.speed; }); applyDspSettings(); }],
@@ -610,7 +705,8 @@
   ]);
   bindRanges([
     ...mapIds(["dock-scrubber", "cinema-scrubber", "stage-mobile-scrubber"], (t) => seekTo((Number(t.value) / 1000) * (currentTrack().durationSec || 1))),
-    ["library-search", (t) => { state.libQuery = t.value; renderTrackLists(true); }], ["eq-preamp-slider", (t) => { state.eqPreamp = Number(t.value); state.eqPresetId = "custom"; syncEqUI(); applyDspSettings(); savePersistedState(); }],
+    ["library-search", (t) => { state.libQuery = t.value; renderTrackLists(true); }],
+    ["eq-preamp-slider", (t) => { state.eqPreamp = Number(t.value); state.eqPresetId = "custom"; syncEqUI(); applyDspSettings(); savePersistedState(); }],
     ["dock-volume", (t) => { state.volume = Number(t.value) / 100; state.muted = state.volume <= 0.001; syncVolumeUI(); applyDspSettings(); savePersistedState(); }],
     ["sing-vocal-slider", (t) => { state.vocalCut = Number(t.value); applyDspSettings(); savePersistedState(); renderSingPanel(); }],
   ]);
@@ -618,16 +714,16 @@
   function drawAmbientVisualizer(timeSec, energy) {
     if (!visCtx || !visCanvas || state.visMode === "off" || state.material === "oled") return;
     const w = visCanvas.width, h = visCanvas.height, bins = dsp.freqData; visCtx.clearRect(0, 0, w, h);
-    if (state.visMode === "bars") { visCtx.fillStyle = "rgba(255,255,255,0.22)"; for (let i = 0, bw = (w - 630) / 48; i < 48; i += 1) { const bh = Math.max(12, (state.isPlaying && bins ? Math.max(0.06, bins[i % bins.length] / 255) : 0.08 + 0.04 * Math.sin(timeSec * 1.4 + i * 0.35)) * h * 0.42); visCtx.beginPath(); visCtx.roundRect(80 + i * (bw + 10), h - 48 - bh, bw, bh, bw * 0.5); visCtx.fill(); } return; }
+    if (state.visMode === "bars") { visCtx.fillStyle = "rgba(245,245,247,0.18)"; for (let i = 0, bw = (w - 630) / 48; i < 48; i += 1) { const bh = Math.max(12, (state.isPlaying && bins ? Math.max(0.06, bins[i % bins.length] / 255) : 0.08 + 0.04 * Math.sin(timeSec * 1.4 + i * 0.35)) * h * 0.42); visCtx.beginPath(); visCtx.roundRect(80 + i * (bw + 10), h - 48 - bh, bw, bh, bw * 0.5); visCtx.fill(); } return; }
     visCtx.save(); visCtx.translate(w * 0.5, h * 0.48); visCtx.rotate((-18 * Math.PI) / 180); const rx = Math.min(w * 0.36, 460) * (1 + energy * 0.06), ry = rx * 0.28;
-    visCtx.strokeStyle = "rgba(255,255,255,0.22)"; visCtx.lineWidth = 1.6; visCtx.beginPath(); visCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); visCtx.stroke();
-    for (let i = 0; i < 36; i += 1) { const a = (i / 36) * Math.PI * 2 + (isReducedMotion() ? 0 : timeSec * 0.14), amp = state.isPlaying && bins ? bins[i % bins.length] / 255 : 0.08; visCtx.strokeStyle = `rgba(255,255,255,${(0.12 + amp * 0.35).toFixed(3)})`; visCtx.beginPath(); visCtx.moveTo(Math.cos(a) * rx, Math.sin(a) * ry); visCtx.lineTo(Math.cos(a) * (rx + 12 + amp * 42), Math.sin(a) * (ry + 5 + amp * 20)); visCtx.stroke(); }
+    visCtx.strokeStyle = "rgba(245,245,247,0.18)"; visCtx.lineWidth = 1.6; visCtx.beginPath(); visCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); visCtx.stroke();
+    for (let i = 0; i < 36; i += 1) { const a = (i / 36) * Math.PI * 2 + (isReducedMotion() ? 0 : timeSec * 0.14), amp = state.isPlaying && bins ? bins[i % bins.length] / 255 : 0.08; visCtx.strokeStyle = `rgba(245,245,247,${(0.10 + amp * 0.30).toFixed(3)})`; visCtx.beginPath(); visCtx.moveTo(Math.cos(a) * rx, Math.sin(a) * ry); visCtx.lineTo(Math.cos(a) * (rx + 12 + amp * 42), Math.sin(a) * (ry + 5 + amp * 20)); visCtx.stroke(); }
     visCtx.restore();
   }
 
   rebuildTrackSearchIndex();
   applyTheme(); syncEqUI(); syncAutomixUI(); syncVisBtns("off"); setLyricsOffset(state.lyricsOffsetMs); renderPlaylistsSidebar(); renderSingPanel(); toggleCls("studio-visualizer", "is-active", false); loadCurrentTrack(false, 0, true);
-  if (["stage", "library", "eq", "connect"].includes(window.location.hash.replace("#", ""))) setView(window.location.hash.replace("#", ""));
+  if (["home", "stage", "library", "eq", "connect"].includes(window.location.hash.replace("#", ""))) setView(window.location.hash.replace("#", ""));
 
   let lastCssEnergy = -1, rafId = 0;
   function tick(nowMs) {

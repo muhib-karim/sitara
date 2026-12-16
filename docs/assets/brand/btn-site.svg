@@ -1,16 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="154" height="40" viewBox="0 0 154 40" role="img" aria-label="Live Showcase">
-  <defs>
-    <linearGradient id="bsite-bg" x1="0" y1="0" x2="154" y2="40" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#171B2A"/>
-      <stop offset="100%" stop-color="#0B0D14"/>
-    </linearGradient>
-    <linearGradient id="bsite-bd" x1="0" y1="0" x2="154" y2="40" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.26"/>
-      <stop offset="100%" stop-color="#F5B841" stop-opacity="0.34"/>
-    </linearGradient>
-  </defs>
-  <rect x="0.75" y="0.75" width="152.5" height="38.5" rx="19.25" fill="url(#bsite-bg)" stroke="url(#bsite-bd)" stroke-width="1.2"/>
-  <circle cx="24" cy="20" r="5" fill="none" stroke="#F5B841" stroke-width="1.5"/>
-  <circle cx="24" cy="20" r="1.9" fill="#FFF8DF"/>
-  <text x="87" y="24.5" text-anchor="middle" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="13.5" font-weight="600" fill="#F5F7FC">Live Showcase</text>
+  <rect x="0.75" y="0.75" width="152.5" height="38.5" rx="19.25" fill="#111114" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+  <path d="M 18.88,22.29 A 6.71,6.71 0 0,1 29.31,14.71 L 27.93,16.47 A 4.47,4.47 0 0,0 20.98,21.53 Z" fill="#F5F5F7"/>
+  <path d="M 31.47,17.71 A 6.71,6.71 0 0,1 21.04,25.29 L 22.42,23.53 A 4.47,4.47 0 0,0 29.37,18.47 Z" fill="#F5F5F7"/>
+  <circle cx="25.18" cy="20" r="1.88" fill="#F5F5F7"/>
+  <text x="88" y="24.5" text-anchor="middle" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="13.5" font-weight="600" fill="#F5F5F7">Live Showcase</text>
 </svg>

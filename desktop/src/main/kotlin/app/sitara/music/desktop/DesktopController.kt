@@ -126,7 +126,7 @@ private val EMPTY_STATS = ListeningStats(0, 0L, emptyList(), emptyList(), emptyL
 data class DesktopUiState(
     val destination: DesktopDestination = DesktopDestination.HOME, val librarySection: LibrarySection = LibrarySection.LIKED,
     val rightPanelTab: RightPanelTab = RightPanelTab.LYRICS, val isRightPanelOpen: Boolean = true,
-    val isCinemaStageOpen: Boolean = false, val isSignalPathOpen: Boolean = false, val isPosterStudioOpen: Boolean = false,
+    val isCinemaStageOpen: Boolean = false, val isTvModeOpen: Boolean = false, val isSignalPathOpen: Boolean = false, val isPosterStudioOpen: Boolean = false,
     val isCommandPaletteOpen: Boolean = false, val commandQuery: String = "", val commandResults: List<CommandPaletteEntry> = emptyList(),
     val resolverStatus: ResolverStatus = ResolverStatus.CONNECTING, val backendKind: AudioBackendKind = AudioBackendKind.SIMULATION,
     val streamFormat: StreamFormat? = null, val signalPath: AudioSignalPath = DesktopSignalPathBuilder.build(null, AudioBackendKind.SIMULATION, SitaraSettings(darkMode = DarkMode.DARK), PlaybackTuning()),
@@ -251,7 +251,8 @@ class DesktopController(
     fun selectMoodChip(chip: MoodChip?) { val t = if (_state.value.selectedMoodChip?.params == chip?.params) null else chip; _state.update { it.copy(selectedMoodChip = t, homeLoading = true) }; scope.launch { val p = safeOrFallback({ homeFeedSource?.home(t) }) { fallbackSource.home(t) }; _state.update { it.mergeCatalog(p.shelves.flatMap(HomeShelf::items).mapNotNull { i -> (i as? HomeItem.Song)?.track }).copy(homePage = p, homeLoading = false) } } }
     fun navigate(destination: DesktopDestination) = _state.update { it.copy(destination = destination, openCollection = null) }; fun selectLibrarySection(section: LibrarySection) = _state.update { it.copy(librarySection = section, openCollection = null) }
     fun selectRightPanelTab(tab: RightPanelTab) = _state.update { it.copy(rightPanelTab = tab, isRightPanelOpen = true) }; fun toggleRightPanel() = _state.update { it.copy(isRightPanelOpen = !it.isRightPanelOpen) }
-    fun setCinemaStageOpen(open: Boolean) = _state.update { it.copy(isCinemaStageOpen = open) }; fun toggleCinemaStage() = _state.update { it.copy(isCinemaStageOpen = !it.isCinemaStageOpen) }
+    fun setCinemaStageOpen(open: Boolean) = _state.update { it.copy(isCinemaStageOpen = open, isTvModeOpen = if (open) false else it.isTvModeOpen) }; fun toggleCinemaStage() = setCinemaStageOpen(!_state.value.isCinemaStageOpen)
+    fun setTvModeOpen(open: Boolean) = _state.update { it.copy(isTvModeOpen = open, isCinemaStageOpen = if (open) false else it.isCinemaStageOpen, isCommandPaletteOpen = if (open) false else it.isCommandPaletteOpen, isSignalPathOpen = if (open) false else it.isSignalPathOpen, isPosterStudioOpen = if (open) false else it.isPosterStudioOpen) }; fun toggleTvMode() = setTvModeOpen(!_state.value.isTvModeOpen)
     fun openSignalPath() = _state.update { it.copy(isSignalPathOpen = true, isPosterStudioOpen = false) }; fun closeSignalPath() = _state.update { it.copy(isSignalPathOpen = false) }
     fun openPosterStudio() = _state.update { it.copy(isPosterStudioOpen = true, isSignalPathOpen = false) }; fun closePosterStudio() = _state.update { it.copy(isPosterStudioOpen = false) }
     fun closeCollection() = _state.update { it.copy(openCollection = null) }; fun selectUserPlaylist(id: Long) = _state.update { it.copy(destination = DesktopDestination.PLAYLISTS, selectedPlaylistId = id, openCollection = null) }
@@ -366,6 +367,7 @@ class DesktopController(
             Triple("act-pure", if (s.settings.pureBypass) "Disable Pure Bypass" else "Enable Pure Bypass", "Bypass EQ, Sing & Crossfeed") to (null to { togglePureBypass() }),
             Triple("act-poster", "Share Lyrics Poster Studio", "Export Hi-DPI Lyrics PNG") to (null to { openPosterStudio() }),
             Triple("act-cin", if (s.isCinemaStageOpen) "Exit Cinema Stage" else "Open Cinema Stage", "Artwork & karaoke lyrics") to ("F" to { toggleCinemaStage() }),
+            Triple("act-tv", if (s.isTvModeOpen) "Exit TV / Big-Picture Mode" else "Open TV / Big-Picture Mode", "10-foot living-room controller interface") to ("F11" to { toggleTvMode() }),
             Triple("act-tr", if (s.transliterationEnabled) "Disable Romanized Lyrics" else "Enable Romanized Lyrics", "Offline transliteration") to (null to { toggleTransliteration() }),
             Triple("act-harm", "Harmonic Queue Order", "Reorder Up Next by Camelot key & BPM") to (null to { sortQueueHarmonically() }),
             Triple("act-shuf", if (s.queue.shuffled) "Turn Off Shuffle" else "Shuffle Play Queue", "Preserves queue order") to ("S" to { toggleShuffle() }),

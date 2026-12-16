@@ -44,14 +44,25 @@ fun main() = application {
 internal fun handleGlobalPreviewKey(event: KeyEvent, controller: DesktopController): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
     if ((event.isCtrlPressed || event.isMetaPressed) && event.key == Key.K) { controller.toggleCommandPalette(); return true }
+    if (event.key == Key.F11 || ((event.isCtrlPressed || event.isMetaPressed) && event.key == Key.T)) { controller.toggleTvMode(); return true }
     if (event.key != Key.Escape) return false
     val s = controller.state.value
-    val act: (() -> Unit)? = when { s.isCommandPaletteOpen -> controller::closeCommandPalette; s.isSignalPathOpen -> controller::closeSignalPath; s.isPosterStudioOpen -> controller::closePosterStudio; s.isCinemaStageOpen -> { { controller.setCinemaStageOpen(false) } }; s.openCollection != null -> controller::closeCollection; else -> null }
+    val act: (() -> Unit)? = when {
+        s.isCommandPaletteOpen -> controller::closeCommandPalette
+        s.isSignalPathOpen -> controller::closeSignalPath
+        s.isPosterStudioOpen -> controller::closePosterStudio
+        s.isTvModeOpen -> { { controller.setTvModeOpen(false) } }
+        s.isCinemaStageOpen -> { { controller.setCinemaStageOpen(false) } }
+        s.openCollection != null -> controller::closeCollection
+        else -> null
+    }
     return act?.also { it() } != null
 }
 
 internal fun handleGlobalShortcutKey(event: KeyEvent, controller: DesktopController): Boolean {
-    if (event.type != KeyEventType.KeyDown || event.isCtrlPressed || event.isMetaPressed || event.isAltPressed || controller.state.value.isCommandPaletteOpen) return false
+    val cur = controller.state.value
+    if (event.type != KeyEventType.KeyDown || event.isCtrlPressed || event.isMetaPressed || event.isAltPressed || cur.isCommandPaletteOpen) return false
+    if (cur.isTvModeOpen && (event.key == Key.DirectionLeft || event.key == Key.DirectionRight || event.key == Key.DirectionUp || event.key == Key.DirectionDown || event.key == Key.Enter || event.key == Key.NumPadEnter || event.key == Key.Spacebar)) return false
     fun toggleTab(tab: RightPanelTab) = with(controller.state.value) { if (isRightPanelOpen && rightPanelTab == tab) controller.toggleRightPanel() else controller.selectRightPanelTab(tab) }
     val act: (() -> Unit)? = when (event.key) {
         Key.Spacebar -> controller::togglePlayPause; Key.DirectionLeft -> { { controller.seekBy(-5_000L) } }; Key.DirectionRight -> { { controller.seekBy(5_000L) } }

@@ -1,92 +1,98 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1240" width="1600" height="1240" role="img" aria-labelledby="sitara-poster-title">
-  <title id="sitara-poster-title">Sitara v5.0 Multi-Platform Architecture Poster</title>
-  <defs>
-    <radialGradient id="p5-bg" cx="50%" cy="16%" r="86%">
-      <stop offset="0%" stop-color="#171E35"/>
-      <stop offset="52%" stop-color="#0B0D16"/>
-      <stop offset="100%" stop-color="#06070B"/>
-    </radialGradient>
-    <linearGradient id="p5-gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#FFF9E6"/>
-      <stop offset="55%" stop-color="#F5B841"/>
-      <stop offset="100%" stop-color="#B86206"/>
-    </linearGradient>
-    <linearGradient id="p5-spine" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#F5B841" stop-opacity="0.15"/>
-      <stop offset="50%" stop-color="#F5B841" stop-opacity="0.88"/>
-      <stop offset="100%" stop-color="#9A7BFF" stop-opacity="0.45"/>
-    </linearGradient>
-  </defs>
-  <rect width="1600" height="1240" fill="url(#p5-bg)"/>
-  <line x1="800" y1="210" x2="800" y2="1090" stroke="url(#p5-spine)" stroke-width="3" stroke-dasharray="6 8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1240" width="1600" height="1240" role="img" aria-labelledby="sitara-v6-poster-title">
+  <title id="sitara-v6-poster-title">Sitara v6.0 Multi-Platform Architecture</title>
+  <rect width="1600" height="1240" fill="#08080A"/>
 
-  <text x="800" y="92" text-anchor="middle" font-family="'Inter', sans-serif" font-size="14" font-weight="700" letter-spacing="2.4" fill="#F5B841">SITARA ARCHITECTURE · v5.0</text>
-  <text x="800" y="148" text-anchor="middle" font-family="'Inter Display', 'Inter', sans-serif" font-size="44" font-weight="800" letter-spacing="-1.2" fill="#F5F7FC">Three Flagship Surfaces. One Kotlin &amp; Rust SIMD Core.</text>
-  <text x="800" y="188" text-anchor="middle" font-family="'Inter', sans-serif" font-size="18" fill="#A6ADBF">Engineered for native acoustics, zero telemetry, and optical Liquid Glass speed across phone, desktop, and browser.</text>
-
-  <!-- Tier 1: Adaptive Surfaces -->
-  <g transform="translate(72 232)">
-    <rect x="0" y="0" width="464" height="236" rx="24" fill="#111524" stroke="#F5B841" stroke-opacity="0.38" stroke-width="1.4"/>
-    <text x="28" y="44" font-family="'Inter', sans-serif" font-size="13" font-weight="700" letter-spacing="1.2" fill="#F5B841">ANDROID (:app · :feature/*)</text>
-    <text x="28" y="80" font-family="'Inter', sans-serif" font-size="24" font-weight="700" fill="#F5F7FC">Compose · Media3 · AGSL</text>
-    <text x="28" y="116" font-family="'Inter', sans-serif" font-size="15.5" fill="#B6BDCE">Obsidian / Warm Alabaster / Pure OLED shaders</text>
-    <text x="28" y="144" font-family="'Inter', sans-serif" font-size="15.5" fill="#B6BDCE">USB DAC route, AutoEQ, SponsorBlock, Android Auto</text>
-    <text x="28" y="206" font-family="'Inter', monospace" font-size="14.5" font-weight="600" fill="#FFF1C2">7.7 MiB R8 APK (3 ABIs) · 508 tests · 201 baselines</text>
-  </g>
-  <g transform="translate(568 232)">
-    <rect x="0" y="0" width="464" height="236" rx="24" fill="#111524" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.4"/>
-    <text x="28" y="44" font-family="'Inter', sans-serif" font-size="13" font-weight="700" letter-spacing="1.2" fill="#FFF1C2">DESKTOP (:desktop · SkSL)</text>
-    <text x="28" y="80" font-family="'Inter', sans-serif" font-size="24" font-weight="700" fill="#F5F7FC">macOS · Windows · Linux</text>
-    <text x="28" y="116" font-family="'Inter', sans-serif" font-size="15.5" fill="#B6BDCE">Skiko SkSL Liquid Glass, 10-ft Cinema stage</text>
-    <text x="28" y="144" font-family="'Inter', sans-serif" font-size="15.5" fill="#B6BDCE">mpv IPC + Windows pipe, Discord RPC, Skia Posters</text>
-    <text x="28" y="206" font-family="'Inter', monospace" font-size="14.5" font-weight="600" fill="#FFF1C2">42.3 MiB JAR · 58.4 MiB DEB · 6× 2880×1800 PNGs</text>
-  </g>
-  <g transform="translate(1064 232)">
-    <rect x="0" y="0" width="464" height="236" rx="24" fill="#111524" stroke="#9A7BFF" stroke-opacity="0.38" stroke-width="1.4"/>
-    <text x="28" y="44" font-family="'Inter', sans-serif" font-size="13" font-weight="700" letter-spacing="1.2" fill="#C4B5FD">WEB STUDIO PWA (site/studio)</text>
-    <text x="28" y="80" font-family="'Inter', sans-serif" font-size="24" font-weight="700" fill="#F5F7FC">WebGL2 · Web Audio · WASM</text>
-    <text x="28" y="116" font-family="'Inter', sans-serif" font-size="15.5" fill="#B6BDCE">Zero-install PWA, pre-warmed WasmLibraryIndex</text>
-    <text x="28" y="144" font-family="'Inter', sans-serif" font-size="15.5" fill="#B6BDCE">LAN Jam sync, Bézier AutoEQ, Poster &amp; DNA export</text>
-    <text x="28" y="206" font-family="'Inter', monospace" font-size="14.5" font-weight="600" fill="#FFF1C2">308 KB SIMD128 WASM · 0-leak SW sitara-studio-v8</text>
+  <!-- Header -->
+  <g transform="translate(80 76)">
+    <g transform="translate(0 0) scale(0.44)">
+      <rect width="108" height="108" rx="26" fill="#111114" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="2"/>
+      <path d="M 27.22,63.75 A 28.50,28.50 0 0,1 71.55,31.54 L 65.70,39.03 A 19.00,19.00 0 0,0 36.15,60.50 Z" fill="#F5F5F7"/>
+      <path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z" fill="#F5F5F7"/>
+      <circle cx="54" cy="54" r="8" fill="#F5F5F7"/>
+    </g>
+    <text x="68" y="31" font-family="'Inter', sans-serif" font-size="14" font-weight="600" letter-spacing="2.2" fill="#9A9AA3">SITARA v6.0 ARCHITECTURE</text>
+    <text x="0" y="102" font-family="'Inter Display', 'Inter', sans-serif" font-size="44" font-weight="800" letter-spacing="-1.2" fill="#F5F5F7">Seven Native &amp; Web Surfaces. One Kotlin &amp; Rust Acoustic Core.</text>
+    <text x="0" y="138" font-family="'Inter', sans-serif" font-size="17" fill="#9A9AA3">Carbon Studio craft across mobile, tablet, 10-foot televisions, desktop workstations, and offline-ready WebGL2 PWA.</text>
   </g>
 
-  <!-- Tier 2: Shared Kotlin Multiplatform Domain -->
-  <g transform="translate(72 528)">
-    <rect x="0" y="0" width="1456" height="248" rx="26" fill="#0F1321" stroke="#F5B841" stroke-opacity="0.32" stroke-width="1.4"/>
-    <text x="34" y="46" font-family="'Inter', sans-serif" font-size="13" font-weight="700" letter-spacing="1.3" fill="#F5B841">SHARED DOMAIN, SOURCES &amp; ACOUSTIC PIPELINE (:core/* · :source/*)</text>
-    <text x="34" y="92" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#F5F7FC">Photon Signal Path · AutoEQ · Sitara Sing LR4 · Bauer Crossfeed · SponsorBlock · 6-Script Lyrics</text>
-    <text x="34" y="136" font-family="'Inter', sans-serif" font-size="16" fill="#B6BDCE">• Concurrent 6-source lyrics (LRCLIB, SimpMusic, BetterLyrics, KuGou, YouTube, TTML) + offline 6-script transliteration (বাংলা, हिन्दी, اردو RTL, 日本語, 한국어, Cyrillic)</text>
-    <text x="34" y="168" font-family="'Inter', sans-serif" font-size="16" fill="#B6BDCE">• Imports across YouTube, Spotify Track/Playlist, M3U, PLS, XSPF, CSV, and Schema v2 JSON Backup + Sitara Connect LAN Remote &amp; BroadcastChannel Jam v2</text>
-    <text x="34" y="200" font-family="'Inter', sans-serif" font-size="16" fill="#B6BDCE">• Beat-aligned AutoMix with Goertzel Camelot (1A–12B) + BPM harmonic DJ sequencing · Zero-Cloud Taste DNA telemetry · Wi-Fi/storage download manager</text>
+  <!-- Tier 1: Surfaces Grid (4 primary families + 3 living-room/adaptive modes) -->
+  <g transform="translate(80 264)">
+    <rect x="0" y="0" width="342" height="310" rx="18" fill="#111114" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+    <text x="26" y="42" font-family="'Inter', monospace" font-size="12" font-weight="600" letter-spacing="1.4" fill="#F5B841">01 · ANDROID &amp; TABLET</text>
+    <text x="26" y="78" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#F5F5F7">Compose + AGSL</text>
+    <text x="26" y="116" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• Phone &amp; 2-pane Tablet rail</text>
+    <text x="26" y="144" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• Media3 + Oboe + USB DAC route</text>
+    <text x="26" y="172" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• Android Auto + Glance widget</text>
+    <text x="26" y="200" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• 3-ABI R8 release APK</text>
+    <line x1="26" y1="244" x2="316" y2="244" stroke="#FFFFFF" stroke-opacity="0.07"/>
+    <text x="26" y="276" font-family="'Inter', monospace" font-size="13" fill="#D4D4DC">:app · :feature/*</text>
+
+    <rect x="366" y="0" width="342" height="310" rx="18" fill="#111114" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+    <text x="392" y="42" font-family="'Inter', monospace" font-size="12" font-weight="600" letter-spacing="1.4" fill="#F5B841">02 · ANDROID TV</text>
+    <text x="392" y="78" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#F5F5F7">10-Foot Leanback</text>
+    <text x="392" y="116" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• D-Pad spatial focus engine</text>
+    <text x="392" y="144" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• Dynamic artwork hero crossfade</text>
+    <text x="392" y="172" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• 44px living-room lyrics stage</text>
+    <text x="392" y="200" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• MediaKey &amp; Sitara Connect PIN</text>
+    <line x1="392" y1="244" x2="682" y2="244" stroke="#FFFFFF" stroke-opacity="0.07"/>
+    <text x="392" y="276" font-family="'Inter', monospace" font-size="13" fill="#D4D4DC">SitaraTvActivity · 1920x1080</text>
+
+    <rect x="732" y="0" width="342" height="310" rx="18" fill="#111114" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+    <text x="758" y="42" font-family="'Inter', monospace" font-size="12" font-weight="600" letter-spacing="1.4" fill="#F5B841">03 · DESKTOP &amp; BIG-PICTURE</text>
+    <text x="758" y="78" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#F5F5F7">macOS · Win · Linux</text>
+    <text x="758" y="116" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• Skiko SkSL + mpv JSON-IPC</text>
+    <text x="758" y="144" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• Mastering AutoEQ + Signal Path</text>
+    <text x="758" y="172" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• Big-Picture TV mode + Posters</text>
+    <text x="758" y="200" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• Discord RPC &amp; SponsorBlock</text>
+    <line x1="758" y1="244" x2="1048" y2="244" stroke="#FFFFFF" stroke-opacity="0.07"/>
+    <text x="758" y="276" font-family="'Inter', monospace" font-size="13" fill="#D4D4DC">:desktop · Uber JAR · DEB</text>
+
+    <rect x="1098" y="0" width="342" height="310" rx="18" fill="#111114" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+    <text x="1124" y="42" font-family="'Inter', monospace" font-size="12" font-weight="600" letter-spacing="1.4" fill="#F5B841">04 · WEB STUDIO &amp; SMART TV</text>
+    <text x="1124" y="78" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#F5F5F7">WebGL2 + Smart TV</text>
+    <text x="1124" y="116" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• Zero-install Studio PWA</text>
+    <text x="1124" y="144" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• WebAudio 10-band EQ + LAN Jam</text>
+    <text x="1124" y="172" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• site/tv/ D-Pad &amp; Gamepad app</text>
+    <text x="1124" y="200" font-family="'Inter', sans-serif" font-size="14.5" fill="#9A9AA3">• 4-style Canvas 2D Posters</text>
+    <line x1="1124" y1="244" x2="1414" y2="244" stroke="#FFFFFF" stroke-opacity="0.07"/>
+    <text x="1124" y="276" font-family="'Inter', monospace" font-size="13" fill="#D4D4DC">site/studio · site/tv</text>
   </g>
 
-  <!-- Tier 3: Rust Acceleration Core -->
-  <g transform="translate(72 836)">
-    <rect x="0" y="0" width="1456" height="284" rx="26" fill="#131018" stroke="url(#p5-gold)" stroke-width="1.6"/>
-    <text x="34" y="46" font-family="'Inter', sans-serif" font-size="13" font-weight="700" letter-spacing="1.3" fill="#F5B841">RUST ACCELERATION CORE (rust/sitara-core v5.0 · FAT LTO · JNI + C-ABI + SIMD128 WASM)</text>
-    <text x="34" y="90" font-family="'Inter', sans-serif" font-size="24" font-weight="700" fill="#F5F7FC">Verified Cloud Hardware Benchmarks (OpenJDK 21 JNI &amp; Node v22 SIMD128 WASM)</text>
-    <g transform="translate(34 122)" font-family="'Inter', monospace" fill="#F5F7FC">
-      <rect x="0" y="0" width="330" height="122" rx="18" fill="#1B1823" stroke="#F5B841" stroke-opacity="0.34"/>
-      <text x="20" y="38" font-size="13" fill="#B6BDCE">100K OPENJDK 21 JNI SEARCH</text>
-      <text x="20" y="78" font-size="30" font-weight="800" fill="#F5B841">2.60 µs</text>
-      <text x="20" y="106" font-size="13.5" fill="#FFF1C2">102,060× faster vs JVM Fuzzy</text>
+  <!-- Tier 2: Shared Acoustic & Source Pipeline -->
+  <g transform="translate(80 608)">
+    <rect x="0" y="0" width="1440" height="252" rx="18" fill="#111114" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+    <text x="32" y="44" font-family="'Inter', monospace" font-size="12" font-weight="600" letter-spacing="1.4" fill="#F5B841">SHARED DOMAIN, SOURCES &amp; ACOUSTIC PIPELINE (:core/* · :source/*)</text>
+    <text x="32" y="88" font-family="'Inter', sans-serif" font-size="24" font-weight="700" fill="#F5F5F7">Signal Path Transparency · AutoEQ Compensation · 6-Script Offline Karaoke · Zero-Cloud Stats</text>
+    <line x1="32" y1="114" x2="1408" y2="114" stroke="#FFFFFF" stroke-opacity="0.07"/>
+    <text x="32" y="152" font-family="'Inter', sans-serif" font-size="16" fill="#B8B8C2">• 5-node Signal Path with 1-tap Pure Direct bypass, Bauer bs2b crossfeed, Sitara Sing LR4 vocal fader, and A-B practice loop</text>
+    <text x="32" y="186" font-family="'Inter', sans-serif" font-size="16" fill="#B8B8C2">• 6-source concurrent lyrics (LRCLIB, SimpMusic, BetterLyrics, KuGou, YouTube, TTML) + offline Bangla, Hindi, Urdu RTL, Japanese, Korean &amp; Cyrillic</text>
+    <text x="32" y="220" font-family="'Inter', sans-serif" font-size="16" fill="#B8B8C2">• Honest source truth (local FLAC/ALAC lossless + standard AAC/Opus YouTube), SponsorBlock skip, Goertzel Camelot DJ, and Schema v2 backups</text>
+  </g>
 
-      <rect x="352" y="0" width="330" height="122" rx="18" fill="#1B1823" stroke="#FFFFFF" stroke-opacity="0.16"/>
-      <text x="372" y="38" font-size="13" fill="#B6BDCE">100K RUST WASM 3-GRAM SEARCH</text>
-      <text x="372" y="78" font-size="30" font-weight="800" fill="#F5F7FC">4.24 µs</text>
-      <text x="372" y="106" font-size="13.5" fill="#B6BDCE">4,531× faster vs linear scan</text>
+  <!-- Tier 3: Rust Core -->
+  <g transform="translate(80 894)">
+    <rect x="0" y="0" width="1440" height="248" rx="18" fill="#0E0E12" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.2"/>
+    <text x="32" y="44" font-family="'Inter', monospace" font-size="12" font-weight="600" letter-spacing="1.4" fill="#F5F5F7">RUST ACCELERATION ENGINE (rust/sitara-core · FAT LTO · JNI + C-ABI + SIMD128 WASM)</text>
+    <text x="32" y="88" font-family="'Inter', sans-serif" font-size="24" font-weight="700" fill="#F5F5F7">Single Zero-Copy Native &amp; WebAssembly Core</text>
 
-      <rect x="704" y="0" width="330" height="122" rx="18" fill="#1B1823" stroke="#FFFFFF" stroke-opacity="0.16"/>
-      <text x="724" y="38" font-size="13" fill="#B6BDCE">10K RUST WASM FUZZY SEARCH</text>
-      <text x="724" y="78" font-size="30" font-weight="800" fill="#F5F7FC">5.59 µs</text>
-      <text x="724" y="106" font-size="13.5" fill="#B6BDCE">6,811× faster · PARITY_OK</text>
+    <g transform="translate(32 118)" font-family="'Inter', sans-serif">
+      <rect x="0" y="0" width="326" height="96" rx="12" fill="#16161B" stroke="#FFFFFF" stroke-opacity="0.08"/>
+      <text x="20" y="34" font-family="'Inter', monospace" font-size="12" fill="#9A9AA3">100K TRIE / 3-GRAM SEARCH</text>
+      <text x="20" y="70" font-size="22" font-weight="700" fill="#F5F5F7">Microsecond JNI &amp; WASM</text>
 
-      <rect x="1056" y="0" width="332" height="122" rx="18" fill="#1B1823" stroke="#FFFFFF" stroke-opacity="0.16"/>
-      <text x="1076" y="38" font-size="13" fill="#B6BDCE">OKLCH + TRANSLIT + DSP</text>
-      <text x="1076" y="78" font-size="26" font-weight="800" fill="#F5F7FC">104 µs · 4.7 µs</text>
-      <text x="1076" y="106" font-size="13.5" fill="#B6BDCE">48×48 OKLCH · Bangla · 624 µs FFT</text>
+      <rect x="350" y="0" width="326" height="96" rx="12" fill="#16161B" stroke="#FFFFFF" stroke-opacity="0.08"/>
+      <text x="370" y="34" font-family="'Inter', monospace" font-size="12" fill="#9A9AA3">OKLCH CHROMA CLAMPING</text>
+      <text x="370" y="70" font-size="22" font-weight="700" fill="#F5F5F7">WCAG-Safe Atmosphere</text>
+
+      <rect x="700" y="0" width="326" height="96" rx="12" fill="#16161B" stroke="#FFFFFF" stroke-opacity="0.08"/>
+      <text x="720" y="34" font-family="'Inter', monospace" font-size="12" fill="#9A9AA3">32-BIT RADIX-2 FFT &amp; KEY</text>
+      <text x="720" y="70" font-size="22" font-weight="700" fill="#F5F5F7">LUFS, Beat &amp; Camelot 1A-12B</text>
+
+      <rect x="1050" y="0" width="326" height="96" rx="12" fill="#16161B" stroke="#FFFFFF" stroke-opacity="0.08"/>
+      <text x="1070" y="34" font-family="'Inter', monospace" font-size="12" fill="#9A9AA3">BIT-EXACT JS PARITY</text>
+      <text x="1070" y="70" font-size="22" font-weight="700" fill="#F5F5F7">Zero-Lock Offline Fallback</text>
     </g>
   </g>
 
-  <text x="800" y="1186" text-anchor="middle" font-family="'Inter', sans-serif" font-size="15" font-weight="500" fill="#8C94AA">GNU GPL-3.0 · Signed-out YouTube + Spotify track resolution · gitleaks 0 leaks · ktlint 0 errors · muhib-karim/sitara</text>
+  <text x="800" y="1194" text-anchor="middle" font-family="'Inter', sans-serif" font-size="14.5" fill="#71717A">GNU GPL-3.0 Open Source · Zero Telemetry · Verified on Cloud Hardware · github.com/muhib-karim/sitara</text>
 </svg>

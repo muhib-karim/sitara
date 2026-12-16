@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -110,18 +111,26 @@ object ArtworkPalette {
 object ArtworkScrim { const val Wash = 0.34f; const val Glow = 0.22f; const val Floor = 0.28f; const val Bottom = 0.74f; const val InactiveLyric = 0.78f }
 
 @Composable
-fun ArtworkBackdrop(artwork: Artwork, modifier: Modifier = Modifier, look: CoverLook? = rememberCoverLook(artwork), theme: ArtworkTheme = rememberArtworkTheme(artwork, look = look), ambientCanvas: Boolean = false, isPlaying: Boolean = false, showOrbitalRing: Boolean = true) {
+fun ArtworkBackdrop(artwork: Artwork, modifier: Modifier = Modifier, look: CoverLook? = rememberCoverLook(artwork), theme: ArtworkTheme = rememberArtworkTheme(artwork, look = look), ambientCanvas: Boolean = false, isPlaying: Boolean = false, showOrbitalRing: Boolean = true, dark: Boolean = true) {
     val reduced = LocalReducedMotion.current; val intensity = LocalAmbientIntensity.current.coerceIn(0f, 1.5f)
-    Box(modifier.background(SitaraColors.Stage)) {
+    Box(modifier.background(if (dark) SitaraColors.Obsidian else SitaraColors.Alabaster)) {
         if (!LocalArtworkWash.current) return@Box
         val wash = animateArtworkColor(theme.backdropTop, "wash"); val glow = animateArtworkColor(theme.accent, "glow")
+        if (!dark) {
+            Box(Modifier.fillMaxSize().drawWithCache {
+                val sheen = Brush.radialGradient(listOf(glow.copy((0.16f * intensity).coerceAtMost(0.22f)), Color.Transparent), Offset(size.width * 0.50f, size.height * 0.24f), size.maxDimension * 0.62f)
+                val paperScrim = Brush.verticalGradient(0f to SitaraColors.Alabaster.copy(0.66f), 0.50f to SitaraColors.Alabaster.copy(0.86f), 1f to SitaraColors.Alabaster)
+                onDrawBehind { drawRect(sheen); drawRect(paperScrim) }
+            })
+            return@Box
+        }
         val scrim = animateFloatAsState(remember(look, theme) { ArtworkPalette.stageScrim(look?.colors?.brightest ?: theme.backdropTop, theme, SitaraColors.StageSecondary.toArgb()) }, SitaraMotion.orReduced(reduced, SitaraMotion.fade(SitaraMotion.FADE_LONG_MS)), label = "scrim").value
-        ArtworkMeshCanvas(artwork, look, theme, isPlaying, reduced, Modifier.fillMaxSize())
-        if (ambientCanvas && intensity > 0.02f) AmbientOrbitalCanvas(theme, isPlaying, Modifier.fillMaxSize(), showOrbitalRing)
+        ArtworkMeshCanvas(artwork, look, theme, isPlaying, reduced, Modifier.fillMaxSize().graphicsLayer { alpha = 0.22f })
+        if (ambientCanvas && intensity > 0.02f) AmbientOrbitalCanvas(theme, isPlaying, Modifier.fillMaxSize().graphicsLayer { alpha = 0.20f }, showOrbitalRing)
         Box(Modifier.fillMaxSize().drawWithCache {
-            val shade = Brush.verticalGradient(0f to Color.Black.copy((scrim * 0.72f).coerceAtLeast(ArtworkScrim.Floor)), 0.48f to Color.Black.copy(scrim), 0.80f to Color.Black.copy(maxOf(scrim, ArtworkScrim.Bottom * 0.88f)), 1f to Color.Black.copy(maxOf(scrim, ArtworkScrim.Bottom)))
-            val sheen = Brush.radialGradient(listOf(glow.copy((ArtworkScrim.Glow * 1.15f * intensity).coerceAtMost(0.32f)), Color.Transparent), Offset(size.width * 0.50f, size.height * 0.28f), size.maxDimension * 0.62f)
-            onDrawBehind { drawRect(wash.copy(ArtworkScrim.Wash * 0.35f * intensity)); drawRect(shade); drawRect(sheen) }
+            val shade = Brush.verticalGradient(0f to SitaraColors.Obsidian.copy(maxOf(scrim, 0.74f)), 0.48f to SitaraColors.Obsidian.copy(maxOf(scrim, 0.85f)), 0.80f to SitaraColors.Obsidian.copy(0.92f), 1f to SitaraColors.Obsidian.copy(0.96f))
+            val sheen = Brush.radialGradient(listOf(glow.copy((ArtworkScrim.Glow * 0.35f * intensity).coerceAtMost(0.10f)), Color.Transparent), Offset(size.width * 0.50f, size.height * 0.28f), size.maxDimension * 0.62f)
+            onDrawBehind { drawRect(wash.copy(ArtworkScrim.Wash * 0.08f * intensity)); drawRect(shade); drawRect(sheen) }
         })
     }
 }
@@ -149,7 +158,7 @@ fun clampMeshSlotOklch(argb: Int): Int {
 data class MeshPalette(val primary: Int, val secondary: Int, val tertiary: Int, val quaternary: Int, val isAchromatic: Boolean) {
     val slots: List<Int> get() = listOf(primary, secondary, tertiary, quaternary)
     companion object {
-        private val DEFAULT_PALETTE = MeshPalette(0xFF1F2436.toInt(), 0xFF33264A.toInt(), 0xFF1B3A4B.toInt(), 0xFF2B2230.toInt(), false)
+        private val DEFAULT_PALETTE = MeshPalette(0xFF1A1816.toInt(), 0xFF221E1A.toInt(), 0xFF16161A.toInt(), 0xFF121214.toInt(), true)
         private val FILL_OFFSETS = listOf(Triple(28f, 0.96f, 1.12f), Triple(-32f, 0.90f, 0.84f), Triple(56f, 0.86f, 1.04f), Triple(-58f, 0.88f, 0.92f), Triple(92f, 0.82f, 1.00f), Triple(-92f, 0.84f, 0.88f), Triple(135f, 0.80f, 0.96f))
         fun fromPixels(pixels: IntArray, width: Int = 0, height: Int = 0): MeshPalette {
             if (pixels.isEmpty()) return DEFAULT_PALETTE
@@ -290,9 +299,10 @@ suspend fun loadCoverArt(context: Context, artwork: Artwork, px: Int): CoverArt?
 @Composable fun animateArtworkColor(argb: Int, label: String): Color = animateColorAsState(Color(argb), SitaraMotion.orReduced(LocalReducedMotion.current, SitaraMotion.fade(SitaraMotion.FADE_LONG_MS)), label = label).value
 
 @Composable
-fun ArtworkImage(artwork: Artwork, modifier: Modifier = Modifier, cornerRadius: Dp = 12.dp) {
+fun ArtworkImage(artwork: Artwork, modifier: Modifier = Modifier, cornerRadius: Dp = 12.dp, square: Boolean = true) {
     val context = LocalContext.current; val reduced = LocalReducedMotion.current; val request = remember(artwork, reduced) { coverRequest(context, artwork, crossfade = !reduced) }
-    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(cornerRadius))) { GeneratedCover(artwork, Modifier.matchParentSize()); if (request != null) AsyncImage(request, contentDescription = null, modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
+    val sized = if (square) modifier.aspectRatio(1f) else modifier
+    Box(sized.clip(RoundedCornerShape(cornerRadius))) { GeneratedCover(artwork, Modifier.matchParentSize()); if (request != null) AsyncImage(request, contentDescription = null, modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
 }
 
 @Composable

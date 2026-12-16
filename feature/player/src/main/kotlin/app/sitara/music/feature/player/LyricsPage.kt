@@ -1,6 +1,5 @@
 package app.sitara.music.feature.player
 
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -65,9 +64,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -165,7 +163,7 @@ private val PaperSecondary = Color(0xFF555555)
 @Composable fun LyricsPage(state: LyricsState, sources: List<String>, positionMs: Long, contentColor: Color, onSeek: (Long) -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier, translation: List<String>? = null, selection: IntRange? = null, onSelectionChange: (IntRange?) -> Unit = {}, onShare: () -> Unit = {}, offsetMs: Long = 0L, transliteration: List<String?>? = null) = when (state) {
     LyricsState.Loading -> Column(modifier.fillMaxSize().padding(32.dp)) { Text(stringResource(R.string.player_lyrics_loading), color = contentColor.copy(0.7f)) }
     LyricsState.NotFound, LyricsState.Failed -> Column(modifier.fillMaxSize().padding(32.dp)) { Text(if (state == LyricsState.Failed) stringResource(R.string.player_lyrics_failed) else notFoundText(sources), color = contentColor.copy(0.7f)); PillButton(stringResource(R.string.player_try_again), onRetry, Modifier.padding(top = 16.dp)) }
-    is LyricsState.Found -> Box(modifier.fillMaxSize()) {
+    is LyricsState.Found -> Box(modifier.fillMaxSize().clipToBounds()) {
         val picking = LinePicking(selection, onSelectionChange)
         if (state.lyrics.synced) SyncedLyrics(state.lyrics, transliteration, translation, positionMs, contentColor, onSeek, picking, offsetMs) else PlainLyrics(state.lyrics, transliteration, translation, contentColor, picking)
         if (selection != null) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { val count = selection.last - selection.first + 1; PillButton(stringResource(R.string.player_cancel), { onSelectionChange(null) }, primary = false); PillButton(pluralStringResource(R.plurals.player_share_lines, count, count), onShare) }
@@ -187,19 +185,19 @@ internal fun buildKaraokeLine(text: String, sweep: KaraokeSweep, contentColor: C
     return buildAnnotatedString { append(text); if (sungEnd > 0) addStyle(SpanStyle(color = contentColor), 0, sungEnd); if (activeEnd > activeStart) addStyle(SpanStyle(color = activeColor), activeStart, activeEnd); if (activeEnd < len) addStyle(SpanStyle(color = contentColor.copy(alpha = unsungAlpha)), activeEnd, len) }
 }
 
-private fun buildFeatheredKaraokeLine(text: String, sweep: KaraokeSweep, contentColor: Color, accentColor: Color, unsungAlpha: Float = 0.58f): AnnotatedString {
+private fun buildFeatheredKaraokeLine(text: String, sweep: KaraokeSweep, contentColor: Color, accentColor: Color, unsungAlpha: Float = 0.40f): AnnotatedString {
     val len = text.length; val sungEnd = sweep.sungEnd.coerceIn(0, len); val activeStart = sweep.activeStart.coerceIn(sungEnd, len); val activeEnd = sweep.activeEnd.coerceIn(activeStart, len)
-    val p = sweep.activeProgress.coerceIn(0f, 1f); val glow = lerp(accentColor, Color.White, 0.58f)
+    val p = sweep.activeProgress.coerceIn(0f, 1f)
     return buildAnnotatedString {
-        append(text); if (sungEnd > 0) addStyle(SpanStyle(color = contentColor, shadow = Shadow(glow.copy(0.56f), Offset.Zero, 22f)), 0, sungEnd)
+        append(text); if (sungEnd > 0) addStyle(SpanStyle(color = contentColor), 0, sungEnd)
         if (activeEnd > activeStart) {
             val iter = BreakIterator.getCharacterInstance().apply { setText(text.substring(activeStart, activeEnd)) }
             val clusters = buildList { var s = iter.first(); var e = iter.next(); while (e != BreakIterator.DONE) { add(s to e); s = e; e = iter.next() } }
             val count = clusters.size.coerceAtLeast(1)
             clusters.forEachIndexed { idx, (rs, re) ->
                 val raw = ((p - ((idx + 0.5f) / count - 0.21f)) / 0.42f).coerceIn(0f, 1f); val sm = raw * raw * (3f - 2f * raw)
-                val cc = lerp(contentColor, lerp(accentColor, contentColor, 0.65f), (1f - abs(2f * sm - 1f)) * 0.42f).copy(alpha = unsungAlpha + (1f - unsungAlpha) * sm)
-                addStyle(SpanStyle(color = cc, shadow = if (sm > 0.20f) Shadow(glow.copy(0.62f * sm), Offset.Zero, 24f * sm + 4f) else null), activeStart + rs, activeStart + re)
+                val cc = contentColor.copy(alpha = unsungAlpha + (1f - unsungAlpha) * sm)
+                addStyle(SpanStyle(color = cc), activeStart + rs, activeStart + re)
             }
         }
         if (activeEnd < len) addStyle(SpanStyle(color = contentColor.copy(alpha = unsungAlpha)), activeEnd, len)
@@ -210,11 +208,11 @@ internal fun isRightToLeft(text: String): Boolean { for (c in text) when (Charac
 
 @Composable private fun PlainLyrics(lyrics: Lyrics, transliteration: List<String?>?, translation: List<String>?, contentColor: Color, picking: LinePicking) {
     val notSynced = stringResource(R.string.player_lyrics_not_synced); val pickLabel = stringResource(R.string.player_pick_for_card)
-    LazyColumn(Modifier.fillMaxSize().fadingEdges(), contentPadding = PaddingValues(top = 16.dp, bottom = 220.dp)) {
+    LazyColumn(Modifier.fillMaxSize().fadingEdges(), contentPadding = PaddingValues(top = 28.dp, bottom = 140.dp)) {
         item(contentType = "caption") { Text(notSynced, style = MaterialTheme.typography.labelLarge, color = contentColor.copy(0.6f), modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) }
         itemsIndexed(lyrics.lines, key = { i, _ -> i }, contentType = { _, _ -> "lyric" }) { i, line ->
             val opp = line.voice == LyricVoice.OPPOSITE; val align = if (opp) TextAlign.End else TextAlign.Unspecified; val picked = picking.selection == null || i in picking.selection
-            Column(Modifier.fillMaxWidth().combinedClickable(onClickLabel = pickLabel, onLongClick = { picking.longPress(i) }) { if (!picking.tap(i)) picking.longPress(i) }.graphicsLayer { alpha = if (picked) 1f else 0.30f }.padding(start = if (opp) 48.dp else 24.dp, end = if (opp) 24.dp else 28.dp, top = 6.dp, bottom = 6.dp)) {
+            Column(Modifier.fillMaxWidth().combinedClickable(onClickLabel = pickLabel, onLongClick = { picking.longPress(i) }) { if (!picking.tap(i)) picking.longPress(i) }.graphicsLayer { alpha = if (picked) 1f else 0.28f }.padding(start = if (opp) 48.dp else 24.dp, end = if (opp) 24.dp else 28.dp, top = 6.dp, bottom = 6.dp)) {
                 Text(if (line.voice == LyricVoice.BACKGROUND && !line.text.startsWith("(")) "(${line.text})" else line.text, style = (if (line.voice == LyricVoice.BACKGROUND) BgVocalStyle else PlainStyle).copy(textAlign = align), color = contentColor, modifier = Modifier.fillMaxWidth())
                 LyricSubLines(line, transliteration?.getOrNull(i), translation?.getOrNull(i), contentColor, picked, align)
             }
@@ -225,71 +223,74 @@ internal fun isRightToLeft(text: String): Boolean { for (c in text) when (Charac
 
 @Composable private fun SyncedLyrics(lyrics: Lyrics, transliteration: List<String?>?, translation: List<String>?, positionMs: Long, contentColor: Color, onSeek: (Long) -> Unit, picking: LinePicking, offsetMs: Long) {
     val active = LyricsCursor.activeLineIndex(lyrics, LyricsCursor.offsetPosition(positionMs, offsetMs)); val accent = MaterialTheme.colorScheme.primary
-    val glow = remember(accent) { lerp(accent, Color.White, 0.55f) }; val listState = rememberLazyListState(); val red = LocalReducedMotion.current
+    val listState = rememberLazyListState(); val red = LocalReducedMotion.current
     val liftPx = with(LocalDensity.current) { (-2).dp.toPx() }; val pickLabel = stringResource(R.string.player_pick_for_card); var following by remember(lyrics) { mutableStateOf(true) }
     LaunchedEffect(listState) { listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) following = false } }
     val isPicking = picking.selection != null
-    LaunchedEffect(lyrics, active, red, following, isPicking) { if (following && !isPicking && active >= 0) { val o = -(snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 } * 0.32f).toInt(); if (red) listState.scrollToItem(active, o) else listState.animateScrollToItem(active, o) } }
+    LaunchedEffect(lyrics, active, red, following, isPicking) {
+        if (following && !isPicking && active >= 0) {
+            if (active <= 3) {
+                if (red) listState.scrollToItem(0, 0) else listState.animateScrollToItem(0, 0)
+            } else {
+                val o = -(snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 } * 0.32f).toInt()
+                if (red) listState.scrollToItem(active, o) else listState.animateScrollToItem(active, o)
+            }
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().fadingEdges(), state = listState, contentPadding = PaddingValues(top = 16.dp, bottom = maxHeight * 0.62f)) {
+        LazyColumn(Modifier.fillMaxSize().fadingEdges(), state = listState, contentPadding = PaddingValues(top = 12.dp, bottom = maxOf(140.dp, maxHeight * 0.55f))) {
             itemsIndexed(lyrics.lines, key = { i, _ -> i }, contentType = { _, _ -> "lyric" }) { i, line ->
                 val rtl = isRightToLeft(line.text); val opp = line.voice == LyricVoice.OPPOSITE; val bg = line.voice == LyricVoice.BACKGROUND
                 val align = if (opp) TextAlign.End else TextAlign.Unspecified; val focused = picking.selection?.contains(i) ?: (i == active)
                 val dist = if (isPicking || active < 0) (if (focused) 0 else 2) else abs(i - active)
-                val blurDp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !red && !isPicking) {
-                    when {
-                        dist == 0 -> 0.dp; dist == 1 -> 0.8.dp; dist == 2 -> 1.5.dp; else -> 2.1.dp
-                    }
-                } else {
-                    0.dp
-                }
                 val fs = SitaraMotion.orReduced<Float>(red, spring(0.80f, 360f))
-                val scale by animateFloatAsState(when { focused && !bg -> 1.04f; !isPicking && !red && dist >= 2 -> 0.96f; else -> 1f }, fs, label = "lineScale")
+                val scale by animateFloatAsState(when { focused && !bg -> 1.04f; !isPicking && !red && dist >= 2 -> 0.98f; else -> 1f }, fs, label = "lineScale")
                 val lift by animateFloatAsState(if (focused && !isPicking && !red) liftPx else 0f, fs, label = "lineLift")
-                val alpha by animateFloatAsState(when { focused -> if (bg) 0.92f else 1f; isPicking -> 0.48f; dist == 1 -> 0.78f; dist == 2 -> 0.70f; else -> 0.64f }, SitaraMotion.orReduced(red, SitaraMotion.fade(SitaraMotion.LYRIC_FOCUS_MS)), label = "lineAlpha")
+                val alpha by animateFloatAsState(when { focused -> if (bg) 0.92f else 1f; isPicking -> 0.44f; dist == 1 -> 0.54f; else -> 0.44f }, SitaraMotion.orReduced(red, SitaraMotion.fade(SitaraMotion.LYRIC_FOCUS_MS)), label = "lineAlpha")
                 val px = if (opp) (if (rtl) 0f else 1f) else (if (rtl) 1f else 0f)
-                val gm = if (focused && !isPicking && !red) Modifier.drawBehind { drawRect(Brush.radialGradient(listOf(glow.copy(0.14f), Color.Transparent), Offset(if (px > 0.5f) size.width * 0.72f else size.width * 0.28f, size.height * 0.5f), size.width * 0.65f)) } else Modifier
-                Column(Modifier.fillMaxWidth().then(gm).combinedClickable(role = Role.Button, onLongClickLabel = pickLabel, onLongClick = { picking.longPress(i) }) { if (!picking.tap(i)) onSeek(LyricsCursor.seekPosition(line.startMs, offsetMs)) }.semantics { selected = i == active }.padding(start = when { opp -> 48.dp; bg -> 34.dp; else -> 24.dp }, end = if (opp) 24.dp else 28.dp, top = if (bg) 6.dp else 10.dp, bottom = if (bg) 6.dp else 10.dp).graphicsLayer { scaleX = scale; scaleY = scale; translationY = lift; this.alpha = alpha; transformOrigin = TransformOrigin(px, 0.5f) }.then(if (blurDp > 0.dp) Modifier.blur(blurDp) else Modifier)) {
-                    val base = (if (bg) BgVocalStyle else LineStyle).copy(textAlign = align, shadow = if (focused && !isPicking) Shadow(glow.copy(0.40f), Offset.Zero, 18f) else null)
+                Column(Modifier.fillMaxWidth().combinedClickable(role = Role.Button, onLongClickLabel = pickLabel, onLongClick = { picking.longPress(i) }) { if (!picking.tap(i)) onSeek(LyricsCursor.seekPosition(line.startMs, offsetMs)) }.semantics { selected = i == active }.padding(start = when { opp -> 48.dp; bg -> 34.dp; else -> 24.dp }, end = if (opp) 24.dp else 28.dp, top = if (bg) 6.dp else 10.dp, bottom = if (bg) 6.dp else 10.dp).graphicsLayer { scaleX = scale; scaleY = scale; translationY = lift; this.alpha = alpha; transformOrigin = TransformOrigin(px, 0.5f) }) {
+                    val base = (if (bg) BgVocalStyle else LineStyle).copy(textAlign = align)
                     if (line.isWordSynced && i == active && !isPicking) {
-                        Text(buildFeatheredKaraokeLine(line.text, LyricsCursor.sweep(line, positionMs, offsetMs), contentColor, accent), style = base.copy(shadow = null), modifier = Modifier.fillMaxWidth())
+                        Text(buildFeatheredKaraokeLine(line.text, LyricsCursor.sweep(line, positionMs, offsetMs), contentColor, accent), style = base, modifier = Modifier.fillMaxWidth())
                     } else {
                         Text(if (bg && !line.text.startsWith("(")) "(${line.text})" else line.text, style = base, color = contentColor, modifier = Modifier.fillMaxWidth())
                     }
                     LyricSubLines(line, transliteration?.getOrNull(i), translation?.getOrNull(i), contentColor, focused, align)
                 }
             }
-            lyrics.source?.let { src -> item(contentType = "credit") { Text(stringResource(R.string.player_lyrics_credit, src), style = MaterialTheme.typography.labelLarge, color = contentColor.copy(0.56f), modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) } }
+            lyrics.source?.let { src -> item(contentType = "credit") { Text(stringResource(R.string.player_lyrics_credit, src), style = MaterialTheme.typography.labelLarge, color = contentColor.copy(0.62f), modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) } }
         }
         if (!following && !isPicking) PillButton(stringResource(R.string.player_back_to_current_line), { following = true }, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp))
     }
 }
 
-private fun Modifier.fadingEdges() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent(); val fade = 58.dp.toPx(); val h = size.height.coerceAtLeast(1f)
-    drawRect(Brush.verticalGradient(0f to Color.Transparent, (fade * 0.45f / h).coerceIn(0f, 0.25f) to Color.Black.copy(0.55f), (fade / h).coerceIn(0f, 0.5f) to Color.Black), blendMode = BlendMode.DstIn)
-    drawRect(Brush.verticalGradient(((size.height - fade) / h).coerceIn(0.5f, 1f) to Color.Black, ((size.height - fade * 0.45f) / h).coerceIn(0.75f, 1f) to Color.Black.copy(0.55f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+private fun Modifier.fadingEdges() = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+    drawContent()
+    drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.01f to Color.Black, 0.90f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
 }
 
 @Composable internal fun LyricsToolbar(state: PlayerUiState, actions: PlayerActions, onShare: () -> Unit, modifier: Modifier = Modifier) {
     val found = state.lyrics as? LyricsState.Found ?: return; val canTrans = remember(found.lyrics) { found.lyrics.lines.any { LyricsTransliterator.hasTransliterableScript(it.text) } }
-    var picking by rememberSaveable { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth()) {
+    var picking by rememberSaveable { mutableStateOf(false) }; val ink = MaterialTheme.colorScheme.onSurface
+    Column(modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (canTrans) LyricsPillToggle(stringResource(R.string.player_romanize), state.showTransliteration, actions::toggleTransliteration, Modifier.defaultMinSize(minWidth = SitaraSpacing.TouchTarget).testTag("romanize-toggle"))
             LyricsPillToggle(stringResource(R.string.player_translate), state.translation != TranslationState.Off, actions::toggleTranslation); Spacer(Modifier.weight(1f))
-            GlassIconButton(SitaraIcons.Lyrics, stringResource(R.string.player_lyrics_source), { picking = true }, tint = SitaraColors.StageContent)
-            GlassIconButton(SitaraIcons.Share, stringResource(R.string.player_share_lyrics), onShare, tint = SitaraColors.StageContent)
+            GlassIconButton(SitaraIcons.Lyrics, stringResource(R.string.player_lyrics_source), { picking = true }, tint = ink)
+            GlassIconButton(SitaraIcons.Share, stringResource(R.string.player_share_lyrics), onShare, tint = ink)
         }
         TranslationStatus(state.translation, actions)
     }
     if (picking) SitaraSheet({ picking = false }) { close -> LyricsSourceList(state, actions::setLyricsOffset, actions::toggleTransliteration) { id -> close { actions.chooseLyrics(id) } } }
 }
 
-@Composable private fun LyricsPillToggle(label: String, on: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) =
+@Composable private fun LyricsPillToggle(label: String, on: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) = MaterialTheme.colorScheme.let { c ->
     Row(modifier.defaultMinSize(minWidth = SitaraSpacing.TouchTarget, minHeight = SitaraSpacing.TouchTarget).tactilePressScale(0.95f).toggleable(on, role = Role.Switch, onValueChange = { onToggle() }), verticalAlignment = Alignment.CenterVertically) {
-        GlassSurface(shape = CircleShape, tint = if (on) SitaraColors.StageContent else MaterialTheme.colorScheme.surfaceContainerHigh) { Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) SitaraColors.Stage else SitaraColors.StageContent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) }
+        Box(Modifier.clip(CircleShape).background(if (on) c.primary else c.onSurface.copy(0.08f)).border(0.5.dp, if (on) Color.Transparent else c.onSurface.copy(0.14f), CircleShape).padding(horizontal = 13.dp, vertical = 6.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) c.onPrimary else c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
+}
 
 @Composable private fun TranslationStatus(translation: TranslationState, actions: PlayerActions) {
     val (lang, msg, retry) = when (translation) {

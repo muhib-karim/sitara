@@ -1,5 +1,5 @@
-/* Sitara Web Studio v5.0 Service Worker */
-const CACHE_NAME = "sitara-studio-v8";
+/* Sitara Web Studio v6.0 Service Worker */
+const CACHE_NAME = "sitara-studio-v9";
 const ASSETS = [
   "./",
   "./index.html",
@@ -14,6 +14,17 @@ const ASSETS = [
   "./studio.js",
   "./manifest.webmanifest",
   "../assets/icon.svg",
+  "../assets/icon-512.png",
+  "../assets/covers/cover_01.jpg",
+  "../assets/covers/cover_02.jpg",
+  "../assets/covers/cover_03.jpg",
+  "../assets/covers/cover_04.jpg",
+  "../assets/covers/cover_05.jpg",
+  "../assets/covers/cover_06.jpg",
+  "../assets/covers/cover_07.jpg",
+  "../assets/covers/cover_08.jpg",
+  "../assets/covers/cover_09.jpg",
+  "../assets/covers/cover_10.jpg",
   "../assets/fonts/inter_regular.ttf",
   "../assets/fonts/inter_medium.ttf",
   "../assets/fonts/inter_semibold.ttf",
