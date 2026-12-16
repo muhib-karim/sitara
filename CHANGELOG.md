@@ -4,7 +4,20 @@ All notable changes to Sitara are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [4.0.0] - 2026-12-16
+
+**Sitara v4.0 NOVA** — unified Theme Engine 4.0 across Android, Desktop, and Web Studio PWA, flagship acoustic practice & DJ DSP powered by compiled Rust SIMD128 WASM and native Android/Linux JNI (`libsitara_core.so`), and an additional **50.0%** strict codebase compaction (`15,054` `main` lines vs `30,106` baseline; `-76.2%` vs `v3.0.0` `63,212`).
+
+### Added
+
+- **Theme Engine 4.0 Across All 3 Platforms**: Introduced Obsidian Dark (`#090A0D`), Warm Alabaster Light (`#FAF9F7`), Pure OLED (`#000000`), and Luminous Starlight Gold (`#F5B841` dark / `#9A5600` light) across Android, Desktop, and Web (`site/` + `site/studio/`), backed by 3 selectable `SurfaceMaterial` modes (`Liquid Glass`, `Studio Minimal`, `Pure OLED`) and OKLCH perceptual palette extraction (`fast_cbrt_pos`).
+- **Sitara Sing, Bauer Crossfeed, Harmonic Camelot DJ & A–B Practice Loop**: Added `0–100%` Mid-Side vocal attenuation with 4th-order Linkwitz-Riley `190 Hz` mono bass preservation, Bauer binaural crossfeed (`Off` / `Natural` / `Studio` / `Open-back`), `1A–12B` Goertzel chromagram key + BPM detection (`HarmonicKey`, `SmartQueueDj.harmonicOrder`), and non-destructive `LoopRange` A–B practice repeat across Android, Desktop, and Web Studio.
+- **Rust SIMD128 WASM + Native JNI (`libsitara_core.so`)**: Expanded `rust/sitara-core` (`5,554` lines, `11/11` tests) with 2-tier 3-gram search indexing (`5,275×` 10k fuzzy / `3,495×` 100k trigram), OKLCH extractor (`17.1×`), 6-script zero-alloc transliterator (`2.36 µs`), 4× True Peak + LR4 DSP (`2.12×`), and native `SitaraNativeCore` JNI binaries for Android (`arm64-v8a`, `armeabi-v7a`, `x86_64`) and Linux x64 Desktop, alongside `294 KB` SIMD128 WASM (`sitara-studio-v6`).
+
+### Changed & Polished
+
+- **50.0% Strict Codebase Compaction (`30,106 → 15,054` `main` lines, `0` tests deleted)**: Further deduplicated `core/*` + `source/*` (`-50.8%` to `6,104`), Android UI (`-47.0%` to `4,445`), Desktop (`-50.9%` to `2,388`), and Web (`-52.6%` to `2,117`) while expanding the Kotlin test suite to `22,559` lines (`939/939` module+Desktop + `508/508` Android `:app` tests green).
+- **UI & Visual Craft (`10/10` Post-Polish Visual QA PASS)**: Switched Android `InlineLyricStrip` to a clean borderless strip below `PlayerControls`, added TalkBack `heading()` semantics on `ShareSheetContent`, centered Library `2×2+1` pinned grid, added unbroken Palette swatch rings & top-bar Cinema button, embedded Desktop dock AutoMix strip, unified Desktop `PhotonSignalPathModal` vertical spine into a continuous gapless photon beam, anchored Web Homepage `Light` toggle inline with nav links, aligned Web Studio drawer header actions horizontally, centered Web Signal Path beam (`left: 11.5px`), and smoothed Poster Studio line picker bottom mask.
 
 ### Added
 

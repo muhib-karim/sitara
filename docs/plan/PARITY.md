@@ -2,7 +2,7 @@
 
 How Sitara compares with the four apps it is measured against, updated with every release. Competitor columns come from their public documentation and release notes; **Y** = has it, **~** = partial or depends on version or setup, **—** = not offered, **?** = not documented. Each Sitara entry names the release that shipped it.
 
-Last updated: **v3.0.0 APEX** (`v3.0.0` tagged on `main`). Every Phase C slice plus multi-platform Desktop, WebGL2 Web Studio PWA, AGSL/SkSL/WebGL2 Liquid Glass optics, 5-node Signal Path + Pure Bypass, TTML word/duet karaoke, 10-foot Cinema Mode, 4-style Poster Studio, and Zero-Cloud Sonic DNA are in; rows that permitted access cannot reach say **not supported**.
+Last updated: **v4.0 NOVA** (following `v3.0.0` tagged at `44fd534` on `main`). Theme Engine 4.0 (Obsidian Dark `#090A0D`, Warm Alabaster `#FAF9F7`, Pure OLED, Starlight Gold `#F5B841`/`#9A5600`, 3 Material Modes, OKLCH meshes), **Sitara Sing** vocal cut (`190 Hz` LR4), **Harmonic Camelot DJ** (`1A–12B`), **Bauer Crossfeed**, **A–B Practice Loop**, compiled Rust SIMD128 WASM + native Android/Desktop JNI (`libsitara_core.so`), and every multi-platform capability are in; rows that permitted access cannot reach say **not supported**.
 
 | Capability | BitChord | Metrolist | Meld | ReVanced | Sitara |
 |---|:---:|:---:|:---:|:---:|---|
@@ -29,7 +29,9 @@ Last updated: **v3.0.0 APEX** (`v3.0.0` tagged on `main`). Every Phase C slice p
 | Speed and independent pitch | Y/— | Y/Y | Y/Y | ? | v0.8.0 (0.5× to 2×, ±6 semitones) |
 | Skip silence | Y | Y | Y | — | v0.8.0 |
 | Sleep timer with custom time | Y | Y | Y | Y | v0.8.0 (any minutes up to 3 h, extend, end of song; presets since v0.1.0); 1.0.0 (the last 8 s fade to silence before one pause, also through a crossfade) |
-| Equaliser, Spatial Soundstage & Pure Bypass | Y | Y | Y | system | v0.9.0 10-band EQ + preamp + limiter; Mid/Side **Spatial Soundstage** (120 Hz bass mono-lock) & **5-Node Audiophile Signal Path + 1-Tap Pure Bypass** in **v3.0.0** across Android, Desktop & Web Studio |
+| Equaliser, Spatial Soundstage, Sing, Crossfeed & Pure Bypass | Y | Y | Y | system | v0.9.0 10-band EQ + preamp + limiter; Mid/Side **Spatial Soundstage** & **5-Node Signal Path + 1-Tap Pure Bypass** in v3.0.0; **v4.0 NOVA** adds **Sitara Sing** (`0–100%` Mid-Side vocal cut with LR4 `190 Hz` mono bass) and **Bauer Headphone Crossfeed** across Android, Desktop & Web Studio |
+| A–B Practice Loop & Harmonic Camelot DJ (`1A–12B`) | — | — | — | — | **v4.0 NOVA** (`LoopRange` A–B seek bounds + 36-semitone Goertzel chromagram Camelot key & BPM ordering in `SmartQueueDj`, Desktop & Web Studio) |
+| Native Rust JNI & SIMD128 WebAssembly Core | — | — | — | — | **v4.0 NOVA** (`rust/sitara-core` compiled to Android `arm64-v8a`/`armeabi-v7a`/`x86_64`, Desktop Linux `x86_64` `libsitara_core.so`, and `294 KB` SIMD128 WASM: `5,275×` fuzzy search, `3,495×` 3-gram search, `17.1×` OKLCH palette) |
 | Per-song volume trim | ? | ? | ? | — | v0.9.0 (±6 dB, kept with the song) |
 | Local audio files | Y | — | — | ~ | v0.10.0 (the phone's music through MediaStore and picked folders through the system folder picker; songs, albums, artists and folders; in Search with a badge; indexed on the CI emulator, not yet on a phone with a real collection) |
 | Downloads exported as tagged files with lyrics | — | ? | ? | — | 1.0.0 (Opus as `.opus`, AAC as `.m4a`, tagged with title, artist, album, cover and plain lyrics, `.lrc` beside synced lyrics, to any folder you pick; not yet tried on a phone) |
@@ -38,7 +40,7 @@ Last updated: **v3.0.0 APEX** (`v3.0.0` tagged on `main`). Every Phase C slice p
 | Lyric translation | Y | Y | ~ | — | v0.9.9 (MyMemory, free daily limit; not yet checked on a phone) |
 | Lyric share cards / Poster Studio | Y | — | — | — | v0.9.9 (three styles); **4-style Lyrics Poster PNG Studio** (`Artwork`/`Liquid Glass`, `Colour`, `Light`/`Editorial`, `Vinyl`) across Android, Desktop (pure-Skia 1080×1920/4:5), and Web Studio in **v3.0.0** |
 | Native Desktop app (macOS, Windows, Linux) | — | — | — | — | **v3.0.0** (`:desktop` Compose Multiplatform with SkSL shaders, `mpv` JSON-IPC + fallback, `.dmg`/`.msi`/`.deb` & portable JAR) |
-| Installable WebGL2 Web Studio PWA | — | — | — | — | **v3.0.0** (`site/studio/` with WebGL2 `#version 300 es`, Web Audio 10-band EQ & Dual-Deck AutoMix, local audio + `.lrc`, offline SW) |
+| Installable WebGL2 Web Studio PWA | — | — | — | — | **v3.0.0** + **v4.0 NOVA** (`site/studio/` `sitara-studio-v6` with WebGL2 `#version 300 es` + grain, live `294 KB` Rust SIMD128 WASM, Web Audio 10-band EQ, Sing, Crossfeed, A–B Loop, Camelot DJ & AutoMix, local audio + `.lrc`/`.ttml`, offline SW) |
 | 10-Foot Living Cinema Mode | — | — | — | — | **v3.0.0** (Android `CinemaStage`, Desktop Cinema stage, and Web Studio isolated Cinema Mode with auto-hiding glass HUD) |
 | Sitara Connect LAN Wi-Fi remote & Smart Queue DJ | — | — | — | — | **v3.0.0** (`SitaraConnectServer` 6-digit PIN zero-cloud LAN controller + `SmartQueueDj` harmonic BPM queue flow) |
 | Beat-aware automix | ~ | — | — | — | 1.0.0 (tempo, beats and bar lines found on the phone and kept per song; blends start on a bar line over whole bars, tempo matched within 8 % and held on the beat, levels matched; plain crossfade without a clear beat; decoding and advancing-transport alignment checked on the CI emulator; bounded fallback when alignment cannot settle; not yet listened to on a phone) |

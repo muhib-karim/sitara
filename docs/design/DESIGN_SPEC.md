@@ -1,6 +1,6 @@
-# Sitara design spec v2: star and orbit
+# Sitara design spec v4 NOVA: Theme Engine 4.0 & optical Liquid Glass
 
-Status: binding for the original UI rebuild, 2026-10-17. This supersedes docs/DESIGN.md. References set a quality bar, never a template. All Sitara code, marks and artwork are authored for this project; Inter remains under its own OFL licence.
+Status: active across Android, Desktop, and Web Studio PWA (2026-12-16; supersedes static v2 palette/blur constants where noted below). References set a quality bar, never a template. All Sitara code, marks and artwork are authored for this project; Inter remains under its own OFL licence.
 
 ## 0. Identity and intent
 Sitara is an independent GPL-3.0 Android music player. Its identity is a split four-point star: two offset rays separated by a clear diagonal channel. The mark suggests a star and forward motion without a music-note cliché. It works as a single silhouette at 48dp and as a monochrome adaptive icon.
@@ -25,11 +25,11 @@ These are design targets, not verified comparative claims.
 
 ## 2. Foundations
 ### 2.1 Color
-- Dark: background #000000, surface #101010, elevated #202020, separator #383838, primary text #FFFFFF, secondary #A6A6A6. Light: background #FFFFFF, surface #F6F6F4, elevated #ECECE8, separator #C8C8C2, primary text #161614, secondary #62625D.
-- Brand saffron #FF9F1C; accessible light accent #9A4D00. Use for selection, progress and small signals; never a full-screen fill. White play disc with black glyph on the immersive player in both themes.
-- Artwork mode keeps brand chrome stable and colours only the player, lyrics and dock tint (8%). Wallpaper mode changes accent/on-accent only; base stays neutral. AMOLED suppresses artwork washes and glass blur.
-- Palette input is the current Artwork's swatches (first = dominant). Prefer it when chromatic; otherwise use the most chromatic swatch. Clamp saturation to 0.25–0.60, keep greys neutral. Cache per immutable artwork value; no network or extraction in composition.
-- Player/lyrics are a dark listening stage in both app themes, preserving white active lyrics and contrast. The surrounding app respects light mode. Wash changes crossfade over 400ms; reduced motion snaps.
+- Dark (**Obsidian**): background `#090A0D`, elevated optical glass layers with clamped OKLCH ambient mesh, primary text `#FFFFFF`, secondary `#B0B4C0`. Pure OLED material (`#000000`) available everywhere.
+- Light (**Warm Alabaster**): background `#FAF9F7`, crisp paper cards `#FFFFFF` with subtle warm hairlines, primary text `#141418`, secondary `#5A5C66`.
+- Accent (**Luminous Starlight Gold**): `#F5B841` in Dark mode, WCAG-compliant amber `#9A5600` in Light mode; Emerald `#2DD4BF` signals bit-transparent Pure Bypass & affirmative statuses across all platforms. Use for active selection, photon spines, progress and small signals; never a full-screen fill.
+- Three Material Modes (`SurfaceMaterial`): `LIQUID_GLASS` (optical refraction/blur + Fresnel rim), `STUDIO_MINIMAL` (quiet flat editorial hairlines), and `PURE_OLED` (true `#000000` black).
+- Palette extraction uses Rust `extract_oklch_palette` (`<= 32×32` stride, `fast_cbrt_pos`) clamping OKLCH chroma to preserve WCAG `>= 4.5:1` legibility and smooth dark stage washes; player/lyrics stay a dark listening stage in both app themes so white kinetic lyrics retain contrast.
 
 ### 2.2 Type scale
 Bundle official Inter and Inter Display static weights with OFL. No system-font substitutions in the authored scale.

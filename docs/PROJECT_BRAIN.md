@@ -2,37 +2,34 @@
 
 > Single source of truth for continuing work on `muhib-karim/sitara` from any machine or agent session. Loaded automatically via `CLAUDE.md` and `AGENTS.md`.
 
-## Current State (2026-12-15)
+## Current State (2026-12-16)
 
-- **Active version**: **Sitara v3.0.0 APEX + Extreme Optimization Pass (`-52.9%` prod LOC, live Rust WASM)**
-  - Android: `versionName = "3.0.0"`, `versionCode = 30` (`app/build.gradle.kts`), minified R8 release APK **`6.3 MB`** (`app-debug.apk` `25 MB`)
-  - Desktop: `packageVersion = "3.0.0"` (`desktop/build.gradle.kts`), `APP_VERSION = "3.0.0"` (`DesktopStore.kt`), Linux Uber JAR **`42 MB`**, bundled JVM/TLS modules (`jdk.crypto.ec`, `java.instrument`, `java.logging`, `java.naming`, `java.prefs`, `jdk.unsupported`)
-  - Web Studio PWA: `CACHE_NAME = "sitara-studio-v5"` (`site/studio/sw.js`), live compiled `194 KB` fat-LTO Rust WebAssembly (`site/studio/pkg/sitara_core_bg.wasm`), shared `site/glass.css` & `site/shared.js`
+- **Active version**: **Sitara v4.0 NOVA (`-50.0%` strict LOC above `7c456cb` / `-76.2%` vs `v3.0.0`, live Rust SIMD128 WASM + Android/Desktop JNI)**
+  - Android: `versionName = "3.0.0"`, `versionCode = 30` (`app/build.gradle.kts`), R8 release APK **`7.4 MiB`** (`7,760,673` B incl. `arm64-v8a`, `armeabi-v7a`, `x86_64` `libsitara_core.so`; `app-debug.apk` `26.3 MiB` / `27,533,763` B)
+  - Desktop: `packageVersion = "3.0.0"` (`desktop/build.gradle.kts`), `APP_VERSION = "3.0.0"`, Linux Uber JAR **`42.2 MiB`** (`44,214,193` B incl. `linux-x86_64/libsitara_core.so`)
+  - Web Studio PWA: `CACHE_NAME = "sitara-studio-v6"` (`site/studio/sw.js`), live compiled `294 KB` fat-LTO Rust SIMD128 WebAssembly (`site/studio/pkg/sitara_core_bg.wasm`), shared `site/glass.css` & `site/shared.js`
 - **GitHub repository**: `https://github.com/muhib-karim/sitara` (private repo, default branch `main`, GPL-3.0)
 - **Live URLs**:
   - Homepage: `https://muhib-karim.github.io/sitara/`
   - Web Studio PWA: `https://muhib-karim.github.io/sitara/studio/`
-- **Production Codebase Footprint (2026-12-15 extreme optimization pass above `8035c58`)**:
-  - Core & Sources: `20,080 → 12,397` lines (`-38.3%`, `146` files)
-  - Android UI (`:app` + `:feature:*`): `14,465 → 8,381` lines (`-42.1%`, `58 → 18` files)
-  - Desktop (`:desktop`): `14,929 → 4,864` lines (`-67.4%`, `10` files)
-  - Web (`site/`, excl. `pkg/`): `14,493 → 4,464` lines (`-69.2%`, `10 → 12` files)
-  - **Total production `.kt/.js/.css/.html`**: **`63,967 → 30,106` lines (`-52.9%`, `-33,861` lines; `-51.0%` incl. `.xml/.kts`)** · `+ 1,908` Rust lines · `22,104` Kotlin test lines 100% preserved · `0` features removed
-  - Pruned 34 obsolete internal AI scratchpads/plans; upgraded `README.md` to flagship production homepage.
-- **Release tag on `origin`**: `v3.0.0` annotated tag at `44fd534` (unchanged; never force-moved).
+- **Production Codebase Footprint (v4.0 NOVA vs `7c456cb` & `cb9d9de` `v3.0.0`)**:
+  - Core & Sources (`core/*/src/main` + `source/*/src/main`): `20,080 → 12,397 → 6,104` lines (`-50.8%` vs `7c456cb`, `42` files)
+  - Android UI (`app/src/main` + `feature/*/src/main`): `14,465 → 8,381 → 4,445` lines (`-47.0%` vs `7c456cb`, `16` files)
+  - Desktop (`desktop/src/main`): `14,929 → 4,864 → 2,388` lines (`-50.9%` vs `7c456cb`, `10` files)
+  - Web (`site/`, excl. `site/studio/pkg/`): `14,493 → 4,464 → 2,117` lines (`-52.6%` vs `7c456cb`, `12` files)
+  - **Strict `main`-only prod (`.kt/.js/.css/.html`, excl. `pkg/`)**: **`30,106 → 15,054` lines (`-50.00%`, `-15,052` lines; `-76.18%` vs `v3.0.0` `63,212` lines)** · `15,732` incl. debug/benchmark harnesses · `5,554` Rust lines · `22,559` Kotlin test lines (`0` deleted)
 
-## Verification Ledger (2026-12-15 Post-Optimization)
+## Verification Ledger (2026-12-16 Post-Edit v4.0 NOVA)
 
-All 7 automated build, test, WASM, visual, and security gates passed on an ephemeral cloud runner (subsequently terminated):
-- **Gate 1 (Lint)**: `ktlint 1.8.0` clean across all Kotlin sources (`app`, `core/*`, `feature/*`, `source/*`, `desktop`).
-- **Gate 2 (Rust + WASM + JS)**: `cargo test --release` (7/7), `wasm-pack` Node & Web builds, `bench_parity.mjs` (`wasm-node` 100% parity: **`1,785.8×`** 10k fuzzy search vs JS / **`65.7×`** vs legacy, **`2.50×`** FFT+LUFS DSP) + `SITARA_FORCE_JS=1` 100% parity + `node --check` on all 8 Web JS files.
-- **Gate 3 (Module & Desktop tests)**: All 17 Gradle module & `:desktop:test` suites passed.
-- **Gate 4 (Android App + Roborazzi)**: All **508** `:app:testDebugUnitTest` + 200+ Roborazzi baselines (`verifyRoborazziDebug`) passed, including refreshed `stats*.png` baselines for the `All time` chip fix.
-- **Gate 5 (Multi-platform builds)**: `app-debug.apk` (`25 MB`), R8 `app-release-unsigned.apk` (`6.3 MB`), and `Sitara-linux-x64-3.0.0.jar` (`42 MB`) assembled cleanly.
-- **Gate 6 (Multi-platform renders + Live WASM Chromium audit)**: 5× `2880×1800` Desktop SkSL renders + 8× 2× Retina Playwright Chromium WebGL2 renders: `backend === "wasm-web"` (`wasmActive: true`, live LRC/binary-search/24-band FFT verified in browser), `0` console errors, `0` page errors, `0` 404s, `overflow=0px` (1440×900 & 390×844), strictly monotonic karaoke sweeps.
-- **Visual QA (14 refreshed multi-platform renders)**: **14 PASS · 0 POLISH · 0 FAIL** (all previous polish items resolved: `All time` chip 91px right clearance, frame-1 Desktop `Lyrics` lens pill, zero Signal Path / Poster Studio modal ghosting, crisp white/crimson active inline Heart + darkened active track row in Web Studio).
-- **Gate 7 (Security & Hygiene)**: `gitleaks` clean (`0` leaks); 24 live Markdown files with `0` broken relative links and `0` local path leaks.
-- Full engineering details live in [REPORT_v300.md](reports/REPORT_v300.md).
+All 8 automated build, test, JNI/WASM, visual, and security gates ran **after the final code edit** on ephemeral cloud VMs (both stopped cleanly afterward):
+- **Gates 1–2 (Rust + SIMD128 WASM + Parity)**: `11/11` `cargo test --release` (`0.09s`) and `11/11` `--features wasm` (`0.09s`); `bench_parity.mjs` `PARITY_OK` in `wasm-node` and `SITARA_FORCE_JS=1` (**`5,275.1×`** 10k fuzzy `4.95 µs`, **`3,495.0×`** 100k 3-gram `3.05 µs`, **`17.1×`** OKLCH palette `44.84 µs`, **`2.12×`** FFT+LUFS+Beat `325.78 µs`, `2.36 µs` Bangla transliteration).
+- **Gate 3 (Lint & JS Syntax)**: `ktlint 1.8.0` clean across all `src/**/*.kt` (`0` errors); `node --check` clean on all Web JS bundles.
+- **Gate 4 (17 Module + Desktop Suites & Live JNI)**: **`939 / 939` PASS** across all 17 Gradle module & `:desktop:test` suites (`0` fail/err/skip); live OpenJDK 21 `JniProbe` confirmed `libsitara_core.so` (`isNativeActive=true`, `Rust Native SIMD`) across all 5 native calls.
+- **Gate 5 (Android App + Roborazzi)**: Recorded **`201`** fresh v4.0 NOVA baselines; **`508 / 508` PASS** (`:app:testDebugUnitTest` + `:app:verifyRoborazziDebug`).
+- **Gate 6 (Multi-Platform Builds)**: `app-debug.apk` (`27,533,763` B / `26.3 MiB`), R8 `app-release-unsigned.apk` (`7,760,673` B / `7.4 MiB`), `Sitara-linux-x64-3.0.0.jar` (`44,214,193` B / `42.2 MiB`).
+- **Gate 7 (Desktop 2× Retina + Playwright WebGL2/WASM Audit)**: 5/5 `2880×1800` Desktop SkSL renders + 9/9 2× Retina Playwright captures on staged `_site/` verifying `SitaraCore.getBackend() === "wasm-web"`, active WebGL2/WebGL contexts, `0px` overflow at `1440×900` & `390×844`, strictly monotonic 3-state karaoke sweep, `body.is-cinema`, `0` console/page/local-HTTP errors.
+- **Visual QA (Independent Audit + Post-Polish Check)**: Resolved all 7 reported polish items (borderless `InlineLyricStrip` below `PlayerControls`, gapless Desktop Signal Path photon spine, Web navbar `Light` toggle alignment, horizontal drawer action buttons, centered Web Signal Path beam, smoothed Poster Studio bottom mask, DNA EQ spacing); post-polish Visual QA confirmed **`10 / 10 PASS · 0 POLISH · 0 FAIL`**.
+- **Gate 8 (Security & Hygiene)**: `gitleaks` scanned `384.49 MB` cleanly (`0` leaks). Full details in [REPORT_v400.md](reports/REPORT_v400.md).
 
 ## Immediate Pending / Follow-Up Items
 
@@ -68,3 +65,4 @@ When resuming in a new session, start here:
 - `2026-12-07`: Built, verified (6 Colab GPU gates, 508 Android tests, Desktop Retina SkSL renders, Playwright WebGL2 audit, Visual QA 11 PASS / 2 POLISH / 0 FAIL, `gitleaks` 0 leaks), committed (`bc5448f..44fd534`), and tagged **Sitara v3.0.0 APEX** (`v3.0.0`). Stopped all Sitara Colab VMs.
 - `2026-12-09`: Upgraded repo continuity & architecture docs (`AGENTS.md`, `PRODUCT.md`, `docs/PROJECT_BRAIN.md`, `docs/ARCHITECTURE.md`, `docs/plan/PARITY.md`, `docs/reports/REPORT_v300.md`) so future sessions can resume seamlessly from any machine.
 - `2026-12-15`: Completed extreme multi-platform optimization (`-52.9%` prod LOC: `63,967 → 30,106` lines, zero features/tests cut), compiled & integrated live `194 KB` fat-LTO Rust WebAssembly (`site/studio/pkg/sitara_core_bg.wasm`), pruned 34 obsolete internal scratchpads, upgraded `README.md`, verified all 7 cloud gates (`ktlint`, Rust/WASM parity, 17 module suites, 508 Android + Roborazzi tests, `6.3 MB` R8 release APK + `42 MB` Desktop JAR, Desktop 2× Retina renders, live Chromium `wasm-web` Playwright audit, `gitleaks`), resolved all 4 visual polish items (**14/14 PASS · 0 POLISH · 0 FAIL**), and shut down the Colab VM.
+- `2026-12-16`: Shipped **Sitara v4.0 NOVA** — Theme Engine 4.0 (Obsidian Dark `#090A0D`, Warm Alabaster `#FAF9F7`, Luminous Starlight Gold `#F5B841`/`#9A5600`, 3 Material Modes, clamped OKLCH meshes), **Sitara Sing**, **Bauer Crossfeed**, **Harmonic Camelot DJ** (`1A–12B`), **A–B Practice Loop**, `294 KB` SIMD128 WASM + native Android (`arm64-v8a`, `armeabi-v7a`, `x86_64`) & Linux x64 JNI `libsitara_core.so`, and another **`-50.0%`** strict LOC reduction (`30,106 → 15,054` `main` lines; `-76.2%` vs `v3.0.0`, `22,559` test lines preserved). Re-verified all 8 gates post-edit (`ktlint`, `939/939` module/Desktop tests, live JNI `5/5`, `508/508` Android + `201` Roborazzi baselines, `7.4 MiB` R8 APK / `42.2 MiB` JAR, `5/5` Desktop Retina, `9/9` Web Retina `wasm-web`, `10/10 PASS` Post-Polish Visual QA, `gitleaks` 0 leaks), refreshed `docs/screenshots/`, and stopped all Colab VMs.

@@ -28,10 +28,12 @@
 
 [Homepage](https://muhib-karim.github.io/sitara/) ·
 [Web Studio PWA](https://muhib-karim.github.io/sitara/studio/) ·
+[v4.0 NOVA Report](docs/reports/REPORT_v400.md) ·
 [Releases](https://github.com/muhib-karim/sitara/releases) ·
 [Architecture](docs/ARCHITECTURE.md) ·
 [Design Spec](docs/design/DESIGN_SPEC.md) ·
 [Feature Parity](docs/plan/PARITY.md) ·
+[Project Brain](docs/PROJECT_BRAIN.md) ·
 [Changelog](CHANGELOG.md)
 
 </div>
@@ -48,27 +50,28 @@
 
 | Platform | Stack | Highlights |
 | --- | --- | --- |
-| **Android** *(Phone · Tablet · Foldable · Auto · Widget)* | Kotlin 2.4 · Jetpack Compose · Media3 1.10 · AGSL & Haze | API 33+ AGSL refraction & artwork mesh shaders, floating Liquid Glass dock & travelling nav lens (adaptive left rail on tablets/foldables), 5-node Signal Path + 1-tap Pure Bypass, 10-foot Cinema Mode, 4-style Lyrics Poster Studio, Zero-Cloud Sonic DNA, beat-matched Automix, 10-band EQ + Mid/Side Spatial Soundstage, Android Auto, Glance widget, full English & বাংলা UI. |
-| **Desktop** *(macOS · Windows · Linux)* | Compose Multiplatform (`:desktop`) · Skiko SkSL · `mpv` IPC | Native 3-pane Liquid Glass studio with 4-node SkSL shader & Fresnel optics, `mpv` JSON-IPC + `ffplay`/`vlc` audio bridge, 5-node Signal Path & 1-tap Pure Bypass, equal-power AutoMix, 10-foot Cinema stage, pure-Skia high-DPI Poster & Taste DNA PNG exporter, `Cmd/Ctrl+K` fuzzy command palette, shared YouTube Music / TTML / offline transliteration engines. |
-| **Web Studio PWA** *(iOS · iPadOS · Browser)* | WebGL2 `#version 300 es` · Rust WASM · Web Audio API | Full-bleed WebGL2 ambient shader stage, unified floating Liquid Glass dock, live `194 KB` fat-LTO Rust WebAssembly DSP/lyrics/search core (with 100%-parity JS fallback), 5-node Signal Path + Pure Bypass, Dual-Deck Equal-Power AutoMix, 10-band `BiquadFilterNode` EQ, 4-style Poster & Taste DNA Studio, 10-foot Cinema Mode, sequential per-word karaoke sweep, local FLAC/MP3/Opus/M4A + `.lrc`/`.ttml` playback, Sitara Connect LAN client. |
+| **Android** *(Phone · Tablet · Foldable · Auto · Widget)* | Kotlin 2.4 · Jetpack Compose · Media3 1.10 · Rust JNI · AGSL & Haze | Theme Engine 4.0 (Obsidian Dark `#090A0D`, Warm Alabaster `#FAF9F7`, Luminous Starlight Gold `#F5B841`/`#9A5600`, Pure OLED, Liquid Glass/Minimal/OLED materials), API 33+ AGSL refraction & OKLCH mesh shaders, borderless inline lyrics & top-bar Cinema button, `2×2+1` Library grid, **Sitara Sing** vocal fader, **Harmonic Camelot DJ**, **Bauer Crossfeed**, **A–B Practice Loop**, 5-node Signal Path + 1-tap Pure Bypass, 4-style Lyrics Poster Studio, Zero-Cloud Sonic DNA, Automix, 10-band EQ + Spatial, Android Auto, Glance widget, full English & বাংলা UI. |
+| **Desktop** *(macOS · Windows · Linux)* | Compose Multiplatform (`:desktop`) · Skiko SkSL · Rust JNI · `mpv` IPC | Native 3-pane Theme Engine 4.0 studio (`Liquid Glass` / `Studio Minimal` / `Pure OLED`), 4-node SkSL shader & Fresnel optics, embedded dock AutoMix strip, continuous Photon Signal Path conduit + 1-tap Pure Bypass, **Sitara Sing**, **Bauer Crossfeed**, **A–B Practice Loop**, **Camelot DJ**, 10-foot Cinema stage, pure-Skia Poster & Taste DNA PNG exporter, `Cmd/Ctrl+K` fuzzy command palette (`5,275×` native Rust acceleration). |
+| **Web Studio PWA** *(iOS · iPadOS · Browser)* | WebGL2 `#version 300 es` · Rust SIMD128 WASM · Web Audio API | Full-bleed velvet WebGL2 ambient shader stage + film grain (`Obsidian Dark` / `Warm Alabaster Light` / `Pure OLED`), unified floating Liquid Glass dock, live `294 KB` fat-LTO Rust SIMD128 WebAssembly DSP/lyrics/search/OKLCH core (`sitara-studio-v6`, 100%-parity JS fallback), 5-node Signal Path + Pure Bypass, Web Audio **Sitara Sing** vocal cut + **Bauer Crossfeed** + **A–B Loop** + **Camelot DJ**, Dual-Deck Equal-Power AutoMix, 10-band EQ, 4-style Poster & Taste DNA Studio, 10-foot Cinema Mode, sequential per-word karaoke sweep, local FLAC/MP3/Opus/M4A + `.lrc`/`.ttml` playback, Sitara Connect LAN client. |
 
 ---
 
 ## Performance & Engineering Discipline
 
-Sitara pairs **zero-overhead Rust acceleration** with a **radically lean, deduplicated multi-platform codebase** — engineered to feel instantaneous on every screen without bloat, cloud accounts, or telemetry.
+Sitara **v4.0 NOVA** pairs **fat-LTO Rust SIMD128 WebAssembly + native Android/Linux JNI** (`libsitara_core.so`) with an extreme **50.0% structural compaction** (`76.2%` leaner than `v3.0.0`) — engineered to surpass Apple Music, Spotify, Tidal, and BitChord in speed, acoustic fidelity, and visual craft without cloud telemetry.
 
-| Benchmark / Metric | Baseline | Sitara v3.0 APEX | Gain |
+| Benchmark / Metric | Baseline | Sitara v4.0 NOVA | Gain |
 | --- | --- | --- | --- |
-| **10,000-track Fuzzy Library Search** (`rust/sitara-core` WASM) | `2.03–55.13 ms` *(legacy / JS fuzzy)* | **`30.9 µs`** | **`65.7×–1,785.8×` faster** |
-| **Active Synced Lyric Lookup** (400-line binary cursor) | `1.59 µs` *(linear scan)* | **`0.31–0.44 µs`** | **`3.7×–5.2×` faster** |
-| **Streaming 32×256-pt Radix-2 FFT + LUFS + Beat Flux** | `1.16 ms` | **`0.47 ms`** | **`2.50×` faster** |
-| **Production Code Footprint** (Android + Desktop + Web) | `63,967` lines *(224 files)* | **`30,106` lines** *(186 files + `1,908` Rust, `22,104` tests)* | **`-52.9%` leaner** *(zero features cut)* |
-| **Web Studio Runtime Bundle** (`glass.css` + `shared.js` + WASM) | `14,493` lines *(JS/CSS/HTML)* | **`4,464` lines** + `194 KB` `.wasm` | **`-69.2%` leaner** |
-| **Minified Android Release APK** (`:app:assembleRelease` R8) | — | **`6.3 MB`** *(25 MB debug · 42 MB Desktop JAR)* | **Single-file install** |
+| **10,000-track Fuzzy Search** (`rust/sitara-core` WASM / JNI) | `26,130.27 µs` *(JS fuzzy)* | **`4.95 µs`** | **`5,275.1×` faster** |
+| **100,000-track 2-Tier 3-Gram Search** (Linear -> WASM) | `10,673.54 µs` *(linear scan)* | **`3.05 µs`** *(JS 3-gram `5.71 µs`)* | **`3,495.0×` faster** |
+| **OKLCH 48×48 Palette Extraction** (`fast_cbrt_pos` + stride) | `768.11 µs` *(JS)* | **`44.84 µs`** | **`17.1×` faster** |
+| **Streaming 32×256-pt Radix-2 FFT + LUFS + Beat Flux** | `690.34 µs` *(JS)* | **`325.78 µs`** | **`2.12×` faster** |
+| **Strict Production Code** (`main` `.kt/.js/.css/.html`, excl. `pkg/`) | `30,106` *(v3 `63,212`)* | **`15,054` lines** (`80` files + `5,554` Rust, `22,559` tests) | **`-50.0%`** *(`-76.2%` vs v3.0, 0 tests cut)* |
+| **Web Runtime Bundle** (`glass.css` + `shared.js` + `studio/*`) | `4,464` *(v3 `14,493`)* | **`2,117` lines** + `294 KB` `.wasm` | **`-52.6%`** *(`-85.4%` vs v3.0)* |
+| **Packaged Binaries** (Release APK R8 + 3 ABIs / Debug / Desktop) | — | **`7.4 MiB`** R8 APK *(`26.3 MiB` debug · `42.2 MiB` JAR)* | **Single-file install** |
 
-- **Native & WebAssembly Core (`rust/sitara-core`)**: Fat-LTO Rust targeting both **C-ABI** (`cdylib`/`staticlib` + `include/sitara_core.h`) and **WebAssembly** (`site/studio/pkg/sitara_core_bg.wasm`), transparently wired into Web Studio via `sitara-core-bridge.js` with bit-exact JS fallback (`SITARA_FORCE_JS=1`).
-- **Hot-Path Hardening**: O(1) track-ID maps, O(1)-delta 60fps karaoke DOM updates, `DocumentFragment` list batching, zero-permission 24-band PCM FFT draw-phase rendering (0 Compose recompositions), `AmbientShaderEngine.dispose()`, and hoisted Kotlin artist/count indexes in `MatchScore` and `LibraryOrder`.
+- **Native JNI & WebAssembly Core (`rust/sitara-core`)**: Fat-LTO Rust targeting **Android JNI** (`arm64-v8a`, `armeabi-v7a`, `x86_64`), **Desktop Linux x64 JNI** (`libsitara_core.so`), **C-ABI** (`include/sitara_core.h`), and **SIMD128 WebAssembly** (`site/studio/pkg/sitara_core_bg.wasm`), transparently wired into JVM/Android via `SitaraNativeCore` and Web via `sitara-core-bridge.js` (`SITARA_FORCE_JS=1` bit-exact fallback).
+- **Acoustic & Visual Hardening**: 36-semitone Goertzel chromagram (`Camelot 1A–12B` + BPM), 4th-order Linkwitz-Riley `190 Hz` vocal/crossfeed crossover preserving mono sub-bass, `4×` True Peak metering, O(1) track-ID maps, O(1)-delta 60fps karaoke DOM updates, zero-recomposition Compose/Skia draws, and leak-free WebGL2 lifecycles.
 
 ---
 
@@ -82,9 +85,9 @@ Sitara pairs **zero-overhead Rust acceleration** with a **radically lean, dedupl
 | :---: | :---: |
 | <img src="docs/screenshots/desktop_home_stage.png" alt="Sitara Desktop 3-pane Liquid Glass stage with SkSL artwork mesh, Quick picks, and synced right-rail lyrics" width="420"> | <img src="docs/screenshots/desktop_cinema_lyrics.png" alt="Sitara Desktop 10-foot Cinema lyrics mode with SkSL aurora backdrop, duet-aligned bilingual lyrics, and orbital spectrum ring" width="420"> |
 
-| WebGL2 Studio PWA | Web Studio 10-Foot Cinema Mode |
-| :---: | :---: |
-| <img src="docs/screenshots/web_studio_desktop.png" alt="Sitara Web Studio PWA with WebGL2 ambient shader, unified floating Liquid Glass dock, and sequential per-word karaoke sweep" width="420"> | <img src="docs/screenshots/web_studio_cinema.png" alt="Sitara Web Studio 10-foot Cinema Mode over pure WebGL2 shader backdrop with auto-hiding HUD" width="420"> |
+| WebGL2 Studio PWA *(Obsidian Dark)* | WebGL2 Studio *(Warm Alabaster Light)* | Web Studio 10-Foot Cinema Mode |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/web_studio_desktop.png" alt="Sitara v4.0 NOVA Web Studio PWA in Obsidian Dark and Starlight Gold with WebGL2 shader and sequential per-word karaoke sweep" width="280"> | <img src="docs/screenshots/web_studio_light.png" alt="Sitara v4.0 NOVA Web Studio PWA in Warm Alabaster Light with amber-gold highlights and optical glass dock" width="280"> | <img src="docs/screenshots/web_studio_cinema.png" alt="Sitara Web Studio 10-foot Cinema Mode over pure WebGL2 shader backdrop with auto-hiding HUD" width="280"> |
 
 ### Android (Phone · Tablet · Auto · Widget)
 
@@ -96,7 +99,7 @@ Sitara pairs **zero-overhead Rust acceleration** with a **radically lean, dedupl
 | :---: | :---: | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/automix_dark.png" alt="Now Playing during an automix blend, the readout saying Automix, 124 to 128 BPM, 8 bars" width="140"> | <img src="docs/screenshots/search_dark.png" alt="Search with recent searches and Moods &amp; genres as colour tiles" width="140"> | <img src="docs/screenshots/library_dark.png" alt="Library with Liked songs and Downloads pinned, Your stats, Recently played, and playlists" width="140"> | <img src="docs/screenshots/palette_indigo_ink_dark.png" alt="Home in the Indigo ink palette, violet accent on ink-tinted surfaces" width="140"> | <img src="docs/screenshots/library_bn_device.png" alt="The Library in Bangla on the API 34 emulator" width="140"> | <img src="docs/screenshots/album_rtl_dark.png" alt="An album page mirrored for a right-to-left language" width="140"> |
 
-<sub>Verified by 200+ automated Roborazzi visual baselines, headless 2× Retina Skia renders, and Playwright Chromium WebGL2 + WASM audits. Light theme, 200% font scale, and RTL captures live in <code>docs/screenshots/</code>.</sub>
+<sub>Verified post-edit by 508 Android + 201 Roborazzi visual baselines, 939 module + Desktop unit tests, 5 headless 2× Retina Skia renders, 9 Playwright Chromium WebGL2 + live WASM audits, and `gitleaks` (0 leaks). Light theme, 200% font scale, and RTL captures live in <code>docs/screenshots/</code>.</sub>
 
 </div>
 
@@ -106,8 +109,8 @@ Sitara pairs **zero-overhead Rust acceleration** with a **radically lean, dedupl
 
 | Area | Capabilities |
 | --- | --- |
-| **Liquid Glass & GPU Shaders** | API 33+ AGSL optical refraction/Fresnel & smoothstep artwork mesh on Android · 4-node SkSL shader & Fresnel optics on Desktop · WebGL2 `#version 300 es` ambient mesh on Web · Floating glass pill dock & travelling nav lens · Adaptive tablet/foldable rail · 7 calibrated palettes + Material You + From Artwork + Pure AMOLED black · WCAG AA contrast (`>= 4.5:1`) · Reduced motion |
-| **Audiophile Signal Path & DSP** | **5-node Photon Signal Path** (`Source → 10-Band EQ → Spatial & Warmth → Limiter & AutoMix → Output`) with live **1-tap Pure Bypass** · 10-band parametric EQ (`31 Hz–16 kHz`, `±12 dB`) + preamp + soft-knee limiter · **Mid/Side Spatial Soundstage** with `120 Hz` bass mono-lock & analog warmth · Beat-matched **Automix** (4/8/16 bars) · **Smart Queue DJ** harmonic tempo flow · Loudness normalisation (`−14 LUFS`) · Gapless playback · Independent speed (`0.5×–2×`) & pitch (`±6 st`) · Sleep timer with 8 s silence fade · Zero-permission 24-band FFT spectrum tap |
+| **Theme Engine 4.0 & GPU Shaders** | Obsidian Dark (`#090A0D`), Warm Alabaster Light (`#FAF9F7`), Pure OLED (`#000000`), and Starlight Gold (`#F5B841`/`#9A5600`) across Android, Desktop & Web · 3 Material Modes (`Liquid Glass` · `Studio Minimal` · `Pure OLED`) · API 33+ AGSL / Desktop SkSL / WebGL2 `#version 300 es` velvet shaders + OKLCH clamped artwork mesh · Floating glass dock & travelling lens · Adaptive tablet/foldable rail · WCAG AA (`>= 4.5:1`) |
+| **Audiophile Signal Path, Sing & DJ** | **5-node Photon Signal Path** with continuous conduit spine & live **1-tap Pure Bypass** · **Sitara Sing** (`0–100%` Mid-Side vocal cut preserving sub-`190 Hz` mono bass via LR4 crossover) · **Harmonic Camelot DJ** (`1A–12B` Goertzel chromagram + BPM + `SmartQueueDj`) · **Bauer Crossfeed** (`Off`/`Natural`/`Studio`/`Open-back`) · **A–B Practice Loop** · 10-band EQ (`±12 dB`) + preamp + `4×` True Peak limiter + `-14 LUFS` · Spatial Soundstage + Automix (`4/8/16` bars) + speed/pitch |
 | **Lyrics, Karaoke & Scripts** | 6-source concurrent lyrics waterfall (**LRCLIB**, **SimpMusic**, **BetterLyrics**, **KuGou**, **YouTube Music**, local `.lrc`/`.ttml`) · **TTML syllable/word & duet parser** · Leak-proof sequential per-word karaoke sweep · **Instant offline 6-script transliteration** (বাংলা, हिन्दी, اردو RTL, 日本語, 한국어, Cyrillic) · Line-by-line translation (MyMemory) · Synced timing offset (`±5 s`) · Full English & বাংলা UI + RTL mirroring |
 | **Cinema, Posters & Sonic DNA** | **10-Foot Living Cinema Mode** with auto-hiding HUD across Android, Desktop & Web · **4-Style Lyrics Poster PNG Studio** (`Artwork`/`Liquid Glass`, `Colour`, `Light`/`Editorial`, `Vinyl`) · **Zero-Cloud Sonic DNA** listening archetype, circadian histogram, diversity & loyalty analytics entirely on device |
 | **Library, Offline & Portability** | On-device Room database · Local phone music (MediaStore + SAF folders) · Offline downloads with Wi-Fi guard, storage cap (`2–25 GB` oldest-first eviction), auto-download likes & tagged `.opus`/`.m4a` + `.lrc` export · Playlist import (YouTube, public Spotify, M3U, CSV) · Cross-platform versioned JSON backup & restore · ListenBrainz & Last.fm scrobbling · **Sitara Connect** zero-cloud LAN remote (6-digit PIN) · Android Auto · Glance Home Widget · QR sharing |
@@ -123,7 +126,7 @@ graph TD
     app[":app (Android · AGSL · Media3)"]
     desktop[":desktop (macOS · Windows · Linux · SkSL)"]
     web["site/studio (WebGL2 PWA · shared.js · glass.css)"]
-    rust["rust/sitara-core (C-ABI + 194KB WASM)"]
+    rust["rust/sitara-core (JNI + C-ABI + 294KB SIMD128 WASM)"]
 
     subgraph Features
         home[":feature:home"]
@@ -152,7 +155,7 @@ graph TD
 
     app --> home & search & library & player & settings
     app --> coreplayer & data & youtube & lyrics & scrobble & spotify & common
-    desktop --> model & common & api & youtube & lyrics & scrobble & spotify & fake
+    desktop --> model & common & api & youtube & lyrics & scrobble & spotify & fake & rust
     web --> rust
     home & search & library & player & settings --> designsystem & model
     player --> lyrics
