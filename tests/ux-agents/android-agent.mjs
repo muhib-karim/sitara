@@ -135,10 +135,56 @@ function parseUiDump(xml) {
   return nodes;
 }
 
+function adNodesToUnified(adNodes) {
+  return (adNodes || [])
+    .filter((n) => n && n.rect && Number(n.rect.width) > 0 && Number(n.rect.height) > 0)
+    .map((n) => {
+      const label = decodeXmlAttr(n.label || n.name || "");
+      const text = decodeXmlAttr(n.text || n.value || label || "");
+      const x = Math.round(Number(n.rect.x) || 0);
+      const y = Math.round(Number(n.rect.y) || 0);
+      const w = Math.round(Number(n.rect.width) || 0);
+      const h = Math.round(Number(n.rect.height) || 0);
+      return {
+        text,
+        desc: label,
+        resId: n.identifier || "",
+        cls: n.type || "",
+        pkg: n.bundleId || PKG,
+        clickable: Boolean(n.hittable),
+        editable: Boolean(n.editable),
+        focusable: Boolean(n.hittable || n.selected || n.focused),
+        focused: Boolean(n.focused || n.selected),
+        scrollable: Boolean(n.scrollable),
+        bounds: [x, y, x + w, y + h],
+        ref: n.ref || null,
+      };
+    });
+}
+
+function collectNodes(serial, { preferXml = false } = {}) {
+  const adSnap = runAgentDevice(serial, ["snapshot"], 15_000);
+  if (adSnap.ok) {
+    lastAdNodes = flattenAdNodes(adSnap.data);
+    const unified = adNodesToUnified(lastAdNodes);
+    if (unified.length > 0 && !preferXml) {
+      return { nodes: unified, adData: adSnap.data || adSnap.raw, xml: null };
+    }
+  }
+  const xml = dumpWindowXml(serial);
+  if (xml) {
+    return { nodes: parseUiDump(xml), adData: adSnap.ok ? adSnap.data : null, xml };
+  }
+  if (adSnap.ok) {
+    return { nodes: adNodesToUnified(lastAdNodes), adData: adSnap.data || adSnap.raw, xml: null };
+  }
+  return { nodes: [], adData: null, xml: null };
+}
+
 function dumpWindowXml(serial) {
   adb(serial, ["shell", "rm", "-f", "/sdcard/sitara-ux-ui.xml"], { allowFail: true });
-  adb(serial, ["shell", "uiautomator", "dump", "/sdcard/sitara-ux-ui.xml"], { allowFail: true, timeout: 25_000 });
-  const cat = adb(serial, ["shell", "cat", "/sdcard/sitara-ux-ui.xml"], { allowFail: true, timeout: 15_000 });
+  adb(serial, ["shell", "uiautomator", "dump", "--compressed", "/sdcard/sitara-ux-ui.xml"], { allowFail: true, timeout: 10_000 });
+  const cat = adb(serial, ["shell", "cat", "/sdcard/sitara-ux-ui.xml"], { allowFail: true, timeout: 10_000 });
   if (!cat.stdout.includes("<hierarchy")) return null;
   return cat.stdout;
 }
@@ -154,6 +200,7 @@ function flattenAdNodes(raw) {
       return;
     }
     if (node.ref || node.label || node.text) out.push(node);
+    if (node.data && typeof node.data === "object") visit(node.data);
     if (Array.isArray(node.nodes)) node.nodes.forEach(visit);
     if (Array.isArray(node.children)) node.children.forEach(visit);
   };
@@ -168,19 +215,12 @@ async function inspectScreen(serial, label, { journeyKey = "general", expectedLa
   const xmlPath = path.join(outDir, `ui-${tag}.xml`);
   const adPath = path.join(outDir, `ad-snap-${tag}.json`);
 
-  // Prefer agent-device snapshot + screenshot when responsive, alongside full uiautomator XML for exact geometry.
-  const adSnap = runAgentDevice(serial, ["snapshot", "-i"]);
-  if (adSnap.ok) {
-    lastAdNodes = flattenAdNodes(adSnap.data);
-    fs.writeFileSync(adPath, `${JSON.stringify(adSnap.data || adSnap.raw, null, 2)}\n`, "utf8");
-    artifacts.push(path.relative(outDir, adPath));
-  }
-
-  let xml = null;
+  // Capture live Accessibility tree via callstack/agent-device first (works even with Compose shimmer/animations), with uiautomator XML fallback.
+  let collected = { nodes: [], adData: null, xml: null };
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    xml = dumpWindowXml(serial);
-    if (xml) {
-      const nodes = parseUiDump(xml);
+    collected = collectNodes(serial);
+    if (collected.nodes.length > 0) {
+      const nodes = collected.nodes;
       const anrWait = nodes.find((n) => n.text === "Wait");
       const hasAnr = nodes.some((n) => (n.text || "").replace(/\u2019/g, "'").includes("isn't responding"));
       if (hasAnr) {
@@ -213,6 +253,11 @@ async function inspectScreen(serial, label, { journeyKey = "general", expectedLa
     }
     await sleep(600);
   }
+  if (collected.adData) {
+    fs.writeFileSync(adPath, `${JSON.stringify(collected.adData, null, 2)}\n`, "utf8");
+    artifacts.push(path.relative(outDir, adPath));
+  }
+  const xml = collected.xml || (collected.nodes.length === 0 ? dumpWindowXml(serial) : null);
 
   const adShot = runAgentDevice(serial, ["screenshot", pngPath], 20_000);
   if (!adShot.ok || !fs.existsSync(pngPath)) {
@@ -227,7 +272,7 @@ async function inspectScreen(serial, label, { journeyKey = "general", expectedLa
     artifacts.push(path.relative(outDir, xmlPath));
   }
 
-  const nodes = xml ? parseUiDump(xml) : [];
+  const nodes = xml ? parseUiDump(xml) : collected.nodes;
   const sitaraNodes = nodes.filter((n) => !n.pkg || n.pkg === PKG);
   const wmSizeRaw = adb(serial, ["shell", "wm", "size"], { allowFail: true }).stdout;
   const sizeMatch = /(\d+)x(\d+)/.exec(wmSizeRaw);
@@ -279,6 +324,16 @@ async function inspectScreen(serial, label, { journeyKey = "general", expectedLa
       "ROOM",
       "Late",
       "September",
+      "Fleetwood",
+      "Steely",
+      "Billy",
+      "Joel",
+      "Stevie",
+      "Wonder",
+      "Pearl",
+      "Radiohead",
+      "Chili",
+      "Peppers",
     ]);
     if (leaks.length > 0) {
       findings.push(
@@ -314,9 +369,8 @@ function findNode(nodes, patterns) {
 async function waitForAnyLabel(serial, patterns, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const xml = dumpWindowXml(serial);
-    if (xml) {
-      const nodes = parseUiDump(xml);
+    const { nodes } = collectNodes(serial);
+    if (nodes.length > 0) {
       const waitBtn = nodes.find((n) => n.text === "Wait");
       if (waitBtn?.bounds) {
         const [l, t, r, b] = waitBtn.bounds;
@@ -333,12 +387,19 @@ async function waitForAnyLabel(serial, patterns, timeoutMs = 30_000) {
 
 function tapNode(serial, node) {
   if (!node?.bounds) return false;
+  if (node.ref) {
+    const refArg = String(node.ref).startsWith("@") ? String(node.ref) : `@${node.ref}`;
+    const directRes = runAgentDevice(serial, ["press", refArg], 12_000);
+    if (directRes.ok) return true;
+  }
   const label = (node.text || node.desc || "").trim();
   if (label && lastAdNodes.length > 0) {
-    const match = lastAdNodes.find((n) => n.ref && [n.label, n.text, n.name].some((s) => s && String(s).trim() === label));
+    const match =
+      lastAdNodes.find((n) => n.ref && n.hittable && [n.label, n.text, n.name].some((s) => s && String(s).trim() === label)) ||
+      lastAdNodes.find((n) => n.ref && [n.label, n.text, n.name].some((s) => s && String(s).trim() === label));
     if (match) {
       const refArg = String(match.ref).startsWith("@") ? String(match.ref) : `@${match.ref}`;
-      const adRefRes = runAgentDevice(serial, ["press", refArg, "--settle"], 15_000);
+      const adRefRes = runAgentDevice(serial, ["press", refArg], 12_000);
       if (adRefRes.ok) return true;
     }
   }
@@ -389,15 +450,34 @@ async function runPhoneOrTabletJourneys(serial) {
       adb(serial, ["shell", "am", "force-stop", PKG], { allowFail: true });
       adb(serial, ["shell", "am", "start", "-W", "-n", persona.activity]);
     }
-    const nodes = await waitForAnyLabel(serial, [...tabHome, ...tabLibrary, ...tabSettings], 45_000);
-    if (!nodes) throw new Error("Sitara MainActivity did not display primary navigation tabs within 45s.");
+    const unfoldLabels = isBn ? ["সব ট্যাব দেখান"] : ["show all tabs"];
+    let nodes = await waitForAnyLabel(serial, [...tabHome, ...tabLibrary, ...tabSettings, ...unfoldLabels], 45_000);
+    if (nodes) {
+      const unfoldBtn = findNode(nodes, unfoldLabels);
+      if (unfoldBtn && !findNode(nodes, tabLibrary)) {
+        tapNode(serial, unfoldBtn);
+        await sleep(800);
+        nodes = await waitForAnyLabel(serial, [...tabHome, ...tabLibrary, ...tabSettings], 15_000);
+      }
+    }
+    if (!nodes) {
+      const diag = collectNodes(serial);
+      const failPng = path.join(outDir, "failure-onboarding.png");
+      const cap = spawnSync("adb", ["-s", serial, "exec-out", "screencap", "-p"], { encoding: null, timeout: 20_000 });
+      if (cap.status === 0 && cap.stdout?.length > 100) {
+        fs.writeFileSync(failPng, cap.stdout);
+        artifacts.push("failure-onboarding.png");
+      }
+      const sample = diag.nodes.slice(0, 15).map((n) => n.text || n.desc).filter(Boolean);
+      throw new Error(`Sitara MainActivity did not display primary navigation tabs within 45s (visible=${JSON.stringify(sample)}).`);
+    }
     await inspectScreen(serial, "android-home", { journeyKey: "onboarding_offline", checkI18n: isBn });
     return `MainActivity launched cleanly without login wall (locale=${persona.locale}, fontScale=${persona.fontScale}).`;
   });
 
   if (persona.journeys.includes("local_media_import")) {
     await runJourney("local_media_import", async () => {
-      const nodes1 = parseUiDump(dumpWindowXml(serial) || "");
+      const nodes1 = collectNodes(serial).nodes;
       const libTab = findNode(nodes1, tabLibrary);
       if (!libTab) throw new Error("Could not find Library tab in bottom navigation.");
       tapNode(serial, libTab);
@@ -433,7 +513,7 @@ async function runPhoneOrTabletJourneys(serial) {
 
   if (persona.journeys.includes("playback_transport")) {
     await runJourney("playback_transport", async () => {
-      const nodes = parseUiDump(dumpWindowXml(serial) || "");
+      const nodes = collectNodes(serial).nodes;
       const trackNode = findNode(nodes, ["Saffron Morning"]);
       if (trackNode) {
         tapNode(serial, trackNode);
@@ -456,7 +536,7 @@ async function runPhoneOrTabletJourneys(serial) {
 
   if (persona.journeys.includes("theme_dark_light")) {
     await runJourney("theme_dark_light", async () => {
-      const curNodes = parseUiDump(dumpWindowXml(serial) || "");
+      const curNodes = collectNodes(serial).nodes;
       const settingsTab = findNode(curNodes, tabSettings);
       if (!settingsTab) throw new Error("Could not find Settings tab.");
       tapNode(serial, settingsTab);
@@ -471,7 +551,7 @@ async function runPhoneOrTabletJourneys(serial) {
       for (let i = 0; i < 10; i += 1) {
         adb(serial, ["shell", "input", "swipe", "540", "1700", "540", "500", "300"]);
         await sleep(500);
-        const cur = parseUiDump(dumpWindowXml(serial) || "");
+        const cur = collectNodes(serial).nodes;
         if (findNode(cur, ["Export to a folder"])) {
           adb(serial, ["shell", "input", "swipe", "540", "1700", "540", "500", "300"]);
           await sleep(450);
@@ -503,7 +583,7 @@ async function runPhoneOrTabletJourneys(serial) {
 
   if (persona.journeys.includes("language_bn_parity")) {
     await runJourney("language_bn_parity", async () => {
-      const curNodes = parseUiDump(dumpWindowXml(serial) || "");
+      const curNodes = collectNodes(serial).nodes;
       const setTab = findNode(curNodes, tabSettings);
       if (!setTab) throw new Error("Bangla Settings tab not found.");
       tapNode(serial, setTab);
@@ -512,7 +592,7 @@ async function runPhoneOrTabletJourneys(serial) {
       for (let i = 0; i < 12; i += 1) {
         adb(serial, ["shell", "input", "swipe", "540", "1700", "540", "500", "300"]);
         await sleep(450);
-        const cur = parseUiDump(dumpWindowXml(serial) || "");
+        const cur = collectNodes(serial).nodes;
         if (findNode(cur, ["ফোল্ডারে এক্সপোর্ট"])) {
           adb(serial, ["shell", "input", "swipe", "540", "1700", "540", "500", "300"]);
           await sleep(450);
@@ -546,13 +626,13 @@ async function runPhoneOrTabletJourneys(serial) {
     await runJourney("keyboard_escape_recovery", async () => {
       adb(serial, ["shell", "cmd", "connectivity", "airplane-mode", "enable"], { allowFail: true });
       await sleep(800);
-      const curNodes = parseUiDump(dumpWindowXml(serial) || "");
+      const curNodes = collectNodes(serial).nodes;
       const searchTab = findNode(curNodes, tabSearch);
       if (!searchTab) throw new Error("Search tab not reachable.");
       tapNode(serial, searchTab);
       await sleep(1000);
-      const sNodes = parseUiDump(dumpWindowXml(serial) || "");
-      const edit = sNodes.find((n) => n.cls === "android.widget.EditText" && n.bounds);
+      const sNodes = collectNodes(serial).nodes;
+      const edit = sNodes.find((n) => (n.cls.includes("EditText") || n.editable) && n.bounds);
       if (!edit) throw new Error("Search input field not found on Search screen.");
       tapNode(serial, edit);
       await sleep(800);
