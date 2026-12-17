@@ -537,7 +537,7 @@ async function runPhoneOrTabletJourneys(serial) {
       if (!onPhoneBtn) throw new Error("Could not find 'On this phone' or 'Music on this phone' entry inside Library.");
       await tapNode(serial, onPhoneBtn);
       await sleep(1500);
-      const localNodes = await waitForAnyLabel(serial, ["Saffron Morning", "Second Light"], 15_000);
+      const localNodes = await waitForAnyLabel(serial, ["Saffron Morning", "Second Light"], 25_000);
       if (!localNodes) throw new Error("MediaStore fixture tracks did not appear on 'On this phone'.");
       const saffronCount = localNodes.filter((n) => (n.desc || n.text).includes("Saffron Morning by Tara Lane")).length;
       if (saffronCount > 1) {
@@ -799,12 +799,20 @@ async function main() {
   }
   adb(serial, ["shell", "pm", "grant", PKG, "android.permission.READ_MEDIA_AUDIO"], { allowFail: true });
 
-  // Seed real audio fixtures
+  // Seed real audio fixtures and wait until MediaStore actually indexes them (eliminates cold-boot race)
   const fixturesDir = path.join(REPO_ROOT, "tools/fixtures/local-audio");
   if (fs.existsSync(fixturesDir)) {
     adb(serial, ["shell", "mkdir", "-p", "/sdcard/Music/SitaraFixtures"], { allowFail: true });
     adb(serial, ["push", `${fixturesDir}/.`, "/sdcard/Music/SitaraFixtures/"], { allowFail: true, timeout: 30_000 });
-    adb(serial, ["shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"], { allowFail: true });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      adb(serial, ["shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"], { allowFail: true });
+      const q = adb(serial, ["shell", "content", "query", "--uri", "content://media/external/audio/media", "--projection", "_display_name"], { allowFail: true });
+      if (/Saffron Morning|Second Light/i.test(q.stdout || "")) {
+        break;
+      }
+      adb(serial, ["shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file:///sdcard/Music/SitaraFixtures/"], { allowFail: true });
+      await sleep(1500);
+    }
   }
 
   // Apply persona device conditions

@@ -274,24 +274,37 @@ async function runHomeJourneys(page, targetUrl) {
     if (!title.trim()) throw new Error("Homepage hero title is empty.");
     recordReplay("Land on Sitara homepage", `await page.goto(${JSON.stringify(targetUrl)});`);
     await snap(page, "home-initial", { journeyKey: "onboarding_offline", checkContrast: true });
-    return `Homepage loaded (${title.trim()}).`;
+    const studioLink = page.locator('a.btn-primary[href="studio/"]').first();
+    if (await studioLink.isVisible()) {
+      await studioLink.click();
+      await page.waitForSelector("#home-hero-title", { state: "visible", timeout: 20_000 });
+      await page.goBack({ waitUntil: "domcontentloaded", timeout: 20_000 });
+      await page.waitForSelector("#hero-title", { state: "visible", timeout: 20_000 });
+      await page.goForward({ waitUntil: "domcontentloaded", timeout: 20_000 });
+      await page.waitForSelector("#home-hero-title", { state: "visible", timeout: 20_000 });
+      await page.goBack({ waitUntil: "domcontentloaded", timeout: 20_000 });
+      await page.waitForSelector("#hero-title", { state: "visible", timeout: 20_000 });
+    }
+    return `Homepage loaded (${title.trim()}) + Back/Forward navigation verified.`;
   });
 
-  await runJourney("playback_transport", async () => {
-    const playBtn = page.getByRole("button", { name: "Play WebAudio showcase" });
-    await playBtn.click();
-    recordReplay("Start WebAudio showcase playback", `await page.getByRole("button", { name: "Play WebAudio showcase" }).click();`);
-    await page.waitForTimeout(350);
-    const isPlaying = await playBtn.evaluate((el) => el.classList.contains("is-playing"));
-    if (!isPlaying) throw new Error("Play button did not enter .is-playing state.");
-    const beforeTitle = await page.locator("#stage-title").innerText();
-    await page.getByRole("button", { name: "Next showcase track" }).click();
-    await page.waitForTimeout(200);
-    const afterTitle = await page.locator("#stage-title").innerText();
-    if (afterTitle === beforeTitle) throw new Error(`Next track did not advance from "${beforeTitle}".`);
-    await snap(page, "home-playing", { journeyKey: "playback_transport" });
-    return `Played "${beforeTitle}" and advanced to "${afterTitle}".`;
-  });
+  if (persona.journeys.includes("playback_transport")) {
+    await runJourney("playback_transport", async () => {
+      const playBtn = page.getByRole("button", { name: "Play WebAudio showcase" });
+      await playBtn.click();
+      recordReplay("Start WebAudio showcase playback", `await page.getByRole("button", { name: "Play WebAudio showcase" }).click();`);
+      await page.waitForTimeout(350);
+      const isPlaying = await playBtn.evaluate((el) => el.classList.contains("is-playing"));
+      if (!isPlaying) throw new Error("Play button did not enter .is-playing state.");
+      const beforeTitle = await page.locator("#stage-title").innerText();
+      await page.getByRole("button", { name: "Next showcase track" }).click();
+      await page.waitForTimeout(200);
+      const afterTitle = await page.locator("#stage-title").innerText();
+      if (afterTitle === beforeTitle) throw new Error(`Next track did not advance from "${beforeTitle}".`);
+      await snap(page, "home-playing", { journeyKey: "playback_transport" });
+      return `Played "${beforeTitle}" and advanced to "${afterTitle}".`;
+    });
+  }
 
   if (persona.journeys.includes("equalizer_pure_direct")) {
     await runJourney("equalizer_pure_direct", async () => {
@@ -309,57 +322,61 @@ async function runHomeJourneys(page, targetUrl) {
     });
   }
 
-  await runJourney("lyrics_karaoke_rtl", async () => {
-    const tabPlaying = page.getByRole("tab", { name: "Listening" });
-    if (await tabPlaying.isVisible()) await tabPlaying.click();
-    await page.locator('.track-tab[data-track-idx="2"]').click();
-    await page.waitForTimeout(250);
-    const rtlInfo = await page.evaluate(() => {
-      const rows = Array.from(document.querySelectorAll("#stage-lyrics-list .lyric-row"));
-      const first = rows[0];
-      return { count: rows.length, dir: first ? getComputedStyle(first).direction : "none", text: first?.innerText || "" };
-    });
-    if (!rtlInfo.count) throw new Error("Urdu RTL lyrics failed to render in workbench.");
-    if (rtlInfo.dir !== "rtl") {
-      findings.push(
-        createFinding({
-          id: `${persona.id}-home-rtl-dir`,
-          surface: persona.surface,
-          personaId: persona.id,
-          journeyKey: "lyrics_karaoke_rtl",
-          title: "Urdu lyrics row did not apply CSS direction: rtl",
-          detail: `Computed direction was "${rtlInfo.dir}" on "${rtlInfo.text.slice(0, 60)}"`,
-          category: "product_bug",
-          severity: "high",
-          confidence: "high",
-        })
-      );
-    }
-    if (persona.isTouch) {
-      const navToggle = page.getByRole("button", { name: /Open menu/i });
-      if (await navToggle.isVisible()) {
-        await navToggle.click();
-        await page.waitForTimeout(150);
-        await snap(page, "home-mobile-menu", { journeyKey: "lyrics_karaoke_rtl" });
-        await navToggle.click();
+  if (persona.journeys.includes("lyrics_karaoke_rtl")) {
+    await runJourney("lyrics_karaoke_rtl", async () => {
+      const tabPlaying = page.getByRole("tab", { name: "Listening" });
+      if (await tabPlaying.isVisible()) await tabPlaying.click();
+      await page.locator('.track-tab[data-track-idx="2"]').click();
+      await page.waitForTimeout(250);
+      const rtlInfo = await page.evaluate(() => {
+        const rows = Array.from(document.querySelectorAll("#stage-lyrics-list .lyric-row"));
+        const first = rows[0];
+        return { count: rows.length, dir: first ? getComputedStyle(first).direction : "none", text: first?.innerText || "" };
+      });
+      if (!rtlInfo.count) throw new Error("Urdu RTL lyrics failed to render in workbench.");
+      if (rtlInfo.dir !== "rtl") {
+        findings.push(
+          createFinding({
+            id: `${persona.id}-home-rtl-dir`,
+            surface: persona.surface,
+            personaId: persona.id,
+            journeyKey: "lyrics_karaoke_rtl",
+            title: "Urdu lyrics row did not apply CSS direction: rtl",
+            detail: `Computed direction was "${rtlInfo.dir}" on "${rtlInfo.text.slice(0, 60)}"`,
+            category: "product_bug",
+            severity: "high",
+            confidence: "high",
+          })
+        );
       }
-    } else {
-      await snap(page, "home-urdu-rtl", { journeyKey: "lyrics_karaoke_rtl" });
-    }
-    return `Verified ${rtlInfo.count} Urdu lyrics lines (computed dir=${rtlInfo.dir}).`;
-  });
+      if (persona.isTouch) {
+        const navToggle = page.getByRole("button", { name: /Open menu/i });
+        if (await navToggle.isVisible()) {
+          await navToggle.click();
+          await page.waitForTimeout(150);
+          await snap(page, "home-mobile-menu", { journeyKey: "lyrics_karaoke_rtl" });
+          await navToggle.click();
+        }
+      } else {
+        await snap(page, "home-urdu-rtl", { journeyKey: "lyrics_karaoke_rtl" });
+      }
+      return `Verified ${rtlInfo.count} Urdu lyrics lines (computed dir=${rtlInfo.dir}).`;
+    });
+  }
 
   if (persona.journeys.includes("theme_dark_light")) {
     await runJourney("theme_dark_light", async () => {
-      await page.getByRole("button", { name: /Switch to light appearance/i }).click();
+      const beforeTheme = await page.evaluate(() => document.documentElement.dataset.theme || "dark");
+      const targetTheme = beforeTheme === "light" ? "dark" : "light";
+      await page.locator("#home-theme-toggle").click();
       await page.waitForTimeout(250);
       const theme = await page.evaluate(() => document.documentElement.dataset.theme);
-      if (theme !== "light") throw new Error(`Expected light theme, got "${theme}".`);
-      const lightBtn = page.locator('#shots-theme button[data-theme-shot="light"]');
-      if (await lightBtn.isVisible()) await lightBtn.click();
+      if (theme !== targetTheme) throw new Error(`Expected ${targetTheme} theme, got "${theme}".`);
+      const shotBtn = page.locator(`#shots-theme button[data-theme-shot="${targetTheme}"]`);
+      if (await shotBtn.isVisible()) await shotBtn.click();
       await page.waitForTimeout(300);
-      await snap(page, "home-light-theme", { journeyKey: "theme_dark_light", checkContrast: true });
-      return "Switched Homepage & gallery cleanly to Archival Paper Light.";
+      await snap(page, `home-${targetTheme}-theme`, { journeyKey: "theme_dark_light", checkContrast: true });
+      return `Switched Homepage & gallery cleanly from ${beforeTheme} to ${targetTheme}.`;
     });
   }
 }
@@ -408,8 +425,17 @@ async function runStudioJourneys(page, context, targetUrl) {
       await page.waitForTimeout(200);
       const badge = await page.locator("#search-bench-badge").innerText();
       await snap(page, "studio-library-local", { journeyKey: "local_media_import" });
+      await page.locator("#library-search").fill("zzzznohit999");
+      await page.waitForTimeout(200);
+      const emptyText = await page.locator("#library-track-list").innerText();
+      if (!/No matching tracks yet/i.test(emptyText)) {
+        throw new Error(`Empty search state missing expected message: "${emptyText.slice(0, 80)}"`);
+      }
       await page.locator("#library-search").fill("");
-      return `Uploaded local MP3 ("Saffron Morning") and searched index (${badge}).`;
+      await page.waitForTimeout(150);
+      const restoredCount = await page.locator("#library-track-list .track-row").count();
+      if (restoredCount === 0) throw new Error("Clearing empty search did not restore library tracks.");
+      return `Uploaded local MP3 ("Saffron Morning"), searched index (${badge}), and verified empty-search recovery.`;
     });
   }
 
@@ -574,6 +600,22 @@ async function runStudioJourneys(page, context, targetUrl) {
       const json = JSON.parse(fs.readFileSync(dlPath, "utf8"));
       if (json.format !== "sitara-backup" || json.schemaVersion !== 2) {
         throw new Error(`Unexpected backup JSON schema: ${json.format} v${json.schemaVersion}`);
+      }
+      await page.locator("#backup-import-input").setInputFiles({
+        name: "broken.json",
+        mimeType: "application/json",
+        buffer: Buffer.from("{broken-json"),
+      });
+      await page.waitForTimeout(200);
+      const errStatus = await page.locator("#backup-status").innerText();
+      if (!/unreadable|unsupported/i.test(errStatus)) {
+        throw new Error(`Corrupt backup import did not show error feedback: "${errStatus}"`);
+      }
+      await page.locator("#backup-import-input").setInputFiles(dlPath);
+      await page.waitForTimeout(200);
+      const okStatus = await page.locator("#backup-status").innerText();
+      if (!/Restored/i.test(okStatus)) {
+        throw new Error(`Valid backup restore did not succeed: "${okStatus}"`);
       }
       if (persona.network === "online+offline") {
         await page.waitForTimeout(600);
