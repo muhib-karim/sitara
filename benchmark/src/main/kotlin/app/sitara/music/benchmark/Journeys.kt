@@ -2,6 +2,7 @@ package app.sitara.music.benchmark
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.StaleObjectException
@@ -70,10 +71,11 @@ internal object Journeys {
 
     /** Retry the entire read so replaced nodes cannot turn duplicate labels into unique anchors. */
     private fun <T> snapshot(device: UiDevice, read: () -> T): T {
-        repeat(4) {
+        repeat(6) {
             try {
                 return read()
             } catch (_: StaleObjectException) {
+                SystemClock.sleep(150)
                 device.waitForIdle()
             }
         }

@@ -106,7 +106,7 @@ def check_local_index(root):
             raise RuntimeError(f"{row} is listed {found} times on On this phone, not once")
 
 
-LAST_SETTINGS_ROW = "Export to a folder"
+LAST_SETTINGS_ROW = "Sitara Connect"
 
 
 def swipe_up():
