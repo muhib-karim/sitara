@@ -170,6 +170,7 @@ html, body {
   font-family: var(--font-body);
   font-size: var(--text-body, 0.96875rem);
   line-height: 1.5;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
   font-kerning: normal;
   font-feature-settings: "kern" 1, "liga" 1;
@@ -193,8 +194,8 @@ h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
   transition: transform var(--t-fast) var(--ease);
 }
 .glass-circle { width: 38px; height: 38px; padding: 0; border-radius: 50%; flex-shrink: 0; }
-.glass-circle--sm { width: 34px; height: 34px; }
-.glass-circle--xs { width: 28px; height: 28px; }
+.glass-circle--sm { width: 38px; height: 38px; }
+.glass-circle--xs { width: 32px; height: 32px; }
 .glass-circle:hover { transform: scale(1.04); }
 .glass-circle:hover, .glass-pill:hover, .signal-pill:hover, .hero-signal-pill:hover {
   background: var(--glass-bg-hover);
@@ -209,7 +210,7 @@ h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
 .glass-circle[aria-pressed="true"] .heart-icon path { fill: currentColor; }
 
 .glass-pill {
-  gap: 0.42rem; min-height: 36px; padding: 0 0.92rem; border-radius: 999px;
+  gap: 0.42rem; min-height: 38px; min-width: 38px; padding: 0 0.92rem; border-radius: 999px;
   font-size: var(--text-sm, 0.875rem); font-weight: 600; white-space: nowrap; text-decoration: none;
 }
 .glass-pill[aria-expanded="true"], .glass-pill.is-active {
@@ -218,7 +219,7 @@ h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
   color: var(--pill-active-ink);
   box-shadow: var(--pill-active-shadow);
 }
-.glass-pill--xs { min-height: 30px; padding: 0 0.74rem; font-size: 0.8125rem; }
+.glass-pill--xs { min-height: 36px; min-width: 38px; padding: 0 0.74rem; font-size: 0.8125rem; }
 .glass-pill--cta { min-height: 46px; padding: 0 1.45rem; font-size: var(--text-body, 0.96875rem); }
 
 .cta-primary, .cta-btn {
@@ -239,7 +240,7 @@ h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
 }
 .segmented::-webkit-scrollbar { display: none; }
 .segmented__item {
-  min-height: 32px; padding: 0 0.85rem; border: 1px solid transparent; border-radius: 999px;
+  min-height: 36px; min-width: 38px; padding: 0 0.85rem; border: 1px solid transparent; border-radius: 999px;
   background: transparent; color: var(--text-muted); font-size: var(--text-sm, 0.84375rem); font-weight: 600;
   white-space: nowrap; cursor: pointer;
 }
@@ -249,10 +250,10 @@ h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
   color: var(--pill-active-ink);
   box-shadow: var(--pill-active-shadow);
 }
-.segmented--compact .segmented__item { min-height: 28px; padding: 0 0.72rem; font-size: 0.8125rem; }
+.segmented--compact .segmented__item { min-height: 36px; min-width: 38px; padding: 0 0.78rem; font-size: 0.8125rem; }
 
 .ios-switch {
-  display: inline-flex; align-items: center; gap: 0.55rem; min-height: 32px;
+  display: inline-flex; align-items: center; gap: 0.55rem; min-height: 36px;
   color: var(--text-muted); font-size: var(--text-sm, 0.84375rem); font-weight: 500;
   cursor: pointer; user-select: none;
 }
@@ -278,8 +279,8 @@ html[data-theme="light"] .ios-switch__track::after { background: #FFFFFF; }
 }
 .glyph-btn:hover { opacity: 1; transform: scale(1.06); }
 .glyph-btn:active { transform: scale(0.93); }
-.glyph-btn--sm { width: 34px; height: 34px; }
-.glyph-btn--xs { width: 28px; height: 28px; color: var(--text-muted); }
+.glyph-btn--sm { width: 38px; height: 38px; }
+.glyph-btn--xs { width: 32px; height: 32px; color: var(--text-muted); }
 .glyph-btn--aux { color: var(--text-muted); }
 .glyph-btn--aux[aria-pressed="true"], .glyph-btn--aux.is-active { color: var(--text); opacity: 1; }
 .glyph-btn--play { width: 52px; height: 52px; }
@@ -444,6 +445,13 @@ html[data-theme="light"] .lyric-row.is-active, html[data-theme="light"] .d-lyric
     color-mix(in srgb, var(--karaoke-lit) 76%, var(--karaoke-dim)) calc((var(--wf-a, -48%) + var(--wf-b, 0%)) * 0.5),
     var(--karaoke-dim) var(--wf-b, 0%)
   );
+}
+
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 900px) {
+  .glass-circle--sm, .glass-circle--xs, .glyph-btn--sm, .glyph-btn--xs { width: 38px; height: 38px; }
+  .segmented__item, .segmented--compact .segmented__item { min-height: 38px; min-width: 38px; }
+  .glass-pill, .glass-pill--xs { min-height: 38px; min-width: 38px; }
+  .ios-switch { min-height: 38px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

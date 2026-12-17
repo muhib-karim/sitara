@@ -1,5 +1,5 @@
 /* Sitara Web Studio v6.0 Service Worker */
-const CACHE_NAME = "sitara-studio-v9";
+const CACHE_NAME = "sitara-studio-v10";
 const ASSETS = [
   "./",
   "./index.html",

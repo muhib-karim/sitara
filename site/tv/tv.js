@@ -5,9 +5,38 @@
   if (!S) return;
   const { $, $$, el, setText, setHidden, formatTime, drawLogEqCurve, coverSrc, trackHasNonLatin, transliterateText, buildLyricRows, stepLyricSlots, createEqFilters, createLimiter, triggerSynthStep, SHOWCASE_TRACKS, EQ_PRESETS, AUTOEQ_PROFILES } = S;
 
+  const PREFS_KEY = "sitara_tv_prefs_v6";
+  const TV_I18N = {
+    en: {
+      navHome: "Home", navStage: "Now Playing", navEq: "Equalizer", navRemote: "Phone Remote", railStudio: "Web Studio",
+      openStage: "Open Stage", playAlbum: "Play Album", pausePlayback: "Pause Playback", albumsHeading: "Albums", shelfHint: "Use Arrows · Enter to Play",
+      eqConsoleTitle: "Acoustic Console", eqPresetsHeading: "Curve Preset", eqAutoEqHeading: "Headphone / Room Target",
+      pureOn: "Pure Direct: On", pureOff: "Pure Direct: Off", pureReadout: "Pure Direct · 0.0 dB",
+      remoteEyebrow: "SITARA CONNECT · LOCAL LAN", remoteHeading: "Pair Your Phone",
+      remoteDesc: "Open Sitara on your phone or Web Studio on the same Wi-Fi network and enter this living-room pairing PIN.",
+      jamSyncBtn: "Sync With Studio Tab", pinRefreshBtn: "New PIN", remoteGuideHeading: "Living-Room Controls",
+      romOn: "Romanize: On", romOff: "Romanize: Off", langToggle: "বাংলা", themeLight: "Light", themeDark: "Dark",
+      jamSynced: "Synced with Sitara Jam channel SITARA-ROOM.", jamListening: "Listening for phone controller on LAN & Jam channel SITARA-ROOM",
+    },
+    bn: {
+      navHome: "হোম", navStage: "এখন চলছে", navEq: "ইকুয়ালাইজার", navRemote: "ফোন রিমোট", railStudio: "ওয়েব স্টুডিও",
+      openStage: "স্টেজ খুলুন", playAlbum: "অ্যালবাম বাজান", pausePlayback: "বিরতি", albumsHeading: "অ্যালবাম", shelfHint: "অ্যারো ব্যবহার করুন · চালাতে Enter চাপুন",
+      eqConsoleTitle: "অ্যাকুস্টিক কনসোল", eqPresetsHeading: "কার্ভ প্রিসেট", eqAutoEqHeading: "হেডফোন / রুম টার্গেট",
+      pureOn: "পিওর ডাইরেক্ট: চালু", pureOff: "পিওর ডাইরেক্ট: বন্ধ", pureReadout: "পিওর ডাইরেক্ট · 0.0 dB",
+      remoteEyebrow: "Sitara Connect · লোকাল LAN", remoteHeading: "ফোন পেয়ার করুন",
+      remoteDesc: "একই Wi-Fi নেটওয়ার্কে ফোনে Sitara বা ওয়েব স্টুডিও খুলে এই ৬-সংখ্যার পিন লিখুন।",
+      jamSyncBtn: "স্টুডিও ট্যাবের সাথে সিঙ্ক", pinRefreshBtn: "নতুন পিন", remoteGuideHeading: "লিভিং-রুম কন্ট্রোল",
+      romOn: "লিপ্যন্তর: চালু", romOff: "লিপ্যন্তর: বন্ধ", langToggle: "English (ইংরেজি)", themeLight: "আর্কাইভাল লাইট", themeDark: "কার্বন ডার্ক",
+      jamSynced: "Sitara জ্যাম চ্যানেল SITARA-ROOM-এ সিঙ্ক হয়েছে।", jamListening: "LAN ও SITARA-ROOM-এ ফোন কন্ট্রোলারের জন্য অপেক্ষায়",
+    },
+  };
+  const tvStr = (k) => TV_I18N[state.lang]?.[k] || TV_I18N.en[k] || k;
+
   const tracks = S.cloneShowcaseTracks();
   const state = {
     view: "home",
+    lang: "en",
+    theme: "dark",
     focusedIdx: 0,
     playingIdx: 0,
     isPlaying: false,
@@ -30,6 +59,14 @@
     lastRaf: performance.now(),
     gamepadRepeat: { dir: null, nextAt: 0, prevButtons: {} },
   };
+  try {
+    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
+    if (saved) {
+      if (saved.lang === "en" || saved.lang === "bn") state.lang = saved.lang;
+      if (saved.theme === "dark" || saved.theme === "light") state.theme = saved.theme;
+    }
+  } catch { /* Ignore */ }
+  const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ lang: state.lang, theme: state.theme })); } catch { /* Ignore */ } };
 
   const tvSlot = { host: $("tv-lyrics-list"), rows: [], lastActive: -1 };
   const curTrack = () => tracks[state.playingIdx] || tracks[0];
@@ -72,10 +109,11 @@
     }
     drawLogEqCurve($("tv-eq-curve"), eff, state.pureMode);
     const maxAbs = Math.max(...eff.map(Math.abs));
-    const presetName = EQ_PRESETS.find((p) => p.id === state.eqPreset)?.en || "Custom";
+    const presetObj = EQ_PRESETS.find((p) => p.id === state.eqPreset);
+    const presetName = state.lang === "bn" ? (presetObj?.bn || "কাস্টম") : (presetObj?.en || "Custom");
     const aeName = state.autoEqId === "off" ? "" : ` + ${curAutoEq().label.split(" ")[0]}`;
-    setText("tv-eq-readout", state.pureMode ? "Pure Direct · 0.0 dB" : `${presetName}${aeName} · ±${maxAbs.toFixed(1)} dB`);
-    setText("tv-eq-pure", `Pure Direct: ${state.pureMode ? "On" : "Off"}`);
+    setText("tv-eq-readout", state.pureMode ? tvStr("pureReadout") : `${presetName}${aeName} · ±${maxAbs.toFixed(1)} dB`);
+    setText("tv-eq-pure", state.pureMode ? tvStr("pureOn") : tvStr("pureOff"));
     const tel = $("tv-stage-telemetry");
     if (tel) {
       tel.classList.toggle("is-pure", state.pureMode);
@@ -120,7 +158,7 @@
 
     const hasNonLatin = trackHasNonLatin(tr);
     setHidden("tv-hud-rom", !hasNonLatin);
-    setText("tv-hud-rom", `Romanize: ${state.romanize ? "On" : "Off"}`);
+    setText("tv-hud-rom", state.romanize ? tvStr("romOn") : tvStr("romOff"));
     buildLyricRows(tvSlot, tr, "tv-lyric", hasNonLatin && state.romanize, transliterateText, (line) => {
       state.positionSec = line.t;
       syncTimeUI(true);
@@ -154,7 +192,7 @@
       playBtn.classList.toggle("is-playing", state.isPlaying);
       playBtn.setAttribute("aria-label", state.isPlaying ? "Pause" : "Play");
     }
-    setText("tv-hero-play", state.isPlaying && state.focusedIdx === state.playingIdx ? "Pause Playback" : "Play Album");
+    setText("tv-hero-play", state.isPlaying && state.focusedIdx === state.playingIdx ? tvStr("pausePlayback") : tvStr("playAlbum"));
   }
 
   function syncTimeUI(immediate = false) {
@@ -312,7 +350,7 @@
       class: `tv-chip${state.eqPreset === p.id ? " is-active" : ""}`,
       dataset: { tvGroup: "eq-presets" },
       attrs: { "data-tv-focus": "" },
-      text: p.en,
+      text: state.lang === "bn" ? p.bn : p.en,
       onClick: () => {
         state.eqPreset = p.id;
         state.eqBands = [...p.bands];
@@ -332,6 +370,35 @@
         applyEq();
       },
     })));
+  }
+
+  function applyPrefs() {
+    const root = document.documentElement;
+    root.lang = state.lang;
+    root.dataset.theme = state.theme;
+    $("tv-meta-theme-color")?.setAttribute("content", state.theme === "light" ? "#F6F5F2" : "#08080A");
+    $$("[data-tv-i18n]").forEach((n) => {
+      n.textContent = tvStr(n.dataset.tvI18n);
+    });
+    const langBtn = $("tv-lang-toggle");
+    if (langBtn) {
+      langBtn.dataset.tvLang = state.lang === "bn" ? "en" : "bn";
+      langBtn.setAttribute("aria-label", state.lang === "bn" ? "Switch language to English" : "Switch language to Bangla");
+      const sp = langBtn.querySelector("span");
+      if (sp) sp.textContent = tvStr("langToggle");
+    }
+    const themeBtn = $("tv-theme-toggle");
+    if (themeBtn) {
+      themeBtn.dataset.tvTheme = state.theme === "light" ? "dark" : "light";
+      themeBtn.setAttribute("aria-label", state.theme === "light" ? "Switch to dark appearance" : "Switch to light appearance");
+      const sp = themeBtn.querySelector("span");
+      if (sp) sp.textContent = state.theme === "light" ? tvStr("themeDark") : tvStr("themeLight");
+    }
+    setText("tv-remote-status", state.jamCh ? tvStr("jamSynced") : tvStr("jamListening"));
+    setText("tv-hud-rom", state.romanize ? tvStr("romOn") : tvStr("romOff"));
+    renderEqControls();
+    applyEq();
+    syncPlayUI();
   }
 
   function broadcastJam() {
@@ -359,7 +426,7 @@
       }
     };
     state.jamCh.postMessage({ type: "hello", room: "SITARA-ROOM" });
-    setText("tv-remote-status", "Synced with Sitara Jam channel SITARA-ROOM.");
+    setText("tv-remote-status", tvStr("jamSynced"));
   }
 
   function updateMediaSession() {
@@ -446,11 +513,21 @@
     $("tv-hud-next")?.addEventListener("click", () => loadPlayingTrack(state.playingIdx + 1, true));
     $("tv-hud-rom")?.addEventListener("click", () => {
       state.romanize = !state.romanize;
-      setText("tv-hud-rom", `Romanize: ${state.romanize ? "On" : "Off"}`);
+      setText("tv-hud-rom", state.romanize ? tvStr("romOn") : tvStr("romOff"));
       buildLyricRows(tvSlot, curTrack(), "tv-lyric", trackHasNonLatin(curTrack()) && state.romanize, transliterateText, (line) => {
         state.positionSec = line.t; syncTimeUI(true);
       });
       syncTimeUI(true);
+    });
+    $("tv-lang-toggle")?.addEventListener("click", () => {
+      state.lang = state.lang === "bn" ? "en" : "bn";
+      savePrefs();
+      applyPrefs();
+    });
+    $("tv-theme-toggle")?.addEventListener("click", () => {
+      state.theme = state.theme === "light" ? "dark" : "light";
+      savePrefs();
+      applyPrefs();
     });
     $("tv-scrubber")?.addEventListener("input", (e) => {
       state.positionSec = (Number(e.target.value) / 1000) * (curTrack().durationSec || 1);
@@ -485,6 +562,7 @@
     window.addEventListener("gamepaddisconnected", () => setText("tv-input-status", "D-PAD · 48 kHz"));
     window.addEventListener("resize", () => { if (state.view === "eq") drawLogEqCurve($("tv-eq-curve"), effectiveBands(), state.pureMode); });
 
+    applyPrefs();
     focusElement($("tv-hero-play"));
     window.SitaraCore?.initWasm?.().catch(() => {});
     requestAnimationFrame(frame);
