@@ -153,6 +153,7 @@ function adNodesToUnified(adNodes) {
         pkg: n.bundleId || PKG,
         clickable: Boolean(n.hittable),
         editable: Boolean(n.editable),
+        hintShowing: Boolean(n.hintShowing),
         focusable: Boolean(n.hittable || n.selected || n.focused),
         focused: Boolean(n.focused || n.selected),
         scrollable: Boolean(n.scrollable),
@@ -311,6 +312,7 @@ async function inspectScreen(serial, label, { journeyKey = "general", expectedLa
 
   if (checkI18n && expectedLang === "bn" && sitaraNodes.length > 0) {
     const chromeTexts = sitaraNodes
+      .filter((n) => !(n.editable || (n.cls || "").includes("EditText")) || n.hintShowing)
       .map((n) => (n.text || n.desc || "").trim())
       .filter((t) => t.length > 0 && t.length <= 60 && !/Device capture:|by /.test(t));
     const leaks = findUntranslatedEnglishChrome(chromeTexts, [
