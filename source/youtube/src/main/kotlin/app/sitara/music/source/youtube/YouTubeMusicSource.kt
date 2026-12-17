@@ -90,8 +90,23 @@ class YouTubeMusicSource : SearchSource, SearchSuggestionSource, ChartsSource, H
     override suspend fun radio(seed: Track, exclude: Set<String>) = if (!isVideoId(seed.id)) null else songsFrom(streamInfo(seed.id).relatedItems, exclude + seed.id)
     override suspend fun trending() = (Locale.getDefault().country.ifEmpty { FALLBACK_COUNTRY }).let { c -> trendingCache.getOrLoad(c) { try { chart(c) } catch (e: UnsupportedContentInCountryException) { if (c == FALLBACK_COUNTRY) throw e else chart(FALLBACK_COUNTRY) } } }
     private suspend fun chart(country: String): Chart {
-        val info = io { service.kioskList.getExtractorById("trending_music", null).apply { forceContentCountry(ContentCountry(country)); fetchPage() }.let(KioskInfo::getInfo) }
-        if (info.relatedItems.isEmpty()) info.errors.firstOrNull()?.let { throw it }; return Chart(chartLabel(country), songsFrom(info.relatedItems))
+        val kioskTracks = try {
+            val info = io { service.kioskList.getExtractorById("trending_music", null).apply { forceContentCountry(ContentCountry(country)); fetchPage() }.let(KioskInfo::getInfo) }
+            songsFrom(info.relatedItems)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (kioskTracks.isNotEmpty()) return Chart(chartLabel(country), kioskTracks)
+        val (direct, playlistId) = parseChartsPage(postMusic(BROWSE_URL, mapOf("browseId" to CHARTS_BROWSE_ID), country))
+        val tracks = direct.ifEmpty {
+            playlistId?.let { id ->
+                val browseId = if (id.startsWith("VL")) id else "VL$id"
+                parsePlaylistBrowseSongs(postMusic(BROWSE_URL, mapOf("browseId" to browseId), country))
+            }.orEmpty()
+        }
+        return Chart(chartLabel(country), tracks)
     }
     override suspend fun home(chip: MoodChip?) = homeCache.getOrLoad("${Locale.getDefault().toLanguageTag()}:${chip?.params.orEmpty()}") { musicHome(BROWSE_URL, mapOf("browseId" to "FEmusic_home") + chip?.let { mapOf("params" to it.params) }.orEmpty()).also { if (chip == null && it.shelves.isEmpty()) throw IOException("YouTube Music sent a Home with nothing to show") } }
     override suspend fun moreHome(continuation: String) = URLEncoder.encode(continuation, Charsets.UTF_8).let { t -> musicHome("$BROWSE_URL&ctoken=$t&continuation=$t&type=next", emptyMap()) }
@@ -100,9 +115,11 @@ class YouTubeMusicSource : SearchSource, SearchSuggestionSource, ChartsSource, H
     override suspend fun moods() = moodsCache.getOrLoad(Locale.getDefault().toLanguageTag()) { parseMoods(music(BROWSE_URL, mapOf("browseId" to "FEmusic_moods_and_genres"))).ifEmpty { throw IOException("YouTube Music sent no moods or genres") } }
     override suspend fun moodPage(params: String) = moodPageCache.getOrLoad("${Locale.getDefault().toLanguageTag()}:$params") { parseHomePage(music(BROWSE_URL, mapOf("browseId" to MOOD_PAGE_BROWSE_ID, "params" to params))) }
 
-    internal suspend fun music(url: String, fields: Map<String, String>): JsonObject = io {
+    internal suspend fun music(url: String, fields: Map<String, String>): JsonObject = postMusic(url, fields)
+
+    private suspend fun postMusic(url: String, fields: Map<String, String>, country: String? = null): JsonObject = io {
         val loc = Locale.getDefault()
-        val cl = JsonObject.builder().`object`("context").`object`("client").value("clientName", "WEB_REMIX").value("clientVersion", getYoutubeMusicClientVersion()).value("hl", loc.language.ifEmpty { "en" }).value("gl", loc.country.ifEmpty { FALLBACK_COUNTRY })
+        val cl = JsonObject.builder().`object`("context").`object`("client").value("clientName", "WEB_REMIX").value("clientVersion", getYoutubeMusicClientVersion()).value("hl", loc.language.ifEmpty { "en" }).value("gl", country?.takeIf(String::isNotEmpty) ?: loc.country.ifEmpty { FALLBACK_COUNTRY })
         visitorData?.let { cl.value("visitorData", it) }; val req = cl.end().end(); fields.forEach { (k, v) -> req.value(k, v) }
         val hdrs = getYoutubeMusicHeaders() + visitorData?.let { mapOf("X-Goog-Visitor-Id" to listOf(it)) }.orEmpty()
         JsonParser.`object`().from(getValidJsonResponseBody(NewPipe.getDownloader().postWithContentTypeJson(url, hdrs, JsonWriter.string(req.done()).toByteArray())))

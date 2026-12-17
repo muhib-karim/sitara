@@ -11,7 +11,7 @@ ACTIVITY = "app.sitara.music/.DeviceCaptureActivity"
 SCREENS = {
     "home": "Good evening",
     "player": "Collapse player",
-    "lyrics": "Sitara, light the dark",
+    "lyrics": "Every window keeps a spark",
     "library": "Liked songs",
     "mini": "Open player",
     "settings": "Appearance",
@@ -119,7 +119,7 @@ def scroll_to_end(screen):
     Swipes until the last Settings row shows, then once more: the row is listed as soon as its top edge appears,
     maybe behind the dock, and the dock check needs the page at its end. How far a fling goes depends on the emulator.
     """
-    for _ in range(10):
+    for _ in range(14):
         swipe_up()
         try:
             wait_for_screen(screen, LAST_SETTINGS_ROW, timeout=2)

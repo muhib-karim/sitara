@@ -18,12 +18,12 @@ class CaptureReadinessTest(unittest.TestCase):
         xml = '<hierarchy><node content-desc="Device capture: lyrics" text="Starlit Avenue"/></hierarchy>'
         with patch.object(capture, "adb", return_value=xml), patch.object(capture.time, "sleep"):
             with self.assertRaisesRegex(RuntimeError, "lyrics"):
-                capture.wait_for_screen("lyrics", "Sitara, light the dark", timeout=0)
+                capture.wait_for_screen("lyrics", "Every window keeps a spark", timeout=0)
 
     def test_lyrics_require_loaded_data_and_visible_lyric_text(self):
-        xml = '<hierarchy><node content-desc="Device capture: lyrics"/><node text="Sitara, light the dark"/></hierarchy>'
+        xml = '<hierarchy><node content-desc="Device capture: lyrics"/><node text="Every window keeps a spark"/></hierarchy>'
         with patch.object(capture, "adb", return_value=xml):
-            self.assertEqual(xml, capture.wait_for_screen("lyrics", "Sitara, light the dark"))
+            self.assertEqual(xml, capture.wait_for_screen("lyrics", "Every window keeps a spark"))
 
     def test_retries_a_transient_incomplete_hierarchy(self):
         xml = '<hierarchy><node content-desc="Device capture: library"/><node text="Night Drive"/></hierarchy>'
