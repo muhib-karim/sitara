@@ -355,7 +355,7 @@
         ),
       );
       if (sh.href) {
-        return el("a", { href: sh.href, style: { display: "contents" } }, wrap);
+        return el("a", { href: sh.href, class: "shot-card-link" }, wrap);
       }
       return wrap;
     }));

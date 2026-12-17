@@ -124,6 +124,7 @@ import app.sitara.music.core.common.OklchPalette
 import app.sitara.music.core.common.SitaraNativeCore
 import app.sitara.music.core.model.AccentColor
 import app.sitara.music.core.model.Artwork
+import app.sitara.music.core.model.AudioQuality
 import app.sitara.music.core.model.DarkMode
 import app.sitara.music.core.model.Palette
 import app.sitara.music.core.model.SitaraSettings
@@ -358,6 +359,7 @@ enum class DesktopLanguage(val code: String, val nativeLabel: String) {
 
 @Immutable
 data class DesktopStrings(
+    val isBengali: Boolean,
     val navHome: String, val navSearch: String, val navLibrary: String, val navPlaylists: String, val navEqualizer: String, val navSettings: String,
     val commandTrigger: String, val quickPicks: String, val featuredAlbums: String, val curatedPlaylists: String, val moods: String, val recentlyPlayed: String,
     val searchPlaceholder: String, val recentSearches: String, val likedSongs: String, val savedAlbums: String, val artists: String, val yourPlaylists: String,
@@ -366,10 +368,144 @@ data class DesktopStrings(
     val settingsTitle: String, val appearance: String, val palettes: String, val playbackAudio: String, val language: String, val shortcuts: String,
     val transliteration: String, val playAll: String, val createPlaylist: String, val surfaceMaterial: String, val ambientGlow: String,
     val vocalCut: String, val crossfeed: String, val loopAb: String, val harmonic: String,
+    val quickAccess: String, val quickLiked: String, val quickLocal: String, val quickStats: String, val quickTvMode: String,
+    val emptySidebarPlaylists: String, val playlistNameHint: String, val savePlaylist: String,
+    val syncingShelves: String, val tracksReadySuffix: String, val quickPicksSub: String, val heroNowPlaying: String, val heroFeaturedTrack: String,
+    val actionPlay: String, val actionPause: String, val actionCinema: String, val actionLike: String,
+    val actionPrevious: String, val actionNext: String, val actionRepeat: String, val actionMute: String, val actionTogglePanel: String,
+    val studioTitle: String, val selectTrackHint: String,
+    val onLabel: String, val offLabel: String, val pureLabel: String,
+    val themeMode: String, val themeModeSub: String, val themeDark: String, val themeLight: String, val themeSystem: String,
+    val surfaceMaterialSub: String, val ambientGlowSub: String,
+    val dynamicArtwork: String, val dynamicArtworkSub: String, val reducedMotion: String, val reducedMotionSub: String,
+    val streamingQuality: String, val streamingQualitySub: String, val pureBypassTitle: String, val pureBypassSub: String,
+    val automixTitle: String, val automixSub: String, val crossfadeTitle: String, val crossfadeSubSuffix: String,
+    val transliterationSub: String, val sponsorBlockTitle: String, val sponsorBlockSub: String,
+    val discordRpcTitle: String, val discordRpcSub: String,
+    val languageAndBackup: String, val languageSub: String, val backupTitle: String, val backupSub: String,
+    val keySpace: String, val keyEsc: String,
+    val shortcutPlayPause: String, val shortcutCommandPalette: String, val shortcutTvMode: String, val shortcutSeek: String,
+    val shortcutLyrics: String, val shortcutUpNext: String, val shortcutEqualizer: String, val shortcutCinema: String,
+    val shortcutShuffle: String, val shortcutRepeat: String, val shortcutMute: String, val shortcutDismiss: String,
+) {
+    fun resolverLabel(status: ResolverStatus): String = if (!isBengali) {
+        status.label
+    } else {
+        when (status) {
+            ResolverStatus.CONNECTING -> "সংযুক্ত হচ্ছে…"
+            ResolverStatus.LIVE_YOUTUBE -> "YouTube Music লাইভ"
+            ResolverStatus.OFFLINE_DEMO -> "অফলাইন স্টুডিও ক্যাটালগ"
+        }
+    }
+
+    fun backendLabel(kind: AudioBackendKind): String = if (!isBengali) {
+        kind.label
+    } else {
+        when (kind) {
+            AudioBackendKind.FFPLAY -> "FFplay নেটিভ"
+            AudioBackendKind.MPV -> "MPV নেটিভ"
+            AudioBackendKind.VLC -> "VLC নেটিভ"
+            AudioBackendKind.SIMULATION -> "স্টুডিও ক্লক"
+        }
+    }
+
+    fun materialLabel(m: SurfaceMaterial): String = if (!isBengali) {
+        m.label
+    } else {
+        when (m) {
+            SurfaceMaterial.LIQUID_GLASS -> "লিকুইড গ্লাস"
+            SurfaceMaterial.STUDIO_MINIMAL -> "স্টুডিও মিনিমাল"
+            SurfaceMaterial.PURE_OLED -> "পিওর OLED"
+        }
+    }
+
+    fun paletteLabel(p: Palette): String = if (!isBengali) {
+        p.label
+    } else {
+        when (p) {
+            Palette.SITARA -> "সিতারা"
+            Palette.SAFFRON_DUSK -> "জাফরান গোধূলি"
+            Palette.LOTUS -> "পদ্ম"
+            Palette.INDIGO_INK -> "নীল কালি"
+            Palette.HARBOUR -> "বন্দর"
+            Palette.MONSOON -> "বর্ষা"
+            Palette.TEA_GARDEN -> "চা বাগান"
+        }
+    }
+
+    fun audioQualityLabel(q: AudioQuality): String = if (!isBengali) {
+        q.label
+    } else {
+        when (q) {
+            AudioQuality.AUTO -> "স্বয়ংক্রিয়"
+            AudioQuality.HIGH -> "উচ্চ"
+            AudioQuality.NORMAL -> "স্বাভাবিক"
+            AudioQuality.DATA_SAVER -> "ডেটা সাশ্রয়"
+        }
+    }
+}
+
+private val EnglishStrings = DesktopStrings(
+    isBengali = false,
+    navHome = "Home", navSearch = "Search", navLibrary = "Library", navPlaylists = "Playlists", navEqualizer = "Equalizer", navSettings = "Settings",
+    commandTrigger = "Search · ⌘K", quickPicks = "Quick picks", featuredAlbums = "Featured albums", curatedPlaylists = "Curated playlists", moods = "Moods & focus", recentlyPlayed = "Recently played",
+    searchPlaceholder = "Search songs, albums, artists, or paste a YouTube link…", recentSearches = "Recent searches", likedSongs = "Liked songs", savedAlbums = "Saved albums", artists = "Artists", yourPlaylists = "Your playlists",
+    listeningStats = "Listening stats", backupExport = "Export Sitara backup", backupImport = "Import Sitara backup", lyricsTab = "Lyrics", queueTab = "Up next", visualizerTab = "Orbit",
+    shuffle = "Shuffle", dedupe = "Dedupe", saveAsPlaylist = "Save queue", equalizerTitle = "Equalizer", preamp = "Preamp", reset = "Reset",
+    settingsTitle = "Settings", appearance = "Appearance", palettes = "Sitara palettes", playbackAudio = "Audio & playback", language = "Language", shortcuts = "Keyboard shortcuts",
+    transliteration = "Romanized transliteration", playAll = "Play all", createPlaylist = "New playlist", surfaceMaterial = "Surface material", ambientGlow = "Ambient shader glow",
+    vocalCut = "Vocal Reduction", crossfeed = "Crossfeed", loopAb = "A–B Loop", harmonic = "Harmonic",
+    quickAccess = "QUICK ACCESS", quickLiked = "Liked", quickLocal = "Local", quickStats = "Stats", quickTvMode = "TV Mode",
+    emptySidebarPlaylists = "Tap + to create a playlist or save any queue.", playlistNameHint = "Playlist name…", savePlaylist = "Save playlist",
+    syncingShelves = "Syncing live shelves…", tracksReadySuffix = "tracks ready", quickPicksSub = "Curated selections & recent plays", heroNowPlaying = "Now Playing", heroFeaturedTrack = "Featured Track",
+    actionPlay = "Play", actionPause = "Pause", actionCinema = "Cinema", actionLike = "Like",
+    actionPrevious = "Previous", actionNext = "Next", actionRepeat = "Repeat", actionMute = "Mute", actionTogglePanel = "Toggle Context Panel",
+    studioTitle = "Sitara Studio", selectTrackHint = "Select any track to listen",
+    onLabel = "ON", offLabel = "OFF", pureLabel = "PURE",
+    themeMode = "Theme mode", themeModeSub = "Dark carbon, Alabaster daylight, or system", themeDark = "Dark", themeLight = "Light", themeSystem = "System",
+    surfaceMaterialSub = "Refractive Liquid Glass, Studio Minimal, or Pure OLED", ambientGlowSub = "Atmospheric backdrop wash depth",
+    dynamicArtwork = "Dynamic artwork surfaces", dynamicArtworkSub = "Subtly tint studio backdrop from playing cover", reducedMotion = "Reduced motion", reducedMotionSub = "Snaps colour washes and panel transitions",
+    streamingQuality = "Streaming audio quality", streamingQualitySub = "YouTube Music stream resolution", pureBypassTitle = "Pure Bypass · Direct Signal Path", pureBypassSub = "Bypasses Sitara lavfi EQ, Sing, Crossfeed & AutoMix",
+    automixTitle = "Automix", automixSub = "Tempo, Camelot key, and loudness-matched transitions", crossfadeTitle = "Crossfade", crossfadeSubSuffix = "s overlap between songs",
+    transliterationSub = "Offline Romanized reading beneath non-Latin lyrics", sponsorBlockTitle = "SponsorBlock auto-skip", sponsorBlockSub = "Automatically skip intro, outro, and sponsor intervals",
+    discordRpcTitle = "Discord Rich Presence", discordRpcSub = "Publish active track telemetry to local Discord IPC",
+    languageAndBackup = "Language & Backup", languageSub = "Updates interface labels immediately", backupTitle = "Sitara Android-compatible JSON backup", backupSub = "Export or restore likes, playlists, history, and settings",
+    keySpace = "Space", keyEsc = "Esc",
+    shortcutPlayPause = "Play / Pause", shortcutCommandPalette = "Command Palette", shortcutTvMode = "10-Foot TV Mode", shortcutSeek = "Seek ±5s",
+    shortcutLyrics = "Lyrics Panel", shortcutUpNext = "Up Next", shortcutEqualizer = "Equalizer", shortcutCinema = "Cinema",
+    shortcutShuffle = "Shuffle", shortcutRepeat = "Repeat", shortcutMute = "Mute", shortcutDismiss = "Dismiss",
 )
 
-private val EnglishStrings = DesktopStrings("Home", "Search", "Library", "Playlists", "Equalizer", "Settings", "Search · ⌘K", "Quick picks", "Featured albums", "Curated playlists", "Moods & focus", "Recently played", "Search songs, albums, artists, or paste a YouTube link…", "Recent searches", "Liked songs", "Saved albums", "Artists", "Your playlists", "Listening stats", "Export Sitara backup", "Import Sitara backup", "Lyrics", "Up next", "Orbit", "Shuffle", "Dedupe", "Save queue", "Equalizer", "Preamp", "Reset", "Settings", "Appearance", "Sitara palettes", "Audio & playback", "Language", "Keyboard shortcuts", "Romanized transliteration", "Play all", "New playlist", "Surface material", "Ambient shader glow", "Vocal Reduction", "Crossfeed", "A–B Loop", "Harmonic")
-private val BengaliStrings = DesktopStrings("হোম", "খুঁজুন", "লাইব্রেরি", "প্লেলিস্ট", "ইকুয়ালাইজার", "সেটিংস", "খুঁজুন · ⌘K", "দ্রুত পছন্দ", "নির্বাচিত অ্যালবাম", "নির্বাচিত প্লেলিস্ট", "মুড ও ফোকাস", "সম্প্রতি শোনা", "গান, অ্যালবাম, শিল্পী খুঁজুন বা YouTube লিংক দিন…", "সাম্প্রতিক অনুসন্ধান", "পছন্দের গান", "সংরক্ষিত অ্যালবাম", "শিল্পী", "আপনার প্লেলিস্ট", "শোনার পরিসংখ্যান", "ব্যাকআপ এক্সপোর্ট", "ব্যাকআপ ইমপোর্ট", "লিরিকস", "এরপর বাজবে", "অরবিট", "শাফল", "ডুপ্লিকেট সরান", "কিউ সেভ করুন", "ইকুয়ালাইজার", "প্রি-অ্যাম্প", "রিসেট", "সেটিংস", "চেহারা", "Sitara প্যালেট", "অডিও ও প্লেব্যাক", "ভাষা", "কীবোর্ড শর্টকাট", "রোমানাইজড উচ্চারণ", "সব বাজান", "নতুন প্লেলিস্ট", "সারফেস মেটেরিয়াল", "অ্যাম্বিয়েন্ট উজ্জ্বলতা", "ভোকাল কাট", "ক্রসফিড", "A–B প্র্যাকটিস লুপ", "হারমোনিক")
+private val BengaliStrings = DesktopStrings(
+    isBengali = true,
+    navHome = "হোম", navSearch = "খুঁজুন", navLibrary = "লাইব্রেরি", navPlaylists = "প্লেলিস্ট", navEqualizer = "ইকুয়ালাইজার", navSettings = "সেটিংস",
+    commandTrigger = "খুঁজুন · ⌘K", quickPicks = "দ্রুত পছন্দ", featuredAlbums = "নির্বাচিত অ্যালবাম", curatedPlaylists = "নির্বাচিত প্লেলিস্ট", moods = "মুড ও ফোকাস", recentlyPlayed = "সম্প্রতি শোনা",
+    searchPlaceholder = "গান, অ্যালবাম, শিল্পী খুঁজুন বা YouTube লিংক দিন…", recentSearches = "সাম্প্রতিক অনুসন্ধান", likedSongs = "পছন্দের গান", savedAlbums = "সংরক্ষিত অ্যালবাম", artists = "শিল্পী", yourPlaylists = "আপনার প্লেলিস্ট",
+    listeningStats = "শোনার পরিসংখ্যান", backupExport = "ব্যাকআপ এক্সপোর্ট", backupImport = "ব্যাকআপ ইমপোর্ট", lyricsTab = "লিরিকস", queueTab = "এরপর বাজবে", visualizerTab = "অরবিট",
+    shuffle = "শাফল", dedupe = "ডুপ্লিকেট সরান", saveAsPlaylist = "কিউ সেভ করুন", equalizerTitle = "ইকুয়ালাইজার", preamp = "প্রি-অ্যাম্প", reset = "রিসেট",
+    settingsTitle = "সেটিংস", appearance = "চেহারা", palettes = "Sitara প্যালেট", playbackAudio = "অডিও ও প্লেব্যাক", language = "ভাষা", shortcuts = "কীবোর্ড শর্টকাট",
+    transliteration = "রোমানাইজড উচ্চারণ", playAll = "সব বাজান", createPlaylist = "নতুন প্লেলিস্ট", surfaceMaterial = "সারফেস মেটেরিয়াল", ambientGlow = "অ্যাম্বিয়েন্ট উজ্জ্বলতা",
+    vocalCut = "ভোকাল কাট", crossfeed = "ক্রসফিড", loopAb = "A–B প্র্যাকটিস লুপ", harmonic = "হারমোনিক",
+    quickAccess = "দ্রুত প্রবেশ", quickLiked = "পছন্দ", quickLocal = "লোকাল", quickStats = "পরিসংখ্যান", quickTvMode = "টিভি মোড",
+    emptySidebarPlaylists = "প্লেলিস্ট তৈরি করতে + চাপুন বা কিউ সেভ করুন।", playlistNameHint = "প্লেলিস্টের নাম…", savePlaylist = "প্লেলিস্ট সেভ করুন",
+    syncingShelves = "লাইভ তালিকা সিঙ্ক হচ্ছে…", tracksReadySuffix = "টি গান প্রস্তুত", quickPicksSub = "নির্বাচিত গান ও সাম্প্রতিক প্লে", heroNowPlaying = "এখন চলছে", heroFeaturedTrack = "নির্বাচিত গান",
+    actionPlay = "বাজান", actionPause = "বিরতি", actionCinema = "সিনেমা", actionLike = "পছন্দ",
+    actionPrevious = "আগের গান", actionNext = "পরের গান", actionRepeat = "রিপিট", actionMute = "নিঃশব্দ", actionTogglePanel = "পাশের প্যানেল টগল",
+    studioTitle = "Sitara স্টুডিও", selectTrackHint = "শুনতে যেকোনো গান বেছে নিন",
+    onLabel = "চালু", offLabel = "বন্ধ", pureLabel = "পিওর",
+    themeMode = "থিম মোড", themeModeSub = "ডার্ক কার্বন, আর্কাইভাল লাইট, অথবা সিস্টেম", themeDark = "ডার্ক", themeLight = "লাইট", themeSystem = "সিস্টেম",
+    surfaceMaterialSub = "লিকুইড গ্লাস, স্টুডিও মিনিমাল বা পিওর OLED", ambientGlowSub = "অ্যাম্বিয়েন্ট ব্যাকড্রপ গভীরতা",
+    dynamicArtwork = "ডায়নামিক অ্যালবাম রঙ", dynamicArtworkSub = "চলমান কভারের রঙে স্টুডিও পটভূমি সাজান", reducedMotion = "কমানো অ্যানিমেশন", reducedMotionSub = "রঙ ও প্যানেল পরিবর্তন দ্রুত করুন",
+    streamingQuality = "স্ট্রিমিং অডিও মান", streamingQualitySub = "YouTube স্ট্রিম রেজোলিউশন", pureBypassTitle = "পিওর বাইপাস · সরাসরি সিগন্যাল পথ", pureBypassSub = "Sitara lavfi ইকিউ, ভোকাল কাট ও ক্রসফিড বাইপাস করে",
+    automixTitle = "অটোমিক্স", automixSub = "টেম্পো ও Camelot কী মিলিয়ে মসৃণ রূপান্তর", crossfadeTitle = "ক্রসফেড", crossfadeSubSuffix = " সেকেন্ড ওভারল্যাপ",
+    transliterationSub = "গানের নিচে অফলাইন রোমানাইজড উচ্চারণ", sponsorBlockTitle = "SponsorBlock স্বয়ংক্রিয় স্কিপ", sponsorBlockSub = "ইন্ট্রো, আউট্রো ও স্পনসর অংশ স্বয়ংক্রিয়ভাবে এড়িয়ে যান",
+    discordRpcTitle = "Discord রিচ প্রেজেন্স", discordRpcSub = "লোকাল Discord IPC-তে চলমান গানের তথ্য দেখান",
+    languageAndBackup = "ভাষা ও ব্যাকআপ", languageSub = "অ্যাপের লেখা তাৎক্ষণিকভাবে পরিবর্তন করে", backupTitle = "Sitara JSON ব্যাকআপ", backupSub = "পছন্দ, প্লেলিস্ট, ইতিহাস ও সেটিংস এক্সপোর্ট বা রিস্টোর করুন",
+    keySpace = "স্পেস", keyEsc = "ইএসসি",
+    shortcutPlayPause = "বাজান / বিরতি", shortcutCommandPalette = "কমান্ড প্যালেট", shortcutTvMode = "১০-ফুট টিভি মোড", shortcutSeek = "±৫ সেকেন্ড এগোন/পিছোন",
+    shortcutLyrics = "লিরিকস প্যানেল", shortcutUpNext = "এরপর বাজবে", shortcutEqualizer = "ইকুয়ালাইজার", shortcutCinema = "সিনেমা মোড",
+    shortcutShuffle = "শাফল", shortcutRepeat = "রিপিট", shortcutMute = "নিঃশব্দ", shortcutDismiss = "বন্ধ করুন",
+)
 fun stringsFor(language: DesktopLanguage) = if (language == DesktopLanguage.BENGALI) BengaliStrings else EnglishStrings
 val LocalDesktopStrings = staticCompositionLocalOf { EnglishStrings }
 
@@ -841,7 +977,7 @@ internal fun StudioTogglePill(label: String, checked: Boolean, onToggle: () -> U
     val bg = if (checked) primaryControl else subtleFill(0.06f, 0.65f)
     val fg = if (checked) onPrimaryControl else textSecondary
     val dot = when {
-        label == "PURE" && checked -> DesktopColors.PureEmerald
+        (label == "PURE" || label == "পিওর") && checked -> DesktopColors.PureEmerald
         checked -> signalGold
         else -> textMuted
     }

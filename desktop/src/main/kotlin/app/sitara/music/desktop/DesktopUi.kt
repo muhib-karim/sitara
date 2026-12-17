@@ -243,7 +243,7 @@ private fun LeftGlassSidebar(state: DesktopUiState, controller: DesktopControlle
                 Triple(DesktopDestination.SETTINGS, strings.navSettings, DesktopIcons.Settings),
             ).forEach { (dest, label, icon) ->
                 val badge = when {
-                    dest == DesktopDestination.EQUALIZER && state.settings.equaliser.enabled && !state.settings.pureBypass -> "ON"
+                    dest == DesktopDestination.EQUALIZER && state.settings.equaliser.enabled && !state.settings.pureBypass -> strings.onLabel
                     else -> null
                 }
                 val navActive = state.destination == dest && state.openCollection == null && (
@@ -257,11 +257,11 @@ private fun LeftGlassSidebar(state: DesktopUiState, controller: DesktopControlle
         Spacer(Modifier.height(14.dp))
         HairlineDivider()
         Spacer(Modifier.height(12.dp))
-        OverlineLabel("QUICK ACCESS", Modifier.padding(horizontal = 8.dp))
+        OverlineLabel(strings.quickAccess, Modifier.padding(horizontal = 8.dp))
         Spacer(Modifier.height(6.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             SidebarQuickItem(
-                label = "Liked",
+                label = strings.quickLiked,
                 icon = DesktopIcons.Heart,
                 badge = state.likedTracks.size.takeIf { it > 0 }?.toString(),
                 active = state.destination == DesktopDestination.LIBRARY && state.librarySection == LibrarySection.LIKED,
@@ -270,7 +270,7 @@ private fun LeftGlassSidebar(state: DesktopUiState, controller: DesktopControlle
                 controller.selectLibrarySection(LibrarySection.LIKED)
             }
             SidebarQuickItem(
-                label = "Local",
+                label = strings.quickLocal,
                 icon = DesktopIcons.Library,
                 badge = state.savedAlbums.size.takeIf { it > 0 }?.toString(),
                 active = state.destination == DesktopDestination.LIBRARY && state.librarySection == LibrarySection.ALBUMS,
@@ -279,7 +279,7 @@ private fun LeftGlassSidebar(state: DesktopUiState, controller: DesktopControlle
                 controller.selectLibrarySection(LibrarySection.ALBUMS)
             }
             SidebarQuickItem(
-                label = "Stats",
+                label = strings.quickStats,
                 icon = DesktopIcons.Dna,
                 badge = null,
                 active = state.destination == DesktopDestination.LIBRARY && state.librarySection == LibrarySection.STATS,
@@ -288,7 +288,7 @@ private fun LeftGlassSidebar(state: DesktopUiState, controller: DesktopControlle
                 controller.selectLibrarySection(LibrarySection.STATS)
             }
             SidebarQuickItem(
-                label = "TV Mode",
+                label = strings.quickTvMode,
                 icon = DesktopIcons.Tv,
                 badge = "F11",
                 active = state.isTvModeOpen,
@@ -314,15 +314,15 @@ private fun LeftGlassSidebar(state: DesktopUiState, controller: DesktopControlle
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                GlassTextInput(draft, { draft = it }, "Playlist name…", Modifier.weight(1f), 12f, onSubmit = { if (draft.isNotBlank()) commit() })
-                Icon(DesktopIcons.Check, "Save playlist", tint = chrome.textPrimary, modifier = Modifier.size(16.dp).clickableHand(onClick = ::commit))
+                GlassTextInput(draft, { draft = it }, strings.playlistNameHint, Modifier.weight(1f), 12f, onSubmit = { if (draft.isNotBlank()) commit() })
+                Icon(DesktopIcons.Check, strings.savePlaylist, tint = chrome.textPrimary, modifier = Modifier.size(16.dp).clickableHand(onClick = ::commit))
             }
         }
         Spacer(Modifier.height(6.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (state.userPlaylists.isEmpty()) {
                 item {
-                    Text("Tap + to create a playlist or save any queue.", color = chrome.textMuted, fontSize = 11.5.sp, lineHeight = 16.sp, modifier = Modifier.padding(8.dp))
+                    Text(strings.emptySidebarPlaylists, color = chrome.textMuted, fontSize = 11.5.sp, lineHeight = 16.sp, modifier = Modifier.padding(8.dp))
                 }
             } else {
                 items(state.userPlaylists, key = { it.id }) { pl ->
@@ -350,9 +350,9 @@ private fun LeftGlassSidebar(state: DesktopUiState, controller: DesktopControlle
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
-                SingleLineText(state.resolverStatus.label, chrome.textSecondary, 11f, FontWeight.Medium)
+                SingleLineText(strings.resolverLabel(state.resolverStatus), chrome.textSecondary, 11f, FontWeight.Medium)
             }
-            Text(state.backendKind.label, color = chrome.textMuted, fontSize = 10.5.sp)
+            Text(strings.backendLabel(state.backendKind), color = chrome.textMuted, fontSize = 10.5.sp)
         }
     }
 }
@@ -421,7 +421,7 @@ private fun HomeStage(state: DesktopUiState, controller: DesktopController) {
                 Column {
                     StageTitle(greeting, 28f, -0.7f)
                     Text(
-                        if (state.homeLoading) "Syncing live shelves…" else "${state.catalogTracks.size} tracks ready · ${state.resolverStatus.label}",
+                        if (state.homeLoading) strings.syncingShelves else "${state.catalogTracks.size} ${strings.tracksReadySuffix} · ${strings.resolverLabel(state.resolverStatus)}",
                         color = chrome.textSecondary,
                         fontSize = 13.sp,
                     )
@@ -434,7 +434,7 @@ private fun HomeStage(state: DesktopUiState, controller: DesktopController) {
         }
         (state.currentTrack ?: quick.firstOrNull())?.let { hero -> HeroSpotlightCard(hero, state, controller) }
         if (quick.isNotEmpty()) {
-            StageSection(strings.quickPicks, "Curated selections & recent plays", 10.dp) {
+            StageSection(strings.quickPicks, strings.quickPicksSub, 10.dp) {
                 TwoColumnGrid(quick, 6.dp, 12.dp) { t, mod ->
                     StudioTrackRow(t, state, controller, compactQuick = true, modifier = mod) { controller.playTracks(quick, quick.indexOf(t)) }
                 }
@@ -479,6 +479,7 @@ private fun HomeStage(state: DesktopUiState, controller: DesktopController) {
 
 @Composable
 private fun HeroSpotlightCard(track: Track, state: DesktopUiState, controller: DesktopController) {
+    val strings = LocalDesktopStrings.current
     val fallbackIdx = remember(track.artwork.imageUrl, track.id) {
         DesktopArtworkCache.fnvIndex(track.artwork.imageUrl ?: track.id)
     }
@@ -520,7 +521,7 @@ private fun HeroSpotlightCard(track: Track, state: DesktopUiState, controller: D
             NowPlayingArtworkCard(track.artwork, 134.dp, 12.dp, isActivelyPlaying, pausedScale = 0.97f, coverSeed = track.id, shadowElevation = 18.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    if (isActivelyPlaying) "Now Playing" else "Featured Track",
+                    if (isActivelyPlaying) strings.heroNowPlaying else strings.heroFeaturedTrack,
                     color = Color.White.copy(alpha = 0.68f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -542,7 +543,7 @@ private fun HeroSpotlightCard(track: Track, state: DesktopUiState, controller: D
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         Icon(if (isActivelyPlaying) DesktopIcons.Pause else DesktopIcons.Play, null, tint = DesktopColors.Obsidian, modifier = Modifier.size(14.dp))
-                        Text(if (isActivelyPlaying) "Pause" else "Play", color = DesktopColors.Obsidian, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text(if (isActivelyPlaying) strings.actionPause else strings.actionPlay, color = DesktopColors.Obsidian, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     }
                     Row(
                         Modifier.clip(PillShape).background(Color.White.copy(alpha = 0.14f))
@@ -552,7 +553,7 @@ private fun HeroSpotlightCard(track: Track, state: DesktopUiState, controller: D
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(DesktopIcons.Fullscreen, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                        Text("Cinema", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text(strings.actionCinema, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -1396,34 +1397,34 @@ private fun SettingsStage(state: DesktopUiState, controller: DesktopController) 
     val strings = LocalDesktopStrings.current
     val s = state.settings
     val shortcuts = listOf(
-        "Space" to "Play / Pause",
-        "⌘K / Ctrl+K" to "Command Palette",
-        "F11 / Ctrl+T" to "10-Foot TV Mode",
-        "← / →" to "Seek ±5s",
-        "L" to "Lyrics Panel",
-        "Q" to "Up Next",
-        "E" to "Equalizer",
-        "F" to "Cinema",
-        "S" to "Shuffle",
-        "R" to "Repeat",
-        "M" to "Mute",
-        "Esc" to "Dismiss",
+        strings.keySpace to strings.shortcutPlayPause,
+        "⌘K / Ctrl+K" to strings.shortcutCommandPalette,
+        "F11 / Ctrl+T" to strings.shortcutTvMode,
+        "← / →" to strings.shortcutSeek,
+        "L" to strings.shortcutLyrics,
+        "Q" to strings.shortcutUpNext,
+        "E" to strings.shortcutEqualizer,
+        "F" to strings.shortcutCinema,
+        "S" to strings.shortcutShuffle,
+        "R" to strings.shortcutRepeat,
+        "M" to strings.shortcutMute,
+        strings.keyEsc to strings.shortcutDismiss,
     )
     StageScrollColumn(spacing = 20.dp) {
         StageTitle(strings.settingsTitle)
         SettingsCard(strings.appearance) {
-            SettingsRow("Theme mode", "Dark carbon, Alabaster daylight, or system") {
-                ChipStrip(listOf(DarkMode.DARK to "Dark", DarkMode.LIGHT to "Light", DarkMode.SYSTEM to "System"), { it.second }, { s.darkMode == it.first }, spacing = 6.dp) { controller.setDarkMode(it.first) }
+            SettingsRow(strings.themeMode, strings.themeModeSub) {
+                ChipStrip(listOf(DarkMode.DARK to strings.themeDark, DarkMode.LIGHT to strings.themeLight, DarkMode.SYSTEM to strings.themeSystem), { it.second }, { s.darkMode == it.first }, spacing = 6.dp) { controller.setDarkMode(it.first) }
             }
-            SettingsRow(strings.surfaceMaterial, "Refractive Liquid Glass, Studio Minimal, or Pure OLED") {
-                ChipStrip(SurfaceMaterial.entries, { it.label }, { s.surfaceMaterial == it }, spacing = 6.dp, onSelect = controller::setSurfaceMaterial)
+            SettingsRow(strings.surfaceMaterial, strings.surfaceMaterialSub) {
+                ChipStrip(SurfaceMaterial.entries, { strings.materialLabel(it) }, { s.surfaceMaterial == it }, spacing = 6.dp, onSelect = controller::setSurfaceMaterial)
             }
-            SettingsRow(strings.ambientGlow, "Atmospheric backdrop wash depth (${(s.ambientIntensity * 100f).roundToInt()}%)") {
+            SettingsRow(strings.ambientGlow, "${strings.ambientGlowSub} (${(s.ambientIntensity * 100f).roundToInt()}%)") {
                 LiquidGlassCapsuleSlider((s.ambientIntensity - 0.25f) / 1.15f, { controller.setAmbientIntensity(0.25f + it * 1.15f) }, Modifier.width(150.dp), chrome.isDark)
             }
             listOf(
-                Triple("Dynamic artwork surfaces", "Subtly tint studio backdrop from playing cover", s.artworkColorsAcrossApp to controller::setArtworkColorsAcrossApp),
-                Triple("Reduced motion", "Snaps colour washes and panel transitions", s.reducedMotion to controller::setReducedMotion),
+                Triple(strings.dynamicArtwork, strings.dynamicArtworkSub, s.artworkColorsAcrossApp to controller::setArtworkColorsAcrossApp),
+                Triple(strings.reducedMotion, strings.reducedMotionSub, s.reducedMotion to controller::setReducedMotion),
             ).forEach { (title, sub, pair) -> SettingsToggleRow(title, sub, pair.first) { pair.second(!pair.first) } }
         }
         SettingsCard(strings.palettes) {
@@ -1443,23 +1444,23 @@ private fun SettingsStage(state: DesktopUiState, controller: DesktopController) 
                             Box(Modifier.size(18.dp).clip(CircleShape).background(sw).border(0.8.dp, chrome.structuralHairline, CircleShape))
                             Box(Modifier.size(18.dp).clip(CircleShape).background(ac))
                         }
-                        SingleLineText(p.label, chrome.textPrimary, 12.5f, if (sel) FontWeight.Bold else FontWeight.SemiBold)
+                        SingleLineText(strings.paletteLabel(p), chrome.textPrimary, 12.5f, if (sel) FontWeight.Bold else FontWeight.SemiBold)
                     }
                 }
             }
         }
         SettingsCard(strings.playbackAudio) {
-            SettingsRow("Streaming audio quality", "YouTube Music stream resolution") { ChipStrip(AudioQuality.entries, { it.label }, { s.wifiQuality == it }, spacing = 6.dp, onSelect = controller::setAudioQuality) }
-            SettingsToggleRow("Pure Bypass · Direct Signal Path", "Bypasses Sitara lavfi EQ, Sing, Crossfeed & AutoMix", s.pureBypass, "PURE", controller::togglePureBypass)
-            SettingsToggleRow("Automix", "Tempo, Camelot key, and loudness-matched transitions", s.automix) { controller.setAutomix(!s.automix) }
-            SettingsRow("Crossfade", "${s.crossfadeSeconds}s overlap between songs") { ChipStrip(listOf(0, 3, 6, 9, SitaraSettings.MAX_CROSSFADE_SECONDS), { if (it == 0) "Off" else "${it}s" }, { s.crossfadeSeconds == it }, spacing = 6.dp, onSelect = controller::setCrossfadeSeconds) }
-            SettingsToggleRow(strings.transliteration, "Offline Romanized reading beneath non-Latin lyrics", state.transliterationEnabled, onToggle = controller::toggleTransliteration)
-            SettingsToggleRow("SponsorBlock auto-skip", "Automatically skip intro, outro, and sponsor intervals", state.sponsorBlockEnabled) { controller.setSponsorBlockEnabled(!state.sponsorBlockEnabled) }
-            SettingsToggleRow("Discord Rich Presence", "Publish active track telemetry to local Discord IPC", state.discordRpcEnabled) { controller.setDiscordRpcEnabled(!state.discordRpcEnabled) }
+            SettingsRow(strings.streamingQuality, strings.streamingQualitySub) { ChipStrip(AudioQuality.entries, { strings.audioQualityLabel(it) }, { s.wifiQuality == it }, spacing = 6.dp, onSelect = controller::setAudioQuality) }
+            SettingsToggleRow(strings.pureBypassTitle, strings.pureBypassSub, s.pureBypass, strings.pureLabel, controller::togglePureBypass)
+            SettingsToggleRow(strings.automixTitle, strings.automixSub, s.automix) { controller.setAutomix(!s.automix) }
+            SettingsRow(strings.crossfadeTitle, "${s.crossfadeSeconds}${strings.crossfadeSubSuffix}") { ChipStrip(listOf(0, 3, 6, 9, SitaraSettings.MAX_CROSSFADE_SECONDS), { if (it == 0) strings.offLabel else "${it}s" }, { s.crossfadeSeconds == it }, spacing = 6.dp, onSelect = controller::setCrossfadeSeconds) }
+            SettingsToggleRow(strings.transliteration, strings.transliterationSub, state.transliterationEnabled, onToggle = controller::toggleTransliteration)
+            SettingsToggleRow(strings.sponsorBlockTitle, strings.sponsorBlockSub, state.sponsorBlockEnabled) { controller.setSponsorBlockEnabled(!state.sponsorBlockEnabled) }
+            SettingsToggleRow(strings.discordRpcTitle, strings.discordRpcSub, state.discordRpcEnabled) { controller.setDiscordRpcEnabled(!state.discordRpcEnabled) }
         }
-        SettingsCard("${strings.language} & Backup") {
-            SettingsRow(strings.language, "Updates interface labels immediately") { ChipStrip(DesktopLanguage.entries, { it.nativeLabel }, { state.language == it }, onSelect = controller::setLanguage) }
-            SettingsRow("Sitara Android-compatible JSON backup", "Export or restore likes, playlists, history, and settings") { BackupActionButtons(strings, controller) }
+        SettingsCard(strings.languageAndBackup) {
+            SettingsRow(strings.language, strings.languageSub) { ChipStrip(DesktopLanguage.entries, { if (state.language == DesktopLanguage.BENGALI && it == DesktopLanguage.ENGLISH) "English (ইংরেজি)" else it.nativeLabel }, { state.language == it }, onSelect = controller::setLanguage) }
+            SettingsRow(strings.backupTitle, strings.backupSub) { BackupActionButtons(strings, controller) }
         }
         SettingsCard(strings.shortcuts) {
             TwoColumnGrid(shortcuts, 8.dp, 14.dp) { (k, d), mod ->
@@ -1474,7 +1475,7 @@ private fun SettingsStage(state: DesktopUiState, controller: DesktopController) 
 
 @Composable private fun SettingsCard(title: String, content: @Composable () -> Unit) = GlassCard(padding = 18.dp, spacing = 12.dp) { Text(title, color = LocalDesktopChrome.current.textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Bold); content() }
 @Composable private fun SettingsRow(title: String, subtitle: String, trailing: @Composable () -> Unit) = with(LocalDesktopChrome.current) { SpaceBetweenRow { Column(Modifier.weight(1f).padding(end = 16.dp)) { Text(title, color = textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold); Text(subtitle, color = textSecondary, fontSize = 12.sp) }; trailing() } }
-@Composable private fun SettingsToggleRow(title: String, subtitle: String, checked: Boolean, onLabel: String = "ON", onToggle: () -> Unit) = SettingsRow(title, subtitle) { StudioTogglePill(if (checked) onLabel else "OFF", checked, onToggle) }
+@Composable private fun SettingsToggleRow(title: String, subtitle: String, checked: Boolean, onLabel: String = LocalDesktopStrings.current.onLabel, onToggle: () -> Unit) = with(LocalDesktopStrings.current) { SettingsRow(title, subtitle) { StudioTogglePill(if (checked) onLabel else offLabel, checked, onToggle) } }
 
 @Composable
 private fun RightContextPanel(state: DesktopUiState, spectrum: FloatArray, controller: DesktopController, modifier: Modifier = Modifier) {
@@ -1584,6 +1585,7 @@ private fun RightContextPanel(state: DesktopUiState, spectrum: FloatArray, contr
 @Composable
 private fun BottomTransportDock(state: DesktopUiState, controller: DesktopController, modifier: Modifier = Modifier) {
     val chrome = LocalDesktopChrome.current
+    val strings = LocalDesktopStrings.current
     val track = state.currentTrack
     val pure = state.settings.pureBypass || state.signalPath.verdict == BitExactVerdict.PURE_PASSTHROUGH
     val sigCol = if (pure) DesktopColors.PureEmerald else chrome.signalGold
@@ -1603,14 +1605,14 @@ private fun BottomTransportDock(state: DesktopUiState, controller: DesktopContro
             }
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(Modifier.weight(1f, fill = false).widthIn(max = 180.dp)) {
-                    SingleLineText(track?.title ?: "Sitara Studio", chrome.textPrimary, 13.5f, FontWeight.SemiBold, Modifier.clickableHand(track != null, controller::toggleCinemaStage))
-                    SingleLineText(track?.artist ?: "Select any track to listen", chrome.textSecondary, 12f)
+                    SingleLineText(track?.title ?: strings.studioTitle, chrome.textPrimary, 13.5f, FontWeight.SemiBold, Modifier.clickableHand(track != null, controller::toggleCinemaStage))
+                    SingleLineText(track?.artist ?: strings.selectTrackHint, chrome.textSecondary, 12f)
                 }
                 track?.let { t ->
                     val liked = t.id in state.likedTrackIds
                     BorderlessTransportButton(
                         if (liked) DesktopIcons.HeartFilled else DesktopIcons.Heart,
-                        "Like",
+                        strings.actionLike,
                         { controller.toggleLike(t) },
                         tint = if (liked) chrome.signalGold else chrome.textSecondary,
                         iconSize = 15.dp,
@@ -1660,14 +1662,14 @@ private fun BottomTransportDock(state: DesktopUiState, controller: DesktopContro
             state.sleepTimerRemainingSeconds?.let { rem ->
                 Text(formatCountdown(rem), color = chrome.signalGold, fontSize = 10.sp, fontFamily = FontFamily.Monospace, style = TabularNumStyle, modifier = Modifier.padding(end = 6.dp).clickableHand(onClick = controller::cancelSleepTimer))
             }
-            BorderlessTransportButton(DesktopIcons.Tv, "TV Mode", controller::toggleTvMode, tint = if (state.isTvModeOpen) chrome.textPrimary else chrome.textSecondary, iconSize = 16.dp, touchSize = 28.dp)
-            BorderlessTransportButton(DesktopIcons.Equaliser, "Equalizer", { controller.navigate(DesktopDestination.EQUALIZER) }, tint = if (state.destination == DesktopDestination.EQUALIZER) chrome.textPrimary else chrome.textSecondary, iconSize = 16.dp, touchSize = 28.dp)
-            BorderlessTransportButton(DesktopIcons.PanelRight, "Toggle Context Panel", controller::toggleRightPanel, tint = if (state.isRightPanelOpen) chrome.textPrimary else chrome.textSecondary, iconSize = 16.dp, touchSize = 28.dp)
-            BorderlessTransportButton(if (state.muted || state.volume == 0f) DesktopIcons.VolumeMute else DesktopIcons.Volume, "Mute", controller::toggleMute, tint = chrome.textSecondary, iconSize = 16.dp, touchSize = 28.dp)
+            BorderlessTransportButton(DesktopIcons.Tv, strings.quickTvMode, controller::toggleTvMode, tint = if (state.isTvModeOpen) chrome.textPrimary else chrome.textSecondary, iconSize = 16.dp, touchSize = 28.dp)
+            BorderlessTransportButton(DesktopIcons.Equaliser, strings.navEqualizer, { controller.navigate(DesktopDestination.EQUALIZER) }, tint = if (state.destination == DesktopDestination.EQUALIZER) chrome.textPrimary else chrome.textSecondary, iconSize = 16.dp, touchSize = 28.dp)
+            BorderlessTransportButton(DesktopIcons.PanelRight, strings.actionTogglePanel, controller::toggleRightPanel, tint = if (state.isRightPanelOpen) chrome.textPrimary else chrome.textSecondary, iconSize = 16.dp, touchSize = 28.dp)
+            BorderlessTransportButton(if (state.muted || state.volume == 0f) DesktopIcons.VolumeMute else DesktopIcons.Volume, strings.actionMute, controller::toggleMute, tint = chrome.textSecondary, iconSize = 16.dp, touchSize = 28.dp)
             Spacer(Modifier.width(4.dp))
             LiquidGlassCapsuleSlider(if (state.muted) 0f else state.volume, controller::setVolume, Modifier.width(58.dp), chrome.isDark, 4.dp, 6.dp)
             Spacer(Modifier.width(4.dp))
-            BorderlessTransportButton(DesktopIcons.Fullscreen, "Cinema Stage", controller::toggleCinemaStage, tint = chrome.textPrimary, iconSize = 16.dp, touchSize = 28.dp)
+            BorderlessTransportButton(DesktopIcons.Fullscreen, strings.actionCinema, controller::toggleCinemaStage, tint = chrome.textPrimary, iconSize = 16.dp, touchSize = 28.dp)
         }
     }
 }

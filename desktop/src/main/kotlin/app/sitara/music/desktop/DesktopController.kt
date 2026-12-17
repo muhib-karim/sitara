@@ -326,8 +326,20 @@ class DesktopController(
     fun deletePlaylist(id: Long) = updateAndPersist { c -> c.userPlaylists.filterNot { it.id == id }.let { r -> c.copy(userPlaylists = r, selectedPlaylistId = if (c.selectedPlaylistId == id) r.firstOrNull()?.id else c.selectedPlaylistId) } }
     fun selectStatsRange(range: StatsRange) = _state.update { it.withStats(range = range) }
     fun recordListen(track: Track, listenedMs: Long) { if (!_state.value.settings.pauseListeningHistory && listenedMs > 0L) updateAndPersist { it.withStats(history = (it.playHistory + Listen(track, clock(), listenedMs)).takeLast(2_000)) } }
-    fun exportBackup(target: Path) = runCatching { store.exportBackupToFile(target, snapshotData()).also { showBanner("Exported backup (${it.likedSongs} likes, ${it.playlists} playlists)") } }
-    fun importBackup(source: Path) = runCatching { val imp = store.importBackupFromFile(source, snapshotData()); applyAppData(imp.data, false); persistState(); showBanner("Restored ${imp.summary.likedSongs} likes & ${imp.summary.playlists} playlists"); imp.summary }
+    fun exportBackup(target: Path) = runCatching {
+        store.exportBackupToFile(target, snapshotData()).also {
+            val bn = _state.value.language == DesktopLanguage.BENGALI
+            showBanner(if (bn) "ব্যাকআপ এক্সপোর্ট সম্পন্ন (${it.likedSongs} পছন্দ, ${it.playlists} প্লেলিস্ট)" else "Exported backup (${it.likedSongs} likes, ${it.playlists} playlists)")
+        }
+    }
+    fun importBackup(source: Path) = runCatching {
+        val imp = store.importBackupFromFile(source, snapshotData())
+        applyAppData(imp.data, false)
+        persistState()
+        val bn = _state.value.language == DesktopLanguage.BENGALI
+        showBanner(if (bn) "${imp.summary.likedSongs} পছন্দ ও ${imp.summary.playlists} প্লেলিস্ট পুনরুদ্ধার হয়েছে" else "Restored ${imp.summary.likedSongs} likes & ${imp.summary.playlists} playlists")
+        imp.summary
+    }
 
     fun updateSearchQuery(q: String) { _state.update { it.copy(searchQuery = q, localSearchResults = localSearch(q), remoteSearchResults = if (q.isBlank()) SearchResults.empty() else it.remoteSearchResults, searchLoading = if (q.isBlank()) false else it.searchLoading) }; jobs.remove("search")?.cancel(); if (q.isNotBlank()) launchSearch(q, _state.value.searchFilter, false, 280L) }
     fun selectSearchFilter(f: SearchFilter) { updateSettings { it.copy(searchFilter = f) }; _state.update { it.copy(searchFilter = f) }; _state.value.searchQuery.takeIf(String::isNotBlank)?.let { launchSearch(it, f, false) } }
@@ -399,7 +411,11 @@ class DesktopController(
     fun setCrossfeed(m: CrossfeedMode) { updateSettings { it.copy(crossfeed = m) }; audioBackend.setCrossfeed(m) }; fun setArtworkColorsAcrossApp(v: Boolean) = updateSettings { it.copy(artworkColorsAcrossApp = v) }
     fun setAudioQuality(q: AudioQuality) = updateSettings { it.copy(wifiQuality = q) }; fun setCrossfadeSeconds(s: Int) = updateSettings { it.copy(crossfadeSeconds = s.coerceIn(0, SitaraSettings.MAX_CROSSFADE_SECONDS)) }
     fun setAutomix(v: Boolean) = updateSettings { it.copy(automix = v) }; fun setReducedMotion(v: Boolean) = updateSettings { it.copy(reducedMotion = v) }
-    fun setLanguage(l: DesktopLanguage) = updateAndPersist { it.copy(language = l) }; fun dismissBanner() { jobs.remove("banner")?.cancel(); _state.update { it.copy(statusBanner = null) } }
+    fun setLanguage(l: DesktopLanguage) {
+        jobs.remove("banner")?.cancel()
+        updateAndPersist { it.copy(language = l, statusBanner = null) }
+    }
+    fun dismissBanner() { jobs.remove("banner")?.cancel(); _state.update { it.copy(statusBanner = null) } }
     fun shutdown() { recordListenIfMeaningful(); persistState(); jobs.values.forEach(Job::cancel); jobs.clear(); discordRpc?.clearPresence(); discordRpc?.close(); audioBackend.release() }
 
     private fun updateAndPersist(f: (DesktopUiState) -> DesktopUiState) { _state.update(f); persistState() }

@@ -109,13 +109,14 @@ internal fun TransportCluster(
     playTouch: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalDesktopStrings.current
     val rep = state.queue.repeatMode != RepeatMode.OFF
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally)) {
-        BorderlessTransportButton(DesktopIcons.Shuffle, "Shuffle", controller::toggleShuffle, tint = if (state.queue.shuffled) active else inactive, iconSize = auxIc, touchSize = auxTouch, activeDotColor = if (state.queue.shuffled) DesktopColors.StarlightGold else null)
-        BorderlessTransportButton(DesktopIcons.Previous, "Previous", controller::previous, tint = primary, iconSize = skipIc, touchSize = skipTouch)
-        BorderlessTransportButton(if (state.isPlaying) DesktopIcons.Pause else DesktopIcons.Play, if (state.isPlaying) "Pause" else "Play", controller::togglePlayPause, tint = primary, iconSize = playIc, touchSize = playTouch)
-        BorderlessTransportButton(DesktopIcons.Next, "Next", controller::next, tint = primary, iconSize = skipIc, touchSize = skipTouch)
-        BorderlessTransportButton(DesktopIcons.Repeat, "Repeat", controller::cycleRepeatMode, tint = if (rep) active else inactive, iconSize = auxIc, touchSize = auxTouch, activeDotColor = if (rep) DesktopColors.StarlightGold else null, badgeText = if (state.queue.repeatMode == RepeatMode.ONE) "1" else null)
+        BorderlessTransportButton(DesktopIcons.Shuffle, strings.shuffle, controller::toggleShuffle, tint = if (state.queue.shuffled) active else inactive, iconSize = auxIc, touchSize = auxTouch, activeDotColor = if (state.queue.shuffled) DesktopColors.StarlightGold else null)
+        BorderlessTransportButton(DesktopIcons.Previous, strings.actionPrevious, controller::previous, tint = primary, iconSize = skipIc, touchSize = skipTouch)
+        BorderlessTransportButton(if (state.isPlaying) DesktopIcons.Pause else DesktopIcons.Play, if (state.isPlaying) strings.actionPause else strings.actionPlay, controller::togglePlayPause, tint = primary, iconSize = playIc, touchSize = playTouch)
+        BorderlessTransportButton(DesktopIcons.Next, strings.actionNext, controller::next, tint = primary, iconSize = skipIc, touchSize = skipTouch)
+        BorderlessTransportButton(DesktopIcons.Repeat, strings.actionRepeat, controller::cycleRepeatMode, tint = if (rep) active else inactive, iconSize = auxIc, touchSize = auxTouch, activeDotColor = if (rep) DesktopColors.StarlightGold else null, badgeText = if (state.queue.repeatMode == RepeatMode.ONE) "1" else null)
     }
 }
 

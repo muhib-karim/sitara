@@ -49,13 +49,16 @@ html, body {
   text-align: left; cursor: pointer;
   transition: transform 150ms var(--ease);
 }
-.tv-nav-item--quiet { font-size: 0.92rem; min-height: 44px; color: rgba(245, 245, 247, 0.48); }
+.tv-nav-item--quiet { font-size: 0.92rem; min-height: 40px; color: rgba(245, 245, 247, 0.54); }
 .tv-nav-item.is-active { color: #F5F5F7; background: rgba(255, 255, 255, 0.08); }
 .tv-nav-item:focus, .tv-nav-item.is-tv-focused {
   outline: none; background: #F5F5F7; color: #08080A; transform: scale(1.04);
 }
-.tv-rail-foot { display: flex; flex-direction: column; gap: 10px; }
-.tv-rail-status { padding: 0 14px; font-size: 0.72rem; color: rgba(245, 245, 247, 0.46); letter-spacing: 0.04em; }
+.tv-rail-foot { display: flex; flex-direction: column; gap: 6px; }
+.tv-rail-status { padding: 4px 14px 0; font-size: 0.72rem; color: rgba(245, 245, 247, 0.46); letter-spacing: 0.04em; }
+.tv-theme-moon { display: none; }
+html[data-theme="light"] .tv-theme-sun { display: none; }
+html[data-theme="light"] .tv-theme-moon { display: block; }
 
 /* Main Stage */
 .tv-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -222,3 +225,61 @@ html, body {
   .tv-shell { grid-template-columns: minmax(0, 1fr); padding: 20px; }
   .tv-rail { display: none; }
 }
+
+/* Archival Gallery Paper Light Theme for Daylight Living Rooms */
+html[data-theme="light"] {
+  color-scheme: light;
+  --karaoke-lit: #111113;
+  --karaoke-dim: rgba(17, 17, 19, 0.54);
+  --scrubber-fill: #111113;
+  --scrubber-track: rgba(17, 17, 19, 0.16);
+}
+html[data-theme="light"] body,
+html[data-theme="light"] .tv-backdrop { background: #F6F5F2; color: #111113; }
+html[data-theme="light"] .tv-backdrop__img { opacity: 0.14 !important; filter: blur(38px) saturate(1.1); }
+html[data-theme="light"] .tv-backdrop__scrim {
+  background: linear-gradient(95deg, rgba(246, 245, 242, 0.94) 0%, rgba(246, 245, 242, 0.80) 56%, rgba(246, 245, 242, 0.88) 100%),
+              linear-gradient(to top, rgba(246, 245, 242, 0.96) 0%, rgba(246, 245, 242, 0.76) 54%, rgba(246, 245, 242, 0.88) 100%);
+}
+html[data-theme="light"] .tv-rail { border-right-color: rgba(17, 17, 19, 0.10); }
+html[data-theme="light"] .tv-nav-item { color: rgba(17, 17, 19, 0.72); }
+html[data-theme="light"] .tv-nav-item--quiet { color: rgba(17, 17, 19, 0.68); }
+html[data-theme="light"] .tv-nav-item.is-active { color: #111113; background: rgba(17, 17, 19, 0.08); }
+html[data-theme="light"] .tv-nav-item:focus,
+html[data-theme="light"] .tv-nav-item.is-tv-focused { background: #111113; color: #FFFFFF; }
+html[data-theme="light"] .tv-rail-status,
+html[data-theme="light"] .tv-hero__eyebrow,
+html[data-theme="light"] .tv-hero__sub,
+html[data-theme="light"] .tv-hero__line,
+html[data-theme="light"] .tv-shelf-hint,
+html[data-theme="light"] .tv-album-card__sub,
+html[data-theme="light"] .tv-stage-artist,
+html[data-theme="light"] .tv-stage-telemetry,
+html[data-theme="light"] .tv-panel-sub,
+html[data-theme="light"] .tv-eq-group h3,
+html[data-theme="light"] .tv-key-ledger dt { color: rgba(17, 17, 19, 0.72); }
+html[data-theme="light"] .tv-album-card__title,
+html[data-theme="light"] .tv-key-ledger dd,
+html[data-theme="light"] .tv-lyric__main { color: #111113; }
+html[data-theme="light"] .tv-lyric__rom { color: rgba(17, 17, 19, 0.68); }
+html[data-theme="light"] .tv-btn-primary { border-color: #111113; background: #111113; color: #FFFFFF; }
+html[data-theme="light"] .tv-btn-ghost { border-color: rgba(17, 17, 19, 0.18); background: rgba(255, 255, 255, 0.90); color: #111113; }
+html[data-theme="light"] .tv-btn-primary:focus,
+html[data-theme="light"] .tv-btn-primary.is-tv-focused,
+html[data-theme="light"] .tv-btn-ghost:focus,
+html[data-theme="light"] .tv-btn-ghost.is-tv-focused { background: #111113; color: #FFFFFF; border-color: #111113; }
+html[data-theme="light"] .tv-album-card:focus .tv-album-card__art,
+html[data-theme="light"] .tv-album-card.is-tv-focused .tv-album-card__art { outline-color: #111113; }
+html[data-theme="light"] .tv-stage-hud,
+html[data-theme="light"] .tv-eq-curve,
+html[data-theme="light"] .tv-remote-card { background: rgba(255, 255, 255, 0.92); border-color: rgba(17, 17, 19, 0.10); }
+html[data-theme="light"] .tv-hud-btn { color: #111113; }
+html[data-theme="light"] .tv-hud-btn--play { background: #111113; color: #FFFFFF; }
+html[data-theme="light"] .tv-hud-pill,
+html[data-theme="light"] .tv-chip { background: rgba(255, 255, 255, 0.92); border-color: rgba(17, 17, 19, 0.14); color: #111113; }
+html[data-theme="light"] .tv-chip.is-active,
+html[data-theme="light"] .tv-chip:focus,
+html[data-theme="light"] .tv-chip.is-tv-focused { background: #111113; color: #FFFFFF; border-color: #111113; outline-color: #111113; }
+html[data-theme="light"] .tv-pin-box { background: #F6F5F2; color: #111113; border-color: rgba(17, 17, 19, 0.14); }
+html[data-theme="light"] .tv-remote-status,
+html[data-theme="light"] .tv-stage-telemetry.is-pure { color: #15803D; }

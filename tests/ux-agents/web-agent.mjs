@@ -796,8 +796,8 @@ async function runTvJourneys(page, context, targetUrl) {
 
   if (persona.journeys.includes("language_bn_parity")) {
     await runJourney("language_bn_parity", async () => {
-      const hasLangControl = await page.evaluate(() => Boolean(document.querySelector('[data-set-lang], [data-tv-lang], select[id*="lang"]')));
-      if (!hasLangControl) {
+      const langToggle = page.locator("#tv-lang-toggle");
+      if ((await langToggle.count()) === 0) {
         findings.push(
           createFinding({
             id: `${persona.id}-tv-no-lang-toggle`,
@@ -814,7 +814,21 @@ async function runTvJourneys(page, context, targetUrl) {
         );
         throw new Error("Smart TV Web does not expose a language switcher (cross-surface gap vs Android TV / Web Studio / Desktop).");
       }
-      return "Smart TV language parity verified.";
+      await langToggle.click();
+      await page.waitForTimeout(200);
+      const lang = await page.evaluate(() => document.documentElement.lang);
+      if (lang !== "bn") throw new Error(`Smart TV language did not switch to bn (got ${lang}).`);
+      await snap(page, "tv-bangla-home", { journeyKey: "language_bn_parity", expectedLang: "bn", checkI18n: true });
+
+      await page.locator("#tv-theme-toggle").click();
+      await page.waitForTimeout(200);
+      const theme = await page.evaluate(() => document.documentElement.dataset.theme);
+      if (theme !== "light") throw new Error(`Smart TV theme did not switch to light (got ${theme}).`);
+      await snap(page, "tv-light-theme", { journeyKey: "language_bn_parity", expectedLang: "bn", checkContrast: true });
+
+      await page.locator("#tv-theme-toggle").click();
+      await page.locator("#tv-lang-toggle").click();
+      return "Smart TV Bangla (বাংলা) localization & Archival Light theme parity verified.";
     });
   }
 }
