@@ -35,6 +35,7 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 
 internal const val MOOD_PAGE_BROWSE_ID = "FEmusic_moods_and_genres_category"
+internal const val CHARTS_BROWSE_ID = "FEmusic_charts"
 private const val SEPARATOR = " • "
 private val YEAR = Regex("\\d{4}"); private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}"); private val CHANNEL_ID = Regex("UC[A-Za-z0-9_-]{22}")
 private val PLAYLIST_ID = Regex("[A-Za-z0-9_-]+"); private val SPACES = Regex("\\s+")
@@ -89,6 +90,19 @@ internal fun parseHomePage(response: JsonObject): HomePage {
 internal fun parseSuggestions(response: JsonObject) = response.getArray("contents").objects().flatMap { it.getObject("searchSuggestionsSectionRenderer").getArray("contents").objects() }.mapNotNull { it.at("searchSuggestionRenderer", "navigationEndpoint", "searchEndpoint").getString("query") }
 internal fun parseMoods(response: JsonObject) = response.firstTabSections().getArray("contents").objects().mapNotNull { s ->
     val g = s.getObject("gridRenderer"); val t = g.at("header", "gridHeaderRenderer", "title").runsText(); val m = g.getArray("items").objects().mapNotNull { it.getObject("musicNavigationButtonRenderer").toMood() }; MoodSection(t, m).takeIf { t.isNotEmpty() && m.isNotEmpty() }
+}
+internal fun parseChartsPage(response: JsonObject): Pair<List<Track>, String?> {
+    val shelves = parseHomePage(response).shelves
+    val directSongs = shelves.flatMap { it.items }.filterIsInstance<HomeItem.Song>().map { it.track }.distinctBy { it.id }
+    val playlistId = shelves.flatMap { it.items }.filterIsInstance<HomeItem.PlaylistCard>().firstOrNull()?.playlist?.id
+    return directSongs to playlistId
+}
+internal fun parsePlaylistBrowseSongs(response: JsonObject): List<Track> {
+    val sections = response.at("contents", "twoColumnBrowseResultsRenderer", "secondaryContents", "sectionListRenderer").takeIf { it.isNotEmpty() } ?: response.firstTabSections()
+    return sections.getArray("contents").objects().flatMap { sec ->
+        val shelf = sec.getObject("musicPlaylistShelfRenderer").takeIf(JsonObject::isNotEmpty) ?: sec.getObject("musicShelfRenderer")
+        shelf.getArray("contents").objects().mapNotNull { it.getObject("musicResponsiveListItemRenderer").takeIf(JsonObject::isNotEmpty)?.toSong()?.track }
+    }.distinctBy { it.id }
 }
 
 private fun JsonObject.firstTabSections() = at("contents", "singleColumnBrowseResultsRenderer").getArray("tabs").objects().firstOrNull().orEmpty().at("tabRenderer", "content", "sectionListRenderer")

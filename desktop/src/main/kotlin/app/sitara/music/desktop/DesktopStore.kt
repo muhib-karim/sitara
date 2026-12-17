@@ -129,7 +129,7 @@ class DesktopStore(val configDir: Path = defaultConfigDir(), private val clock: 
     }
 
     companion object {
-        const val APP_VERSION = "5.0.0"; const val BACKUP_FORMAT = "sitara-backup"; const val BACKUP_SCHEMA_VERSION = 2; const val STATE_FILE_NAME = "sitara-desktop-state.json"
+        const val APP_VERSION = "6.0.0"; const val BACKUP_FORMAT = "sitara-backup"; const val BACKUP_SCHEMA_VERSION = 2; const val STATE_FILE_NAME = "sitara-desktop-state.json"
         private const val KEY_TRANSLIT = "desktop_transliteration"; private const val KEY_LANG = "desktop_language"
         private const val KEY_AUTOEQ = "auto_eq_profile"; private const val KEY_SPONSORBLOCK = "sponsor_block_enabled"; private const val KEY_DISCORD_RPC = "discord_rpc_enabled"
         fun defaultConfigDir(osName: String = System.getProperty("os.name").orEmpty(), userHome: String = System.getProperty("user.home").orEmpty(), env: Map<String, String> = System.getenv()): Path = when { osName.contains("mac", true) -> Paths.get(userHome, "Library", "Application Support", "Sitara"); osName.contains("win", true) -> env["APPDATA"]?.takeIf(String::isNotBlank)?.let { Paths.get(it, "Sitara") } ?: Paths.get(userHome, "AppData", "Roaming", "Sitara"); else -> env["XDG_CONFIG_HOME"]?.takeIf(String::isNotBlank)?.let { Paths.get(it, "sitara") } ?: Paths.get(userHome, ".config", "sitara") }

@@ -123,4 +123,113 @@ class HomeFeedParsingTest {
         assertEquals("UCO4TFKYiSDo7vOQC04mr7Fg", first.artistId)
         assertEquals(ShelfLink.ToPlaylist("PLkpaQgbH2nStd0401Ul7-ffbGc-equxdB"), videos.more)
     }
+
+    @Test
+    fun `charts browse parses chart playlist card and two-column playlist songs`() {
+        val chartsJson = JsonParser.`object`().from(
+            """
+            {
+              "contents": {
+                "singleColumnBrowseResultsRenderer": {
+                  "tabs": [
+                    {
+                      "tabRenderer": {
+                        "content": {
+                          "sectionListRenderer": {
+                            "contents": [
+                              {
+                                "musicCarouselShelfRenderer": {
+                                  "header": {
+                                    "musicCarouselShelfBasicHeaderRenderer": {
+                                      "title": { "runs": [{ "text": "Video charts" }] }
+                                    }
+                                  },
+                                  "contents": [
+                                    {
+                                      "musicTwoRowItemRenderer": {
+                                        "title": { "runs": [{ "text": "Trending 20" }] },
+                                        "navigationEndpoint": {
+                                          "browseEndpoint": {
+                                            "browseId": "VLOLAK5uy_chartPlaylist001",
+                                            "browseEndpointContextSupportedConfigs": {
+                                              "browseEndpointContextMusicConfig": {
+                                                "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+            """.trimIndent(),
+        )
+        val (directSongs, playlistId) = parseChartsPage(chartsJson)
+        assertTrue(directSongs.isEmpty())
+        assertEquals("OLAK5uy_chartPlaylist001", playlistId)
+
+        val playlistJson = JsonParser.`object`().from(
+            """
+            {
+              "contents": {
+                "twoColumnBrowseResultsRenderer": {
+                  "secondaryContents": {
+                    "sectionListRenderer": {
+                      "contents": [
+                        {
+                          "musicPlaylistShelfRenderer": {
+                            "contents": [
+                              {
+                                "musicResponsiveListItemRenderer": {
+                                  "playlistItemData": { "videoId": "x7kGuhlXmFI" },
+                                  "flexColumns": [
+                                    { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Niye Jabe Ki" }] } } },
+                                    { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Xefer" }] } } }
+                                  ]
+                                }
+                              },
+                              {
+                                "musicResponsiveListItemRenderer": {
+                                  "playlistItemData": { "videoId": "x7kGuhlXmFI" },
+                                  "flexColumns": [
+                                    { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Niye Jabe Ki" }] } } },
+                                    { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Xefer" }] } } }
+                                  ]
+                                }
+                              },
+                              {
+                                "musicResponsiveListItemRenderer": {
+                                  "playlistItemData": { "videoId": "dQw4w9WgXcQ" },
+                                  "flexColumns": [
+                                    { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Second Chart Song" }] } } },
+                                    { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Artist Two" }] } } }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+            """.trimIndent(),
+        )
+        val tracks = parsePlaylistBrowseSongs(playlistJson)
+        assertEquals(listOf("x7kGuhlXmFI", "dQw4w9WgXcQ"), tracks.map { it.id })
+        assertEquals("Niye Jabe Ki", tracks[0].title)
+        assertEquals("Xefer", tracks[0].artist)
+    }
 }

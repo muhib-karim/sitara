@@ -4,6 +4,18 @@ All notable changes to Sitara are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Cloud-Only Autonomous End-User UX Testing Layer**: Added `.github/workflows/end-user-agents.yml` (`PR` 12 personas / 8 surfaces; `full` live GitHub Pages 16 personas / 9 surfaces; zero-secret Accessibility-Graph + Deterministic Judge with Playwright, `agent-device`, and Compose Desktop Skia semantics).
+- **Smart TV Bangla & Theme Switchers**: Added D-Pad focusable Bengali (`#tv-lang-toggle`) and Archival Gallery Paper light/dark (`#tv-theme-toggle`) controls to `site/tv/`.
+- **Sponsorship & Funding**: Added `.github/FUNDING.yml` and Pro Buy Me a Coffee links in `README.md`.
+
+### Changed & Fixed
+- **Cross-Surface UX Parity & Accessibility**: Localized remaining Desktop Bengali (`DesktopLanguage.BENGALI`) and Web Studio Bengali strings, eliminated Web Homepage `375x667` / `150%` text-scale horizontal overflow, added ARIA names and `>= 38px` touch targets in `site/` and `site/studio/` (`sitara-studio-v10`), added `Ctrl+K` navigation/language/Equalizer commands in Web Studio, and excluded active user-typed `EditText` text from Android Bengali chrome checks.
+- **YouTube Music Charts Fallback**: Added `FEmusic_charts` + `twoColumnBrowseResultsRenderer` playlist fallback in `YouTubeMusicSource.chart()` / `YouTubeMappers.kt` after YouTube retired the legacy `trending_music` kiosk.
+- **CI, Device Screens, Baseline Profile & Release Reliability**: Updated `tools/capture-device-screens.py` lyrics readiness probe (`"Every window keeps a spark"`), refreshed `app/src/main/baseline-prof.txt` from cloud API 34 run `50142845153`, made `.github/workflows/release.yml` upload `--clobber` idempotent when a release tag already exists, and aligned `rust/sitara-core` (`Cargo.toml` / `Cargo.lock`) and `DesktopStore.APP_VERSION` to `"6.0.0"`.
+
 ## [6.0.0] - 2026-12-16
 
 **Sitara v6.0.0** — open-source seven-surface flagship redesign across **Android Phone/Tablet/Auto** (`versionCode = 60`), **Android TV Leanback** (`SitaraTvActivity` / `SitaraTvShell`), **Desktop** (`packageVersion = "6.0.0"`, macOS/Windows/Linux), **Desktop Big-Picture TV Mode** (`DesktopTvMode`), **Homepage**, **WebGL2 Web Studio PWA** (`sitara-studio-v9`), and **Smart TV 10-Foot Web App** (`site/tv/`), replacing generic chrome with the **Carbon Studio** (`#08080A` / `#111114`) & **Archival Gallery Paper** (`#F6F5F2` / `#FFFFFF`) design system, `10` bespoke `512x512` editorial photographs, a flat ivory acoustic emblem, and **32/32 Visual QA PASS (`0 POLISH · 0 FAIL`)**.
