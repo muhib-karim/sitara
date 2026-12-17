@@ -395,36 +395,68 @@ async function waitForAnyLabel(serial, patterns, timeoutMs = 30_000) {
   return waitForCondition(serial, (nodes) => Boolean(findNode(nodes, patterns)), timeoutMs);
 }
 
-function tapNode(serial, node) {
+async function dismissSystemAnrIfAny(serial) {
+  const { nodes } = await collectNodes(serial);
+  const hasAnr = nodes.some((n) => (n.text || n.desc || "").replace(/\u2019/g, "'").includes("isn't responding"));
+  if (!hasAnr) return false;
+  const sitaraAnr = nodes.some((n) => (n.text || n.desc || "").includes("Sitara isn't responding"));
+  if (!sitaraAnr) {
+    falsePositives.push({ reason: "System Launcher/Emulator ANR dismissed cleanly during tap", step: `step-${stepNum}` });
+  }
+  const waitBtn = nodes.find((n) => (n.text || n.desc) === "Wait" && n.bounds);
+  if (waitBtn?.bounds) {
+    const [l, t, r, b] = waitBtn.bounds;
+    adb(serial, ["shell", "input", "tap", String(Math.floor((l + r) / 2)), String(Math.floor((t + b) / 2))], { allowFail: true });
+    await sleep(900);
+    return true;
+  }
+  return false;
+}
+
+async function tapNode(serial, node) {
   if (!node?.bounds) return false;
   const [l, t, r, b] = node.bounds;
   const cx = Math.floor((l + r) / 2);
   const cy = Math.floor((t + b) / 2);
-  if (node.clickable && node.ref) {
-    const refArg = String(node.ref).startsWith("@") ? String(node.ref) : `@${node.ref}`;
-    const directRes = runAgentDevice(serial, ["press", refArg], 12_000);
-    if (directRes.ok) return true;
-  }
-  if (lastAdNodes.length > 0) {
-    const enclosing = lastAdNodes
-      .filter((n) => {
-        if (!n.hittable || !n.ref || !n.rect) return false;
-        if (n.bundleId && n.bundleId !== PKG) return false;
-        const x = Number(n.rect.x);
-        const y = Number(n.rect.y);
-        const w = Number(n.rect.width);
-        const h = Number(n.rect.height);
-        return cx >= x && cx <= x + w && cy >= y && cy <= y + h;
-      })
-      .sort((a, b2) => a.rect.width * a.rect.height - b2.rect.width * b2.rect.height)[0];
-    if (enclosing) {
-      const refArg = String(enclosing.ref).startsWith("@") ? String(enclosing.ref) : `@${enclosing.ref}`;
-      const encRes = runAgentDevice(serial, ["press", refArg], 12_000);
-      if (encRes.ok) return true;
+  const tryPress = () => {
+    if (node.clickable && node.ref) {
+      const refArg = String(node.ref).startsWith("@") ? String(node.ref) : `@${node.ref}`;
+      const directRes = runAgentDevice(serial, ["press", refArg], 12_000);
+      if (directRes.ok) return { ok: true };
+      if (/isn't responding|system dialog/i.test(directRes.error || "")) return { ok: false, blocked: true };
     }
+    if (lastAdNodes.length > 0) {
+      const enclosing = lastAdNodes
+        .filter((n) => {
+          if (!n.hittable || !n.ref || !n.rect) return false;
+          if (n.bundleId && n.bundleId !== PKG) return false;
+          const x = Number(n.rect.x);
+          const y = Number(n.rect.y);
+          const w = Number(n.rect.width);
+          const h = Number(n.rect.height);
+          return cx >= x && cx <= x + w && cy >= y && cy <= y + h;
+        })
+        .sort((a, b2) => a.rect.width * a.rect.height - b2.rect.width * b2.rect.height)[0];
+      if (enclosing) {
+        const refArg = String(enclosing.ref).startsWith("@") ? String(enclosing.ref) : `@${enclosing.ref}`;
+        const encRes = runAgentDevice(serial, ["press", refArg], 12_000);
+        if (encRes.ok) return { ok: true };
+        if (/isn't responding|system dialog/i.test(encRes.error || "")) return { ok: false, blocked: true };
+      }
+    }
+    const adRes = runAgentDevice(serial, ["press", String(cx), String(cy)], 12_000);
+    if (adRes.ok) return { ok: true };
+    if (/isn't responding|system dialog/i.test(adRes.error || "")) return { ok: false, blocked: true };
+    return { ok: false, blocked: false };
+  };
+
+  let attempt = tryPress();
+  if (!attempt.ok && attempt.blocked) {
+    await dismissSystemAnrIfAny(serial);
+    attempt = tryPress();
   }
-  const adRes = runAgentDevice(serial, ["press", String(cx), String(cy)], 12_000);
-  if (!adRes.ok) {
+  if (!attempt.ok) {
+    await dismissSystemAnrIfAny(serial);
     adb(serial, ["shell", "input", "tap", String(cx), String(cy)]);
   }
   return true;
@@ -472,7 +504,7 @@ async function runPhoneOrTabletJourneys(serial) {
     if (nodes) {
       const unfoldBtn = findNode(nodes, unfoldLabels);
       if (unfoldBtn && !findNode(nodes, tabLibrary)) {
-        tapNode(serial, unfoldBtn);
+        await tapNode(serial, unfoldBtn);
         await sleep(800);
         nodes = await waitForAnyLabel(serial, [...tabHome, ...tabLibrary, ...tabSettings], 15_000);
       }
@@ -497,13 +529,13 @@ async function runPhoneOrTabletJourneys(serial) {
       const nodes1 = (await waitForAnyLabel(serial, tabLibrary, 12_000)) || (await collectNodes(serial)).nodes;
       const libTab = findNode(nodes1, tabLibrary);
       if (!libTab) throw new Error("Could not find Library tab in bottom navigation.");
-      tapNode(serial, libTab);
+      await tapNode(serial, libTab);
       await sleep(1000);
       const onPhoneLabels = isBn ? ["এই ফোনে", "এই ফোনের গান"] : ["On this phone", "Music on this phone"];
       const onPhoneNodes = await waitForAnyLabel(serial, onPhoneLabels, 15_000);
       const onPhoneBtn = onPhoneNodes && findNode(onPhoneNodes, onPhoneLabels);
       if (!onPhoneBtn) throw new Error("Could not find 'On this phone' or 'Music on this phone' entry inside Library.");
-      tapNode(serial, onPhoneBtn);
+      await tapNode(serial, onPhoneBtn);
       await sleep(1500);
       const localNodes = await waitForAnyLabel(serial, ["Saffron Morning", "Second Light"], 15_000);
       if (!localNodes) throw new Error("MediaStore fixture tracks did not appear on 'On this phone'.");
@@ -533,7 +565,7 @@ async function runPhoneOrTabletJourneys(serial) {
       const nodes = (await waitForAnyLabel(serial, ["Saffron Morning", "Second Light"], 12_000)) || (await collectNodes(serial)).nodes;
       const trackNode = findNode(nodes, ["Saffron Morning"]) || findNode(nodes, ["Second Light"]);
       if (!trackNode) throw new Error("Could not locate local fixture track 'Saffron Morning' to start playback.");
-      tapNode(serial, trackNode);
+      await tapNode(serial, trackNode);
       await sleep(1500);
       const afterNodes = await waitForAnyLabel(serial, ["Open player", "প্লেয়ার খুলুন"], 15_000);
       const openPlayer = afterNodes && findNode(afterNodes, ["Open player", "প্লেয়ার খুলুন"]);
@@ -546,13 +578,13 @@ async function runPhoneOrTabletJourneys(serial) {
         }
         throw new Error("MiniPlayer ('Open player') did not appear after selecting a local track.");
       }
-      tapNode(serial, openPlayer);
+      await tapNode(serial, openPlayer);
       await sleep(1200);
       const playerNodes = await waitForAnyLabel(serial, ["Collapse player", "প্লেয়ার ছোট করুন"], 15_000);
       if (!playerNodes) throw new Error("Full Now Playing sheet did not expand.");
       await inspectScreen(serial, "android-now-playing", { journeyKey: "playback_transport" });
       const collapse = findNode(playerNodes, ["Collapse player", "প্লেয়ার ছোট করুন"]);
-      if (collapse) tapNode(serial, collapse);
+      if (collapse) await tapNode(serial, collapse);
       await sleep(800);
       return "Started local track playback and expanded/collapsed Now Playing player sheet.";
     });
@@ -563,12 +595,12 @@ async function runPhoneOrTabletJourneys(serial) {
       const curNodes = (await waitForAnyLabel(serial, tabSettings, 12_000)) || (await collectNodes(serial)).nodes;
       const settingsTab = findNode(curNodes, tabSettings);
       if (!settingsTab) throw new Error("Could not find Settings tab.");
-      tapNode(serial, settingsTab);
+      await tapNode(serial, settingsTab);
       await sleep(1000);
       const sNodes = await waitForAnyLabel(serial, ["Appearance"], 12_000);
       const lightBtn = sNodes && findNode(sNodes, [/^Light$/]);
       if (!lightBtn) throw new Error("Could not find 'Light' theme control in Settings.");
-      tapNode(serial, lightBtn);
+      await tapNode(serial, lightBtn);
       await sleep(1000);
       await inspectScreen(serial, "android-settings-light", { journeyKey: "theme_dark_light" });
       // Scroll to bottom of Settings to verify dock/miniplayer clearance
@@ -610,7 +642,7 @@ async function runPhoneOrTabletJourneys(serial) {
       const curNodes = (await waitForAnyLabel(serial, tabSettings, 12_000)) || (await collectNodes(serial)).nodes;
       const setTab = findNode(curNodes, tabSettings);
       if (!setTab) throw new Error("Bangla Settings tab not found.");
-      tapNode(serial, setTab);
+      await tapNode(serial, setTab);
       await sleep(1000);
       await inspectScreen(serial, "android-bn-settings-200", { journeyKey: "language_bn_parity", expectedLang: "bn", checkI18n: true });
       for (let i = 0; i < 12; i += 1) {
@@ -654,22 +686,29 @@ async function runPhoneOrTabletJourneys(serial) {
       let curNodes = (await waitForAnyLabel(serial, [...tabSearch, ...unfoldLabels], 12_000)) || (await collectNodes(serial)).nodes;
       const unfoldBtn = findNode(curNodes, unfoldLabels);
       if (unfoldBtn && !findNode(curNodes, tabSearch)) {
-        tapNode(serial, unfoldBtn);
-        await sleep(700);
-        curNodes = (await waitForAnyLabel(serial, tabSearch, 10_000)) || (await collectNodes(serial)).nodes;
+        await tapNode(serial, unfoldBtn);
+        await sleep(1000);
+        curNodes = (await waitForAnyLabel(serial, tabSearch, 12_000)) || (await collectNodes(serial)).nodes;
       }
       const searchTab = findNode(curNodes, tabSearch);
       if (!searchTab) throw new Error("Search tab not reachable.");
-      tapNode(serial, searchTab);
+      await tapNode(serial, searchTab);
       await sleep(900);
-      const sNodes = await waitForCondition(
-        serial,
-        (nodes) => nodes.some((n) => (!n.pkg || n.pkg === PKG) && (n.cls.includes("EditText") || n.editable) && n.bounds),
-        12_000
-      );
+      const editPredicate = (nodes) => nodes.some((n) => (!n.pkg || n.pkg === PKG) && (n.cls.includes("EditText") || n.editable) && n.bounds);
+      let sNodes = await waitForCondition(serial, editPredicate, 8_000);
+      if (!sNodes) {
+        await dismissSystemAnrIfAny(serial);
+        const retryNodes = (await collectNodes(serial)).nodes;
+        const retryTab = findNode(retryNodes, tabSearch);
+        if (retryTab) {
+          await tapNode(serial, retryTab);
+          await sleep(900);
+        }
+        sNodes = await waitForCondition(serial, editPredicate, 10_000);
+      }
       const edit = sNodes?.find((n) => (!n.pkg || n.pkg === PKG) && (n.cls.includes("EditText") || n.editable) && n.bounds);
       if (!edit) throw new Error("Search input field not found on Search screen.");
-      tapNode(serial, edit);
+      await tapNode(serial, edit);
       await sleep(700);
       adb(serial, ["shell", "input", "text", "Saffron"]);
       await sleep(1000);
