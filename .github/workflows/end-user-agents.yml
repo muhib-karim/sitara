@@ -1,0 +1,506 @@
+name: End-User Agent Testing
+
+on:
+  pull_request:
+  schedule:
+    # Daily broader cross-surface & cross-browser matrix run at 04:00 UTC.
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Persona/device matrix breadth (pr = fast PR smoke, full = expanded matrix)
+        type: choice
+        options: [pr, full]
+        default: pr
+        required: true
+      target_url:
+        description: Optional base URL for web agents (empty = PR _site preview or live Pages on schedule)
+        type: string
+        default: ""
+        required: false
+      surfaces:
+        description: Surfaces to exercise
+        type: choice
+        options: [all, web, android, android-tv, desktop]
+        default: all
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: ux-agents-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GRADLE_VERSION: "9.8.1"
+
+jobs:
+  plan-matrix:
+    name: Plan surface & persona matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      web_target: ${{ steps.plan.outputs.web_target }}
+      run_web: ${{ steps.plan.outputs.run_web }}
+      run_android: ${{ steps.plan.outputs.run_android }}
+      run_android_tv: ${{ steps.plan.outputs.run_android_tv }}
+      run_desktop: ${{ steps.plan.outputs.run_desktop }}
+      web_matrix: ${{ steps.plan.outputs.web_matrix }}
+      android_matrix: ${{ steps.plan.outputs.android_matrix }}
+      expected_surfaces: ${{ steps.plan.outputs.expected_surfaces }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_URL: ${{ inputs.target_url }}
+          INPUT_SURFACES: ${{ inputs.surfaces }}
+        run: |
+          node - <<'EOF'
+          const fs = require("node:fs");
+          const eventName = process.env.EVENT_NAME || "pull_request";
+          const mode = eventName === "schedule" ? "full" : (process.env.INPUT_MODE || "pr");
+          const surfacesOpt = process.env.INPUT_SURFACES || "all";
+          const inputUrl = (process.env.INPUT_URL || "").trim();
+          const webTarget = inputUrl || (eventName === "schedule" ? "https://muhib-karim.github.io/sitara/" : "");
+          const catalog = JSON.parse(fs.readFileSync("tests/ux-agents/personas.json", "utf8"));
+
+          const wantWeb = surfacesOpt === "all" || surfacesOpt === "web";
+          const wantAndroid = surfacesOpt === "all" || surfacesOpt === "android";
+          const wantTv = surfacesOpt === "all" || surfacesOpt === "android-tv";
+          const wantDesktop = surfacesOpt === "all" || surfacesOpt === "desktop";
+
+          const pick = (fn) => catalog.personas
+            .filter((p) => fn(p) && (mode === "full" || p.tier === "pr"))
+            .map((p) => ({
+              id: p.id,
+              surface: p.surface,
+              browser: p.browser || "",
+              device: p.device || "",
+              apiLevel: p.apiLevel || 34,
+              target: p.target || "google_apis",
+            }));
+          const webList = wantWeb ? pick((p) => p.surface.startsWith("web-")) : [];
+          const androidList = wantAndroid ? pick((p) => p.surface === "android-phone" || p.surface === "android-tablet") : [];
+
+          const expected = new Set();
+          for (const p of webList) expected.add(p.surface);
+          for (const p of androidList) expected.add(p.surface);
+          if (wantTv) expected.add("android-tv");
+          if (wantDesktop) {
+            expected.add("desktop-linux");
+            expected.add("desktop-macos");
+            expected.add("desktop-windows");
+          }
+
+          // Ensure GitHub Actions matrix.include never receives an empty array even when skipped via job `if`.
+          const safeWebMatrix = webList.length ? webList : [{ id: "noop", surface: "web-home", browser: "chromium" }];
+          const safeAndroidMatrix = androidList.length
+            ? androidList
+            : [{ id: "noop", surface: "android-phone", device: "pixel_6", apiLevel: 34, target: "google_apis" }];
+
+          const out = [
+            `mode=${mode}`,
+            `web_target=${webTarget}`,
+            `run_web=${webList.length > 0}`,
+            `run_android=${androidList.length > 0}`,
+            `run_android_tv=${wantTv}`,
+            `run_desktop=${wantDesktop}`,
+            `web_matrix=${JSON.stringify(safeWebMatrix)}`,
+            `android_matrix=${JSON.stringify(safeAndroidMatrix)}`,
+            `expected_surfaces=${[...expected].join(",")}`,
+          ].join("\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `${out}\n`);
+          console.log(out);
+          EOF
+
+  prepare-preview:
+    name: Assemble ephemeral web preview
+    needs: plan-matrix
+    if: ${{ needs.plan-matrix.outputs.run_web == 'true' && needs.plan-matrix.outputs.web_target == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Assemble _site matching Pages deployment
+        run: |
+          mkdir -p _site _site/assets _site/screenshots
+          cp -r site/. _site/
+          cp -r docs/assets/. _site/assets/ || true
+          cp -r docs/screenshots/. _site/screenshots/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v5
+        with:
+          retention-days: 7
+          name: sitara-ux-web-preview
+          path: _site/
+          if-no-files-found: error
+
+  build-android:
+    name: Assemble Android & TV debug APK
+    needs: plan-matrix
+    if: ${{ needs.plan-matrix.outputs.run_android == 'true' || needs.plan-matrix.outputs.run_android_tv == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Assemble debug APK (Phone, Tablet & Android TV)
+        run: gradle :app:assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v5
+        with:
+          retention-days: 7
+          name: sitara-ux-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  web-agents:
+    name: Web UX (${{ matrix.id }})
+    needs: [plan-matrix, prepare-preview]
+    if: ${{ !cancelled() && needs.plan-matrix.outputs.run_web == 'true' && (needs.prepare-preview.result == 'success' || needs.prepare-preview.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan-matrix.outputs.web_matrix) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Playwright & UX agent dependencies
+        run: |
+          npm install --prefix tests/ux-agents --no-audit --no-fund
+          npx --prefix tests/ux-agents playwright install ${{ matrix.browser }} --with-deps
+      - name: Download ephemeral PR _site preview
+        if: ${{ needs.plan-matrix.outputs.web_target == '' }}
+        uses: actions/download-artifact@v5
+        with:
+          name: sitara-ux-web-preview
+          path: _site
+      - name: Run autonomous web persona agent
+        env:
+          BASE_TARGET: ${{ needs.plan-matrix.outputs.web_target }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          UX_AGENT_MODEL: ${{ vars.UX_AGENT_MODEL }}
+        run: |
+          TARGET="$BASE_TARGET"
+          SERVER_PID=""
+          if [ -z "$TARGET" ]; then
+            node tests/ux-agents/preview-server.mjs --dir _site --port 4173 > preview-server.log 2>&1 &
+            SERVER_PID=$!
+            for _ in $(seq 1 30); do
+              if curl -sSf http://localhost:4173/ >/dev/null; then break; fi
+              sleep 1
+            done
+            TARGET="http://localhost:4173/"
+          fi
+          set +e
+          node tests/ux-agents/web-agent.mjs \
+            --persona "${{ matrix.id }}" \
+            --base-url "$TARGET" \
+            --out-dir "artifacts/ux-agents/${{ matrix.id }}"
+          EXIT_CODE=$?
+          set -e
+          if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
+          exit "$EXIT_CODE"
+      - name: Upload web UX evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          retention-days: 14
+          name: ux-evidence-web-${{ matrix.id }}
+          path: artifacts/ux-agents/${{ matrix.id }}/
+          if-no-files-found: ignore
+
+  android-agents:
+    name: Android UX (${{ matrix.id }})
+    needs: [plan-matrix, build-android]
+    if: ${{ !cancelled() && needs.plan-matrix.outputs.run_android == 'true' && needs.build-android.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include: ${{ fromJson(needs.plan-matrix.outputs.android_matrix) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install agent-device & UX runtime dependencies
+        run: npm install --prefix tests/ux-agents --no-audit --no-fund
+      - uses: actions/download-artifact@v5
+        with:
+          name: sitara-ux-debug-apk
+          path: apk-dir
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run autonomous Android persona on real emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          UX_AGENT_MODEL: ${{ vars.UX_AGENT_MODEL }}
+        with:
+          api-level: ${{ matrix.apiLevel }}
+          arch: x86_64
+          target: ${{ matrix.target }}
+          profile: ${{ matrix.device }}
+          emulator-boot-timeout: 600
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            APK=$(ls apk-dir/*.apk | head -n 1)
+            node tests/ux-agents/android-agent.mjs \
+              --persona "${{ matrix.id }}" \
+              --apk "$APK" \
+              --out-dir "artifacts/ux-agents/${{ matrix.id }}"
+      - name: Upload Android UX evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          retention-days: 14
+          name: ux-evidence-android-${{ matrix.id }}
+          path: artifacts/ux-agents/${{ matrix.id }}/
+          if-no-files-found: ignore
+
+  android-tv-agent:
+    name: Android TV 10-foot UX
+    needs: [plan-matrix, build-android]
+    if: ${{ !cancelled() && needs.plan-matrix.outputs.run_android_tv == 'true' && needs.build-android.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install agent-device & UX runtime dependencies
+        run: npm install --prefix tests/ux-agents --no-audit --no-fund
+      - uses: actions/download-artifact@v5
+        with:
+          name: sitara-ux-debug-apk
+          path: apk-dir
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run autonomous Android TV persona on Leanback emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          UX_AGENT_MODEL: ${{ vars.UX_AGENT_MODEL }}
+        with:
+          api-level: 33
+          arch: x86_64
+          target: android-tv
+          profile: tv_1080p
+          emulator-boot-timeout: 600
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            APK=$(ls apk-dir/*.apk | head -n 1)
+            node tests/ux-agents/android-agent.mjs \
+              --persona android-tv-10foot \
+              --apk "$APK" \
+              --out-dir artifacts/ux-agents/android-tv-10foot
+      - name: Upload Android TV UX evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          retention-days: 14
+          name: ux-evidence-android-tv
+          path: artifacts/ux-agents/android-tv-10foot/
+          if-no-files-found: ignore
+
+  desktop-agents:
+    name: Desktop UX (${{ matrix.label }})
+    needs: plan-matrix
+    if: ${{ !cancelled() && needs.plan-matrix.outputs.run_desktop == 'true' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            label: linux
+          - os: macos-latest
+            label: macos
+          - os: windows-latest
+            label: windows
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Build native Rust JNI core for current OS (optional speedup)
+        shell: bash
+        continue-on-error: true
+        run: |
+          if ! command -v cargo >/dev/null 2>&1; then echo "cargo not found; skipping optional native build"; exit 0; fi
+          cargo build --manifest-path rust/sitara-core/Cargo.toml --release
+          t="rust/sitara-core/target/release"
+          case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64) dst="desktop/src/main/resources/native/linux-x86_64/libsitara_core.so"; src="$t/libsitara_core.so" ;;
+            Darwin-arm64|Darwin-aarch64) dst="desktop/src/main/resources/native/macos-aarch64/libsitara_core.dylib"; src="$t/libsitara_core.dylib" ;;
+            Darwin-x86_64) dst="desktop/src/main/resources/native/macos-x86_64/libsitara_core.dylib"; src="$t/libsitara_core.dylib" ;;
+            MINGW*|MSYS*|CYGWIN*|Windows_NT*) dst="desktop/src/main/resources/native/windows-x86_64/sitara_core.dll"; src="$t/sitara_core.dll" ;;
+            *) exit 0 ;;
+          esac
+          if [ -f "$src" ]; then mkdir -p "$(dirname "$dst")"; cp "$src" "$dst"; fi
+      - name: Run Desktop + Big-Picture TV autonomous UX agent
+        shell: bash
+        run: |
+          ROOT=$(pwd -W 2>/dev/null || pwd)
+          OUT_DIR="$ROOT/artifacts/ux-agents/desktop-${{ matrix.label }}"
+          mkdir -p "$OUT_DIR"
+          gradle :desktop:runDesktopUxAgent "-PuxOutDir=$OUT_DIR" --stacktrace
+      - name: Smoke-launch packaged Desktop UberJAR
+        shell: bash
+        run: |
+          gradle :desktop:packageUberJarForCurrentOS --stacktrace
+          ROOT=$(pwd -W 2>/dev/null || pwd)
+          JAR=$(ls desktop/build/compose/jars/*.jar | head -n 1)
+          LOG="$ROOT/artifacts/ux-agents/desktop-${{ matrix.label }}/live-launch.log"
+          if [ "$(uname -s)" = "Linux" ]; then
+            if ! command -v xvfb-run >/dev/null 2>&1; then
+              sudo apt-get update && sudo apt-get install -y xvfb
+            fi
+            xvfb-run -a java -jar "$JAR" >"$LOG" 2>&1 &
+          else
+            java -jar "$JAR" >"$LOG" 2>&1 &
+          fi
+          PID=$!
+          sleep 6
+          if kill -0 "$PID" 2>/dev/null; then
+            echo "Packaged Desktop window stayed live cleanly for 6s" >>"$LOG"
+            kill "$PID" 2>/dev/null || true
+            wait "$PID" 2>/dev/null || true
+          else
+            wait "$PID"
+          fi
+      - name: Upload Desktop UX evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          retention-days: 14
+          name: ux-evidence-desktop-${{ matrix.label }}
+          path: artifacts/ux-agents/desktop-${{ matrix.label }}/
+          if-no-files-found: ignore
+
+  triage-and-gate:
+    name: Cross-surface triage & governance gate
+    needs: [plan-matrix, web-agents, android-agents, android-tv-agent, desktop-agents]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Download all surface evidence artifacts
+        uses: actions/download-artifact@v5
+        continue-on-error: true
+        with:
+          pattern: ux-evidence-*
+          path: downloaded-evidence
+          merge-multiple: false
+      - name: Run cross-surface triage & gate evaluation
+        id: triage
+        env:
+          EXPECTED_SURFACES: ${{ needs.plan-matrix.outputs.expected_surfaces }}
+          RUN_MODE: ${{ needs.plan-matrix.outputs.mode }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set +e
+          node tests/ux-agents/triage-report.mjs \
+            --input-dir downloaded-evidence \
+            --out-dir triage-report \
+            --expected-surfaces "$EXPECTED_SURFACES" \
+            --mode "$RUN_MODE" \
+            --run-url "$RUN_URL"
+          GATE_EXIT=$?
+          set -e
+          echo "gate_exit=$GATE_EXIT" >> "$GITHUB_OUTPUT"
+          if [ -f triage-report/ux-agent-report.md ]; then
+            cat triage-report/ux-agent-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload triaged UX report & interactive dashboard
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          retention-days: 30
+          name: sitara-ux-agent-triage-report
+          path: triage-report/
+          if-no-files-found: error
+      - name: Post or update PR comment with end-user UX report
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("node:fs");
+            const body = fs.readFileSync("triage-report/ux-agent-report.md", "utf8");
+            const marker = "<!-- sitara-ux-agents-report -->";
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find((c) => (c.body || "").includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
+      - name: Enforce UX quality gate
+        if: ${{ steps.triage.outputs.gate_exit != '0' }}
+        run: |
+          echo "End-user UX governance gate blocked: inspect triage-report/ux-agent-report.md and PR comment."
+          exit "${{ steps.triage.outputs.gate_exit }}"

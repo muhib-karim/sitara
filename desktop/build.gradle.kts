@@ -77,3 +77,12 @@ tasks.register<JavaExec>("renderDesktopScreenshots") {
     val outDir = (project.findProperty("screenshotDir") as? String) ?: "/tmp/sitara-desktop-screens"
     args(outDir)
 }
+
+tasks.register<JavaExec>("runDesktopUxAgent") {
+    group = "verification"
+    description = "Runs the autonomous end-user UX agent across Desktop and Big-Picture TV journeys."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("app.sitara.music.desktop.DesktopUxAgentRunnerKt")
+    val outDir = (project.findProperty("uxOutDir") as? String) ?: "artifacts/ux-agents/desktop"
+    args(outDir)
+}
