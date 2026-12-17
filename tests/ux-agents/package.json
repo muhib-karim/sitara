@@ -1,0 +1,14 @@
+{
+  "name": "sitara-ux-agents",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Cloud-only autonomous end-user UX agent testing suite for Sitara across Web, Web Studio PWA, Smart TV Web, Android Phone/Tablet, and Android TV.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "agent-device": "^0.22.5",
+    "playwright": "^1.52.0"
+  }
+}
