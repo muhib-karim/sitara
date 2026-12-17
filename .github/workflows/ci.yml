@@ -154,3 +154,67 @@ jobs:
           name: test-reports
           path: "**/build/reports/tests/"
           if-no-files-found: ignore
+
+  ios:
+    name: iOS & iPadOS build, Rust XCFramework & XCTest
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install XcodeGen & verify Rust core tests
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          rustup default stable
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+          cargo test --manifest-path rust/sitara-core/Cargo.toml --release
+      - name: Build SitaraCore XCFramework & generate Sitara.xcodeproj
+        run: |
+          bash ios/scripts/build-rust-xcframework.sh
+          xcodegen generate --spec ios/project.yml --project ios
+      - name: Discover available iPhone Simulator & run SitaraTests
+        run: |
+          SIM_UDID=$(python3 - <<'PY'
+          import json, subprocess, sys
+          raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"], text=True)
+          data = json.loads(raw)
+          candidates = []
+          for runtime, devs in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devs:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      candidates.append((runtime, d["name"], d["udid"]))
+          assert candidates, f"No available iPhone simulator found in {list(data.get('devices', {}).keys())}"
+          candidates.sort(key=lambda x: (x[0], "Pro" in x[1], x[1]), reverse=True)
+          sys.stderr.write(f"Selected simulator: {candidates[0]}\n")
+          print(candidates[0][2])
+          PY
+          )
+          xcrun simctl boot "$SIM_UDID" || true
+          xcodebuild test \
+            -project ios/Sitara.xcodeproj \
+            -scheme Sitara \
+            -only-testing:SitaraTests \
+            -destination "id=$SIM_UDID"
+      - name: Build unsigned Release arm64 .ipa & verify Mach-O slice
+        run: |
+          xcodebuild build \
+            -project ios/Sitara.xcodeproj \
+            -scheme Sitara \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath ios/DerivedData \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+          mkdir -p dist-ios/Payload
+          cp -R ios/DerivedData/Build/Products/Release-iphoneos/Sitara.app dist-ios/Payload/Sitara.app
+          lipo -info dist-ios/Payload/Sitara.app/Sitara
+          (cd dist-ios && zip -qry Sitara-unsigned.ipa Payload)
+          ls -lh dist-ios/Sitara-unsigned.ipa
+      - name: Upload unsigned iOS IPA
+        uses: actions/upload-artifact@v5
+        with:
+          retention-days: 7
+          name: sitara-ios-unsigned-ipa
+          path: dist-ios/Sitara-unsigned.ipa
+          if-no-files-found: error

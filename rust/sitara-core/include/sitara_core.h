@@ -14,6 +14,8 @@ extern "C" {
 
 typedef struct SitaraDspHandle SitaraDspHandle;
 typedef struct SitaraVocalCrossfeedHandle SitaraVocalCrossfeedHandle;
+typedef struct SitaraStudioDspHandle SitaraStudioDspHandle;
+typedef struct SitaraLibraryIndexHandle SitaraLibraryIndexHandle;
 
 typedef struct SitaraSpectrumMetrics {
     float bass;
@@ -106,6 +108,50 @@ float sitara_search_score_utf8(
     const uint8_t *album_ptr,
     size_t album_len
 );
+
+/* Unified 10-band EQ + Bass/Spatial + Sing Vocal-Cut + BS2B Crossfeed + Soft Limiter chain. */
+SitaraStudioDspHandle *sitara_studio_dsp_new(void);
+void sitara_studio_dsp_free(SitaraStudioDspHandle *handle);
+void sitara_studio_dsp_reset(SitaraStudioDspHandle *handle);
+void sitara_studio_dsp_process_f32(
+    SitaraStudioDspHandle *handle,
+    float *samples,
+    size_t count,
+    uint32_t sample_rate,
+    const float *bands_db,
+    size_t bands_len,
+    float preamp_db,
+    float spatial_width,
+    float bass_warmth,
+    float vocal_cut,
+    float crossfeed_strength,
+    int32_t eq_enabled
+);
+
+/* Trigram + char-bitmask fuzzy track search index over \x1E/\x1F packed records. */
+SitaraLibraryIndexHandle *sitara_library_index_new_packed(const uint8_t *packed_ptr, size_t packed_len);
+void sitara_library_index_free(SitaraLibraryIndexHandle *handle);
+size_t sitara_library_index_len(const SitaraLibraryIndexHandle *handle);
+size_t sitara_library_index_query(
+    const SitaraLibraryIndexHandle *handle,
+    const uint8_t *query_ptr,
+    size_t query_len,
+    size_t limit,
+    uint32_t *out_indices,
+    float *out_scores,
+    size_t capacity
+);
+
+/* Zero-dependency LRC / Apple Music TTML parser returning compact heap-allocated JSON string.
+ * Caller must release non-NULL return pointers via sitara_free_cstring().
+ */
+char *sitara_parse_lyrics_json(
+    const uint8_t *raw_ptr,
+    size_t raw_len,
+    int64_t duration_ms,
+    int32_t is_ttml
+);
+void sitara_free_cstring(char *ptr);
 
 #ifdef __cplusplus
 }

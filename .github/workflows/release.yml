@@ -126,3 +126,44 @@ jobs:
           if [ ${#files[@]} -gt 0 ]; then
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
           fi
+
+  release-ios:
+    name: iOS & iPadOS (.ipa + Rust XCFramework)
+    needs: release
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install XcodeGen & verify Rust iOS targets
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          rustup default stable
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+          cargo test --manifest-path rust/sitara-core/Cargo.toml --release
+      - name: Build SitaraCore XCFramework & unsigned Release arm64 .ipa
+        run: |
+          bash ios/scripts/build-rust-xcframework.sh
+          xcodegen generate --spec ios/project.yml --project ios
+          xcodebuild build \
+            -project ios/Sitara.xcodeproj \
+            -scheme Sitara \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath ios/DerivedData \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+          mkdir -p dist-ios/Payload
+          cp -R ios/DerivedData/Build/Products/Release-iphoneos/Sitara.app dist-ios/Payload/Sitara.app
+          lipo -info dist-ios/Payload/Sitara.app/Sitara
+          (cd dist-ios && zip -qry "Sitara-${GITHUB_REF_NAME}-unsigned.ipa" Payload)
+          tar -czf "dist-ios/sitara-core-ios-xcframework-${GITHUB_REF_NAME}.tar.gz" -C ios/Frameworks SitaraCore.xcframework
+          (cd dist-ios && shasum -a 256 "Sitara-${GITHUB_REF_NAME}-unsigned.ipa" "sitara-core-ios-xcframework-${GITHUB_REF_NAME}.tar.gz" > SHA256SUMS.ios)
+      - name: Upload iOS assets to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" \
+            "dist-ios/Sitara-${GITHUB_REF_NAME}-unsigned.ipa" \
+            "dist-ios/sitara-core-ios-xcframework-${GITHUB_REF_NAME}.tar.gz" \
+            "dist-ios/SHA256SUMS.ios" \
+            --clobber

@@ -27,3 +27,10 @@ rust/*/target/
 *.dylib
 *.dll
 pkg-*/
+
+# iOS / Xcode / XCFramework build artifacts
+ios/Frameworks/
+ios/Sitara.xcodeproj/
+ios/build/
+ios/DerivedData/
+*.ipa

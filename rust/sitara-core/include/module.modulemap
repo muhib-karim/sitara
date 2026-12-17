@@ -1,0 +1,4 @@
+module SitaraCoreFFI {
+    header "sitara_core.h"
+    export *
+}

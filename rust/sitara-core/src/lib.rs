@@ -1033,6 +1033,252 @@ mod tests {
             drop(Box::from_raw(bands_ptr as *mut MockArray<f32>));
         }
     }
+
+    #[test]
+    fn c_abi_studio_dsp_roundtrip() {
+        use crate::ffi::{
+            sitara_studio_dsp_free, sitara_studio_dsp_new, sitara_studio_dsp_process_f32,
+            sitara_studio_dsp_reset,
+        };
+
+        unsafe {
+            sitara_studio_dsp_free(ptr::null_mut());
+            sitara_studio_dsp_reset(ptr::null_mut());
+            sitara_studio_dsp_process_f32(
+                ptr::null_mut(),
+                ptr::null_mut(),
+                0,
+                48_000,
+                ptr::null(),
+                0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0,
+            );
+
+            let h = sitara_studio_dsp_new();
+            assert!(!h.is_null());
+
+            let sr = 48_000u32;
+            let frames = 2048usize;
+            let mut orig = vec![0.0f32; frames * 2];
+            for i in 0..frames {
+                let s = 0.25 * (2.0 * PI * 1000.0 * i as f32 / sr as f32).sin();
+                orig[i * 2] = s;
+                orig[i * 2 + 1] = s;
+            }
+            let rms_tail = |buf: &[f32]| -> f32 {
+                let tail = &buf[buf.len() / 2..];
+                (tail.iter().map(|v| v * v).sum::<f32>() / tail.len() as f32).sqrt()
+            };
+
+            let mut flat = orig.clone();
+            sitara_studio_dsp_process_f32(
+                h,
+                flat.as_mut_ptr(),
+                flat.len(),
+                sr,
+                ptr::null(),
+                0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0,
+            );
+            assert!(flat.iter().zip(orig.iter()).all(|(a, b)| (a - b).abs() < 1e-6));
+
+            sitara_studio_dsp_reset(h);
+            let mut boosted = orig.clone();
+            let base_rms = rms_tail(&boosted);
+            let mut bands = [0.0f32; 10];
+            bands[5] = 6.0;
+            sitara_studio_dsp_process_f32(
+                h,
+                boosted.as_mut_ptr(),
+                boosted.len(),
+                sr,
+                bands.as_ptr(),
+                bands.len(),
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1,
+            );
+            assert!(rms_tail(&boosted) > base_rms * 1.5);
+
+            sitara_studio_dsp_reset(h);
+            let mut vocal = orig.clone();
+            sitara_studio_dsp_process_f32(
+                h,
+                vocal.as_mut_ptr(),
+                vocal.len(),
+                sr,
+                ptr::null(),
+                0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.5,
+                0,
+            );
+            assert!(rms_tail(&vocal) < 0.05);
+
+            let mut hot = vec![2.5f32; 512];
+            sitara_studio_dsp_process_f32(
+                h,
+                hot.as_mut_ptr(),
+                hot.len(),
+                sr,
+                bands.as_ptr(),
+                6,
+                12.0,
+                0.4,
+                0.3,
+                0.0,
+                0.2,
+                1,
+            );
+            assert!(hot.iter().all(|v| v.is_finite() && v.abs() <= 0.999));
+
+            sitara_studio_dsp_free(h);
+        }
+    }
+
+    #[test]
+    fn c_abi_library_index_roundtrip() {
+        use crate::ffi::{
+            sitara_library_index_free, sitara_library_index_len, sitara_library_index_new_packed,
+            sitara_library_index_query,
+        };
+
+        unsafe {
+            sitara_library_index_free(ptr::null_mut());
+            assert_eq!(sitara_library_index_len(ptr::null()), 0);
+            assert_eq!(
+                sitara_library_index_query(
+                    ptr::null(),
+                    ptr::null(),
+                    0,
+                    10,
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    0,
+                ),
+                0
+            );
+
+            let empty = sitara_library_index_new_packed(ptr::null(), 0);
+            assert!(!empty.is_null());
+            assert_eq!(sitara_library_index_len(empty), 0);
+            sitara_library_index_free(empty);
+
+            let packed = concat!(
+                "Café de Lune\x1FSora\x1FNight\x1E",
+                "Starlight Orbit\x1FSitara Ensemble\x1FAPEX\x1E",
+                "Meghla Raat\x1FAarav\x1FMonsoon\x1E",
+                "Dark Moon\x1FEchoes\x1FDusk\x1E"
+            );
+            let idx = sitara_library_index_new_packed(packed.as_ptr(), packed.len());
+            assert!(!idx.is_null());
+            assert_eq!(sitara_library_index_len(idx), 4);
+
+            let mut out_idx = [0u32; 8];
+            let mut out_scores = [0.0f32; 8];
+            let q1 = b"cafe";
+            let n1 = sitara_library_index_query(
+                idx,
+                q1.as_ptr(),
+                q1.len(),
+                10,
+                out_idx.as_mut_ptr(),
+                out_scores.as_mut_ptr(),
+                out_idx.len(),
+            );
+            assert_eq!(n1, 1);
+            assert_eq!(out_idx[0], 0);
+            assert!(out_scores[0] > 0.85);
+
+            let q2 = b"sitara orbit";
+            let n2 = sitara_library_index_query(
+                idx,
+                q2.as_ptr(),
+                q2.len(),
+                10,
+                out_idx.as_mut_ptr(),
+                ptr::null_mut(),
+                out_idx.len(),
+            );
+            assert_eq!(n2, 1);
+            assert_eq!(out_idx[0], 1);
+
+            let n3 = sitara_library_index_query(
+                idx,
+                ptr::null(),
+                0,
+                0,
+                out_idx.as_mut_ptr(),
+                out_scores.as_mut_ptr(),
+                2,
+            );
+            assert_eq!(n3, 2);
+            assert_eq!(&out_idx[..2], &[0, 1]);
+
+            sitara_library_index_free(idx);
+        }
+    }
+
+    #[test]
+    fn c_abi_lyrics_json_lrc_and_ttml() {
+        use crate::ffi::{push_json_str, sitara_free_cstring, sitara_parse_lyrics_json};
+
+        let mut esc = String::new();
+        push_json_str(&mut esc, "a\"b\\c\n\r\t\u{0008}\u{000C}\u{0001}");
+        assert_eq!(esc, r#""a\"b\\c\n\r\t\b\f\u0001""#);
+
+        unsafe {
+            sitara_free_cstring(ptr::null_mut());
+
+            let empty_ptr = sitara_parse_lyrics_json(ptr::null(), 0, 0, 0);
+            assert!(!empty_ptr.is_null());
+            assert_eq!(CStr::from_ptr(empty_ptr).to_str().unwrap(), "[]");
+            sitara_free_cstring(empty_ptr);
+
+            let lrc = "[offset:500]\n[00:10.00]Say \"hi\" \\ now\u{0007}\n[00:15.25]<00:15.25>Star <00:16.00>light\n";
+            let lrc_ptr = sitara_parse_lyrics_json(lrc.as_ptr(), lrc.len(), 60_000, 0);
+            assert!(!lrc_ptr.is_null());
+            let lrc_json = CStr::from_ptr(lrc_ptr).to_str().unwrap().to_owned();
+            sitara_free_cstring(lrc_ptr);
+            assert_eq!(
+                lrc_json,
+                r#"[{"s":9500,"e":14750,"t":"Say \"hi\" \\ now\u0007","v":"lead","bg":null,"w":[]},{"s":14750,"e":60000,"t":"Star light","v":"lead","bg":null,"w":[{"t":"Star ","s":14750,"e":15500},{"t":"light","s":15500,"e":60000}]}]"#
+            );
+
+            let xml = r#"<tt><body><div>
+                <p begin="00:00:05.000" end="00:00:09.000" ttm:agent="v1">
+                    <span begin="5.0s" end="6.5s">Hello</span>
+                    <span begin="6.5s" end="9.0s">world &amp; &quot;stars&quot;</span>
+                    <span ttm:role="x-bg">(oh yeah)</span>
+                </p>
+                <p begin="00:10.00" end="00:13.00" ttm:agent="v2">Reply line</p>
+            </div></body></tt>"#;
+            let ttml_ptr = sitara_parse_lyrics_json(xml.as_ptr(), xml.len(), 0, 1);
+            assert!(!ttml_ptr.is_null());
+            let ttml_json = CStr::from_ptr(ttml_ptr).to_str().unwrap().to_owned();
+            sitara_free_cstring(ttml_ptr);
+            assert_eq!(
+                ttml_json,
+                r#"[{"s":5000,"e":9000,"t":"Hello world & \"stars\"","v":"lead","bg":"oh yeah","w":[{"t":"Hello","s":5000,"e":6500},{"t":"world & \"stars\"","s":6500,"e":9000}]},{"s":10000,"e":13000,"t":"Reply line","v":"opposite","bg":null,"w":[]}]"#
+            );
+        }
+    }
 }
 
 #[cfg(all(test, feature = "wasm"))]

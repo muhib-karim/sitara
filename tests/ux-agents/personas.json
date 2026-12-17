@@ -319,6 +319,55 @@
         "playback_transport",
         "language_bn_parity"
       ]
+    },
+    {
+      "id": "ios-iphone-en-bn",
+      "name": "Zara (iPhone · Offline, Rust DSP & Bangla)",
+      "tier": "pr",
+      "surface": "ios-iphone",
+      "device": "iPhone",
+      "locale": "en+bn",
+      "expectedLang": "en",
+      "colorScheme": "dark+light",
+      "reducedMotion": false,
+      "isTouch": true,
+      "hasTouch": true,
+      "fontScale": 1.0,
+      "network": "offline",
+      "inputMethod": "touch",
+      "isTv": false,
+      "journeys": [
+        "onboarding_offline",
+        "playback_transport",
+        "equalizer_pure_direct",
+        "lyrics_karaoke_rtl",
+        "theme_dark_light",
+        "language_bn_parity",
+        "backup_restore"
+      ]
+    },
+    {
+      "id": "ios-ipad-en",
+      "name": "Rohan (iPad Split-Pane Rail Stage)",
+      "tier": "full",
+      "surface": "ios-ipad",
+      "device": "iPad",
+      "locale": "en-US",
+      "expectedLang": "en",
+      "colorScheme": "dark",
+      "reducedMotion": false,
+      "isTouch": true,
+      "hasTouch": true,
+      "fontScale": 1.0,
+      "network": "offline",
+      "inputMethod": "touch",
+      "isTv": false,
+      "journeys": [
+        "onboarding_offline",
+        "playback_transport",
+        "equalizer_pure_direct",
+        "min_window_layout"
+      ]
     }
   ]
 }
