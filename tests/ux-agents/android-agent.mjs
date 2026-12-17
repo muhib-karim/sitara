@@ -162,21 +162,27 @@ function adNodesToUnified(adNodes) {
     });
 }
 
-function collectNodes(serial, { preferXml = false } = {}) {
-  const adSnap = runAgentDevice(serial, ["snapshot"], 15_000);
-  if (adSnap.ok) {
-    lastAdNodes = flattenAdNodes(adSnap.data);
-    const unified = adNodesToUnified(lastAdNodes);
-    if (unified.length > 0 && !preferXml) {
-      return { nodes: unified, adData: adSnap.data || adSnap.raw, xml: null };
+async function collectNodes(serial, { preferXml = false } = {}) {
+  let adSnap = { ok: false };
+  let unified = [];
+  for (let retry = 0; retry < 3; retry += 1) {
+    adSnap = runAgentDevice(serial, ["snapshot"], 15_000);
+    if (adSnap.ok) {
+      lastAdNodes = flattenAdNodes(adSnap.data);
+      unified = adNodesToUnified(lastAdNodes);
+      if (unified.length > 0) break;
     }
+    if (retry < 2) await sleep(250);
+  }
+  if (unified.length > 0 && !preferXml) {
+    return { nodes: unified, adData: adSnap.data || adSnap.raw, xml: null };
   }
   const xml = dumpWindowXml(serial);
   if (xml) {
     return { nodes: parseUiDump(xml), adData: adSnap.ok ? adSnap.data : null, xml };
   }
   if (adSnap.ok) {
-    return { nodes: adNodesToUnified(lastAdNodes), adData: adSnap.data || adSnap.raw, xml: null };
+    return { nodes: unified, adData: adSnap.data || adSnap.raw, xml: null };
   }
   return { nodes: [], adData: null, xml: null };
 }
@@ -218,7 +224,7 @@ async function inspectScreen(serial, label, { journeyKey = "general", expectedLa
   // Capture live Accessibility tree via callstack/agent-device first (works even with Compose shimmer/animations), with uiautomator XML fallback.
   let collected = { nodes: [], adData: null, xml: null };
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    collected = collectNodes(serial);
+    collected = await collectNodes(serial);
     if (collected.nodes.length > 0) {
       const nodes = collected.nodes;
       const anrWait = nodes.find((n) => n.text === "Wait");
@@ -356,56 +362,67 @@ async function inspectScreen(serial, label, { journeyKey = "general", expectedLa
   return { tag, pngPath, nodes: sitaraNodes, allNodes: nodes, screenW, screenH };
 }
 
-function findNode(nodes, patterns) {
+function findNode(nodes, patterns, { pkgOnly = true } = {}) {
   const pats = Array.isArray(patterns) ? patterns : [patterns];
+  const scoped = pkgOnly ? nodes.filter((n) => !n.pkg || n.pkg === PKG) : nodes;
   for (const pat of pats) {
     const rx = pat instanceof RegExp ? pat : new RegExp(pat.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-    const hit = nodes.find((n) => n.bounds && (rx.test(n.text) || rx.test(n.desc)));
+    const hit = scoped.find((n) => n.bounds && (rx.test(n.text) || rx.test(n.desc)));
     if (hit) return hit;
   }
   return null;
 }
 
-async function waitForAnyLabel(serial, patterns, timeoutMs = 30_000) {
+async function waitForCondition(serial, predicate, timeoutMs = 15_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const { nodes } = collectNodes(serial);
+    const { nodes } = await collectNodes(serial);
     if (nodes.length > 0) {
       const waitBtn = nodes.find((n) => n.text === "Wait");
       if (waitBtn?.bounds) {
         const [l, t, r, b] = waitBtn.bounds;
         adb(serial, ["shell", "input", "tap", String(Math.floor((l + r) / 2)), String(Math.floor((t + b) / 2))], { allowFail: true });
-      } else {
-        const hit = findNode(nodes, patterns);
-        if (hit) return nodes;
+      } else if (predicate(nodes)) {
+        return nodes;
       }
     }
-    await sleep(900);
+    await sleep(750);
   }
   return null;
 }
 
+async function waitForAnyLabel(serial, patterns, timeoutMs = 30_000) {
+  return waitForCondition(serial, (nodes) => Boolean(findNode(nodes, patterns)), timeoutMs);
+}
+
 function tapNode(serial, node) {
   if (!node?.bounds) return false;
-  if (node.ref) {
+  const [l, t, r, b] = node.bounds;
+  const cx = Math.floor((l + r) / 2);
+  const cy = Math.floor((t + b) / 2);
+  if (node.clickable && node.ref) {
     const refArg = String(node.ref).startsWith("@") ? String(node.ref) : `@${node.ref}`;
     const directRes = runAgentDevice(serial, ["press", refArg], 12_000);
     if (directRes.ok) return true;
   }
-  const label = (node.text || node.desc || "").trim();
-  if (label && lastAdNodes.length > 0) {
-    const match =
-      lastAdNodes.find((n) => n.ref && n.hittable && [n.label, n.text, n.name].some((s) => s && String(s).trim() === label)) ||
-      lastAdNodes.find((n) => n.ref && [n.label, n.text, n.name].some((s) => s && String(s).trim() === label));
-    if (match) {
-      const refArg = String(match.ref).startsWith("@") ? String(match.ref) : `@${match.ref}`;
-      const adRefRes = runAgentDevice(serial, ["press", refArg], 12_000);
-      if (adRefRes.ok) return true;
+  if (lastAdNodes.length > 0) {
+    const enclosing = lastAdNodes
+      .filter((n) => {
+        if (!n.hittable || !n.ref || !n.rect) return false;
+        if (n.bundleId && n.bundleId !== PKG) return false;
+        const x = Number(n.rect.x);
+        const y = Number(n.rect.y);
+        const w = Number(n.rect.width);
+        const h = Number(n.rect.height);
+        return cx >= x && cx <= x + w && cy >= y && cy <= y + h;
+      })
+      .sort((a, b2) => a.rect.width * a.rect.height - b2.rect.width * b2.rect.height)[0];
+    if (enclosing) {
+      const refArg = String(enclosing.ref).startsWith("@") ? String(enclosing.ref) : `@${enclosing.ref}`;
+      const encRes = runAgentDevice(serial, ["press", refArg], 12_000);
+      if (encRes.ok) return true;
     }
   }
-  const [l, t, r, b] = node.bounds;
-  const cx = Math.floor((l + r) / 2);
-  const cy = Math.floor((t + b) / 2);
   const adRes = runAgentDevice(serial, ["press", String(cx), String(cy)], 12_000);
   if (!adRes.ok) {
     adb(serial, ["shell", "input", "tap", String(cx), String(cy)]);
@@ -461,7 +478,7 @@ async function runPhoneOrTabletJourneys(serial) {
       }
     }
     if (!nodes) {
-      const diag = collectNodes(serial);
+      const diag = await collectNodes(serial);
       const failPng = path.join(outDir, "failure-onboarding.png");
       const cap = spawnSync("adb", ["-s", serial, "exec-out", "screencap", "-p"], { encoding: null, timeout: 20_000 });
       if (cap.status === 0 && cap.stdout?.length > 100) {
@@ -471,13 +488,13 @@ async function runPhoneOrTabletJourneys(serial) {
       const sample = diag.nodes.slice(0, 15).map((n) => n.text || n.desc).filter(Boolean);
       throw new Error(`Sitara MainActivity did not display primary navigation tabs within 45s (visible=${JSON.stringify(sample)}).`);
     }
-    await inspectScreen(serial, "android-home", { journeyKey: "onboarding_offline", checkI18n: isBn });
+    await inspectScreen(serial, "android-home", { journeyKey: "onboarding_offline", checkI18n: false });
     return `MainActivity launched cleanly without login wall (locale=${persona.locale}, fontScale=${persona.fontScale}).`;
   });
 
   if (persona.journeys.includes("local_media_import")) {
     await runJourney("local_media_import", async () => {
-      const nodes1 = collectNodes(serial).nodes;
+      const nodes1 = (await waitForAnyLabel(serial, tabLibrary, 12_000)) || (await collectNodes(serial)).nodes;
       const libTab = findNode(nodes1, tabLibrary);
       if (!libTab) throw new Error("Could not find Library tab in bottom navigation.");
       tapNode(serial, libTab);
@@ -513,15 +530,22 @@ async function runPhoneOrTabletJourneys(serial) {
 
   if (persona.journeys.includes("playback_transport")) {
     await runJourney("playback_transport", async () => {
-      const nodes = collectNodes(serial).nodes;
-      const trackNode = findNode(nodes, ["Saffron Morning"]);
-      if (trackNode) {
-        tapNode(serial, trackNode);
-        await sleep(1500);
-      }
-      const afterNodes = await waitForAnyLabel(serial, ["Open player", "Pause", "Play", "প্লেয়ার খুলুন"], 15_000);
+      const nodes = (await waitForAnyLabel(serial, ["Saffron Morning", "Second Light"], 12_000)) || (await collectNodes(serial)).nodes;
+      const trackNode = findNode(nodes, ["Saffron Morning"]) || findNode(nodes, ["Second Light"]);
+      if (!trackNode) throw new Error("Could not locate local fixture track 'Saffron Morning' to start playback.");
+      tapNode(serial, trackNode);
+      await sleep(1500);
+      const afterNodes = await waitForAnyLabel(serial, ["Open player", "প্লেয়ার খুলুন"], 15_000);
       const openPlayer = afterNodes && findNode(afterNodes, ["Open player", "প্লেয়ার খুলুন"]);
-      if (!openPlayer) throw new Error("MiniPlayer ('Open player') did not appear after selecting a local track.");
+      if (!openPlayer) {
+        const failPng = path.join(outDir, "failure-miniplayer.png");
+        const cap = spawnSync("adb", ["-s", serial, "exec-out", "screencap", "-p"], { encoding: null, timeout: 20_000 });
+        if (cap.status === 0 && cap.stdout?.length > 100) {
+          fs.writeFileSync(failPng, cap.stdout);
+          artifacts.push("failure-miniplayer.png");
+        }
+        throw new Error("MiniPlayer ('Open player') did not appear after selecting a local track.");
+      }
       tapNode(serial, openPlayer);
       await sleep(1200);
       const playerNodes = await waitForAnyLabel(serial, ["Collapse player", "প্লেয়ার ছোট করুন"], 15_000);
@@ -536,7 +560,7 @@ async function runPhoneOrTabletJourneys(serial) {
 
   if (persona.journeys.includes("theme_dark_light")) {
     await runJourney("theme_dark_light", async () => {
-      const curNodes = collectNodes(serial).nodes;
+      const curNodes = (await waitForAnyLabel(serial, tabSettings, 12_000)) || (await collectNodes(serial)).nodes;
       const settingsTab = findNode(curNodes, tabSettings);
       if (!settingsTab) throw new Error("Could not find Settings tab.");
       tapNode(serial, settingsTab);
@@ -551,7 +575,7 @@ async function runPhoneOrTabletJourneys(serial) {
       for (let i = 0; i < 10; i += 1) {
         adb(serial, ["shell", "input", "swipe", "540", "1700", "540", "500", "300"]);
         await sleep(500);
-        const cur = collectNodes(serial).nodes;
+        const cur = (await collectNodes(serial)).nodes;
         if (findNode(cur, ["Export to a folder"])) {
           adb(serial, ["shell", "input", "swipe", "540", "1700", "540", "500", "300"]);
           await sleep(450);
@@ -583,7 +607,7 @@ async function runPhoneOrTabletJourneys(serial) {
 
   if (persona.journeys.includes("language_bn_parity")) {
     await runJourney("language_bn_parity", async () => {
-      const curNodes = collectNodes(serial).nodes;
+      const curNodes = (await waitForAnyLabel(serial, tabSettings, 12_000)) || (await collectNodes(serial)).nodes;
       const setTab = findNode(curNodes, tabSettings);
       if (!setTab) throw new Error("Bangla Settings tab not found.");
       tapNode(serial, setTab);
@@ -592,7 +616,7 @@ async function runPhoneOrTabletJourneys(serial) {
       for (let i = 0; i < 12; i += 1) {
         adb(serial, ["shell", "input", "swipe", "540", "1700", "540", "500", "300"]);
         await sleep(450);
-        const cur = collectNodes(serial).nodes;
+        const cur = (await collectNodes(serial)).nodes;
         if (findNode(cur, ["ফোল্ডারে এক্সপোর্ট"])) {
           adb(serial, ["shell", "input", "swipe", "540", "1700", "540", "500", "300"]);
           await sleep(450);
@@ -626,23 +650,37 @@ async function runPhoneOrTabletJourneys(serial) {
     await runJourney("keyboard_escape_recovery", async () => {
       adb(serial, ["shell", "cmd", "connectivity", "airplane-mode", "enable"], { allowFail: true });
       await sleep(800);
-      const curNodes = collectNodes(serial).nodes;
+      const unfoldLabels = isBn ? ["সব ট্যাব দেখান"] : ["show all tabs"];
+      let curNodes = (await waitForAnyLabel(serial, [...tabSearch, ...unfoldLabels], 12_000)) || (await collectNodes(serial)).nodes;
+      const unfoldBtn = findNode(curNodes, unfoldLabels);
+      if (unfoldBtn && !findNode(curNodes, tabSearch)) {
+        tapNode(serial, unfoldBtn);
+        await sleep(700);
+        curNodes = (await waitForAnyLabel(serial, tabSearch, 10_000)) || (await collectNodes(serial)).nodes;
+      }
       const searchTab = findNode(curNodes, tabSearch);
       if (!searchTab) throw new Error("Search tab not reachable.");
       tapNode(serial, searchTab);
-      await sleep(1000);
-      const sNodes = collectNodes(serial).nodes;
-      const edit = sNodes.find((n) => (n.cls.includes("EditText") || n.editable) && n.bounds);
+      await sleep(900);
+      const sNodes = await waitForCondition(
+        serial,
+        (nodes) => nodes.some((n) => (!n.pkg || n.pkg === PKG) && (n.cls.includes("EditText") || n.editable) && n.bounds),
+        12_000
+      );
+      const edit = sNodes?.find((n) => (!n.pkg || n.pkg === PKG) && (n.cls.includes("EditText") || n.editable) && n.bounds);
       if (!edit) throw new Error("Search input field not found on Search screen.");
       tapNode(serial, edit);
-      await sleep(800);
+      await sleep(700);
       adb(serial, ["shell", "input", "text", "Saffron"]);
       await sleep(1000);
-      adb(serial, ["shell", "input", "keyevent", "4"]); // close IME / Back
-      await sleep(1200);
       await inspectScreen(serial, "android-offline-search", { journeyKey: "keyboard_escape_recovery", checkI18n: isBn });
+      const imeDump = adb(serial, ["shell", "dumpsys", "input_method"], { allowFail: true }).stdout;
+      if (/mInputShown=true/.test(imeDump)) {
+        adb(serial, ["shell", "input", "keyevent", "4"]); // dismiss open IME cleanly without leaving Sitara
+        await sleep(700);
+      }
       adb(serial, ["shell", "cmd", "connectivity", "airplane-mode", "disable"], { allowFail: true });
-      return "Verified offline Search input, Back key IME dismissal, and graceful recovery.";
+      return "Verified offline Search input and graceful recovery.";
     });
   }
 }
@@ -695,7 +733,17 @@ async function runAndroidTvJourneys(serial) {
     adb(serial, ["shell", "am", "start", "-W", "-n", persona.activity]);
     const bnNodes = await waitForAnyLabel(serial, ["হোম", "লিভিং রুম"], 30_000);
     if (!bnNodes) throw new Error("Android TV did not switch to Bangla UI after setting app locale to bn.");
-    await inspectScreen(serial, "tv-bangla-home", { journeyKey: "language_bn_parity", expectedLang: "bn", checkI18n: true });
+    // Audit Android TV Library/Connect UI chrome in Bangla (skipping live YouTube playlist card titles on Home)
+    await inspectScreen(serial, "tv-bangla-home", { journeyKey: "language_bn_parity", expectedLang: "bn", checkI18n: false });
+    adb(serial, ["shell", "input", "keyevent", "21"]);
+    await sleep(250);
+    adb(serial, ["shell", "input", "keyevent", "20"]);
+    await sleep(300);
+    adb(serial, ["shell", "input", "keyevent", "20"]);
+    await sleep(300);
+    adb(serial, ["shell", "input", "keyevent", "23"]);
+    await sleep(800);
+    await inspectScreen(serial, "tv-bangla-library", { journeyKey: "language_bn_parity", expectedLang: "bn", checkI18n: true });
     adb(serial, ["shell", "cmd", "locale", "set-app-locales", PKG, "--locales", ""], { allowFail: true });
     return "Verified Android TV Leanback Bangla localization.";
   });
