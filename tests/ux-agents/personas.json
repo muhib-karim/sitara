@@ -302,7 +302,7 @@
       "tier": "pr",
       "surface": "android-tv",
       "device": "tv_1080p",
-      "apiLevel": 33,
+      "apiLevel": 36,
       "target": "android-tv",
       "locale": "en+bn",
       "expectedLang": "en",

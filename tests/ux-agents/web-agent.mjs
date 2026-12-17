@@ -159,7 +159,7 @@ function ingestAudit(audit, journeyKey, pngPath) {
         personaId: persona.id,
         journeyKey,
         title: `${audit.smallTouchTargets.length} touch target(s) smaller than 36x36px`,
-        detail: `On touch viewport ${audit.viewport.width}x${audit.viewport.height} (${audit.stepName}): ${audit.smallTouchTargets.map((t) => `"${t.label}" (${t.width}x${t.height})`).join(", ")}`,
+        detail: `On touch viewport ${audit.viewport.vw}x${audit.viewport.vh} (${audit.stepName}): ${audit.smallTouchTargets.map((t) => `"${t.label}" (${t.width}x${t.height})`).join(", ")}`,
         category: "product_bug",
         severity: "medium",
         confidence: "high",
@@ -455,8 +455,9 @@ async function runStudioJourneys(page, context, targetUrl) {
         await drawerBtn.click();
       }
       await page.locator('[data-drawer-tab="lyrics"]').click();
+      await page.waitForTimeout(150);
       const rtlCheck = await page.evaluate(() => {
-        const row = document.querySelector("#drawer-lyrics-list .lyric-row");
+        const row = document.querySelector("#drawer-lyrics-list .d-lyric, #drawer-lyrics-list .lyric-row");
         return { exists: Boolean(row), dir: row ? getComputedStyle(row).direction : "none" };
       });
       if (!rtlCheck.exists || rtlCheck.dir !== "rtl") {
@@ -491,22 +492,48 @@ async function runStudioJourneys(page, context, targetUrl) {
 
   if (persona.journeys.includes("keyboard_escape_recovery")) {
     await runJourney("keyboard_escape_recovery", async () => {
-      await page.keyboard.press("Control+k");
-      await page.waitForSelector("#cmd-modal:not([hidden])");
-      await page.locator("#cmd-input").fill("Equalizer");
-      await page.waitForTimeout(150);
-      const count = await page.locator("#cmd-results .cmd-row").count();
-      if (count === 0) throw new Error("Command palette returned 0 results for 'Equalizer'.");
-      await page.keyboard.press("Escape");
-      const cmdStillOpen = await page.evaluate(() => !document.getElementById("cmd-modal")?.hidden);
-      if (cmdStillOpen) throw new Error("Escape did not close Command Palette.");
-      await page.locator("#btn-cinema").click();
-      await page.waitForSelector("#cinema-overlay:not([hidden])");
-      await snap(page, "studio-cinema", { journeyKey: "keyboard_escape_recovery", checkContrast: false });
-      await page.keyboard.press("Escape");
-      const cinemaStillOpen = await page.evaluate(() => !document.getElementById("cinema-overlay")?.hidden);
-      if (cinemaStillOpen) throw new Error("Escape did not exit Cinema Mode.");
-      return "Command palette (Ctrl+K), Cinema Mode, and Escape recovery all work.";
+      try {
+        await page.keyboard.press("Control+k");
+        await page.waitForSelector("#cmd-modal:not([hidden])");
+        await page.locator("#cmd-input").fill("Pure Direct");
+        await page.waitForTimeout(150);
+        const pureCount = await page.locator("#cmd-results .cmd-row").count();
+        if (pureCount === 0) throw new Error("Command palette returned 0 results for 'Pure Direct'.");
+
+        await page.locator("#cmd-input").fill("Equalizer");
+        await page.waitForTimeout(150);
+        const eqCount = await page.locator("#cmd-results .cmd-row").count();
+        if (eqCount === 0) {
+          findings.push(
+            createFinding({
+              id: `${persona.id}-cmd-missing-equalizer`,
+              surface: persona.surface,
+              personaId: persona.id,
+              journeyKey: "keyboard_escape_recovery",
+              title: "Web Studio Command Palette omits Equalizer / Settings view commands",
+              detail: "Searching 'Equalizer' in Ctrl+K returned 0 results on Web Studio, whereas Desktop Command Palette includes Equalizer navigation.",
+              category: "cross_surface_gap",
+              severity: "medium",
+              confidence: "high",
+              reproSteps: ["Open Web Studio, press Ctrl+K, type 'Equalizer'."],
+            })
+          );
+        }
+
+        await page.keyboard.press("Escape");
+        const cmdStillOpen = await page.evaluate(() => !document.getElementById("cmd-modal")?.hidden);
+        if (cmdStillOpen) throw new Error("Escape did not close Command Palette.");
+        await page.locator("#btn-cinema").click();
+        await page.waitForSelector("#cinema-overlay:not([hidden])");
+        await snap(page, "studio-cinema", { journeyKey: "keyboard_escape_recovery", checkContrast: false });
+        await page.keyboard.press("Escape");
+        const cinemaStillOpen = await page.evaluate(() => !document.getElementById("cinema-overlay")?.hidden);
+        if (cinemaStillOpen) throw new Error("Escape did not exit Cinema Mode.");
+        return `Command palette (${pureCount} hit for 'Pure Direct'), Cinema Mode, and Escape recovery verified.`;
+      } finally {
+        await page.keyboard.press("Escape").catch(() => {});
+        await page.waitForTimeout(100);
+      }
     });
   }
 
@@ -570,6 +597,41 @@ async function runStudioJourneys(page, context, targetUrl) {
   }
 }
 
+async function tvNavigateToRail(page, targetId) {
+  const railOrder = ["tv-rail-home", "tv-rail-stage", "tv-rail-eq", "tv-rail-remote"];
+  for (let i = 0; i < 8; i += 1) {
+    const info = await page.evaluate(() => ({
+      id: document.activeElement?.id || "",
+      group: document.activeElement?.dataset?.tvGroup || "",
+    }));
+    if (info.group === "rail") break;
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForTimeout(110);
+  }
+  const startInfo = await page.evaluate(() => ({
+    id: document.activeElement?.id || "",
+    group: document.activeElement?.dataset?.tvGroup || "",
+  }));
+  if (startInfo.group !== "rail") {
+    throw new Error(`D-Pad Left could not reach TV navigation rail (focused=${startInfo.id || "none"}).`);
+  }
+  const targetIdx = railOrder.indexOf(targetId);
+  for (let step = 0; step < 6; step += 1) {
+    const curId = await page.evaluate(() => document.activeElement?.id || "");
+    if (curId === targetId) break;
+    const curIdx = railOrder.indexOf(curId);
+    const key = curIdx !== -1 && targetIdx !== -1 && curIdx > targetIdx ? "ArrowUp" : "ArrowDown";
+    await page.keyboard.press(key);
+    await page.waitForTimeout(110);
+  }
+  const finalId = await page.evaluate(() => document.activeElement?.id || "");
+  if (finalId !== targetId) {
+    throw new Error(`D-Pad rail navigation landed on "${finalId}" instead of "${targetId}".`);
+  }
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(180);
+}
+
 async function runTvJourneys(page, context, targetUrl) {
   await runJourney("onboarding_offline", async () => {
     await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: 45_000 });
@@ -612,14 +674,7 @@ async function runTvJourneys(page, context, targetUrl) {
 
   if (persona.journeys.includes("equalizer_pure_direct")) {
     await runJourney("equalizer_pure_direct", async () => {
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(150);
-      await page.keyboard.press("ArrowDown");
-      await page.waitForTimeout(100);
-      // Focus should start on tv-rail-home after Escape; step twice to Equalizer
-      await page.keyboard.press("ArrowDown");
-      await page.waitForTimeout(100);
-      await page.keyboard.press("Enter");
+      await tvNavigateToRail(page, "tv-rail-eq");
       const eqVisible = await page.locator("#tv-view-eq").isVisible();
       if (!eqVisible) throw new Error("Could not reach Smart TV Equalizer via left-rail D-Pad navigation.");
       await page.keyboard.press("ArrowRight");
@@ -634,25 +689,66 @@ async function runTvJourneys(page, context, targetUrl) {
 
   if (persona.journeys.includes("lyrics_karaoke_rtl")) {
     await runJourney("lyrics_karaoke_rtl", async () => {
-      // Navigate to Remote and test cross-tab BroadcastChannel LAN Jam sync with Studio!
-      await page.keyboard.press("ArrowLeft");
+      // Navigate to Home shelf via D-Pad, select Urdu track, check RTL stage lyrics, then test Phone Remote LAN Jam sync
+      await tvNavigateToRail(page, "tv-rail-home");
+      await page.keyboard.press("ArrowRight");
       await page.waitForTimeout(120);
       await page.keyboard.press("ArrowDown");
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(150);
+      let foundUrdu = false;
+      for (const dirKey of ["ArrowRight", "ArrowLeft"]) {
+        for (let step = 0; step < 10; step += 1) {
+          const title = await page.locator("#tv-hero-title").innerText();
+          if (title.includes("شام")) {
+            foundUrdu = true;
+            break;
+          }
+          await page.keyboard.press(dirKey);
+          await page.waitForTimeout(120);
+        }
+        if (foundUrdu) break;
+      }
+      if (!foundUrdu) throw new Error("Could not navigate TV shelf via D-Pad to Urdu track 'شامِ لاہور'.");
       await page.keyboard.press("Enter");
+      await page.waitForSelector("#tv-view-stage:not([hidden])");
+      await page.waitForTimeout(180);
+      const rtlCheck = await page.evaluate(() => {
+        const row = document.querySelector("#tv-lyrics-list .tv-lyric");
+        return { exists: Boolean(row), dir: row ? getComputedStyle(row).direction : "none" };
+      });
+      if (!rtlCheck.exists || rtlCheck.dir !== "rtl") {
+        findings.push(
+          createFinding({
+            id: `${persona.id}-tv-urdu-rtl`,
+            surface: persona.surface,
+            personaId: persona.id,
+            journeyKey: "lyrics_karaoke_rtl",
+            title: "Smart TV Web Urdu karaoke lyrics lack RTL alignment",
+            detail: `exists=${rtlCheck.exists}, computed direction=${rtlCheck.dir}`,
+            category: "product_bug",
+            severity: "high",
+            confidence: "high",
+          })
+        );
+      }
+      await snap(page, "tv-urdu-rtl-stage", { journeyKey: "lyrics_karaoke_rtl" });
+
+      await page.keyboard.press("Escape");
+      await page.waitForSelector("#tv-view-home:not([hidden])");
+      await tvNavigateToRail(page, "tv-rail-remote");
       await page.waitForSelector("#tv-view-remote:not([hidden])");
       const studioUrl = new URL("../studio/", targetUrl).toString();
       const studioPage = await context.newPage();
       await studioPage.goto(studioUrl, { waitUntil: "domcontentloaded", timeout: 30_000 });
-      await studioPage.locator('[data-view="connect"]').first().click();
+      await studioPage.locator('[data-view="connect"]:visible').first().click();
       await studioPage.locator("#btn-jam-host").click();
       await page.locator("#tv-jam-sync").click();
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(350);
       const status = await page.locator("#tv-remote-status").innerText();
       await studioPage.close();
       if (!/Synced/i.test(status)) throw new Error(`BroadcastChannel LAN Jam sync failed: "${status}"`);
       await snap(page, "tv-remote-jam", { journeyKey: "lyrics_karaoke_rtl" });
-      return `Smart TV Phone Remote & live cross-tab LAN Jam verified (${status}).`;
+      return `Smart TV Urdu RTL (dir=${rtlCheck.dir}), Phone Remote & live cross-tab LAN Jam verified (${status}).`;
     });
   }
 

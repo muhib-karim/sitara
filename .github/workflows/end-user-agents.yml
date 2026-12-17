@@ -273,11 +273,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
-            APK=$(ls apk-dir/*.apk | head -n 1)
-            node tests/ux-agents/android-agent.mjs \
-              --persona "${{ matrix.id }}" \
-              --apk "$APK" \
-              --out-dir "artifacts/ux-agents/${{ matrix.id }}"
+            node tests/ux-agents/android-agent.mjs --persona "${{ matrix.id }}" --apk "$(ls apk-dir/*.apk | head -n 1)" --out-dir "artifacts/ux-agents/${{ matrix.id }}"
       - name: Upload Android UX evidence
         if: always()
         uses: actions/upload-artifact@v5
@@ -319,7 +315,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           UX_AGENT_MODEL: ${{ vars.UX_AGENT_MODEL }}
         with:
-          api-level: 33
+          api-level: 36
           arch: x86_64
           target: android-tv
           profile: tv_1080p
@@ -327,11 +323,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
-            APK=$(ls apk-dir/*.apk | head -n 1)
-            node tests/ux-agents/android-agent.mjs \
-              --persona android-tv-10foot \
-              --apk "$APK" \
-              --out-dir artifacts/ux-agents/android-tv-10foot
+            node tests/ux-agents/android-agent.mjs --persona android-tv-10foot --apk "$(ls apk-dir/*.apk | head -n 1)" --out-dir artifacts/ux-agents/android-tv-10foot
       - name: Upload Android TV UX evidence
         if: always()
         uses: actions/upload-artifact@v5

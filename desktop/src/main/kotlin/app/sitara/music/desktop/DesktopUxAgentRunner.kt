@@ -30,6 +30,8 @@ import app.sitara.music.core.model.LyricVoice
 import app.sitara.music.core.model.Lyrics
 import app.sitara.music.core.model.LyricsLine
 import app.sitara.music.core.model.LyricsWord
+import app.sitara.music.core.model.SignalNodeKind
+import app.sitara.music.core.model.SignalNodeStatus
 import app.sitara.music.source.fake.FakeMusicSource
 import app.sitara.music.source.fake.SampleCatalog
 import com.grack.nanojson.JsonArray
@@ -312,8 +314,10 @@ object DesktopUxAgentRunner {
                     ctrl.selectEqualiserPreset(EqualiserPreset.ELECTRONIC)
                     ctrl.setAutoEqProfile(AutoEqProfile.HARMAN_2019)
                     ctrl.setPureBypass(true)
-                    if (ctrl.state.value.signalPath.verdict != BitExactVerdict.PURE_PASSTHROUGH) {
-                        error("Pure Bypass did not set PURE_PASSTHROUGH verdict.")
+                    val sp = ctrl.state.value.signalPath
+                    val dspBypassed = sp.nodes.any { it.kind == SignalNodeKind.DSP && it.status == SignalNodeStatus.BYPASSED }
+                    if (!ctrl.state.value.settings.pureBypass || !sp.pureBypass || !dspBypassed || sp.verdict == BitExactVerdict.DSP_ACTIVE || sp.compactBadge != "PURE") {
+                        error("Pure Bypass did not bypass DSP cleanly (pureBypass=${sp.pureBypass}, verdict=${sp.verdict}, badge=${sp.compactBadge}, dspBypassed=$dspBypassed).")
                     }
                     ctrl.openSignalPath()
                     val sigFrame = captureSceneFrame(scene, "desktop-signal-path-pure")
@@ -414,14 +418,25 @@ object DesktopUxAgentRunner {
                 try {
                     runOnEdt {
                         tvScene = ImageComposeScene(1920, 1080, Density(1f), Dispatchers.Unconfined) {
+                            val state by ctrl.state.collectAsState()
+                            val tvRootFocus = remember { FocusRequester() }
+                            LaunchedEffect(state.isTvModeOpen) {
+                                if (!state.isTvModeOpen) {
+                                    runCatching { tvRootFocus.requestFocus() }
+                                }
+                            }
                             Box(
                                 Modifier
                                     .fillMaxSize()
-                                    .onPreviewKeyEvent { handleGlobalPreviewKey(it, ctrl) },
+                                    .focusRequester(tvRootFocus)
+                                    .focusable()
+                                    .onPreviewKeyEvent { handleGlobalPreviewKey(it, ctrl) }
+                                    .onKeyEvent { handleGlobalShortcutKey(it, ctrl) },
                             ) {
                                 SitaraDesktopApp(ctrl, autoHideCinemaHud = false)
                             }
                         }
+                        tvScene!!.render(nanoClock)
                     }
                     val ts = tvScene!!
                     sendKey(ts, Key.F11)

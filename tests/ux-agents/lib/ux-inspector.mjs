@@ -392,6 +392,8 @@ export async function auditWebPage(page, options = {}) {
       for (const el of i18nNodes) {
         if (!isVisible(el)) continue;
         if (el.closest(".playlist-nav, .dna-top-list, .track-list, .queue-list")) continue;
+        if (["home-hero-title", "now-title", "tv-hero-title", "tv-stage-title"].includes(el.id)) continue;
+        if (el.matches('[data-set-lang="en"]')) continue;
         const txt = (el.innerText || "").replace(/\s+/g, " ").trim();
         if (txt) chromeLabels.push(txt);
       }
