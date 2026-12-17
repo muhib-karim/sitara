@@ -26,10 +26,10 @@
 
   const PLATFORMS = {
     android: {
-      heading: "Material Liquid Glass built on C++ Oboe and JNI.",
+      heading: "Material Liquid Glass built on Kotlin, Media3, and Rust JNI.",
       lead: "Native 10-band biquad EQ, AutoEQ headphone compensation, Pure Direct bypass, AGSL shaders, and local FLAC plus YouTube library parity.",
       specs: [
-        ["Audio Engine", "C++ NEON biquad pipeline with zero-allocation Oboe and AudioTrack buffers"],
+        ["Audio Engine", "Media3 ExoPlayer with Rust JNI StudioDspChain (10-band EQ, Sing, Crossfeed) and USB DAC routing"],
         ["Karaoke Core", "Six-script offline transliteration in Rust JNI with word-level sweep"],
         ["Library & Mix", "Camelot harmonic AutoMix, SponsorBlock skip, and four editorial poster styles"],
       ],
@@ -53,7 +53,7 @@
     },
     desktop: {
       heading: "Skiko Metal, Vulkan, and DirectX workstation for macOS, Windows, and Linux.",
-      lead: "Compose Multiplatform desktop client with mpv JSON-IPC audio, 12-band equalizer, AutoEQ, SponsorBlock, and Discord Rich Presence.",
+      lead: "Compose Multiplatform desktop client with mpv JSON-IPC audio, 10-band equalizer, AutoEQ, SponsorBlock, and Discord Rich Presence.",
       specs: [
         ["Audio Backend", "mpv Unix socket and Windows named pipe telemetry with lavfi DSP chains"],
         ["Shader Stage", "Real-time SkSL multi-chromatic ambient field scaled by live FFT energy"],
@@ -79,7 +79,7 @@
     },
     web: {
       heading: "Zero-install Web Studio PWA powered by WebGL2 and Rust WASM.",
-      lead: "Play local FLAC, Opus, MP3, or WAV files in the browser with Signal Path verification, AutoEQ, LAN Jam, and Poster Studio.",
+      lead: "Play local FLAC, Opus, MP3, or WAV files in desktop, mobile, and iOS/iPadOS Safari browsers with Signal Path verification, AutoEQ, LAN Jam, and Poster Studio.",
       specs: [
         ["WASM Core", "Pre-warmed Rust trigram index searches 100k tracks in microseconds"],
         ["WebAudio Graph", "10-band peaking filters, Bauer crossfeed, Mid-Side vocal cut, and Pure bypass"],
@@ -115,14 +115,14 @@
   ];
 
   const COMPARE_ROWS = [
-    ["Platforms", "Android, Tablet, Desktop, TV, Web PWA", "Android", "Android", "Android, iOS", "Android", "Android", "All major", "All major", "All major"],
-    ["10-Band EQ + AutoEQ", "Yes (C++ / lavfi / WebAudio + AutoEQ)", "Basic EQ", "System EQ", "Basic EQ", "System EQ", "System EQ", "5/6-band preset", "No built-in EQ", "System preset"],
+    ["Platforms", "Android, Tablet, Desktop, TV, Web PWA (iOS via PWA; native iOS next)", "Android, Android TV", "Android, iOS (.ipa), Desktop", "Android, iOS (.ipa), Desktop", "Android, iOS (.ipa), Desktop", "Android", "All major", "All major", "All major"],
+    ["10-Band EQ + AutoEQ", "Yes (Rust JNI / lavfi / WebAudio + AutoEQ)", "10-band EQ", "System EQ", "Custom EQ", "10-band EQ + AutoEQ", "System EQ", "5/6-band preset", "No built-in EQ", "System preset"],
     ["Pure Direct Bypass", "Yes (live Signal Path audit)", "No", "No", "No", "No", "No", "No", "Bit-perfect USB", "No"],
     ["6-Script Offline Karaoke", "Yes (Rust WASM + word sweep)", "No", "Synced LRC", "Synced LRC", "Synced LRC", "Synced LRC", "Line lyrics", "Line lyrics", "Syllable online"],
-    ["Smart TV 10-Foot Mode", "Yes (D-Pad + Gamepad + LAN Remote)", "No", "No", "No", "No", "No", "TV app", "TV app", "Apple TV app"],
+    ["Smart TV 10-Foot Mode", "Yes (Android TV + Desktop TV + Smart TV Web)", "Yes (BitChordTV)", "No", "No", "No", "No", "TV app", "TV app", "Apple TV app"],
     ["Editorial Poster Export", "4 high-DPI styles (Skia / Canvas)", "No", "Basic card", "No", "Basic share", "Basic share", "Basic share", "Basic share", "No"],
     ["Audio Source Truth", "Local FLAC/ALAC + standard AAC/Opus YT", "Local lossless", "YT standard", "Local + YT", "YT standard", "YT standard", "Lossy Vorbis/AAC", "FLAC/HiRes paid", "ALAC/Lossless paid"],
-    ["License & Telemetry", "GPL-3.0 open source, zero trackers", "Proprietary", "GPL-3.0", "Open source", "GPL-3.0", "GPL-3.0", "Closed + tracking", "Closed", "Closed"],
+    ["License & Telemetry", "GPL-3.0 open source, zero trackers", "GPL-3.0", "GPL-3.0", "GPL-3.0", "GPL-3.0", "GPL-3.0", "Closed + tracking", "Closed", "Closed"],
   ];
 
   /* 6 Non-Latin Scripts for Live Transliteration Lab */

@@ -63,13 +63,13 @@
 
 ## Performance & Competitive Advantage
 
-Sitara **v6.0.0** outperforms **BitChord, Metrolist, Meld, Spotify, Tidal, and Apple Music** across multi-surface reach (including Android TV Leanback, Desktop Big-Picture TV, and Smart TV Web), local DSP transparency, zero-cloud privacy, and native Rust SIMD128/JNI performance:
+Sitara **v6.0.0** focuses on three-surface TV reach (Android TV Leanback, Desktop Big-Picture TV, and Smart TV Web), a zero-install WebGL2 + SIMD128 WASM Studio PWA (also installable on iOS/iPadOS Safari while native iOS `.ipa` arrives in `v7.0.0`), Photon DSP transparency, zero-cloud privacy, and native Rust SIMD128/JNI performance alongside **BitChord, Metrolist, Meld, Spotify, Tidal, and Apple Music**:
 
 | Capability | Sitara v6.0.0 | BitChord | Metrolist | Meld | Spotify / Apple / Tidal |
 | --- | :---: | :---: | :---: | :---: | :---: |
-| **Seven Surfaces from One Core** | **Phone · Tablet · Android TV · Desktop · Big-Picture TV · WebGL2 PWA · Smart TV Web** | Android only | Android only | Android only | Closed apps *(no open PWA or FOSS TV/desktop)* |
+| **Platform & TV Reach** | **Phone · Tablet · Android TV · Desktop · Big-Picture TV · WebGL2 PWA (iOS/iPadOS Safari) · Smart TV Web** *(native `.ipa` next)* | Android · Android TV *(GPL-3.0)* | Android · iOS (`.ipa`) · Desktop *(GPL-3.0)* | Android · iOS (`.ipa`) · Desktop *(GPL-3.0)* | Closed native & TV apps *(no open PWA)* |
 | **DSP Transparency & Pure Bypass** | **Photon Signal Path + -14 LUFS + 1-tap Pure Bypass** | ~ | — | — | Opaque / OS dependent |
-| **AutoEQ + 10-Band + Crossfeed + Sing** | **All 4 built-in** *(LR4 190 Hz + Bauer bs2b)* | 10-band EQ only | Partial EQ | Partial EQ | Fixed presets / closed codecs |
+| **AutoEQ + 10-Band + Crossfeed + Sing** | **All 4 built-in** *(LR4 190 Hz + Bauer bs2b)* | 10-band EQ only | System EQ | Custom EQ | Fixed presets / closed codecs |
 | **SponsorBlock Audio Segment Skip** | **Y** *(SHA-256 privacy prefix + scrubber markers)* | ~ | ~ | ~ | — |
 | **Offline 6-Script Karaoke & TTML** | **বাংলা · हिन्दी · اردو RTL · 日本語 · 한국어 · Кириллица** | ~ | Partial | — | Closed / account-locked |
 | **Harmonic Camelot DJ & A–B Practice Loop** | **Goertzel 1A–12B + BPM + A–B bounds** | — | — | — | — *(cloud-only mix)* |
