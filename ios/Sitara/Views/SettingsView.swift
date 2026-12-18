@@ -10,10 +10,12 @@ struct SettingsView: View {
     var onOpenPosterStudio: (() -> Void)? = nil
     var onOpenTasteDna: (() -> Void)? = nil
 
+    private enum BackupStatus { case exported(Int), restored, invalid }
+
     @State private var showTasteDna = false
     @State private var showBackupImporter = false
     @State private var exportedBackupUrl: URL?
-    @State private var exportedBackupBytes: Int?
+    @State private var backupStatus: BackupStatus?
 
     var body: some View {
         ScrollView {
@@ -44,9 +46,7 @@ struct SettingsView: View {
             if case .success(let url) = result {
                 let acc = url.startAccessingSecurityScopedResource(); defer { if acc { url.stopAccessingSecurityScopedResource() } }
                 if let data = try? Data(contentsOf: url) {
-                    backupSummaryText = store.importBackupJsonData(data)
-                        ? store.l("backup_restored", en: "Backup restored cleanly.", bn: "ব্যাকআপ সফলভাবে রিস্টোর হয়েছে।")
-                        : store.l("backup_invalid", en: "Invalid or unsupported backup file.", bn: "ব্যাকআপ ফাইলটি সঠিক নয়।")
+                    backupStatus = store.importBackupJsonData(data) ? .restored : .invalid
                 }
             }
         }
@@ -158,14 +158,15 @@ struct SettingsView: View {
                 CarbonPillButton(title: store.l("backup_import", en: "Restore JSON", bn: "ব্যাকআপ ইমপোর্ট"), isProminent: false,
                                  fullWidth: true, identifier: "settings-import-backup", tokens: tokens) { showBackupImporter = true }
             }
-            if let exportedBackupBytes {
+            if let backupStatus {
                 HStack {
-                    Text("\(store.l("backup_exported", en: "Exported v2 JSON", bn: "ব্যাকআপ JSON প্রস্তুত")) · \(store.likedIds.count) / \(store.playlists.count) · \(max(1, exportedBackupBytes / 1024)) KB")
-                        .font(.caption.monospacedDigit()).foregroundStyle(tokens.pureEmerald)
+                    Text(backupStatusLabel(backupStatus)).font(.caption.monospacedDigit()).foregroundStyle(tokens.pureEmerald)
                     Spacer()
                     if let exportedBackupUrl {
                         ShareLink(item: exportedBackupUrl) {
-                            Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44)
+                            Image(systemName: "square.and.arrow.up")
+                                .accessibilityHidden(true)
+                                .frame(width: 44, height: 44)
                         }
                         .accessibilityLabel(store.l("share", en: "Share", bn: "শেয়ার"))
                     }
@@ -193,11 +194,22 @@ struct SettingsView: View {
         }
     }
 
+    private func backupStatusLabel(_ status: BackupStatus) -> String {
+        switch status {
+        case .exported(let bytes):
+            return "\(store.l("backup_exported", en: "Exported v2 JSON", bn: "ব্যাকআপ JSON প্রস্তুত")) · \(store.likedIds.count) / \(store.playlists.count) · \(max(1, bytes / 1024)) KB"
+        case .restored:
+            return store.l("backup_restored", en: "Backup restored cleanly.", bn: "ব্যাকআপ সফলভাবে রিস্টোর হয়েছে।")
+        case .invalid:
+            return store.l("backup_invalid", en: "Invalid or unsupported backup file.", bn: "ব্যাকআপ ফাইলটি সঠিক নয়।")
+        }
+    }
+
     private func exportBackup() {
         let data = store.exportBackupJsonData()
         let outUrl = FileManager.default.temporaryDirectory.appendingPathComponent("sitara-backup-v2.json")
         _ = try? data.write(to: outUrl, options: .atomic); exportedBackupUrl = outUrl
-        exportedBackupBytes = data.count
+        backupStatus = .exported(data.count)
     }
 }
 
