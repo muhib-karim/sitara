@@ -5,9 +5,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 cd "${REPO_ROOT}"
 
-# Cargo.toml sets `strip = "symbols"` for release cdylib/WASM size; disable stripping
-# so Apple static archives retain exported C-ABI symbols for ld and `nm -gU`.
+# Cargo.toml sets `strip = "symbols"` and `lto = "fat"` for release cdylib/WASM size.
+# On iOS staticlib archives, disable LTO, bitcode embedding, and symbol stripping so
+# Rust 1.100 (LLVM 23) emits pure arm64 Mach-O object files without LLVM bitcode segments
+# that conflict with Xcode 16.x's older LLVM reader during `nm` / linking.
 export CARGO_PROFILE_RELEASE_STRIP=none
+export CARGO_PROFILE_RELEASE_LTO=false
+export RUSTFLAGS="-C embed-bitcode=no ${RUSTFLAGS:-}"
 
 MANIFEST_PATH="rust/sitara-core/Cargo.toml"
 HEADERS_DIR="rust/sitara-core/include"
@@ -34,15 +38,30 @@ verify_exports() {
         echo "ERROR: Expected static archive not found: ${archive}" >&2
         exit 1
     fi
-    local syms
-    syms="$(nm -gU "${archive}")"
+    local syms nm_status=0
+    syms="$(nm -gU "${archive}" 2>&1)" || nm_status=$?
+    if [[ "${nm_status}" -ne 0 ]]; then
+        echo "==> Full-archive nm exited ${nm_status}; inspecting sitara_core Mach-O objects directly..." >&2
+        local tmpdir abs_archive
+        tmpdir="$(mktemp -d)"
+        abs_archive="$(cd "$(dirname "${archive}")" && pwd)/$(basename "${archive}")"
+        (
+            cd "${tmpdir}"
+            ar x "${abs_archive}"
+            file sitara_core*.o
+            nm -gU sitara_core*.o
+        ) > "${tmpdir}/syms.txt"
+        syms="$(cat "${tmpdir}/syms.txt")"
+        rm -rf "${tmpdir}"
+    fi
     for sym in _sitara_studio_dsp_new _sitara_library_index_new_packed _sitara_parse_lyrics_json; do
         if ! grep -Eq "(^|[[:space:]])${sym}([[:space:]]|\$)" <<< "${syms}"; then
             echo "ERROR: Missing exported symbol ${sym} in ${archive}" >&2
+            echo "${syms}" | head -n 40 >&2
             exit 1
         fi
     done
-    echo "==> Verified C-ABI exports in ${archive}"
+    echo "==> Verified C-ABI exports in ${archive} (nm_status=${nm_status})"
 }
 
 verify_exports "${IOS_DEVICE_LIB}"
