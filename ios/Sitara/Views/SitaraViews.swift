@@ -726,7 +726,7 @@ private struct SponsorScrubberView: View {
 }
 struct SignalPathSheet: View {
     @Environment(SitaraStore.self) private var store; @Environment(\.sitaraTokens) private var tokens; @Environment(\.dismiss) private var dismiss
-    private func statusBadge(_ st: SignalNode.Status) -> (Color, String) { st == .pure ? (tokens.pureEmerald, store.t("status_pure")) : (st == .bypassed ? (tokens.textMuted, store.t("status_bypassed")) : (tokens.signalGold, store.t("status_active"))) }
+    private func statusBadge(_ st: SignalNodeStatus) -> (Color, String) { st == .pure ? (tokens.pureEmerald, store.t("status_pure")) : (st == .bypassed ? (tokens.textMuted, store.t("status_bypassed")) : (tokens.signalGold, store.t("status_active"))) }
     var body: some View {
         let path = store.signalPath
         SitaraModalShell(title: store.t("signal_path"), dismissLabel: store.t("done"), cancel: false, tokens: tokens, dismiss: dismiss) {
