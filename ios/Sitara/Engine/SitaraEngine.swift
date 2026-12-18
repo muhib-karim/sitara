@@ -420,8 +420,16 @@ actor YouTubeMusicClient {
         return (r["flexColumns"] as? [[String: Any]]).flatMap { pathArr($0.first, "musicResponsiveListItemFlexColumnRenderer", "text", "runs") }?.compactMap { pathDict($0, "navigationEndpoint", "watchEndpoint")?["videoId"] as? String }.first(where: isVid)
     }
     private static func largestArt(_ ts: [[String: Any]]) -> String? {
-        guard var raw = (ts.max { ((($0["width"] as? NSNumber)?.int64Value ?? 0) * (($0["height"] as? NSNumber)?.int64Value ?? 0)) < ((($1["width"] as? NSNumber)?.int64Value ?? 0) * (($1["height"] as? NSNumber)?.int64Value ?? 0)) }?["url"] as? String)?.nonEmpty else { return nil }
-        if let r = raw.range(of: #"=w\d+-h\d+"#, options: .regularExpression) { raw.replaceSubrange(r, with: "=w544-h544") }; if let r = raw.range(of: #"=s\d+(?=-|$)"#, options: .regularExpression) { raw.replaceSubrange(r, with: "=s544") }; return raw
+        func px(_ m: [String: Any]) -> Int64 {
+            let w = (m["width"] as? NSNumber)?.int64Value ?? 0
+            let h = (m["height"] as? NSNumber)?.int64Value ?? 0
+            return w * h
+        }
+        guard let best = ts.max(by: { px($0) < px($1) }),
+              var raw = (best["url"] as? String)?.nonEmpty else { return nil }
+        if let r = raw.range(of: #"=w\d+-h\d+"#, options: .regularExpression) { raw.replaceSubrange(r, with: "=w544-h544") }
+        if let r = raw.range(of: #"=s\d+(?=-|$)"#, options: .regularExpression) { raw.replaceSubrange(r, with: "=s544") }
+        return raw
     }
     private static func joinRuns(_ r: [[String: Any]]) -> String { r.compactMap { $0["text"] as? String }.joined() }
     private static func beforeSep(_ runs: [[String: Any]]) -> String { var o = ""; for r in runs { let tx = r["text"] as? String ?? ""; let t = tx.trimmingCharacters(in: .whitespaces); if t == "•" || t == "·" || tx == " • " { break }; o += tx }; return o.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -477,7 +485,12 @@ actor LyricsAndSponsorClient {
     }
     private func lrclib(_ u: String, _ q: [(String, String)], _ dur: Double) async -> [LyricLine]? { guard let url = SitaraNet.url("\(Self.lrclibBase)\(u)", query: q), let (d, st) = try? await SitaraNet.fetch(session: session, url: url, headers: ["User-Agent": Self.userAgent], timeout: 10.0), (200...299).contains(st) else { return nil }; let p = Self.parseLrclibResponse(d, durationSec: dur); return p.isEmpty ? nil : p }
     private func fetchLrclibGet(_ t: String, _ a: String, _ dur: Double) async -> [LyricLine]? { var q = [("track_name", t), ("artist_name", a)]; if dur > 1 { q.append(("duration", String(Int(dur.rounded())))) }; return await lrclib("/api/get", q, dur) }
-    private func fetchLrclibSearch(_ t: String, _ a: String, _ dur: Double) async -> [LyricLine]? { var q = [("track_name", t)]; if !a.isEmpty { q.append(("artist_name", a)) }; return await lrclib("/api/search", q, dur) ?? (await lrclib("/api/search", [("q", [t, a].filter { !$0.isEmpty }.joined(separator: " "))], dur)) }
+    private func fetchLrclibSearch(_ t: String, _ a: String, _ dur: Double) async -> [LyricLine]? {
+        var q = [("track_name", t)]
+        if !a.isEmpty { q.append(("artist_name", a)) }
+        if let hit = await lrclib("/api/search", q, dur) { return hit }
+        return await lrclib("/api/search", [("q", [t, a].filter { !$0.isEmpty }.joined(separator: " "))], dur)
+    }
     private static func sha256Hex(_ t: String) -> String { SHA256.hash(data: Data(t.utf8)).map { String(format: "%02x", $0) }.joined() }
     private static func dval(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue ?? (v as? String).flatMap(Double.init) }
     private static func bestMatch(_ rs: [[String: Any]], _ dur: Double) -> [String: Any]? { let near = dur > 0 ? rs.filter { ($0["duration"].flatMap(dval)).map { $0 > 0 && abs($0 - dur) <= 2.0 } ?? false } : []; let pool = near.isEmpty ? rs : near; return pool.first { !(($0["syncedLyrics"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) } ?? pool.first { !(($0["plainLyrics"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) } }
@@ -565,7 +578,12 @@ actor LyricsAndSponsorClient {
     var signalPath: AudioSignalPath {
         let t = currentTrack; let hz = telemetry.sampleRateHz > 0 ? telemetry.sampleRateHz : 48_000; let khz = hz % 1_000 == 0 ? "\(hz / 1_000) kHz" : String(format: "%.1f kHz", Double(hz) / 1_000); let route = telemetry.outputRouteLabel; let bt = route.lowercased().contains("bluetooth") || route.lowercased().contains("airpods"); let loc = t?.isLocal ?? false; let yt = t?.isYouTube ?? false; var st: [String] = []
         if eqEnabled && (eqBandsDb.contains { abs($0) > 0.05 } || abs(preampDb) > 0.05) { st.append("10-band EQ") }; if autoEq != .off { st.append("AutoEQ") }; if spatialWidth > 0.01 { st.append("Spatial \(Int((spatialWidth * 100).rounded()))%") }; if bassWarmth > 0.01 { st.append("Warmth \(Int((bassWarmth * 100).rounded()))%") }; if vocalCut > 0.01 { st.append("Sing \(Int((vocalCut * 100).rounded()))%") }; if crossfeed != .off { st.append("Crossfeed \(crossfeed.label)") }
-        let active = !pureBypass && !st.isEmpty; let badge = pureBypass ? "PURE" : (active ? "DSP" : "UNITY"); let reason = bt ? "Bluetooth wireless transport re-encodes audio before reaching your headphones." : active ? "Shaped cleanly in 32-bit float by \(st.joined(separator: ", "))." : pureBypass ? (telemetry.isHardwareDac ? "Pure Direct USB DAC passthrough active." : "Pure Direct engaged — Sitara DSP bypassed cleanly.") : "Unity Sitara Studio DSP; handed cleanly to \(route)."
+        let active = !pureBypass && !st.isEmpty; let badge = pureBypass ? "PURE" : (active ? "DSP" : "UNITY")
+        let reason: String
+        if bt { reason = "Bluetooth wireless transport re-encodes audio before reaching your headphones." }
+        else if active { reason = "Shaped cleanly in 32-bit float by \(st.joined(separator: ", "))." }
+        else if pureBypass { reason = telemetry.isHardwareDac ? "Pure Direct USB DAC passthrough active." : "Pure Direct engaged — Sitara DSP bypassed cleanly." }
+        else { reason = "Unity Sitara Studio DSP; handed cleanly to \(route)." }
         return AudioSignalPath(verdictReason: reason, bitDepthLabel: "32-bit", compactBadge: badge, sampleRateHz: hz, channelCount: 2, camelotKey: telemetry.camelotKey.isEmpty ? t?.camelotKey : telemetry.camelotKey, nodes: [
             SignalNode(title: "Source · \(t?.formatLabel ?? "OPUS 160K")", detail: loc ? "Local PCM / Files source" : (yt ? "YouTube Music adaptive stream" : "Studio waveform synthesizer"), status: loc ? .pure : .processed), SignalNode(title: "Audio decoder", detail: loc ? "AVAudioFile float32 converter" : (yt ? "AVPlayer adaptive media decoder" : "Real-time harmonic oscillator"), status: .pure),
             SignalNode(title: "PCM pipeline", detail: "\(khz) · 32-bit float · Stereo", status: .pure), SignalNode(title: "Sitara Studio DSP", detail: pureBypass ? "Pure bypass active — zero-copy passthrough" : (active ? st.joined(separator: " · ") : "Unity gain — bit-exact passthrough"), status: pureBypass ? .bypassed : (active ? .processed : .pure)),
@@ -580,7 +598,17 @@ actor LyricsAndSponsorClient {
             let chrono = peak.map { (5...10).contains($0) ? "Dawn Listener" : (11...16).contains($0) ? "Daytime Flow" : (17...20).contains($0) ? "Golden Hour" : "Night Owl" } ?? "Uncharted"
             let share = Int((Double(top.first?.plays ?? 0) * 100 / Double(max(1, total))).rounded()); let div = max(10, min(100, min(60, ac.count * 12) + min(40, uids.count * 4) - (share > 65 ? 15 : 0)))
             let pure = max(0, min(100, Int((Double(purePlayCount) * 100 / Double(max(1, total))).rounded()))); let night = peak.map { $0 >= 22 || $0 <= 4 } ?? false
-            let arch = sig == "Bass-Sculpted" ? "Bass Architect" : sig == "Spatial Stage" ? "Soundstage Voyager" : night && sig == "Studio Flat" ? "Midnight Audiophile" : night ? "Nocturne Listener" : div >= 75 ? "Deep Explorer" : share >= 50 ? "Devoted Purist" : (peak.map { (5...10).contains($0) } ?? false) ? "Solar Voyager" : sig == "Studio Flat" ? "Acoustic Purist" : "Harmonic Curator"
+            let isDawn = peak.map { (5...10).contains($0) } ?? false
+            let arch: String
+            if sig == "Bass-Sculpted" { arch = "Bass Architect" }
+            else if sig == "Spatial Stage" { arch = "Soundstage Voyager" }
+            else if night && sig == "Studio Flat" { arch = "Midnight Audiophile" }
+            else if night { arch = "Nocturne Listener" }
+            else if div >= 75 { arch = "Deep Explorer" }
+            else if share >= 50 { arch = "Devoted Purist" }
+            else if isDawn { arch = "Solar Voyager" }
+            else if sig == "Studio Flat" { arch = "Acoustic Purist" }
+            else { arch = "Harmonic Curator" }
             report = SonicDnaReport(archetype: arch, chronotype: chrono, soundSignature: sig, totalPlays: total, diversityScore: div, pureRatioPct: pure, topArtists: Array(top))
         }; cachedDnaKey = key; cachedDnaReport = report; return report
     }
