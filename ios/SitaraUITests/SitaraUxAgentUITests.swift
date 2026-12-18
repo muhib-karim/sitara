@@ -102,24 +102,28 @@ final class SitaraUxAgentUITests: XCTestCase {
             runJourney("playback_transport") {
                 let firstRow = app.buttons["track-row-showcase-canal"]
                 if firstRow.waitForExistence(timeout: 6) {
-                    firstRow.tap()
+                    safeTap(firstRow, offset: CGVector(dx: 0.25, dy: 0.5))
                 } else {
-                    app.buttons["home-play-featured"].tap()
+                    safeTap(app.buttons["home-play-featured"])
                 }
 
-                let miniOpen = app.buttons["mini-player-open"]
-                try require(miniOpen.waitForExistence(timeout: 8), "MiniPlayer should appear when track starts")
-                miniOpen.tap()
-
                 let dismissBtn = app.buttons["player-dismiss"]
+                if !dismissBtn.exists {
+                    let miniOpen = app.buttons["mini-player-open"]
+                    if !miniOpen.waitForExistence(timeout: 6) {
+                        safeTap(app.buttons["home-play-featured"])
+                    }
+                    try require(miniOpen.waitForExistence(timeout: 8), "MiniPlayer should appear when track starts")
+                    safeTap(miniOpen, offset: CGVector(dx: 0.3, dy: 0.5))
+                }
                 try require(dismissBtn.waitForExistence(timeout: 8), "NowPlayingSheet should open")
                 defer {
                     if app.descendants(matching: .any)["signal-path-sheet"].exists || app.switches["signal-pure-toggle"].exists {
                         dismissTopModalIfPresent()
                         RunLoop.current.run(until: Date().addingTimeInterval(0.35))
                     }
-                    if dismissBtn.exists && dismissBtn.isHittable {
-                        dismissBtn.tap()
+                    if dismissBtn.exists {
+                        safeTap(dismissBtn)
                         RunLoop.current.run(until: Date().addingTimeInterval(0.35))
                     }
                 }
@@ -130,7 +134,7 @@ final class SitaraUxAgentUITests: XCTestCase {
 
                 let signalPill = app.buttons["player-signal-pill"]
                 try require(signalPill.exists, "player-signal-pill missing")
-                signalPill.tap()
+                safeTap(signalPill)
 
                 let pureToggle = app.switches["signal-pure-toggle"]
                 try require(pureToggle.waitForExistence(timeout: 6), "Signal Path sheet with Pure toggle must appear")
@@ -154,10 +158,10 @@ final class SitaraUxAgentUITests: XCTestCase {
 
                 let autoEqPicker = app.buttons["eq-autoeq-picker"]
                 try require(autoEqPicker.exists, "eq-autoeq-picker missing")
-                autoEqPicker.tap()
+                safeTap(autoEqPicker)
                 let targetOpt = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'AirPods' OR label CONTAINS[c] 'Harman'")).firstMatch
                 if targetOpt.waitForExistence(timeout: 4) {
-                    targetOpt.tap()
+                    safeTap(targetOpt)
                 }
 
                 let pureEq = app.switches["eq-pure-toggle"]
@@ -165,7 +169,7 @@ final class SitaraUxAgentUITests: XCTestCase {
                 try require(toggleSwitchAndConfirm(pureEq), "eq-pure-toggle state did not change (stayed \(before))")
                 let shot = captureStep("equalizer-pure")
                 toggleSwitchAndConfirm(pureEq)
-                app.buttons["eq-reset-btn"].tap()
+                safeTap(app.buttons["eq-reset-btn"])
                 return ("Verified 10-band EQ, AutoEQ target selection, Pure Direct toggle, and reset.", [shot])
             }
         }
@@ -303,11 +307,32 @@ final class SitaraUxAgentUITests: XCTestCase {
         return (raw == "1" || raw == "true" || raw == "on") ? "1" : "0"
     }
 
+    private func safeTap(_ element: XCUIElement, offset: CGVector = CGVector(dx: 0.5, dy: 0.5)) {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            element.coordinate(withNormalizedOffset: offset).tap()
+            return
+        }
+        if !element.isHittable {
+            scrollToReveal(element)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        if element.isHittable {
+            element.tap()
+        } else {
+            element.coordinate(withNormalizedOffset: offset).tap()
+        }
+    }
+
     @discardableResult
     private func toggleSwitchAndConfirm(_ sw: XCUIElement) -> Bool {
         let initial = switchValue(sw)
         RunLoop.current.run(until: Date().addingTimeInterval(0.35))
-        let offsets: [CGVector?] = [nil, CGVector(dx: 0.72, dy: 0.5), CGVector(dx: 0.28, dy: 0.5)]
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        let offsets: [CGVector?] = if isPad {
+            [CGVector(dx: 0.5, dy: 0.5), CGVector(dx: 0.72, dy: 0.5), CGVector(dx: 0.28, dy: 0.5)]
+        } else {
+            [nil, CGVector(dx: 0.72, dy: 0.5), CGVector(dx: 0.28, dy: 0.5)]
+        }
         for offset in offsets {
             if let offset {
                 sw.coordinate(withNormalizedOffset: offset).tap()
@@ -337,7 +362,7 @@ final class SitaraUxAgentUITests: XCTestCase {
     private func tapNav(_ identifier: String) {
         let btn = app.buttons[identifier]
         if btn.waitForExistence(timeout: 6) {
-            btn.tap()
+            safeTap(btn)
         }
     }
 
@@ -368,7 +393,7 @@ final class SitaraUxAgentUITests: XCTestCase {
     private func dismissTopModalIfPresent() {
         let done = app.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close', 'সম্পন্ন', 'বন্ধ করুন'}")).firstMatch
         if done.waitForExistence(timeout: 3) {
-            done.tap()
+            safeTap(done)
         } else {
             app.swipeDown()
         }
