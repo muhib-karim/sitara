@@ -110,6 +110,12 @@
 
 <div align="center">
 
+### Native iOS & iPadOS (iPhone 16 Pro Max · SwiftUI + Metal)
+
+| Home *(Carbon Dark)* | Now Playing & SponsorBlock | Signal Path *(Pure Direct)* | Bangla Lyrics *(Rust Translit)* | Urdu RTL Lyrics | Settings *(Archival Light)* |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/ios_home_dark.png" alt="Sitara v7.0.0 iOS Home in Carbon Dark" width="140"> | <img src="docs/screenshots/ios_player_dark.png" alt="Sitara v7.0.0 iOS Now Playing with Signal Path and SponsorBlock" width="140"> | <img src="docs/screenshots/ios_signal_path_dark.png" alt="Sitara v7.0.0 iOS 5-node Signal Path Pure Direct sheet" width="140"> | <img src="docs/screenshots/ios_lyrics_bn_dark.png" alt="Sitara v7.0.0 iOS Bangla karaoke lyrics with offline Rust transliteration" width="140"> | <img src="docs/screenshots/ios_lyrics_ur_rtl_dark.png" alt="Sitara v7.0.0 iOS Urdu RTL karaoke lyrics" width="140"> | <img src="docs/screenshots/ios_settings_light.png" alt="Sitara v7.0.0 iOS Settings in Archival Gallery Paper light mode" width="140"> |
+
 ### Living Room TV & Adaptive Large Screens
 
 | Android TV Leanback Home | Android TV Cinema Lyrics | Desktop Big-Picture TV Mode | Smart TV 10-Foot Web App | Tablet Adaptive Home |
@@ -132,7 +138,7 @@
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/home_dark.png" alt="Home in Carbon Dark" width="140"> | <img src="docs/screenshots/player_dark.png" alt="Now Playing on AGSL mesh with Signal Path pill" width="140"> | <img src="docs/screenshots/audio_pipeline_dark.png" alt="5-Node Audiophile Signal Path sheet" width="140"> | <img src="docs/screenshots/lyrics_dark.png" alt="Synced lyrics stage with word sweep" width="140"> | <img src="docs/screenshots/lyric_card_vinyl_dark.png" alt="Vinyl style Lyrics Poster card" width="140"> | <img src="docs/screenshots/stats_dark.png" alt="Stats with Zero-Cloud Sonic DNA" width="140"> | <img src="docs/screenshots/equaliser_dark.png" alt="Equalizer with AutoEQ profiles" width="140"> |
 
-<sub>Verified on Colab cloud compute (`cargo test` 17/17 + wasm 18/18, `bench_parity.mjs` `PARITY_OK`, OpenJDK 21 `SitaraNativeCore` JNI probe, `ktlint 1.8.0` 0 errors, `:core:common:test`, `:core:designsystem:testDebugUnitTest`, `:feature:player:testDebugUnitTest`, `:desktop:test`, `7/7` Desktop `2880x1800` HiDPI renders, `:desktop:runDesktopUxAgent` `10/10 journeys · 0 findings`, Playwright Chromium `0 console/page/HTTP errors · 0px overflow · wasm-web`) plus GitHub Actions macOS/Linux/Windows CI & UX gates. Native iOS & iPadOS screenshots are added directly from the PR #13 CI simulator run before merge. Full breakdown in [REPORT_v700.md](docs/reports/REPORT_v700.md).</sub>
+<sub>Verified on Colab cloud compute (`cargo test` 17/17 + wasm 18/18, `bench_parity.mjs` `PARITY_OK`, OpenJDK 21 `SitaraNativeCore` JNI probe, `ktlint 1.8.0` 0 errors, `:core:common:test`, `:core:designsystem:testDebugUnitTest`, `:feature:player:testDebugUnitTest`, `:desktop:test`, `7/7` Desktop `2880x1800` HiDPI renders, `:desktop:runDesktopUxAgent` `10/10 journeys · 0 findings`, Playwright Chromium `0 console/page/HTTP errors · 0px overflow · wasm-web`) plus GitHub Actions macOS/Linux/Windows CI & UX gates. Native iPhone 16 Pro Max captures verified directly from GitHub Actions macos-15 SitaraUxAgentUITests. Full breakdown in [REPORT_v700.md](docs/reports/REPORT_v700.md).</sub>
 
 </div>
 

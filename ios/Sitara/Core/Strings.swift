@@ -157,6 +157,7 @@ enum S {
         "backup_export": ("Export JSON", "ব্যাকআপ এক্সপোর্ট"),
         "backup_import": ("Restore JSON", "ব্যাকআপ ইমপোর্ট"),
         "backup_exported": ("Exported v2 JSON", "ব্যাকআপ JSON প্রস্তুত"),
+        "share": ("Share", "শেয়ার"),
         "backup_restored": ("Backup restored cleanly.", "ব্যাকআপ সফলভাবে রিস্টোর হয়েছে।"),
         "backup_invalid": ("Invalid or unsupported backup file.", "ব্যাকআপ ফাইলটি সঠিক নয়।"),
         "about_sitara": ("Sitara v7.0.0", "সিতারা v7.0.0"),

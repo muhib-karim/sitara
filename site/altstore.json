@@ -20,7 +20,11 @@
       "tintColor": "#F5B841",
       "category": "music",
       "screenshots": [
-        "https://muhib-karim.github.io/sitara/screenshots/player_dark.png"
+        "https://muhib-karim.github.io/sitara/screenshots/ios_home_dark.png",
+        "https://muhib-karim.github.io/sitara/screenshots/ios_player_dark.png",
+        "https://muhib-karim.github.io/sitara/screenshots/ios_signal_path_dark.png",
+        "https://muhib-karim.github.io/sitara/screenshots/ios_lyrics_bn_dark.png",
+        "https://muhib-karim.github.io/sitara/screenshots/ios_settings_light.png"
       ],
       "versions": [
         {
@@ -29,7 +33,7 @@
           "date": "2026-12-18",
           "localizedDescription": "Initial native iOS & iPadOS flagship release built on Rust SitaraCore XCFramework, Metal shaders, AVAudioEngine, and Carbon Studio UI.",
           "downloadURL": "https://github.com/muhib-karim/sitara/releases/download/v7.0.0/Sitara-v7.0.0-unsigned.ipa",
-          "size": 0,
+          "size": 1685488,
           "minOSVersion": "17.0"
         }
       ],

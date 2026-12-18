@@ -17,6 +17,7 @@
     { id: "phone", title: "Phone", kind: "Android · Compose", wide: "phone", dark: "screenshots/home_dark.png", light: "screenshots/home_light.png" },
     { id: "web-studio", title: "Web Studio", kind: "Browser PWA + WASM", wide: "wide", dark: "screenshots/web_studio_desktop.png", light: "screenshots/web_studio_light.png" },
     { id: "smart-tv", title: "Smart TV", kind: "10-Foot Living Room", wide: "wide", dark: "screenshots/tv_web_home_1080p.png", light: "screenshots/tv_web_light_1080p.png", href: "tv/" },
+    { id: "iphone", title: "iPhone", kind: "iOS 17 · SwiftUI + Metal", wide: "phone", dark: "screenshots/ios_home_dark.png", light: "screenshots/ios_settings_light.png" },
     { id: "phone-lyrics", title: "Karaoke", kind: "Android · Lyrics", wide: "phone", dark: "screenshots/lyrics_dark.png", light: "screenshots/lyrics_light.png" },
     { id: "desktop", title: "Desktop", kind: "macOS · Windows · Linux", wide: "wide", dark: "screenshots/desktop_home_stage.png", light: "screenshots/desktop_home_stage.png" },
     { id: "tablet", title: "Tablet", kind: "Adaptive 2-Pane Rail", wide: "tablet", dark: "screenshots/tablet_home_dark.png", light: "screenshots/tablet_home_dark.png" },
@@ -35,8 +36,8 @@
       ],
       actionLabel: "Open AltStore Feed",
       actionHref: "altstore.json",
-      shot: "assets/brand/banner.png",
-      caption: "Native iOS & iPadOS architecture backed by SitaraCoreFFI and Metal shaders",
+      shot: "screenshots/ios_player_dark.png",
+      caption: "Native iPhone 16 Pro Max Now Playing with Rust SitaraCoreFFI, SponsorBlock, and Signal Path",
     },
     android: {
       heading: "Material Liquid Glass built on Kotlin, Media3, and Rust JNI.",
