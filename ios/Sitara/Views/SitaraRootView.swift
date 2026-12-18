@@ -308,8 +308,22 @@ struct SitaraRootView: View {
     @ViewBuilder
     private func iPhoneCompactShell(tokens: CarbonTokens) -> some View {
         ZStack(alignment: .bottom) {
-            destinationView(bottomInset: store.currentTrack != nil ? 148 : 88)
+            destinationView(bottomInset: store.currentTrack != nil ? 152 : 92)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            LinearGradient(
+                colors: [
+                    tokens.background.opacity(0),
+                    tokens.background.opacity(0.92),
+                    tokens.background,
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(maxWidth: .infinity)
+            .frame(height: store.currentTrack != nil ? 168 : 108)
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
 
             CompactFloatingDock(
                 selectedTab: $selectedTab,

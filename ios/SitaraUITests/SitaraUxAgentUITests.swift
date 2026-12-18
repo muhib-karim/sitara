@@ -47,9 +47,12 @@ final class SitaraUxAgentUITests: XCTestCase {
     }
 
     func testEndUserJourneys() throws {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        if isPad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+        }
         app.launch()
 
-        let isPad = UIDevice.current.userInterfaceIdiom == .pad
         let env = ProcessInfo.processInfo.environment
         let personaId = env["SITARA_UX_PERSONA"] ?? (isPad ? "ios-ipad-en" : "ios-iphone-en-bn")
         let requested = Set((env["SITARA_UX_JOURNEYS"] ?? "").split(separator: ",").map(String.init))
@@ -158,6 +161,7 @@ final class SitaraUxAgentUITests: XCTestCase {
                 tapNav("nav-home")
                 let bnRow = app.buttons["track-row-showcase-meghla"]
                 if bnRow.waitForExistence(timeout: 6) {
+                    scrollToReveal(bnRow)
                     bnRow.tap()
                 }
                 let miniOpen = app.buttons["mini-player-open"]
@@ -179,6 +183,7 @@ final class SitaraUxAgentUITests: XCTestCase {
 
                 let urRow = app.buttons["track-row-showcase-lahore"]
                 if urRow.waitForExistence(timeout: 6) {
+                    scrollToReveal(urRow)
                     urRow.tap()
                 }
                 app.buttons["mini-player-open"].tap()
@@ -288,9 +293,26 @@ final class SitaraUxAgentUITests: XCTestCase {
     }
 
     private func scrollToReveal(_ element: XCUIElement) {
-        for _ in 0..<5 {
-            if element.exists && element.isHittable { return }
-            app.swipeUp()
+        let winFrame = app.windows.firstMatch.frame
+        let isCompact = winFrame.width < 600
+        let safeTop: CGFloat = winFrame.minY + 60
+        let safeBottom: CGFloat = isCompact ? winFrame.maxY - 168 : winFrame.maxY - 104
+        for attempt in 0..<8 {
+            if element.exists {
+                let f = element.frame
+                if !f.isEmpty && f.minY >= safeTop && f.maxY <= safeBottom {
+                    return
+                }
+                if !f.isEmpty && f.minY < safeTop {
+                    app.swipeDown()
+                    continue
+                }
+            }
+            if attempt >= 5 {
+                app.swipeDown()
+            } else {
+                app.swipeUp()
+            }
         }
     }
 
@@ -336,12 +358,22 @@ final class SitaraUxAgentUITests: XCTestCase {
     }
 
     private func auditTapTargets(step: String) {
+        let winFrame = app.windows.firstMatch.frame
+        let visibleBounds = winFrame.insetBy(dx: 2, dy: 2)
         let buttons = app.buttons.allElementsBoundByIndex
-        for btn in buttons where btn.exists && btn.isHittable {
+        for btn in buttons where btn.exists {
             let id = btn.identifier
             guard !id.isEmpty else { continue }
             let frame = btn.frame
-            if frame.width > 0 && frame.height > 0 && (frame.width < 43.5 || frame.height < 43.5) {
+            guard !frame.isEmpty,
+                  visibleBounds.contains(CGPoint(x: frame.midX, y: frame.midY)),
+                  frame.minX >= winFrame.minX - 1,
+                  frame.maxX <= winFrame.maxX + 1,
+                  frame.minY >= winFrame.minY - 1,
+                  frame.maxY <= winFrame.maxY + 1 else {
+                continue
+            }
+            if frame.width < 43.5 || frame.height < 43.5 {
                 touchViolations.append(
                     TouchTargetViolation(
                         identifier: id,
