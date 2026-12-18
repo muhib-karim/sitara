@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -159,6 +160,12 @@ private val CardDensity = Density(3f, fontScale = 1f)
 private val Paper = Color(0xFFF7F4EF)
 private val PaperInk = Color(0xFF151515)
 private val PaperSecondary = Color(0xFF555555)
+private val FadingEdgesBrush = Brush.verticalGradient(0f to Color.Transparent, 0.01f to Color.Black, 0.90f to Color.Black, 1f to Color.Transparent)
+private val ArtCardShape = RoundedCornerShape(SitaraRadius.Artwork)
+private val CardFrameShape = RoundedCornerShape(22.dp)
+private val LightCardShape = RoundedCornerShape(18.dp)
+private val CoverSmallShape = RoundedCornerShape(10.dp)
+private val VinylCoverShape = RoundedCornerShape(8.dp)
 
 @Composable fun LyricsPage(state: LyricsState, sources: List<String>, positionMs: Long, contentColor: Color, onSeek: (Long) -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier, translation: List<String>? = null, selection: IntRange? = null, onSelectionChange: (IntRange?) -> Unit = {}, onShare: () -> Unit = {}, offsetMs: Long = 0L, transliteration: List<String?>? = null) = when (state) {
     LyricsState.Loading -> Column(modifier.fillMaxSize().padding(32.dp)) { Text(stringResource(R.string.player_lyrics_loading), color = contentColor.copy(0.7f)) }
@@ -179,15 +186,18 @@ private class LinePicking(val selection: IntRange?, val onChange: (IntRange?) ->
     if (!translation.isNullOrEmpty()) Text(translation, style = TransStyle.copy(textAlign = textAlign), color = contentColor.copy(0.76f), modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
 }
 
+private fun clampKaraokeSweep(len: Int, sweep: KaraokeSweep): Triple<Int, Int, Int> {
+    val sungEnd = sweep.sungEnd.coerceIn(0, len); val activeStart = sweep.activeStart.coerceIn(sungEnd, len); return Triple(sungEnd, activeStart, sweep.activeEnd.coerceIn(activeStart, len))
+}
+
 internal fun buildKaraokeLine(text: String, sweep: KaraokeSweep, contentColor: Color, accentColor: Color, unsungAlpha: Float = 0.50f): AnnotatedString {
-    val len = text.length; val sungEnd = sweep.sungEnd.coerceIn(0, len); val activeStart = sweep.activeStart.coerceIn(sungEnd, len); val activeEnd = sweep.activeEnd.coerceIn(activeStart, len)
+    val len = text.length; val (sungEnd, activeStart, activeEnd) = clampKaraokeSweep(len, sweep)
     val p = sweep.activeProgress.coerceIn(0f, 1f); val activeColor = lerp(accentColor, contentColor, 0.45f + 0.55f * p).copy(alpha = 0.65f + 0.35f * p)
     return buildAnnotatedString { append(text); if (sungEnd > 0) addStyle(SpanStyle(color = contentColor), 0, sungEnd); if (activeEnd > activeStart) addStyle(SpanStyle(color = activeColor), activeStart, activeEnd); if (activeEnd < len) addStyle(SpanStyle(color = contentColor.copy(alpha = unsungAlpha)), activeEnd, len) }
 }
 
-private fun buildFeatheredKaraokeLine(text: String, sweep: KaraokeSweep, contentColor: Color, accentColor: Color, unsungAlpha: Float = 0.40f): AnnotatedString {
-    val len = text.length; val sungEnd = sweep.sungEnd.coerceIn(0, len); val activeStart = sweep.activeStart.coerceIn(sungEnd, len); val activeEnd = sweep.activeEnd.coerceIn(activeStart, len)
-    val p = sweep.activeProgress.coerceIn(0f, 1f)
+private fun buildFeatheredKaraokeLine(text: String, sweep: KaraokeSweep, contentColor: Color, unsungAlpha: Float = 0.40f): AnnotatedString {
+    val len = text.length; val (sungEnd, activeStart, activeEnd) = clampKaraokeSweep(len, sweep); val p = sweep.activeProgress.coerceIn(0f, 1f)
     return buildAnnotatedString {
         append(text); if (sungEnd > 0) addStyle(SpanStyle(color = contentColor), 0, sungEnd)
         if (activeEnd > activeStart) {
@@ -196,8 +206,7 @@ private fun buildFeatheredKaraokeLine(text: String, sweep: KaraokeSweep, content
             val count = clusters.size.coerceAtLeast(1)
             clusters.forEachIndexed { idx, (rs, re) ->
                 val raw = ((p - ((idx + 0.5f) / count - 0.21f)) / 0.42f).coerceIn(0f, 1f); val sm = raw * raw * (3f - 2f * raw)
-                val cc = contentColor.copy(alpha = unsungAlpha + (1f - unsungAlpha) * sm)
-                addStyle(SpanStyle(color = cc), activeStart + rs, activeStart + re)
+                addStyle(SpanStyle(color = contentColor.copy(alpha = unsungAlpha + (1f - unsungAlpha) * sm)), activeStart + rs, activeStart + re)
             }
         }
         if (activeEnd < len) addStyle(SpanStyle(color = contentColor.copy(alpha = unsungAlpha)), activeEnd, len)
@@ -205,6 +214,10 @@ private fun buildFeatheredKaraokeLine(text: String, sweep: KaraokeSweep, content
 }
 
 internal fun isRightToLeft(text: String): Boolean { for (c in text) when (Character.getDirectionality(c)) { Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return true; Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return false }; return false }
+
+private fun LazyListScope.lyricsCreditItem(source: String?, alpha: Float, contentColor: Color) {
+    source?.let { src -> item(contentType = "credit") { Text(stringResource(R.string.player_lyrics_credit, src), style = MaterialTheme.typography.labelLarge, color = contentColor.copy(alpha), modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) } }
+}
 
 @Composable private fun PlainLyrics(lyrics: Lyrics, transliteration: List<String?>?, translation: List<String>?, contentColor: Color, picking: LinePicking) {
     val notSynced = stringResource(R.string.player_lyrics_not_synced); val pickLabel = stringResource(R.string.player_pick_for_card)
@@ -217,24 +230,19 @@ internal fun isRightToLeft(text: String): Boolean { for (c in text) when (Charac
                 LyricSubLines(line, transliteration?.getOrNull(i), translation?.getOrNull(i), contentColor, picked, align)
             }
         }
-        lyrics.source?.let { src -> item(contentType = "credit") { Text(stringResource(R.string.player_lyrics_credit, src), style = MaterialTheme.typography.labelLarge, color = contentColor.copy(0.56f), modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) } }
+        lyricsCreditItem(lyrics.source, 0.56f, contentColor)
     }
 }
 
 @Composable private fun SyncedLyrics(lyrics: Lyrics, transliteration: List<String?>?, translation: List<String>?, positionMs: Long, contentColor: Color, onSeek: (Long) -> Unit, picking: LinePicking, offsetMs: Long) {
-    val active = LyricsCursor.activeLineIndex(lyrics, LyricsCursor.offsetPosition(positionMs, offsetMs)); val accent = MaterialTheme.colorScheme.primary
+    val active = LyricsCursor.activeLineIndex(lyrics, LyricsCursor.offsetPosition(positionMs, offsetMs))
     val listState = rememberLazyListState(); val red = LocalReducedMotion.current
     val liftPx = with(LocalDensity.current) { (-2).dp.toPx() }; val pickLabel = stringResource(R.string.player_pick_for_card); var following by remember(lyrics) { mutableStateOf(true) }
     LaunchedEffect(listState) { listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) following = false } }
     val isPicking = picking.selection != null
     LaunchedEffect(lyrics, active, red, following, isPicking) {
         if (following && !isPicking && active >= 0) {
-            if (active <= 3) {
-                if (red) listState.scrollToItem(0, 0) else listState.animateScrollToItem(0, 0)
-            } else {
-                val o = -(snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 } * 0.32f).toInt()
-                if (red) listState.scrollToItem(active, o) else listState.animateScrollToItem(active, o)
-            }
+            if (active <= 3) { if (red) listState.scrollToItem(0, 0) else listState.animateScrollToItem(0, 0) } else { val o = -(snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 } * 0.32f).toInt(); if (red) listState.scrollToItem(active, o) else listState.animateScrollToItem(active, o) }
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -251,23 +259,20 @@ internal fun isRightToLeft(text: String): Boolean { for (c in text) when (Charac
                 Column(Modifier.fillMaxWidth().combinedClickable(role = Role.Button, onLongClickLabel = pickLabel, onLongClick = { picking.longPress(i) }) { if (!picking.tap(i)) onSeek(LyricsCursor.seekPosition(line.startMs, offsetMs)) }.semantics { selected = i == active }.padding(start = when { opp -> 48.dp; bg -> 34.dp; else -> 24.dp }, end = if (opp) 24.dp else 28.dp, top = if (bg) 6.dp else 10.dp, bottom = if (bg) 6.dp else 10.dp).graphicsLayer { scaleX = scale; scaleY = scale; translationY = lift; this.alpha = alpha; transformOrigin = TransformOrigin(px, 0.5f) }) {
                     val base = (if (bg) BgVocalStyle else LineStyle).copy(textAlign = align)
                     if (line.isWordSynced && i == active && !isPicking) {
-                        Text(buildFeatheredKaraokeLine(line.text, LyricsCursor.sweep(line, positionMs, offsetMs), contentColor, accent), style = base, modifier = Modifier.fillMaxWidth())
+                        Text(buildFeatheredKaraokeLine(line.text, LyricsCursor.sweep(line, positionMs, offsetMs), contentColor), style = base, modifier = Modifier.fillMaxWidth())
                     } else {
                         Text(if (bg && !line.text.startsWith("(")) "(${line.text})" else line.text, style = base, color = contentColor, modifier = Modifier.fillMaxWidth())
                     }
                     LyricSubLines(line, transliteration?.getOrNull(i), translation?.getOrNull(i), contentColor, focused, align)
                 }
             }
-            lyrics.source?.let { src -> item(contentType = "credit") { Text(stringResource(R.string.player_lyrics_credit, src), style = MaterialTheme.typography.labelLarge, color = contentColor.copy(0.62f), modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) } }
+            lyricsCreditItem(lyrics.source, 0.62f, contentColor)
         }
         if (!following && !isPicking) PillButton(stringResource(R.string.player_back_to_current_line), { following = true }, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp))
     }
 }
 
-private fun Modifier.fadingEdges() = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-    drawContent()
-    drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.01f to Color.Black, 0.90f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-}
+private fun Modifier.fadingEdges() = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent { drawContent(); drawRect(FadingEdgesBrush, blendMode = BlendMode.DstIn) }
 
 @Composable internal fun LyricsToolbar(state: PlayerUiState, actions: PlayerActions, onShare: () -> Unit, modifier: Modifier = Modifier) {
     val found = state.lyrics as? LyricsState.Found ?: return; val canTrans = remember(found.lyrics) { found.lyrics.lines.any { LyricsTransliterator.hasTransliterableScript(it.text) } }
@@ -312,7 +317,7 @@ private fun Modifier.fadingEdges() = graphicsLayer(compositingStrategy = Composi
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
         Text(stringResource(R.string.player_translate_into), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp))
         (listOf(Locale.getDefault().toLanguageTag().substringBefore('-')) + COMMON_LANGUAGES).distinct().forEach { code ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(code == current, role = Role.RadioButton) { onChoose(code) }.padding(horizontal = SitaraSpacing.Gutter), verticalAlignment = Alignment.CenterVertically) { Text(languageName(code), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f)); if (code == current) Icon(SitaraIcons.Check, null, tint = MaterialTheme.colorScheme.primary) }
+            RadioCheckRow(languageName(code), code == current, 56.dp) { onChoose(code) }
         }
     }
 
@@ -378,7 +383,7 @@ internal fun extendSelection(run: IntRange, tapped: Int): IntRange = when {
                 Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { CardChip(stringResource(R.string.player_card_aspect_post), aspect == LyricCardAspect.POST, Role.RadioButton) { aspect = LyricCardAspect.POST }; CardChip(stringResource(R.string.player_card_aspect_story), aspect == LyricCardAspect.STORY, Role.RadioButton) { aspect = LyricCardAspect.STORY } }
                 if (canTrans) CardChip(stringResource(R.string.player_romanize), phonetic, Role.Switch, true) { phonetic = !phonetic }
             }
-            Box(Modifier.clip(RoundedCornerShape(SitaraRadius.Artwork)).fittedCard(aspect).drawWithContent { card.record { this@drawWithContent.drawContent() }; drawLayer(card) }) { LyricShareCard(style, lines, track, credit, aspect = aspect, transliterations = translits) }
+            Box(Modifier.clip(ArtCardShape).fittedCard(aspect).drawWithContent { card.record { this@drawWithContent.drawContent() }; drawLayer(card) }) { LyricShareCard(style, lines, track, credit, aspect = aspect, transliterations = translits) }
         }
     }
 }
@@ -400,9 +405,9 @@ private fun Modifier.fittedCard(aspect: LyricCardAspect) = layout { m, c -> val 
     CompositionLocalProvider(LocalDensity provides CardDensity, LocalArtworkWash provides true) {
         Box(modifier.size(aspect.widthDp.dp, aspect.heightDp.dp).testTag("lyric-share-card").clearAndSetSemantics { contentDescription = desc }) {
             when (style) {
-                LyricCardStyle.ARTWORK -> { ArtworkBackdrop(track.artwork, Modifier.fillMaxSize()); Box(Modifier.fillMaxSize().padding(14.dp).clip(RoundedCornerShape(22.dp)).background(Color.White.copy(0.07f)).border(0.75.dp, Brush.verticalGradient(0f to Color.White.copy(0.34f), 0.5f to Color.White.copy(0.08f), 1f to Color.White.copy(0.22f)), RoundedCornerShape(22.dp))) }
+                LyricCardStyle.ARTWORK -> { ArtworkBackdrop(track.artwork, Modifier.fillMaxSize()); Box(Modifier.fillMaxSize().padding(14.dp).clip(CardFrameShape).background(Color.White.copy(0.07f)).border(0.75.dp, Brush.verticalGradient(0f to Color.White.copy(0.34f), 0.5f to Color.White.copy(0.08f), 1f to Color.White.copy(0.22f)), CardFrameShape)) }
                 LyricCardStyle.COLOUR -> Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(lerp(accent, Color.White, 0.14f), accent, lerp(accent, backdrop, 0.42f))))) { Canvas(Modifier.fillMaxSize()) { drawCircle(Brush.radialGradient(listOf(Color.White.copy(0.24f), Color.Transparent), Offset(size.width * 0.16f, size.height * 0.14f), size.maxDimension * 0.55f)); drawCircle(Brush.radialGradient(listOf(backdrop.copy(0.36f), Color.Transparent), Offset(size.width * 0.88f, size.height * 0.84f), size.maxDimension * 0.62f)) } }
-                LyricCardStyle.LIGHT -> Box(Modifier.fillMaxSize().background(Paper)) { Box(Modifier.fillMaxSize().padding(14.dp).border(0.75.dp, PaperInk.copy(0.12f), RoundedCornerShape(18.dp))) }
+                LyricCardStyle.LIGHT -> Box(Modifier.fillMaxSize().background(Paper)) { Box(Modifier.fillMaxSize().padding(14.dp).border(0.75.dp, PaperInk.copy(0.12f), LightCardShape)) }
                 LyricCardStyle.VINYL -> Box(Modifier.fillMaxSize().background(Color(0xFF0A0A0E))) { Canvas(Modifier.fillMaxSize()) { drawRect(Brush.radialGradient(listOf(accent.copy(0.28f), accent.copy(0.08f), Color.Transparent), Offset(size.width * 0.5f, size.height * 0.24f), size.maxDimension * 0.68f)) } }
             }
             Column(Modifier.fillMaxSize().padding(28.dp)) {
@@ -410,10 +415,10 @@ private fun Modifier.fittedCard(aspect: LyricCardAspect) = layout { m, c -> val 
                     if (style == LyricCardStyle.VINYL) {
                         Box(Modifier.width(100.dp).height(70.dp), Alignment.CenterStart) {
                             Canvas(Modifier.size(66.dp).offset(x = 30.dp)) { val r = size.minDimension / 2f; val c = Offset(r, r); drawCircle(Color(0xFF0E0E11), r, c); drawCircle(Color.White.copy(0.14f), r, c, style = Stroke(1.dp.toPx())); listOf(0.84f, 0.72f, 0.60f, 0.48f).forEach { drawCircle(Color.White.copy(0.08f), r * it, c, style = Stroke(0.75.dp.toPx())) }; drawCircle(accent, r * 0.34f, c); drawCircle(Color(0xFF0E0E11), r * 0.10f, c) }
-                            ArtworkImage(track.artwork, Modifier.size(68.dp).border(0.75.dp, Color.White.copy(0.28f), RoundedCornerShape(8.dp)), cornerRadius = 8.dp)
+                            ArtworkImage(track.artwork, Modifier.size(68.dp).border(0.75.dp, Color.White.copy(0.28f), VinylCoverShape), cornerRadius = 8.dp)
                         }
                     } else {
-                        ArtworkImage(track.artwork, Modifier.size(50.dp).border(0.75.dp, Color.White.copy(if (style == LyricCardStyle.LIGHT) 0f else 0.28f), RoundedCornerShape(10.dp)), cornerRadius = 10.dp)
+                        ArtworkImage(track.artwork, Modifier.size(50.dp).border(0.75.dp, Color.White.copy(if (style == LyricCardStyle.LIGHT) 0f else 0.28f), CoverSmallShape), cornerRadius = 10.dp)
                     }
                     Column(Modifier.padding(start = 12.dp)) { Text(track.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }

@@ -5,6 +5,11 @@ import XCTest
 @MainActor
 final class SitaraUxAgentUITests: XCTestCase {
 
+    private struct JourneyFailure: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
     private struct JourneyOutcome: Codable {
         let key: String
         let status: String
@@ -41,7 +46,7 @@ final class SitaraUxAgentUITests: XCTestCase {
     private var rtlVerified = false
 
     override func setUpWithError() throws {
-        continueAfterFailure = false
+        continueAfterFailure = true
         app = XCUIApplication()
         app.launchArguments = ["--uitest-offline=1"]
     }
@@ -60,13 +65,17 @@ final class SitaraUxAgentUITests: XCTestCase {
             requested.isEmpty || requested.contains(key)
         }
 
+        defer {
+            writeAndAttachEvidence(personaId: personaId, deviceFamily: isPad ? "iPad" : "iPhone")
+        }
+
         if shouldRun("onboarding_offline") {
             runJourney("onboarding_offline") {
                 let featured = app.buttons["home-play-featured"]
-                XCTAssertTrue(featured.waitForExistence(timeout: 12), "Showcase home featured CTA must render offline")
-                XCTAssertTrue(app.buttons["nav-home"].exists)
-                XCTAssertTrue(app.buttons["nav-equalizer"].exists)
-                XCTAssertTrue(app.buttons["nav-settings"].exists)
+                try require(featured.waitForExistence(timeout: 12), "Showcase home featured CTA must render offline")
+                try require(app.buttons["nav-home"].exists, "nav-home missing")
+                try require(app.buttons["nav-equalizer"].exists, "nav-equalizer missing")
+                try require(app.buttons["nav-settings"].exists, "nav-settings missing")
                 let shot = captureStep("home-offline")
                 auditTapTargets(step: "home-offline")
                 return ("Rendered offline Carbon Studio showcase home with navigation.", [shot])
@@ -78,9 +87,9 @@ final class SitaraUxAgentUITests: XCTestCase {
                 let navHome = app.buttons["nav-home"]
                 let navEq = app.buttons["nav-equalizer"]
                 let featured = app.buttons["home-play-featured"]
-                XCTAssertTrue(navHome.waitForExistence(timeout: 8))
-                XCTAssertTrue(navEq.exists)
-                XCTAssertTrue(featured.exists)
+                try require(navHome.waitForExistence(timeout: 8), "nav-home missing on iPad")
+                try require(navEq.exists, "nav-equalizer missing on iPad")
+                try require(featured.exists, "home-play-featured missing on iPad")
                 if navHome.frame.maxX > featured.frame.minX + 8 {
                     layoutIssues.append("iPad sidebar nav overlapped detail stage: navMaxX=\(navHome.frame.maxX), heroMinX=\(featured.frame.minX)")
                 }
@@ -99,26 +108,26 @@ final class SitaraUxAgentUITests: XCTestCase {
                 }
 
                 let miniOpen = app.buttons["mini-player-open"]
-                XCTAssertTrue(miniOpen.waitForExistence(timeout: 8), "MiniPlayer should appear when track starts")
+                try require(miniOpen.waitForExistence(timeout: 8), "MiniPlayer should appear when track starts")
                 miniOpen.tap()
 
                 let dismissBtn = app.buttons["player-dismiss"]
-                XCTAssertTrue(dismissBtn.waitForExistence(timeout: 8), "NowPlayingSheet should open")
-                XCTAssertTrue(app.buttons["player-play"].exists)
-                XCTAssertTrue(app.buttons["player-next"].exists)
-                XCTAssertTrue(app.buttons["player-prev"].exists)
+                try require(dismissBtn.waitForExistence(timeout: 8), "NowPlayingSheet should open")
+                try require(app.buttons["player-play"].exists, "player-play missing")
+                try require(app.buttons["player-next"].exists, "player-next missing")
+                try require(app.buttons["player-prev"].exists, "player-prev missing")
                 let shotPlayer = captureStep("now-playing")
 
                 let signalPill = app.buttons["player-signal-pill"]
-                XCTAssertTrue(signalPill.exists)
+                try require(signalPill.exists, "player-signal-pill missing")
                 signalPill.tap()
 
                 let pureToggle = app.switches["signal-pure-toggle"]
-                XCTAssertTrue(pureToggle.waitForExistence(timeout: 6), "Signal Path sheet with Pure toggle must appear")
-                let initialVal = String(describing: pureToggle.value ?? "0")
+                try require(pureToggle.waitForExistence(timeout: 6), "Signal Path sheet with Pure toggle must appear")
+                let initialVal = switchValue(pureToggle)
                 pureToggle.tap()
-                let toggledVal = String(describing: pureToggle.value ?? "0")
-                XCTAssertNotEqual(initialVal, toggledVal, "Pure bypass toggle should change state")
+                let toggledVal = switchValue(pureToggle)
+                try require(initialVal != toggledVal, "Pure bypass toggle should change state (\(initialVal) -> \(toggledVal))")
                 let shotSignal = captureStep("signal-path")
                 pureToggle.tap()
 
@@ -132,13 +141,13 @@ final class SitaraUxAgentUITests: XCTestCase {
             runJourney("equalizer_pure_direct") {
                 tapNav("nav-equalizer")
                 let eqEnable = app.switches["eq-enable-toggle"]
-                XCTAssertTrue(eqEnable.waitForExistence(timeout: 8), "Equalizer view must render eq-enable-toggle")
-                XCTAssertTrue(app.switches["eq-pure-toggle"].exists)
-                XCTAssertTrue(app.buttons["eq-reset-btn"].exists)
-                XCTAssertTrue(app.descendants(matching: .any)["eq-fader-0"].exists)
+                try require(eqEnable.waitForExistence(timeout: 8), "Equalizer view must render eq-enable-toggle")
+                try require(app.switches["eq-pure-toggle"].exists, "eq-pure-toggle missing")
+                try require(app.buttons["eq-reset-btn"].exists, "eq-reset-btn missing")
+                try require(app.descendants(matching: .any)["eq-fader-0"].exists, "eq-fader-0 missing")
 
                 let autoEqPicker = app.buttons["eq-autoeq-picker"]
-                XCTAssertTrue(autoEqPicker.exists)
+                try require(autoEqPicker.exists, "eq-autoeq-picker missing")
                 autoEqPicker.tap()
                 let targetOpt = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'AirPods' OR label CONTAINS[c] 'Harman'")).firstMatch
                 if targetOpt.waitForExistence(timeout: 4) {
@@ -146,9 +155,9 @@ final class SitaraUxAgentUITests: XCTestCase {
                 }
 
                 let pureEq = app.switches["eq-pure-toggle"]
-                let before = String(describing: pureEq.value ?? "0")
+                let before = switchValue(pureEq)
                 pureEq.tap()
-                XCTAssertNotEqual(before, String(describing: pureEq.value ?? "0"))
+                try require(before != switchValue(pureEq), "eq-pure-toggle state did not change")
                 let shot = captureStep("equalizer-pure")
                 pureEq.tap()
                 app.buttons["eq-reset-btn"].tap()
@@ -160,21 +169,20 @@ final class SitaraUxAgentUITests: XCTestCase {
             runJourney("lyrics_karaoke_rtl") {
                 tapNav("nav-home")
                 let bnRow = app.buttons["track-row-showcase-meghla"]
-                if bnRow.waitForExistence(timeout: 6) {
-                    scrollToReveal(bnRow)
-                    bnRow.tap()
-                }
+                scrollToReveal(bnRow)
+                try require(bnRow.waitForExistence(timeout: 6), "track-row-showcase-meghla missing")
+                bnRow.tap()
                 let miniOpen = app.buttons["mini-player-open"]
-                XCTAssertTrue(miniOpen.waitForExistence(timeout: 6))
+                try require(miniOpen.waitForExistence(timeout: 6), "mini-player-open missing for Bangla lyrics")
                 miniOpen.tap()
 
                 let lyricsBtn = app.buttons["player-lyrics-btn"]
-                XCTAssertTrue(lyricsBtn.waitForExistence(timeout: 6))
+                try require(lyricsBtn.waitForExistence(timeout: 6), "player-lyrics-btn missing")
                 lyricsBtn.tap()
 
                 let translitToggle = app.switches["lyrics-translit-toggle"]
-                XCTAssertTrue(translitToggle.waitForExistence(timeout: 6))
-                XCTAssertTrue(app.buttons["lyrics-line-0"].waitForExistence(timeout: 6))
+                try require(translitToggle.waitForExistence(timeout: 6), "lyrics-translit-toggle missing")
+                try require(app.buttons["lyrics-line-0"].waitForExistence(timeout: 6), "lyrics-line-0 missing")
                 let shotBn = captureStep("lyrics-bangla")
                 translitToggle.tap()
                 translitToggle.tap()
@@ -182,16 +190,15 @@ final class SitaraUxAgentUITests: XCTestCase {
                 app.buttons["player-dismiss"].tap()
 
                 let urRow = app.buttons["track-row-showcase-lahore"]
-                if urRow.waitForExistence(timeout: 6) {
-                    scrollToReveal(urRow)
-                    urRow.tap()
-                }
+                scrollToReveal(urRow)
+                try require(urRow.waitForExistence(timeout: 6), "track-row-showcase-lahore missing")
+                urRow.tap()
                 app.buttons["mini-player-open"].tap()
                 app.buttons["player-lyrics-btn"].tap()
                 let urduLine0 = app.buttons["lyrics-line-0"]
-                XCTAssertTrue(urduLine0.waitForExistence(timeout: 6))
+                try require(urduLine0.waitForExistence(timeout: 6), "Urdu lyrics-line-0 missing")
                 let lineLabel = urduLine0.label
-                XCTAssertTrue(lineLabel.unicodeScalars.contains { $0.value >= 0x0600 && $0.value <= 0x06FF }, "Urdu RTL track must render Arabic/Urdu script")
+                try require(lineLabel.unicodeScalars.contains { $0.value >= 0x0600 && $0.value <= 0x06FF }, "Urdu RTL track must render Arabic/Urdu script")
                 rtlVerified = true
                 let shotUr = captureStep("lyrics-urdu-rtl")
 
@@ -204,12 +211,12 @@ final class SitaraUxAgentUITests: XCTestCase {
             runJourney("theme_dark_light") {
                 tapNav("nav-settings")
                 let lightBtn = app.buttons["settings-theme-light"]
-                XCTAssertTrue(lightBtn.waitForExistence(timeout: 8))
+                try require(lightBtn.waitForExistence(timeout: 8), "settings-theme-light missing")
                 lightBtn.tap()
                 let shotLight = captureStep("settings-light")
 
                 let darkBtn = app.buttons["settings-theme-dark"]
-                XCTAssertTrue(darkBtn.exists)
+                try require(darkBtn.exists, "settings-theme-dark missing")
                 darkBtn.tap()
                 let shotDark = captureStep("settings-dark")
                 return ("Switched between Archival Light and Carbon Dark themes cleanly.", [shotLight, shotDark])
@@ -221,7 +228,7 @@ final class SitaraUxAgentUITests: XCTestCase {
                 tapNav("nav-settings")
                 let exportBtn = app.buttons["settings-export-backup"]
                 scrollToReveal(exportBtn)
-                XCTAssertTrue(exportBtn.waitForExistence(timeout: 6))
+                try require(exportBtn.waitForExistence(timeout: 6), "settings-export-backup missing")
                 exportBtn.tap()
 
                 let dnaBtn = app.buttons["settings-dna-btn"]
@@ -244,7 +251,7 @@ final class SitaraUxAgentUITests: XCTestCase {
                 tapNav("nav-settings")
                 let bnBtn = app.buttons["settings-lang-bn"]
                 scrollToReveal(bnBtn)
-                XCTAssertTrue(bnBtn.waitForExistence(timeout: 8))
+                try require(bnBtn.waitForExistence(timeout: 8), "settings-lang-bn missing")
                 bnBtn.tap()
                 let shotSettingsBn = captureStep("settings-bn")
                 collectVisibleChromeLabels(into: &collectedBnLabels)
@@ -267,13 +274,22 @@ final class SitaraUxAgentUITests: XCTestCase {
             }
         }
 
-        writeAndAttachEvidence(personaId: personaId, deviceFamily: isPad ? "iPad" : "iPhone")
-
         let failed = recordedJourneys.filter { $0.status == "failed" }
         XCTAssertTrue(failed.isEmpty, "Failed UX journeys: \(failed.map { "\($0.key): \($0.summary)" }.joined(separator: "; "))")
     }
 
     // MARK: - Helpers
+
+    private func require(_ condition: @autoclosure () -> Bool, _ message: String) throws {
+        if !condition() {
+            throw JourneyFailure(message: message)
+        }
+    }
+
+    private func switchValue(_ sw: XCUIElement) -> String {
+        let raw = String(describing: sw.value ?? "0").lowercased()
+        return (raw == "1" || raw == "true" || raw == "on") ? "1" : "0"
+    }
 
     private func runJourney(_ key: String, block: () throws -> (String, [String])) {
         do {

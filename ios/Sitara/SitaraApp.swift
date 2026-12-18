@@ -8,33 +8,15 @@ extension Notification.Name {
 /// Entry point for Sitara v7.0.0 on iOS & iPadOS.
 @main
 struct SitaraApp: App {
-    @State private var store: SitaraStore
-
-    init() {
-        let initialStore = SitaraStore()
-        let args = ProcessInfo.processInfo.arguments
-        if args.contains("--uitest-offline=1") {
-            initialStore.isOfflineMode = true
-        }
-        if args.contains("--uitest-lang=bn") {
-            initialStore.language = .bn
-        }
-        if args.contains("--uitest-theme=light") {
-            initialStore.themeMode = .light
-        } else if args.contains("--uitest-theme=dark") {
-            initialStore.themeMode = .dark
-        }
-        _store = State(initialValue: initialStore)
-    }
+    @State private var store = SitaraStore()
 
     var body: some Scene {
         WindowGroup {
-            SitaraRootView()
-                .environment(store)
+            SitaraRootView().environment(store)
         }
         .commands {
             CommandGroup(after: .textEditing) {
-                Button(store.l("command_palette", en: "Command Palette", bn: "কমান্ড প্যালেট")) {
+                Button(store.l("command_palette", en: "Command palette", bn: "কমান্ড প্যালেট")) {
                     NotificationCenter.default.post(name: .sitaraToggleCommandPalette, object: nil)
                 }
                 .keyboardShortcut("k", modifiers: .command)
@@ -45,12 +27,12 @@ struct SitaraApp: App {
                 }
                 .keyboardShortcut(.space, modifiers: [])
 
-                Button(store.l("action_next", en: "Next Track", bn: "পরের গান")) {
+                Button(store.l("action_next", en: "Next track", bn: "পরের গান")) {
                     store.nextTrack()
                 }
                 .keyboardShortcut(.rightArrow, modifiers: .command)
 
-                Button(store.l("action_previous", en: "Previous Track", bn: "আগের গান")) {
+                Button(store.l("action_previous", en: "Previous track", bn: "আগের গান")) {
                     store.previousTrack()
                 }
                 .keyboardShortcut(.leftArrow, modifiers: .command)

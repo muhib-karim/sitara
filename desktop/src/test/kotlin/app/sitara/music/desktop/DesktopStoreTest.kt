@@ -91,7 +91,7 @@ class DesktopStoreTest {
         assertEquals(AutoEqProfile.HD650, reloaded.autoEqProfile)
         assertFalse(reloaded.sponsorBlockEnabled)
         assertTrue(reloaded.discordRpcEnabled)
-        assertEquals("6.0.0", DesktopStore.APP_VERSION)
+        assertEquals("7.0.0", DesktopStore.APP_VERSION)
         assertNotNull(reloaded.savedQueue)
         assertEquals(1, reloaded.savedQueue?.currentIndex)
         assertEquals(45_000L, reloaded.savedQueue?.positionMs)

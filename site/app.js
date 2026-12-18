@@ -1,9 +1,9 @@
-/* Sitara v6.0 Flagship Homepage Controller: Listening Stage, 220px Console, Gallery, Script Lab & Architecture */
+/* Sitara v7.0.0 Flagship Homepage Controller: Listening Stage, 220px Console, Gallery, Script Lab & Benchmarks */
 (() => {
   "use strict";
   const S = window.SitaraShared;
   if (!S) return;
-  const { $, $$, el, setText, setHidden, bindEv, bindClicks, bindChange, renderSeg, fillSelect, buildEqBands, renderSignalList, drawLogEqCurve, formatTime, transliterateText, trackHasNonLatin, coverSrc, SHOWCASE_TRACKS, EQ_PRESETS, AUTOEQ_PROFILES, drawProceduralCover, applyTrackAtmosphere, buildLyricRows, stepLyricSlots, createEqFilters, createLimiter, triggerSynthStep } = S;
+  const { $, $$, el, setText, setHidden, bindEv, bindClicks, bindChange, renderSeg, fillSelect, buildEqBands, renderSignalList, drawLogEqCurve, formatTime, transliterateText, trackHasNonLatin, coverSrc, SHOWCASE_TRACKS, EQ_PRESETS, AUTOEQ_PROFILES, drawProceduralCover, applyTrackAtmosphere, buildLyricRows, stepLyricSlots, createEqFilters, createLimiter, triggerSynthStep, createRenderLoop } = S;
 
   const shotFallback = (path) => (e) => {
     const im = e.currentTarget;
@@ -14,17 +14,30 @@
   };
 
   const SHOTS = [
-    { id: "phone", title: "Phone", kind: "Android · Compose + AGSL", wide: "phone", dark: "screenshots/player_dark.png", light: "screenshots/player_light.png" },
-    { id: "tablet", title: "Tablet", kind: "Adaptive 2-Pane Rail", wide: "tablet", dark: "screenshots/tablet_home_dark.png", light: "screenshots/tablet_home_dark.png" },
-    { id: "desktop", title: "Desktop", kind: "macOS · Windows · Linux", wide: "wide", dark: "screenshots/desktop_home_stage.png", light: "screenshots/desktop_home_stage.png" },
-    { id: "smart-tv", title: "Smart TV", kind: "10-Foot Living Room", wide: "wide", dark: "screenshots/tv_web_home_1080p.png", light: "screenshots/tv_web_cinema_1080p.png", href: "tv/" },
-    { id: "android-tv", title: "Android TV", kind: "Leanback D-Pad Focus", wide: "wide", dark: "screenshots/tv_home_dark.png", light: "screenshots/tv_cinema_dark.png", href: "tv/" },
+    { id: "phone", title: "Phone", kind: "Android · Compose", wide: "phone", dark: "screenshots/home_dark.png", light: "screenshots/home_light.png" },
     { id: "web-studio", title: "Web Studio", kind: "Browser PWA + WASM", wide: "wide", dark: "screenshots/web_studio_desktop.png", light: "screenshots/web_studio_light.png" },
-    { id: "desktop-eq", title: "Hardware Console", kind: "Desktop · AutoEQ + DSP", wide: "wide", dark: "screenshots/desktop_equalizer.png", light: "screenshots/desktop_signal_path.png" },
-    { id: "phone-lyrics", title: "Offline Karaoke", kind: "Android · Word Sweep", wide: "phone", dark: "screenshots/lyrics_dark.png", light: "screenshots/lyrics_light.png" },
+    { id: "smart-tv", title: "Smart TV", kind: "10-Foot Living Room", wide: "wide", dark: "screenshots/tv_web_home_1080p.png", light: "screenshots/tv_web_light_1080p.png", href: "tv/" },
+    { id: "phone-lyrics", title: "Karaoke", kind: "Android · Lyrics", wide: "phone", dark: "screenshots/lyrics_dark.png", light: "screenshots/lyrics_light.png" },
+    { id: "desktop", title: "Desktop", kind: "macOS · Windows · Linux", wide: "wide", dark: "screenshots/desktop_home_stage.png", light: "screenshots/desktop_home_stage.png" },
+    { id: "tablet", title: "Tablet", kind: "Adaptive 2-Pane Rail", wide: "tablet", dark: "screenshots/tablet_home_dark.png", light: "screenshots/tablet_home_dark.png" },
+    { id: "android-tv", title: "Android TV", kind: "Leanback D-Pad Focus", wide: "wide", dark: "screenshots/tv_home_dark.png", light: "screenshots/tv_cinema_dark.png", href: "tv/" },
+    { id: "desktop-eq", title: "Console", kind: "Desktop · AutoEQ + DSP", wide: "wide", dark: "screenshots/desktop_equalizer.png", light: "screenshots/desktop_signal_path.png" },
   ];
 
   const PLATFORMS = {
+    ios: {
+      heading: "Native SwiftUI + Metal player built on Rust SitaraCoreFFI.",
+      lead: "Zero-allocation 15 Hz CoreAudio tap, 10-band EQ, AutoEQ headphone targets, SponsorBlock markers, Backup v2, and adaptive iPhone & iPadOS split layout.",
+      specs: [
+        ["Native Core", "SitaraCore.xcframework (arm64 + simulator) via static C-ABI module SitaraCoreFFI"],
+        ["Audio Engine", "AVAudioEngine + AVPlayer hybrid graph, Pure Direct bypass, Bauer crossfeed, A–B loop"],
+        ["Distribution", "Unsigned Release .ipa + official AltStore / SideStore feed (site/altstore.json)"],
+      ],
+      actionLabel: "Open AltStore Feed",
+      actionHref: "altstore.json",
+      shot: "assets/brand/banner.png",
+      caption: "Native iOS & iPadOS architecture backed by SitaraCoreFFI and Metal shaders",
+    },
     android: {
       heading: "Material Liquid Glass built on Kotlin, Media3, and Rust JNI.",
       lead: "Native 10-band biquad EQ, AutoEQ headphone compensation, Pure Direct bypass, AGSL shaders, and local FLAC plus YouTube library parity.",
@@ -114,8 +127,17 @@
     ["Honest Audio Telemetry", "Displays exact container, sample rate, DSP route, and limiter headroom without upscaling myths."],
   ];
 
+  const BENCHMARKS = [
+    ["10k Fuzzy Library Search", "7,203.6×", "42,428.43 µs pure JS -> 5.89 µs Rust CSR WASM (Colab Xeon)"],
+    ["100k Index 3-Gram Search", "3,030.6×", "19,526.85 µs linear -> 6.44 µs Rust CSR WASM (PARITY_OK)"],
+    ["48×48 OKLCH Palette Pass", "36.81 µs", "34.9× faster than JS (1,283.83 µs) · 3.3× faster than v6 WASM"],
+    ["TTML 200-Line Parser", "682.58 µs", "Zero-copy byte scan (1.81× faster than v6 WASM 1,232.89 µs)"],
+    ["32×256 FFT + LUFS + Beat", "659.88 µs", "1.98× faster than pure-JS analyzer (1,309.25 µs)"],
+    ["Ponytail Audited Code", "−37.5%", "30,379 -> 18,987 LOC across Swift (−48.8%), Kotlin (−31.6%), Rust (−29.5%), JS (−36.7%)"],
+  ];
+
   const COMPARE_ROWS = [
-    ["Platforms", "Android, Tablet, Desktop, TV, Web PWA (iOS via PWA; native iOS next)", "Android, Android TV", "Android, iOS (.ipa), Desktop", "Android, iOS (.ipa), Desktop", "Android, iOS (.ipa), Desktop", "Android", "All major", "All major", "All major"],
+    ["Platforms", "iOS & iPadOS (.ipa + AltStore), Android, Tablet & Auto, Android TV, Desktop (macOS/Win/Linux + TV), Web PWA, Smart TV Web", "Android, Android TV", "Android, iOS (.ipa), Desktop", "Android, iOS (.ipa), Desktop", "Android, iOS (.ipa), Desktop", "Android", "All major", "All major", "All major"],
     ["10-Band EQ + AutoEQ", "Yes (Rust JNI / lavfi / WebAudio + AutoEQ)", "10-band EQ", "System EQ", "Custom EQ", "10-band EQ + AutoEQ", "System EQ", "5/6-band preset", "No built-in EQ", "System preset"],
     ["Pure Direct Bypass", "Yes (live Signal Path audit)", "No", "No", "No", "No", "No", "No", "Bit-perfect USB", "No"],
     ["6-Script Offline Karaoke", "Yes (Rust WASM + word sweep)", "No", "Synced LRC", "Synced LRC", "Synced LRC", "Synced LRC", "Line lyrics", "Line lyrics", "Syllable online"],
@@ -425,9 +447,7 @@
     applyEqAudio();
   }
 
-  function frame(now) {
-    const dt = Math.min(0.1, (now - state.lastRaf) / 1000);
-    state.lastRaf = now;
+  function stepShowcase(dt, now, allowVisuals) {
     let energy = 0.14;
     if (state.isPlaying) {
       const tr = curTrack();
@@ -444,7 +464,7 @@
         energy = Math.min(1, 0.2 + (sum / (8 * 255)) * 0.9);
       } else energy = 0.42 + 0.18 * Math.sin(now * 0.005);
       syncPlaybackUi(false);
-      drawCover(energy);
+      if (allowVisuals) drawCover(energy);
     }
     if (state.demoSweep) {
       const dtr = (DEMO_SCRIPTS[state.demoScriptIdx] || DEMO_SCRIPTS[0]).track;
@@ -454,9 +474,25 @@
       if (wrapped) state.demoPos = 0;
       stepLyricSlots([demoSlot], dtr, state.demoPos, wrapped, 0.42, 0, 0.12);
     }
-    shaderEngine?.render(now, energy);
-    requestAnimationFrame(frame);
+    return energy;
   }
+
+  const loop = createRenderLoop({
+    shouldAnimate: () => state.isPlaying && shaderEngine && !shaderEngine.isPaused(),
+    shouldTick: () => state.isPlaying || state.demoSweep,
+    onFrame: (now) => {
+      const dt = Math.min(0.1, (now - state.lastRaf) / 1000);
+      state.lastRaf = now;
+      const energy = stepShowcase(dt, now, true);
+      shaderEngine?.render(now, energy);
+    },
+    onTick: (now) => {
+      const dt = Math.min(0.15, (now - state.lastRaf) / 1000);
+      state.lastRaf = now;
+      stepShowcase(dt, now, false);
+    },
+    onStatic: () => { shaderEngine?.render(performance.now(), 0.14); },
+  });
 
   function init() {
     bindClicks([
@@ -467,6 +503,7 @@
         shaderEngine?.setLightMode(next === "light");
         applyTrackAtmosphere(curTrack(), shaderEngine, true);
         drawAllEqCurves();
+        loop.wake();
       }],
       ["nav-toggle", () => {
         const nav = $("primary-nav");
@@ -474,7 +511,7 @@
         $("nav-toggle")?.setAttribute("aria-expanded", String(open));
       }],
       ["hero-signal-pill", () => setWbTab("signal")],
-      ["btn-play", () => { ensureAudio(); state.isPlaying = !state.isPlaying; syncPlaybackUi(true); }],
+      ["btn-play", () => { ensureAudio(); state.isPlaying = !state.isPlaying; state.lastRaf = performance.now(); syncPlaybackUi(true); loop.wake(); }],
       ["btn-prev", () => loadTrack(state.trackIdx - 1, 0)],
       ["btn-next", () => loadTrack(state.trackIdx + 1, 0)],
       ["shots-prev", () => $("shots-rail")?.scrollBy({ left: -380, behavior: "smooth" })],
@@ -482,7 +519,9 @@
       ["console-reset", () => applyPresetChoice("flat")],
       ["demo-sweep-toggle", () => {
         state.demoSweep = !state.demoSweep;
+        state.lastRaf = performance.now();
         setText("demo-sweep-toggle", state.demoSweep ? "Pause sweep" : "Resume sweep");
+        loop.wake();
       }],
     ]);
 
@@ -525,6 +564,11 @@
       el("dt", { text: t }),
       el("dd", { text: c }),
     )));
+    $("bench-ledger")?.replaceChildren(...BENCHMARKS.map(([label, val, meta]) => el("div", { class: "bench-item" },
+      el("div", { class: "bench-item__label", text: label }),
+      el("div", { class: "bench-item__val" }, el("strong", { text: val })),
+      el("div", { class: "bench-item__meta", text: meta }),
+    )));
     $("compare-tbody")?.replaceChildren(...COMPARE_ROWS.map((row) => el("tr", {},
       ...row.map((cell, i) => el(i === 0 ? "th" : "td", { class: i === 1 ? "is-sitara" : "", text: cell })),
     )));
@@ -542,7 +586,8 @@
       loadDemoScript(state.demoScriptIdx);
     }).catch(() => {});
 
-    requestAnimationFrame(frame);
+    shaderEngine?.render(performance.now(), 0.14);
+    loop.wake();
   }
 
   init();

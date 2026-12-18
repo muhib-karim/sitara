@@ -1,42 +1,44 @@
 <div align="center">
 
-<img src="docs/assets/brand/banner.png" alt="Sitara v6.0: Reference sound across every screen." width="100%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/banner-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/banner-light.png">
+  <img src="docs/assets/brand/banner.png" alt="Sitara v7.0.0: Reference sound across eight platforms" width="100%">
+</picture>
 
 <!-- vet-brand-kit:start -->
 <p align="center">
-  <img src="docs/assets/brand/logo.svg" alt="Sitara v6.0 flat acoustic split-orbital mark" width="76" height="76">
+  <img src="docs/assets/brand/logo.svg" alt="Sitara v7.0.0 Carbon Studio split-orbital mark" width="76" height="76">
 </p>
 
 <p align="center">
   <a href="https://muhib-karim.github.io/sitara/"><img src="docs/assets/brand/btn-site.svg" alt="Live Showcase"></a>
   <a href="https://muhib-karim.github.io/sitara/studio/"><img src="docs/assets/brand/btn-studio.svg" alt="Launch Web Studio"></a>
-  <a href="#install"><img src="docs/assets/brand/btn-quickstart.svg" alt="Install v6.0"></a>
+  <a href="#install"><img src="docs/assets/brand/btn-quickstart.svg" alt="Install v7.0"></a>
   <a href="#features"><img src="docs/assets/brand/btn-features.svg" alt="Features"></a>
 </p>
 <!-- vet-brand-kit:end -->
 
 [![CI](https://img.shields.io/github/actions/workflow/status/muhib-karim/sitara/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/muhib-karim/sitara/actions/workflows/ci.yml)
 [![End-User UX](https://img.shields.io/github/actions/workflow/status/muhib-karim/sitara/end-user-agents.yml?branch=main&label=UX%20Agents&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/muhib-karim/sitara/actions/workflows/end-user-agents.yml)
-[![Release](https://img.shields.io/github/v/release/muhib-karim/sitara?style=flat-square&color=F5B841)](https://github.com/muhib-karim/sitara/releases/latest)
-[![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-F5B841?style=flat-square)](LICENSE)
-[![Platforms](https://img.shields.io/badge/platforms-Android%20%C2%B7%20TV%20%C2%B7%20Desktop%20%C2%B7%20Web%20%C2%B7%20Smart%20TV-08080A?style=flat-square)](https://muhib-karim.github.io/sitara/)
-[![Kotlin 2.4](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
-[![Rust + WASM](https://img.shields.io/badge/Rust-SIMD128%20WASM%20%2B%20JNI-DEA584?style=flat-square&logo=rust&logoColor=white)](rust/sitara-core)
-[![Compose](https://img.shields.io/badge/Compose-Android%20%C2%B7%20TV%20%C2%B7%20Desktop-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://www.jetbrains.com/compose-multiplatform/)
-[![Media3](https://img.shields.io/badge/Media3-1.10-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/media/media3)
+[![Release](https://img.shields.io/github/v/release/muhib-karim/sitara?style=flat-square&color=F6CA70)](https://github.com/muhib-karim/sitara/releases/latest)
+[![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-F6CA70?style=flat-square)](LICENSE)
+[![8 Platforms](https://img.shields.io/badge/platforms-iOS%20%C2%B7%20Android%20%C2%B7%20TV%20%C2%B7%20Desktop%20%C2%B7%20Web-0E0F12?style=flat-square)](https://muhib-karim.github.io/sitara/)
+[![Swift 5.9 + Metal](https://img.shields.io/badge/Swift-iOS%2017%2B%20%C2%B7%20Metal-F05138?style=flat-square&logo=swift&logoColor=white)](ios/)
+[![Kotlin 2.4 + Compose](https://img.shields.io/badge/Kotlin-Android%20%C2%B7%20TV%20%C2%B7%20Desktop-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](app/)
+[![Rust C-ABI / JNI / WASM](https://img.shields.io/badge/Rust-C--ABI%20%C2%B7%20JNI%20%C2%B7%20WASM-DEA584?style=flat-square&logo=rust&logoColor=white)](rust/sitara-core)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=071222&labelColor=0B192E)](https://buymeacoffee.com/muhib.karim)
 
-**An open-source, seven-surface music studio for Android Phone/Tablet/Auto, Android TV Leanback, Desktop (macOS, Windows, Linux + Big-Picture TV), WebGL2 Web Studio PWA, and Smart TV Web (`site/tv/`) — crafted in Carbon Studio & Archival Gallery Paper with a fat-LTO Rust SIMD128/JNI acoustic engine.**
+**An open-source, eight-surface music studio for Native iOS & iPadOS, Android Phone/Tablet/Auto, Android TV Leanback, Desktop (macOS, Windows, Linux + Big-Picture TV Mode), WebGL2 Web Studio PWA, and Smart TV Web (`site/tv/`) — unified in Carbon Studio & Archival Gallery Paper (`DESIGN.md`) and powered by `rust/sitara-core` across C-ABI, JNI, and Binaryen v134 SIMD128 WASM.**
 
 [Homepage](https://muhib-karim.github.io/sitara/) ·
 [Web Studio PWA](https://muhib-karim.github.io/sitara/studio/) ·
 [Smart TV Web App](https://muhib-karim.github.io/sitara/tv/) ·
-[v6.0 Architecture Report](docs/reports/REPORT_v600.md) ·
+[AltStore iOS Source](https://muhib-karim.github.io/sitara/altstore.json) ·
+[v7.0.0 Report](docs/reports/REPORT_v700.md) ·
 [Releases](https://github.com/muhib-karim/sitara/releases) ·
 [Architecture](docs/ARCHITECTURE.md) ·
-[Design Spec](docs/design/DESIGN_SPEC.md) ·
-[Feature Parity](docs/plan/PARITY.md) ·
-[Project Brain](docs/PROJECT_BRAIN.md) ·
+[Design System](DESIGN.md) ·
 [Changelog](CHANGELOG.md) ·
 [Support Sitara](https://buymeacoffee.com/muhib.karim)
 
@@ -46,48 +48,61 @@
 
 <!-- vet-poster:start -->
 <p align="center">
-  <img src="docs/assets/brand/poster.png" alt="Sitara v6.0 Multi-Platform Architecture Poster" width="100%">
+  <img src="docs/assets/brand/poster.png" alt="Sitara v7.0.0 Eight-Surface Architecture Poster" width="100%">
 </p>
 <!-- vet-poster:end -->
 
-## Seven surfaces, one acoustic core
+## Eight surfaces, one acoustic core
 
 | Surface | Stack | Highlights |
 | --- | --- | --- |
-| **Android Phone · Tablet · Foldable · Auto · Widget** | Kotlin 2.4 · Jetpack Compose · Media3 1.10 · Rust JNI · AGSL | **Carbon Studio** (`#08080A` canvas, `#111114` surfaces, `0.5dp` hairlines, flat ivory mark, Starlight Gold `#F5B841` focus) & **Archival Gallery Paper** (`#F6F5F2` light), API 33+ AGSL refraction, adaptive tablet navigation rail + compact shelf spacing above the floating bottom-right MiniPlayer, **USB DAC / Wired / LDAC** hardware route readout, **AutoEQ**, **SponsorBlock**, **3 Art Modes** (`Sleeve`, `Full-Bleed`, `Vinyl`), **Sitara Sing**, **Camelot DJ**, **Bauer Crossfeed**, **A–B Practice Loop**, Signal Path + Pure Bypass, Poster Studio, Sonic DNA, Android Auto, Glance widget, full English & বাংলা UI. |
-| **Android TV Leanback** | Compose UI · `SitaraTvActivity` & `SitaraTvShell` | Native `1920x1080` D-Pad spatial focus engine (`TvFocusRing`), featured hero stage (`tv_home_dark.png`), crisp un-dimmed carousels, Search/Library/Connect rail views, and living-room 10-foot Cinema Lyrics stage (`tv_cinema_dark.png`). |
-| **Desktop & Big-Picture TV Mode** *(macOS · Windows · Linux)* | Compose Multiplatform (`:desktop`) · Skiko SkSL · Rust JNI · `mpv` IPC | Native 3-pane workstation (`macOS` / `Windows` pipe + `mpv` JSON-IPC + fallback), **Big-Picture TV Mode** (`DesktopTvMode` / `desktop_tv_bigpicture.png`), SkSL ambient mesh shaders, **EqualizerStage** (`5x2` AutoEQ grid + response curve + 10 faders + Crossfeed + A–B Loop + Sleep Timer), **Discord Rich Presence** (`DesktopDiscordRpc`), **SponsorBlock**, Photon Signal Path + 1-tap Pure Bypass, pure-Skia Poster & Taste DNA exporter, `Cmd/Ctrl+K` native Rust JNI command palette (`490,165.4x` 100k speedup). |
-| **Web Studio PWA & Smart TV Web** *(Browser · iOS · iPadOS · Smart TVs)* | WebGL2 `#version 300 es` · `308 KB` Rust SIMD128 WASM · Web Audio API | Zero-install PWA (`site/studio/` `sitara-studio-v10`) with DOM-aligned EQ curve & faders (`<= 0.75 CSS px`), pre-warmed `WasmLibraryIndex`, **WasmStudioDspChain**, **SponsorBlock** scrubber markers, multi-tab `BroadcastChannel` LAN Jam v2 + Sitara Connect LAN client, Dual-Deck AutoMix, sequential per-word karaoke sweep, Poster Studio, plus dedicated **`site/tv/`** (`1920x1080` D-Pad & Gamepad TV Web App with Bangla + Light/Dark switchers, `ArrowRight`/`Enter`/`Escape` transitions, and WebGL2 Cinema stage). |
+| **Native iOS & iPadOS** *(iPhone & iPad)* | Swift 5.9 · SwiftUI · Metal `AtmosphereShader` · `AVAudioEngine` · `SitaraCore.xcframework` | Native iOS 17+ flagship (`app.sitara.music`, **5,479** Swift+Metal LOC after `−48.8%` Ponytail refactor) with zero-alloc 15 Hz CoreAudio FFT/Camelot tap, `SitaraCoreFFI` C-ABI static XCFramework (`aarch64-apple-ios` + simulator), iPhone floating dock & iPad `NavigationSplitView`, 10-band EQ + AutoEQ, Bauer Crossfeed, Sitara Sing, SponsorBlock, 4-style `ImageRenderer` Poster Studio, Backup v2 JSON, and AltStore/SideStore source. |
+| **Android Phone · Tablet · Auto · Widget** | Kotlin 2.4 · Jetpack Compose · Media3 1.10 · 16KB-aligned JNI · AGSL | **Carbon Studio** dark (`#0E0F12`) & **Archival Gallery Paper** light (`#FBF9F5`) with Starlight Gold (`#F6CA70`) accents, API 33+ AGSL shaders, adaptive tablet navigation rail + shelf spacing, USB DAC/Wired/LDAC route telemetry, **AutoEQ**, **SponsorBlock**, **Camelot DJ**, **A–B Practice Loop**, Signal Path + Pure Bypass, Poster Studio, Sonic DNA, Android Auto, Glance widget, full EN & বাংলা UI. |
+| **Android TV Leanback** | Compose UI · `SitaraTvActivity` & `SitaraTvShell` | Native `1920x1080` D-Pad spatial focus engine (`SitaraTvShell` slimmed `−55.2%` to 976 LOC with Roborazzi parity preserved), featured hero stage, crisp carousels, Search/Library/Connect rail views, and living-room 10-foot Cinema Lyrics stage. |
+| **Desktop & Big-Picture TV Mode** *(macOS · Windows · Linux)* | Compose Multiplatform (`:desktop`) · Skiko SkSL · Rust JNI · `mpv` IPC | Native 3-pane Carbon Studio workstation (`5,230` Kotlin LOC, `DesktopTvMode` 10-foot UI, `DesktopTheme` unified hairlines), `mpv` JSON-IPC (Unix socket + Windows named pipe) with fallback, **10/10** Desktop UX journeys passing with `0` findings (`JNI = Rust Native SIMD`), **AutoEQ**, **Discord Rich Presence**, **SponsorBlock**, Signal Path + Pure Bypass, pure-Skia Poster & Taste DNA exporter. |
+| **Homepage, WebGL2 Studio PWA & Smart TV Web** | WebGL2 `#version 300 es` · `317 KB` Binaryen 134 WASM · Web Audio API | Carbon Studio Homepage (`site/`, **−37.5%** audited code bloat eliminated), zero-install PWA (`site/studio/`, `sitara-studio-v11`) with visibility/reduced-motion loop pausing, DOM-aligned EQ curve, `WasmLibraryIndex`, `WasmStudioDspChain`, **SponsorBlock** scrubber ticks, BroadcastChannel Jam, Poster Studio, plus **`site/tv/`** (`1920x1080` D-Pad & Gamepad TV Web App). |
 
 ---
 
-## Performance & Competitive Advantage
+## Performance, Optimization & Code Discipline
 
-Sitara **v6.0.0** focuses on three-surface TV reach (Android TV Leanback, Desktop Big-Picture TV, and Smart TV Web), a zero-install WebGL2 + SIMD128 WASM Studio PWA (also installable on iOS/iPadOS Safari while native iOS `.ipa` arrives in `v7.0.0`), Photon DSP transparency, zero-cloud privacy, and native Rust SIMD128/JNI performance alongside **BitChord, Metrolist, Meld, Spotify, Tidal, and Apple Music**:
+**Sitara v7.0.0** combines **Fast Anything** (const lookup tables, zero-copy `&[u8]` parsers, flat CSR trigram index arrays, stack buckets, sparse EQ bitmasks, and Binaryen v134 `-O4 --enable-simd` WASM) with **Ponytail** senior-minimalist refactoring (deleting duplicated slabs, idle render loops, and redundant wrappers across Swift, Kotlin, Rust, and JS):
 
-| Capability | Sitara v6.0.0 | BitChord | Metrolist | Meld | Spotify / Apple / Tidal |
+<p align="center">
+  <img src="docs/assets/brand/benchmarks.png" alt="Sitara v7.0.0 Measured Colab Speedups and Ponytail Code Discipline" width="100%">
+</p>
+
+| Cloud Benchmark (`sitara-fast-anything` · Colab Xeon 2.2 GHz) | Before / Baseline | Sitara v7.0.0 (`wasm-node` / Binaryen 134) | Result |
+| --- | --- | --- | --- |
+| **10,000-Track Fuzzy Library Search** (`CSR` 3-gram WASM) | `42,428.43 µs` *(pure JS linear)* | **`5.89 µs/op`** *(v6 WASM `6.72 µs`)* | **`7,203.55×` faster** |
+| **100,000-Track Library Index Search** (`CSR` 3-gram WASM) | `19,526.85 µs` *(linear scan)* | **`6.44 µs/op`** *(v6 WASM `7.50 µs`)* | **`3,030.61×` faster** |
+| **48×48 OKLCH Palette Extraction** (`const LUT` + `1-NR cbrt`) | `1,283.83 µs` *(JS)* · `122.13 µs` *(v6 WASM)* | **`36.81 µs/op`** *(native unit test `<100 µs` PASS)* | **`34.9×` vs JS · `3.32×` vs v6** |
+| **TTML 200-Line Syllable Parse** (zero-copy byte scan) | `1,232.89 µs` *(v6 WASM)* · `1,025.40 µs` *(JS)* | **`682.58 µs/op`** | **`1.81×` vs v6 WASM** |
+| **LRC 400-Line Timed Parse** (byte-slice scanner) | `1,167.09 µs` *(legacy JS)* | **`968.31 µs/op`** | **`1.21×` faster** |
+| **32×256-pt Radix-2 FFT + LUFS + Beat Flux** | `1,309.25 µs` *(JS)* | **`659.88 µs/op`** | **`1.98×` vs JS** |
+| **Lyrics Active-Line Lookup** (`O(log N)` binary search) | `1.21 µs` *(O(N) scan)* | **`0.24 µs` (JS) · `0.45 µs` (WASM)** | **`5.15×` / `2.69×` faster** |
+| **Bangla 6-Script Transliteration** (ASCII fast-path) | — | **`6.28 µs/line`** | Zero-alloc ASCII path |
+| **Binaryen v134 WASM Size** (`-O4 --enable-simd`) | `362,071 B` *(unoptimized wasm-bindgen)* | **`317,250 B`** *(`310 KiB`)* | **`−12.4%` binary size** |
+
+| Surface Layer (Ponytail Refactor Audit) | Before | After v7.0.0 | Reduction |
+| --- | ---: | ---: | ---: |
+| **Native iOS & iPadOS** (`19` Swift files in `ios/Sitara/`) | `10,567` LOC | **`5,407` LOC** *(+ `72` Metal + `859` tests)* | **`−48.8%`** |
+| **Desktop, Android TV & Player** (`18` Kotlin files) | `11,334` LOC | **`7,756` LOC** *(`Desktop −30.7%` · `SitaraTvShell −55.2%`)* | **`−31.6%`** |
+| **Rust Core Modules** (`8` `src/*.rs` modules) | `6,355` LOC | **`4,480` LOC** *(`translit −48.4%` · `dsp −47.7%`)* | **`−29.5%`** |
+| **Web Studio & Smart TV JS** (`4` core JS modules) | `2,123` LOC | **`1,344` LOC** *(`tv.js −63.3%` · `poster.js −44.8%`)* | **`−36.7%`** |
+| **Total Audited Surface Code** | **`30,379` LOC** | **`18,987` LOC** | **`−37.5%`** |
+
+### Competitive Matrix
+
+| Capability | Sitara v7.0.0 | BitChord | Metrolist | Meld | Spotify / Apple / Tidal |
 | --- | :---: | :---: | :---: | :---: | :---: |
-| **Platform & TV Reach** | **Phone · Tablet · Android TV · Desktop · Big-Picture TV · WebGL2 PWA (iOS/iPadOS Safari) · Smart TV Web** *(native `.ipa` next)* | Android · Android TV *(GPL-3.0)* | Android · iOS (`.ipa`) · Desktop *(GPL-3.0)* | Android · iOS (`.ipa`) · Desktop *(GPL-3.0)* | Closed native & TV apps *(no open PWA)* |
-| **DSP Transparency & Pure Bypass** | **Photon Signal Path + -14 LUFS + 1-tap Pure Bypass** | ~ | — | — | Opaque / OS dependent |
+| **Platform & TV Reach** | **iOS & iPadOS · Android · Tablet · Auto · Android TV · Desktop (macOS/Win/Linux + TV) · WebGL2 PWA · Smart TV** | Android · Android TV *(GPL-3.0)* | Android · iOS · Desktop *(GPL-3.0)* | Android · iOS · Desktop *(GPL-3.0)* | Closed native & TV apps *(no open PWA)* |
+| **DSP Transparency & Pure Bypass** | **Signal Path + −14 LUFS + 1-tap Pure Direct** | ~ | — | — | Opaque / OS dependent |
 | **AutoEQ + 10-Band + Crossfeed + Sing** | **All 4 built-in** *(LR4 190 Hz + Bauer bs2b)* | 10-band EQ only | System EQ | Custom EQ | Fixed presets / closed codecs |
 | **SponsorBlock Audio Segment Skip** | **Y** *(SHA-256 privacy prefix + scrubber markers)* | ~ | ~ | ~ | — |
 | **Offline 6-Script Karaoke & TTML** | **বাংলা · हिन्दी · اردو RTL · 日本語 · 한국어 · Кириллица** | ~ | Partial | — | Closed / account-locked |
-| **Harmonic Camelot DJ & A–B Practice Loop** | **Goertzel 1A–12B + BPM + A–B bounds** | — | — | — | — *(cloud-only mix)* |
+| **Harmonic Camelot DJ & A–B Loop** | **Goertzel 1A–12B + BPM + A–B bounds** | — | — | — | — *(cloud-only mix)* |
 | **Zero-Cloud Library, Stats & Taste DNA** | **Schema v2 JSON + Local files + `.opus`/`.m4a` export** | Backup only | Backup only | Backup only | Cloud lock-in & telemetry |
-| **100k Track Search Engine Speedup** | **`1.82 µs` JNI (`490,165.4x`) · `4.17 µs` WASM (`2,513.12x`)** | JVM scan | JVM scan | JVM scan | Remote cloud round-trip |
-
-| Verified Cloud Benchmark (`sitara-v6-desktop-web`) | Baseline | Sitara v6.0.0 | Gain |
-| --- | --- | --- | --- |
-| **100,000-track OpenJDK 21 JNI Search** (`SitaraNativeCore` + Linux `.so`) | `891,365.84 µs` *(JVM `FuzzySearch`)* | **`1.82 µs`** *(vs JVM `contains` `17,635.40 µs`)* | **`490,165.4x` faster** |
-| **10,000-track Rust WASM Fuzzy Search** (`wasm-node`) | `25,113.35 µs` *(unindexed JS)* | **`4.41 µs`** *(vs legacy `1,129.44 µs`)* | **`5,693.85x` faster** |
-| **100,000-track 2-Tier 3-Gram Search** (`wasm-node` SIMD128) | `10,486.59 µs` *(linear scan)* | **`4.17 µs`** *(JS 3-gram `8.06 µs`)* | **`2,513.12x` faster** |
-| **OKLCH 48x48 Palette Extraction** (`wasm-node` vs pure JS) | `673.93 µs` *(JS)* | **`69.24 µs`** | **`9.73x` faster** |
-| **Streaming 32x256-pt Radix-2 FFT + LUFS + Beat** (`wasm-node`) | `678.62 µs` *(JS)* | **`330.57 µs`** | **`2.05x` faster** |
-| **Offline 6-Script Bangla Transliteration** (`wasm-node` vs pure JS) | `2.62 µs` *(JS)* | **`2.00 µs / line`** | Zero allocations |
-| **Strict Production & Test Footprint** | `27,060` `main` `.kt/.js/.css/.html` (`89` files) | `+ 7,301` Rust lines (`10` files) | **`23,531`** Kotlin test lines (`169` files) |
-| **Packaged Release Binaries** (Colab-built & verified) | **`6.4 MiB`** R8 APK (`6,679,497 B`, 3 ABIs) | **`42.6 MiB`** JAR (`44,627,768 B`) | **`58.6 MiB`** DEB (`61,473,444 B`) + `308 KB` WASM |
-
-- **Native JNI & WebAssembly Core (`rust/sitara-core`)**: Fat-LTO Rust targeting **Android JNI** (`arm64-v8a`, `armeabi-v7a`, `x86_64`), **Desktop JNI** (`Linux x86_64`, `Windows x86_64` `sitara_core.dll`, macOS build target), **C-ABI** (`include/sitara_core.h`), and **`308,443 B` Binaryen v122 `-O4` SIMD128 WebAssembly** (`site/studio/pkg/sitara_core_bg.wasm`), wired seamlessly into JVM/Android (`SitaraNativeCore`) and Web (`sitara-core-bridge.js` with `SITARA_FORCE_JS=1` bit-exact fallback).
 
 ---
 
@@ -99,56 +114,41 @@ Sitara **v6.0.0** focuses on three-surface TV reach (Android TV Leanback, Deskto
 
 | Android TV Leanback Home | Android TV Cinema Lyrics | Desktop Big-Picture TV Mode | Smart TV 10-Foot Web App | Tablet Adaptive Home |
 | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/tv_home_dark.png" alt="Sitara v6.0 Android TV Leanback home with hero stage and un-dimmed carousels" width="180"> | <img src="docs/screenshots/tv_cinema_dark.png" alt="Sitara v6.0 Android TV 10-foot Cinema Lyrics stage" width="180"> | <img src="docs/screenshots/desktop_tv_bigpicture.png" alt="Sitara v6.0 Desktop Big-Picture TV mode" width="180"> | <img src="docs/screenshots/tv_web_home_1080p.png" alt="Sitara v6.0 Smart TV 10-foot Web App (site/tv)" width="180"> | <img src="docs/screenshots/tablet_home_dark.png" alt="Sitara v6.0 adaptive Android Tablet layout with navigation rail and floating mini-player" width="180"> |
+| <img src="docs/screenshots/tv_home_dark.png" alt="Sitara Android TV Leanback home with hero stage" width="180"> | <img src="docs/screenshots/tv_cinema_dark.png" alt="Sitara Android TV 10-foot Cinema Lyrics stage" width="180"> | <img src="docs/screenshots/desktop_tv_bigpicture.png" alt="Sitara v7.0.0 Desktop Big-Picture TV mode" width="180"> | <img src="docs/screenshots/tv_web_home_1080p.png" alt="Sitara v7.0.0 Smart TV 10-foot Web App (site/tv)" width="180"> | <img src="docs/screenshots/tablet_home_dark.png" alt="Sitara adaptive Android Tablet layout" width="180"> |
 
-### Desktop (macOS · Windows · Linux) & WebGL2 Web Studio
+### Desktop (macOS · Windows · Linux) & WebGL2 Web Studio PWA
 
 | Desktop Carbon Studio Stage | Desktop 10-Foot Cinema Lyrics | Desktop AutoEQ & 10-Band Equalizer |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/desktop_home_stage.png" alt="Sitara v6.0 Desktop 3-pane Carbon Studio workstation with synced right-rail lyrics" width="280"> | <img src="docs/screenshots/desktop_cinema_lyrics.png" alt="Sitara v6.0 Desktop Cinema lyrics mode with sequential word sweep" width="280"> | <img src="docs/screenshots/desktop_equalizer.png" alt="Sitara v6.0 Desktop Equalizer with AutoEQ targets, Bézier response curve, and 10 faders" width="280"> |
+| <img src="docs/screenshots/desktop_home_stage.png" alt="Sitara v7.0.0 Desktop 3-pane Carbon Studio workstation" width="280"> | <img src="docs/screenshots/desktop_cinema_lyrics.png" alt="Sitara v7.0.0 Desktop Cinema lyrics mode with Starlight Gold rail" width="280"> | <img src="docs/screenshots/desktop_equalizer.png" alt="Sitara v7.0.0 Desktop Equalizer with AutoEQ targets and response curve" width="280"> |
 
 | WebGL2 Studio PWA *(Carbon Dark)* | WebGL2 Studio *(Archival Paper Light)* | Web Studio 10-Foot Cinema Mode |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/web_studio_desktop.png" alt="Sitara v6.0 Web Studio PWA in Carbon Dark with WebGL2 shader and karaoke sweep" width="280"> | <img src="docs/screenshots/web_studio_light.png" alt="Sitara v6.0 Web Studio PWA in Archival Gallery Paper light mode with WCAG AA contrast" width="280"> | <img src="docs/screenshots/web_studio_cinema.png" alt="Sitara v6.0 Web Studio 10-foot Cinema Mode over WebGL2 backdrop" width="280"> |
+| <img src="docs/screenshots/web_studio_desktop.png" alt="Sitara v7.0.0 Web Studio PWA in Carbon Dark" width="280"> | <img src="docs/screenshots/web_studio_light.png" alt="Sitara v7.0.0 Web Studio PWA in Archival Gallery Paper light mode" width="280"> | <img src="docs/screenshots/web_studio_cinema.png" alt="Sitara v7.0.0 Web Studio 10-foot Cinema Mode" width="280"> |
 
 ### Android (Phone · Auto · Widget)
 
 | Home | Player | Signal Path | Lyrics | Vinyl Poster | Stats & Sonic DNA | Equalizer |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/home_dark.png" alt="Home in Carbon Dark with editorial photography covers over floating dock" width="140"> | <img src="docs/screenshots/player_dark.png" alt="Now Playing on AGSL mesh with Signal-Path pill and crisp transport controls" width="140"> | <img src="docs/screenshots/audio_pipeline_dark.png" alt="5-Node Audiophile Signal Path sheet with Pure Bypass" width="140"> | <img src="docs/screenshots/lyrics_dark.png" alt="Synced lyrics stage with clean top framing and word sweep" width="140"> | <img src="docs/screenshots/lyric_card_vinyl_dark.png" alt="Vinyl style 1080x1350 Lyrics Poster studio card" width="140"> | <img src="docs/screenshots/stats_dark.png" alt="Your stats with Zero-Cloud Sonic DNA archetype and 24-hour histogram" width="140"> | <img src="docs/screenshots/equaliser_dark.png" alt="Equalizer with AutoEQ headphone profiles, response curve, and 10 faders" width="140"> |
+| <img src="docs/screenshots/home_dark.png" alt="Home in Carbon Dark" width="140"> | <img src="docs/screenshots/player_dark.png" alt="Now Playing on AGSL mesh with Signal Path pill" width="140"> | <img src="docs/screenshots/audio_pipeline_dark.png" alt="5-Node Audiophile Signal Path sheet" width="140"> | <img src="docs/screenshots/lyrics_dark.png" alt="Synced lyrics stage with word sweep" width="140"> | <img src="docs/screenshots/lyric_card_vinyl_dark.png" alt="Vinyl style Lyrics Poster card" width="140"> | <img src="docs/screenshots/stats_dark.png" alt="Stats with Zero-Cloud Sonic DNA" width="140"> | <img src="docs/screenshots/equaliser_dark.png" alt="Equalizer with AutoEQ profiles" width="140"> |
 
-| Automix | Search | Library | Palette | বাংলা | Right to left |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/automix_dark.png" alt="Now Playing during an automix blend" width="140"> | <img src="docs/screenshots/search_dark.png" alt="Search with recent searches and Moods &amp; genres" width="140"> | <img src="docs/screenshots/library_dark.png" alt="Library with Liked songs, Downloads, Stats, On this phone, and playlists" width="140"> | <img src="docs/screenshots/palette_indigo_ink_dark.png" alt="Appearance palette customization" width="140"> | <img src="docs/screenshots/library_bn_device.png" alt="Library localized in Bangla" width="140"> | <img src="docs/screenshots/album_rtl_dark.png" alt="Right-to-left album layout" width="140"> |
-
-<sub>Verified across `1,484/1,484` Kotlin/Gradle tests (`946` module + `23` Desktop + `515` Android `:app`), `204` Roborazzi baselines, `7` Desktop `2880x1800` Retina renders, `5` Playwright Chromium WebGL2/WASM + Smart TV audits (`errors=0`, `fails=0`, `0px` overflows), autonomous cloud end-user UX testing (`9/9` surfaces · `16/16` personas · `87/87` journeys · `0` findings), OpenJDK 21 live `JniProbe`, Node v22 `PARITY_OK`, and **32/32 Visual QA PASS (`0 POLISH · 0 FAIL`)**. Full details in [REPORT_v600.md](docs/reports/REPORT_v600.md).</sub>
+<sub>Verified on Colab cloud compute (`cargo test` 17/17 + wasm 18/18, `bench_parity.mjs` `PARITY_OK`, OpenJDK 21 `SitaraNativeCore` JNI probe, `ktlint 1.8.0` 0 errors, `:core:common:test`, `:core:designsystem:testDebugUnitTest`, `:feature:player:testDebugUnitTest`, `:desktop:test`, `7/7` Desktop `2880x1800` HiDPI renders, `:desktop:runDesktopUxAgent` `10/10 journeys · 0 findings`, Playwright Chromium `0 console/page/HTTP errors · 0px overflow · wasm-web`) plus GitHub Actions macOS/Linux/Windows CI & UX gates. Native iOS & iPadOS screenshots are added directly from the PR #13 CI simulator run before merge. Full breakdown in [REPORT_v700.md](docs/reports/REPORT_v700.md).</sub>
 
 </div>
 
 ---
 
-## Features
-
-| Area | Capabilities |
-| --- | --- |
-| **Carbon Studio & GPU Shaders** | Carbon Dark (`#08080A` / `#111114`), Archival Gallery Paper (`#F6F5F2` / `#FFFFFF`), Pure OLED (`#000000`), and Starlight Gold (`#F5B841` / `#874B00`) across all 7 surfaces · `10` deterministic `512x512` photographic showcase sleeves · API 33+ AGSL / Desktop SkSL / WebGL2 `#version 300 es` velvet shaders + OKLCH clamped artwork mesh · Floating glass dock, adaptive tablet rail, Android TV Leanback, Desktop Big-Picture TV, & Smart TV `site/tv/` · Verified WCAG AA contrast (`>= 4.5:1`) |
-| **Audiophile Signal Path, AutoEQ & DSP** | **5-node Photon Signal Path** with live **1-tap Pure Bypass** · **AutoEQ headphone compensation** (`Harman Reference`, `AirPods Pro 2`, `Sony WH-1000XM5`, `HD 600`/`650`, `Blessing 3`, `Sundara`, etc.) · **USB DAC** / Wired / LDAC hardware route badge · **Sitara Sing** (`0–100%` Mid-Side vocal cut preserving sub-`190 Hz` mono bass via LR4 crossover) · **Harmonic Camelot DJ** (`1A–12B` Goertzel chromagram + BPM + `SmartQueueDj`) · **Bauer Crossfeed** · **A–B Practice Loop** · 10-band EQ (`±12 dB`) + preamp + `-14 LUFS` + Spatial + Automix |
-| **Lyrics, Karaoke, SponsorBlock & Scripts** | 6-source concurrent lyrics waterfall (**LRCLIB**, **SimpMusic**, **BetterLyrics**, **KuGou**, **YouTube Music**, local `.lrc`/`.ttml`) · **TTML syllable/word & duet parser** · Guarded sequential per-word karaoke sweep · **Instant offline 6-script transliteration** (বাংলা, हिन्दी, اردو RTL, 日本語, 한국어, Кириллица) · **SponsorBlock** SHA-256 prefix skip + scrubber markers · Line-by-line translation (MyMemory) · Synced timing offset (`±5 s`) · Full English & বাংলা UI + RTL mirroring |
-| **Cinema, Posters, Jam & Sonic DNA** | **10-Foot Living Cinema Mode** (`Android`, `Android TV`, `Desktop`, `Web Studio`, `site/tv/`) with 3 art modes (`Sleeve`, `Full-Bleed`, `Vinyl`) · **4-Style Lyrics Poster PNG Studio** · **Zero-Cloud Sonic DNA** archetype, circadian histogram, diversity & loyalty analytics · **Sitara Connect LAN Remote v2** (6-digit PIN) & Web Studio `BroadcastChannel` LAN Jam v2 · Desktop **Discord Rich Presence** (`DesktopDiscordRpc`) |
-| **Library, Offline & Portability** | On-device Room database · Local phone music (MediaStore + SAF folders) · Offline downloads with Wi-Fi guard, storage cap (`2–25 GB`) & tagged `.opus`/`.m4a` + `.lrc` export · Playlist import across YouTube, Spotify Track/Playlist, M3U, PLS, XSPF & CSV · Schema v2 JSON backup & restore · ListenBrainz & Last.fm scrobbling · Android Auto · Glance Home Widget · QR sharing |
-
----
-
 ## Architecture
 
-Pure Kotlin domain, source, lyrics, search, and cache modules (`:core:*`, `:source:*`) plus the fat-LTO Rust acceleration core (`rust/sitara-core`) power **Android Phone/Tablet/TV** (`:app`), **Desktop & Big-Picture TV** (`:desktop`), **Web Studio PWA** (`site/studio/`), and **Smart TV Web** (`site/tv/`) cleanly in lockstep.
+Shared pure-Kotlin domain/source modules (`:core:*`, `:source:*`) and `rust/sitara-core` (C-ABI, JNI, SIMD128 WASM) power **iOS & iPadOS** (`ios/`), **Android Phone/Tablet/TV** (`:app`), **Desktop & Big-Picture TV** (`:desktop`), **Web Studio PWA** (`site/studio/`), and **Smart TV Web** (`site/tv/`).
 
 ```mermaid
 graph TD
+    ios["ios/Sitara (Swift 5.9 · Metal · AVAudioEngine)"]
     app[":app (Android Phone · Tablet · Auto · Android TV Leanback)"]
     desktop[":desktop (macOS · Windows · Linux · Big-Picture TV)"]
     web["site/studio & site/tv (WebGL2 PWA · 10-Foot Smart TV Web)"]
-    rust["rust/sitara-core (JNI + C-ABI + 308KB SIMD128 WASM)"]
+    rust["rust/sitara-core (C-ABI XCFramework · JNI · 317KB SIMD128 WASM)"]
 
     subgraph Features
         home[":feature:home"]
@@ -175,9 +175,12 @@ graph TD
         fake[":source:fake"]
     end
 
+    ios -.->|C-ABI| rust
     app --> home & search & library & player & settings
     app --> coreplayer & data & youtube & lyrics & scrobble & spotify & common
-    desktop --> model & common & api & youtube & lyrics & scrobble & spotify & fake & rust
+    desktop --> model & common & api & youtube & lyrics & scrobble & spotify & fake
+    desktop -.->|JNI| rust
+    coreplayer -.->|JNI| rust
     web --> rust
     home & search & library & player & settings --> designsystem & model
     player --> lyrics
@@ -187,48 +190,65 @@ graph TD
     api & data & designsystem --> model
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/design/DESIGN_SPEC.md](docs/design/DESIGN_SPEC.md), and [docs/plan/PARITY.md](docs/plan/PARITY.md) for deep technical documentation.
+See [DESIGN.md](DESIGN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/plan/PARITY.md](docs/plan/PARITY.md).
 
 ---
 
-## Install
+<a id="install"></a>
 
-- **Web Studio PWA (any browser / mobile):** Open [muhib-karim.github.io/sitara/studio/](https://muhib-karim.github.io/sitara/studio/) and choose **Install App** / **Add to Home Screen**.
-- **Smart TV 10-Foot Web App (TV browsers / consoles):** Open [muhib-karim.github.io/sitara/tv/](https://muhib-karim.github.io/sitara/tv/) with full D-Pad and Gamepad support.
-- **Android & Android TV (8.0+ / API 26+):** Download `sitara-v6.0.0.apk` and `SHA256SUMS` from [Releases](https://github.com/muhib-karim/sitara/releases) (or track via Obtainium: `https://github.com/muhib-karim/sitara`).
-- **Desktop (macOS, Windows, Linux):** Download Linux `.deb` (`sitara_6.0.0_amd64.deb`), portable `Sitara-linux-x64-6.0.0.jar`, prebuilt native JNI/C-ABI archive (`sitara-core-native-v6.0.0.tar.gz`), or SIMD128 WASM package (`sitara-core-wasm-v6.0.0.tar.gz`) from [Releases](https://github.com/muhib-karim/sitara/releases).
+## Install & Release Packaging
+
+| Platform | Package / Distribution | Link / Verification |
+| --- | --- | --- |
+| **iOS & iPadOS (17.0+)** | `Sitara-v7.0.0-unsigned.ipa` · AltStore / SideStore feed | [AltStore Source (`site/altstore.json`)](https://muhib-karim.github.io/sitara/altstore.json) · [Releases](https://github.com/muhib-karim/sitara/releases/latest) · `SHA256SUMS.ios` |
+| **Android & Android TV (8.0+ / API 26+)** | `sitara-v7.0.0.apk` *(with 16KB-aligned `arm64-v8a` & `x86_64` JNI)* | [Releases](https://github.com/muhib-karim/sitara/releases/latest) · Obtainium (`https://github.com/muhib-karim/sitara`) · `SHA256SUMS` |
+| **Linux (x86_64 / arm64)** | `.deb` package + portable Uber JAR | [Releases](https://github.com/muhib-karim/sitara/releases/latest) · `SHA256SUMS.desktop-linux` |
+| **macOS** | `.dmg` disk image + portable Uber JAR | [Releases](https://github.com/muhib-karim/sitara/releases/latest) · `SHA256SUMS.desktop-macos` |
+| **Windows (x86_64)** | `.msi` installer + portable Uber JAR | [Releases](https://github.com/muhib-karim/sitara/releases/latest) · `SHA256SUMS.desktop-windows` |
+| **Web Studio PWA** *(Browser / iOS Safari)* | Instant offline PWA (`sitara-studio-v11` SW) | [muhib-karim.github.io/sitara/studio/](https://muhib-karim.github.io/sitara/studio/) |
+| **Smart TV 10-Foot Web** | Instant D-Pad & Gamepad TV stage | [muhib-karim.github.io/sitara/tv/](https://muhib-karim.github.io/sitara/tv/) |
+| **Developer Native / SDK Artifacts** | `sitara-core-ios-xcframework-v7.0.0.tar.gz`, `sitara-core-native-v7.0.0.tar.gz`, `sitara-core-wasm-v7.0.0.tar.gz` | [Releases](https://github.com/muhib-karim/sitara/releases/latest) · `sha256sum -c SHA256SUMS*` |
+
+<a id="features"></a>
+
+## Key Capabilities
+
+- **Carbon Studio & GPU Shaders**: Unified `DESIGN.md` tokens across all 8 surfaces (`#0E0F12` dark obsidian, `#FBF9F5` light archival paper, Starlight Gold `#F6CA70`/`#A86416`, Pure Emerald `#22C58B`/`#15803D`), API 33+ AGSL / Desktop SkSL / Apple Metal / WebGL2 `#version 300 es` shaders, WCAG AA contrast (`>= 4.5:1`), `44 pt`/`48 dp`/`38 px` touch bounds, and visibility/reduced-motion loop pausing.
+- **Audiophile Signal Path, AutoEQ & DSP**: 5-node Signal Path inspector with **1-tap Pure Direct Bypass**, AutoEQ profiles (`Harman`, `AirPods Pro 2`, `XM5`, `HD 600`/`650`, `Blessing 3`, `Sundara`, etc.), USB DAC / LDAC route telemetry, **Sitara Sing** (`LR4 190 Hz` mono bass lock), **Camelot Harmonic DJ** (`1A–12B`), **Bauer Crossfeed**, **A–B Practice Loop**, and 10-band logarithmic EQ.
+- **Offline Six-Script Karaoke, TTML & SponsorBlock**: Concurrent 6-provider lyrics waterfall (`LRCLIB`, `SimpMusic`, `BetterLyrics`, `KuGou`, `YouTube Music`, `.lrc`/`.ttml`), RTL Urdu/Arabic support, word-level sweep, instant offline Rust transliteration across বাংলা, हिन्दी, اردو, 日本語, 한국어, and Кириллица, plus SHA-256 privacy SponsorBlock markers & auto-skip.
 
 ## Build from source
 
-Requires **JDK 21** and **Gradle 9.8.1** (plus Android SDK 37 for `:app`; Rust + `wasm-pack` + Binaryen v122+ for rebuilding `rust/sitara-core`).
+Requires **JDK 21** & **Gradle 9.8.1** (+ Android SDK 36/37 for `:app`); **Xcode 16+** & **XcodeGen** on macOS for `ios/`; **Rust**, **`wasm-pack`**, **`cargo-ndk`**, & **Binaryen `>= v122`** for `rust/sitara-core`.
 
 ```sh
 git clone https://github.com/muhib-karim/sitara.git
 cd sitara
 
-# Android & Android TV APK (debug / release)
+# Android & Android TV APK
 gradle :app:assembleDebug
 gradle :app:assembleRelease
 
-# Run Sitara Desktop natively or package OS installer / portable JAR
+# Native iOS & iPadOS (macOS)
+bash ios/scripts/build-rust-xcframework.sh
+xcodegen generate --spec ios/project.yml --project ios
+xcodebuild build -project ios/Sitara.xcodeproj -scheme Sitara -configuration Release -sdk iphoneos
+
+# Desktop (macOS / Windows / Linux) & Big-Picture TV
 gradle :desktop:run
 gradle :desktop:packageUberJarForCurrentOS
 gradle :desktop:packageDistributionForCurrentOS
 
-# Rust + WebAssembly acceleration core
+# Rust + WASM core & parity benchmarks
 cargo test --manifest-path rust/sitara-core/Cargo.toml --release
 cargo test --manifest-path rust/sitara-core/Cargo.toml --release --features wasm
-(cd rust/sitara-core && wasm-pack build --target web --out-dir ../../site/studio/pkg -- --features wasm)
-
-# Full verification suite
-gradle test --continue
-gradle :app:verifyRoborazziDebug
+(cd rust/sitara-core && wasm-pack build --release --target web --out-dir ../../site/studio/pkg -- --features wasm)
 node rust/sitara-core/bench/bench_parity.mjs
 ```
 
 ## Support Sitara
 
-Sitara is free and open-source under GPL-3.0 with zero ads, accounts, or telemetry. If Sitara improves your daily listening across Android, TV, Desktop, or Web, you can support ongoing development on **[Buy Me a Coffee](https://buymeacoffee.com/muhib.karim)**:
+Sitara is free and open-source under GPL-3.0 with zero ads, accounts, or telemetry. If Sitara improves your daily listening across iOS, Android, TV, Desktop, or Web, you can support ongoing development on **[Buy Me a Coffee](https://buymeacoffee.com/muhib.karim)**:
 
 <p align="center">
   <a href="https://buymeacoffee.com/muhib.karim" target="_blank" rel="noopener noreferrer">

@@ -2,15 +2,14 @@ package app.sitara.music.desktop
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -80,22 +79,23 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -125,7 +125,9 @@ import app.sitara.music.core.common.SitaraNativeCore
 import app.sitara.music.core.model.AccentColor
 import app.sitara.music.core.model.Artwork
 import app.sitara.music.core.model.AudioQuality
+import app.sitara.music.core.model.BitExactVerdict
 import app.sitara.music.core.model.DarkMode
+import app.sitara.music.core.model.EqualiserSettings
 import app.sitara.music.core.model.Palette
 import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.SurfaceMaterial
@@ -147,20 +149,24 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 object DesktopColors {
-    val Obsidian = Color(0xFF08080A)
+    val Obsidian = Color(0xFF0E0F12)
+    val ObsidianRail = Color(0xFF131417)
     val PureBlack = Color(0xFF000000)
-    val GlassSurface = Color(0xFF111114)
-    val GlassElevated = Color(0xFF18181C)
-    val Hairline = Color(0xFF232329)
-    val Alabaster = Color(0xFFF6F5F2)
+    val GlassSurface = Color(0xFF181A1F)
+    val GlassElevated = Color(0xFF1F2229)
+    val Hairline = Color(0xFF2B2E36)
+    val Alabaster = Color(0xFFFBF9F5)
     val AlabasterSurface = Color(0xFFFFFFFF)
+    val AlabasterRail = Color(0xFFF3F1EC)
+    val AlabasterHairline = Color(0xFFE5E2DA)
     val IvoryPrimary = Color(0xFFF5F5F7)
     val CarbonInk = Color(0xFF111113)
     val StarlightCream = Color(0xFFFFF8DF)
-    val StarlightGold = Color(0xFFF2A93B)
+    val StarlightGold = Color(0xFFF6CA70)
     val StarlightBronze = Color(0xFFB86B0A)
-    val StarlightGoldInk = Color(0xFF9A5600)
-    val PureEmerald = Color(0xFF2DD4BF)
+    val StarlightGoldInk = Color(0xFFA86416)
+    val PureEmerald = Color(0xFF22C58B)
+    val PureEmeraldInk = Color(0xFF15803D)
     val SlateNeutral = Color(0xFF94A3B8)
     val Crimson = Color(0xFFFA2D48)
     val CrimsonBright = Color(0xFFFB4D63)
@@ -171,13 +177,15 @@ object DesktopColors {
 
 internal val PillShape = RoundedCornerShape(999.dp)
 internal val TabularNumStyle = TextStyle(fontFeatureSettings = "tnum")
+internal val StudioEasing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+internal fun <T> studioTween(rm: Boolean, ms: Int = 160) = tween<T>(if (rm) 0 else ms, easing = StudioEasing)
 
 fun desktopAccentTone(accent: AccentColor, dark: Boolean): Color? = when (accent) {
     AccentColor.SAFFRON -> if (dark) DesktopColors.StarlightGold else DesktopColors.StarlightGoldInk
     AccentColor.ROSE -> Color(if (dark) 0xFFFF7A9C else 0xFFB0204E)
     AccentColor.VIOLET -> Color(if (dark) 0xFFB79CFF else 0xFF6B3FD4)
     AccentColor.BLUE -> Color(if (dark) 0xFF6EB4FF else 0xFF1F5FBF)
-    AccentColor.TEAL -> Color(if (dark) 0xFF2DD4BF else 0xFF006B60)
+    AccentColor.TEAL -> Color(if (dark) 0xFF22C58B else 0xFF006B60)
     AccentColor.GREEN -> Color(if (dark) 0xFF7FD66B else 0xFF2A6E1F)
     AccentColor.ARTWORK -> null
 }
@@ -234,8 +242,9 @@ data class DesktopChromeTokens(
     val primaryControl: Color = if (isDark) DesktopColors.IvoryPrimary else DesktopColors.CarbonInk,
     val onPrimaryControl: Color = if (isDark) DesktopColors.Obsidian else Color.White,
     val signalGold: Color = if (isDark) DesktopColors.StarlightGold else DesktopColors.StarlightGoldInk,
-    val structuralHairline: Color = if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.08f),
-    val stageBg: Color = if (isDark) DesktopColors.Obsidian.copy(alpha = if (isPureBlack) 1f else 0.72f) else DesktopColors.Alabaster.copy(alpha = 0.86f),
+    val pureColor: Color = if (isDark) DesktopColors.PureEmerald else DesktopColors.PureEmeraldInk,
+    val structuralHairline: Color = if (isDark) DesktopColors.Hairline else DesktopColors.AlabasterHairline,
+    val stageBg: Color = canvasBg,
 )
 
 internal fun DesktopChromeTokens.subtleFill(darkAlpha: Float = 0.06f, lightAlpha: Float = 0.72f) =
@@ -243,7 +252,7 @@ internal fun DesktopChromeTokens.subtleFill(darkAlpha: Float = 0.06f, lightAlpha
 
 private fun tintedTriad(tint: Color, dark: Boolean) = OklchPalette.srgbToOklch(tint.toArgb()).let { ok ->
     val c = ok.c.coerceAtMost(if (dark) 0.018f else 0.012f)
-    val l = if (dark) floatArrayOf(0.032f, 0.060f, 0.092f) else floatArrayOf(0.968f, 0.992f, 0.960f)
+    val l = if (dark) floatArrayOf(0.165f, 0.215f, 0.250f) else floatArrayOf(0.978f, 0.996f, 0.955f)
     Triple(
         Color(OklchPalette.oklchToSrgb(l[0], c, ok.h)),
         Color(OklchPalette.oklchToSrgb(l[1], c, ok.h)),
@@ -257,21 +266,19 @@ fun buildDesktopThemeTokens(settings: SitaraSettings, nowPlaying: Artwork?, dark
     val tint = desktopSurfaceTint(settings.surfaceTone) ?: okArt?.takeIf { settings.artworkColorsAcrossApp }?.let { Color(it.backdropTop) }
     val pb = dark && (settings.pureBlack || settings.surfaceMaterial == SurfaceMaterial.PURE_OLED)
     val minMat = settings.surfaceMaterial == SurfaceMaterial.STUDIO_MINIMAL
-    fun tri(p: Float, d: Float, l: Float) = when {
-        pb -> p
-        dark -> d
-        else -> l
-    }
     val (bg, base, elev) = when {
-        pb -> Triple(DesktopColors.PureBlack, Color(0xFF050507), Color(0xFF101013))
+        pb -> Triple(DesktopColors.PureBlack, Color(0xFF070709), Color(0xFF111114))
         tint != null -> tintedTriad(tint, dark)
         dark -> Triple(DesktopColors.Obsidian, DesktopColors.GlassSurface, DesktopColors.GlassElevated)
-        else -> Triple(DesktopColors.Alabaster, DesktopColors.AlabasterSurface, Color.White)
+        else -> Triple(DesktopColors.Alabaster, DesktopColors.AlabasterSurface, DesktopColors.AlabasterRail)
     }
-    val surf = if (pb) base else base.copy(alpha = tri(0.96f, if (minMat) 0.92f else 0.78f, 0.92f))
-    val cardE = if (pb) elev else elev.copy(alpha = tri(0.98f, if (minMat) 0.95f else 0.88f, 0.96f))
-    val structHair = if (dark) Color.White.copy(alpha = if (pb) 0.11f else 0.07f) else Color.Black.copy(alpha = 0.08f)
-    val hair = if (dark) Color.White.copy(alpha = if (pb) 0.11f else 0.08f) else Color.Black.copy(alpha = 0.09f)
+    val surf = if (pb || tint == null) base else base.copy(alpha = if (dark) (if (minMat) 0.94f else 0.88f) else 0.94f)
+    val cardE = if (pb || tint == null) elev else elev.copy(alpha = if (dark) (if (minMat) 0.96f else 0.92f) else 0.96f)
+    val structHair = when {
+        pb -> Color.White.copy(alpha = 0.11f)
+        dark -> DesktopColors.Hairline
+        else -> DesktopColors.AlabasterHairline
+    }
     val neutralPrimary = if (dark) DesktopColors.IvoryPrimary else DesktopColors.CarbonInk
     val rawAcc = when {
         settings.accent == AccentColor.ARTWORK -> okArt?.let { Color(it.accent) } ?: neutralPrimary
@@ -281,37 +288,43 @@ fun buildDesktopThemeTokens(settings: SitaraSettings, nowPlaying: Artwork?, dark
     val readArgb = OklchPalette.readableAccent(rawAcc.toArgb(), listOf(bg, base, elev).map(Color::toArgb), dark)
     val acc = Color(readArgb)
     val onAcc = Color(OklchPalette.inkOn(readArgb))
-    val tPri = if (dark) Color(0xFFF5F5F7) else Color(0xFF111113)
-    val tSec = if (dark) Color(0xFFA1A1AA) else Color(0xFF565762)
-    val tMut = if (dark) Color(0xFF71717A) else Color(0xFF787A85)
-    val mesh = okArt?.mesh ?: okStage?.mesh ?: intArrayOf(0xFF121215.toInt(), 0xFF1C1814.toInt(), 0xFF101014.toInt(), 0xFF08080A.toInt())
+    val tPri = if (dark) DesktopColors.IvoryPrimary else DesktopColors.CarbonInk
+    val tSec = if (dark) Color(0xFFA8AAB4) else Color(0xFF5A5C66)
+    val tMut = if (dark) Color(0xFF8C8E98) else Color(0xFF6E707A)
+    val mesh = okArt?.mesh ?: okStage?.mesh ?: intArrayOf(0xFF131417.toInt(), 0xFF181A1F.toInt(), 0xFF101116.toInt(), 0xFF0E0F12.toInt())
     fun mc(i: Int, fb: Color): Color {
         if (pb) return DesktopColors.PureBlack
         val rawMesh = Color(mesh.getOrElse(i) { fb.toArgb() })
-        return if (dark) lerp(DesktopColors.GlassSurface, rawMesh, 0.44f) else lerp(DesktopColors.AlabasterSurface, rawMesh, 0.35f)
+        return if (dark) lerp(DesktopColors.GlassSurface, rawMesh, 0.36f) else lerp(DesktopColors.AlabasterSurface, rawMesh, 0.28f)
     }
-    val sidebarBg = when { pb -> Color(0xFF050507); dark -> Color(0xFF0B0B0E).copy(alpha = if (minMat) 0.96f else 0.84f); else -> Color(0xFFF3F2EF).copy(alpha = 0.94f) }
-    val panelBg = when { pb -> Color(0xFF060608); dark -> Color(0xFF0C0C0F).copy(alpha = if (minMat) 0.96f else 0.82f); else -> Color(0xFFFFFFFF).copy(alpha = 0.92f) }
-    val dockBg = when { pb -> Color(0xFF08080A); dark -> Color(0xFF0E0E12).copy(alpha = 0.95f); else -> Color(0xFFFFFFFF).copy(alpha = 0.96f) }
-    val stageBg = when { pb -> DesktopColors.PureBlack; dark -> bg.copy(alpha = if (minMat) 0.96f else 0.74f); else -> bg.copy(alpha = 0.88f) }
-    val baseScheme = if (dark) {
-        darkColorScheme(acc, onAcc, background = bg, onBackground = tPri, surface = surf, onSurface = tPri, surfaceVariant = cardE, onSurfaceVariant = tSec, outlineVariant = hair, surfaceTint = Color.Transparent)
+    val railBg = when { pb -> Color(0xFF070709); dark -> DesktopColors.ObsidianRail; else -> DesktopColors.AlabasterRail }
+    val panelBg = when { pb -> Color(0xFF070709); dark -> DesktopColors.ObsidianRail; else -> DesktopColors.AlabasterSurface }
+    val dockBg = when { pb -> Color(0xFF070709); dark -> DesktopColors.ObsidianRail; else -> DesktopColors.AlabasterSurface }
+    val stageBg = when { pb -> DesktopColors.PureBlack; tint != null -> bg.copy(alpha = if (dark) (if (minMat) 0.96f else 0.86f) else 0.92f); else -> bg }
+    val scheme = if (dark) {
+        darkColorScheme(acc, onAcc, background = bg, onBackground = tPri, surface = surf, onSurface = tPri, surfaceVariant = cardE, onSurfaceVariant = tSec, outlineVariant = structHair, surfaceTint = Color.Transparent)
     } else {
-        lightColorScheme(acc, onAcc, background = bg, onBackground = tPri, surface = surf, onSurface = tPri, surfaceVariant = cardE, onSurfaceVariant = tSec, outlineVariant = hair, surfaceTint = Color.Transparent)
+        lightColorScheme(acc, onAcc, background = bg, onBackground = tPri, surface = surf, onSurface = tPri, surfaceVariant = cardE, onSurfaceVariant = tSec, outlineVariant = structHair, surfaceTint = Color.Transparent)
     }
-    return baseScheme to DesktopChromeTokens(
+    return scheme to DesktopChromeTokens(
         isDark = dark,
         isPureBlack = pb,
         material = settings.surfaceMaterial,
         ambientIntensity = settings.ambientIntensity.coerceIn(0.35f, 1.40f),
         canvasBg = bg,
-        sidebarGlass = sidebarBg,
+        sidebarGlass = railBg,
         panelGlass = panelBg,
         dockGlass = dockBg,
         cardSurface = surf,
         cardElevated = cardE,
-        hairline = hair,
-        highlightHairline = Color.White.copy(alpha = tri(0.14f, 0.18f, 0.85f)),
+        hairline = structHair,
+        highlightHairline = Color.White.copy(alpha = if (pb) {
+            0.14f
+        } else if (dark) {
+            0.18f
+        } else {
+            0.85f
+        }),
         accent = acc,
         onAccent = onAcc,
         accentSoft = acc.copy(alpha = if (dark) 0.14f else 0.10f),
@@ -323,11 +336,18 @@ fun buildDesktopThemeTokens(settings: SitaraSettings, nowPlaying: Artwork?, dark
         meshSecondary = mc(1, DesktopColors.GlassElevated),
         meshTertiary = mc(2, DesktopColors.Obsidian),
         glassTint = surf,
-        glassSpecularTop = Color.White.copy(alpha = tri(0.10f, 0.16f, 0.85f)),
-        activeGlassFill = if (dark) Color.White.copy(alpha = if (pb) 0.10f else 0.10f) else Color.Black.copy(alpha = 0.06f),
+        glassSpecularTop = Color.White.copy(alpha = if (pb) {
+            0.10f
+        } else if (dark) {
+            0.14f
+        } else {
+            0.85f
+        }),
+        activeGlassFill = if (dark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.06f),
         primaryControl = neutralPrimary,
         onPrimaryControl = if (dark) DesktopColors.Obsidian else Color.White,
         signalGold = if (dark) DesktopColors.StarlightGold else DesktopColors.StarlightGoldInk,
+        pureColor = if (dark) DesktopColors.PureEmerald else DesktopColors.PureEmeraldInk,
         structuralHairline = structHair,
         stageBg = stageBg,
     )
@@ -454,25 +474,25 @@ private val EnglishStrings = DesktopStrings(
     shuffle = "Shuffle", dedupe = "Dedupe", saveAsPlaylist = "Save queue", equalizerTitle = "Equalizer", preamp = "Preamp", reset = "Reset",
     settingsTitle = "Settings", appearance = "Appearance", palettes = "Sitara palettes", playbackAudio = "Audio & playback", language = "Language", shortcuts = "Keyboard shortcuts",
     transliteration = "Romanized transliteration", playAll = "Play all", createPlaylist = "New playlist", surfaceMaterial = "Surface material", ambientGlow = "Ambient shader glow",
-    vocalCut = "Vocal Reduction", crossfeed = "Crossfeed", loopAb = "A–B Loop", harmonic = "Harmonic",
-    quickAccess = "QUICK ACCESS", quickLiked = "Liked", quickLocal = "Local", quickStats = "Stats", quickTvMode = "TV Mode",
+    vocalCut = "Vocal reduction", crossfeed = "Crossfeed", loopAb = "A–B loop", harmonic = "Harmonic",
+    quickAccess = "Quick access", quickLiked = "Liked", quickLocal = "Local", quickStats = "Stats", quickTvMode = "TV Mode",
     emptySidebarPlaylists = "Tap + to create a playlist or save any queue.", playlistNameHint = "Playlist name…", savePlaylist = "Save playlist",
-    syncingShelves = "Syncing live shelves…", tracksReadySuffix = "tracks ready", quickPicksSub = "Curated selections & recent plays", heroNowPlaying = "Now Playing", heroFeaturedTrack = "Featured Track",
+    syncingShelves = "Syncing live shelves…", tracksReadySuffix = "tracks ready", quickPicksSub = "Curated selections & recent plays", heroNowPlaying = "Now playing", heroFeaturedTrack = "Featured track",
     actionPlay = "Play", actionPause = "Pause", actionCinema = "Cinema", actionLike = "Like",
     actionPrevious = "Previous", actionNext = "Next", actionRepeat = "Repeat", actionMute = "Mute", actionTogglePanel = "Toggle Context Panel",
     studioTitle = "Sitara Studio", selectTrackHint = "Select any track to listen",
-    onLabel = "ON", offLabel = "OFF", pureLabel = "PURE",
-    themeMode = "Theme mode", themeModeSub = "Dark carbon, Alabaster daylight, or system", themeDark = "Dark", themeLight = "Light", themeSystem = "System",
-    surfaceMaterialSub = "Refractive Liquid Glass, Studio Minimal, or Pure OLED", ambientGlowSub = "Atmospheric backdrop wash depth",
+    onLabel = "On", offLabel = "Off", pureLabel = "Pure",
+    themeMode = "Theme mode", themeModeSub = "Carbon Studio dark, Archival light, or system", themeDark = "Dark", themeLight = "Light", themeSystem = "System",
+    surfaceMaterialSub = "Liquid Glass, Studio Minimal, or Pure OLED", ambientGlowSub = "Atmospheric backdrop wash depth",
     dynamicArtwork = "Dynamic artwork surfaces", dynamicArtworkSub = "Subtly tint studio backdrop from playing cover", reducedMotion = "Reduced motion", reducedMotionSub = "Snaps colour washes and panel transitions",
     streamingQuality = "Streaming audio quality", streamingQualitySub = "YouTube Music stream resolution", pureBypassTitle = "Pure Bypass · Direct Signal Path", pureBypassSub = "Bypasses Sitara lavfi EQ, Sing, Crossfeed & AutoMix",
     automixTitle = "Automix", automixSub = "Tempo, Camelot key, and loudness-matched transitions", crossfadeTitle = "Crossfade", crossfadeSubSuffix = "s overlap between songs",
     transliterationSub = "Offline Romanized reading beneath non-Latin lyrics", sponsorBlockTitle = "SponsorBlock auto-skip", sponsorBlockSub = "Automatically skip intro, outro, and sponsor intervals",
     discordRpcTitle = "Discord Rich Presence", discordRpcSub = "Publish active track telemetry to local Discord IPC",
-    languageAndBackup = "Language & Backup", languageSub = "Updates interface labels immediately", backupTitle = "Sitara Android-compatible JSON backup", backupSub = "Export or restore likes, playlists, history, and settings",
+    languageAndBackup = "Language & backup", languageSub = "Updates interface labels immediately", backupTitle = "Sitara Android-compatible JSON backup", backupSub = "Export or restore likes, playlists, history, and settings",
     keySpace = "Space", keyEsc = "Esc",
-    shortcutPlayPause = "Play / Pause", shortcutCommandPalette = "Command Palette", shortcutTvMode = "10-Foot TV Mode", shortcutSeek = "Seek ±5s",
-    shortcutLyrics = "Lyrics Panel", shortcutUpNext = "Up Next", shortcutEqualizer = "Equalizer", shortcutCinema = "Cinema",
+    shortcutPlayPause = "Play / Pause", shortcutCommandPalette = "Command palette", shortcutTvMode = "10-foot TV mode", shortcutSeek = "Seek ±5s",
+    shortcutLyrics = "Lyrics panel", shortcutUpNext = "Up next", shortcutEqualizer = "Equalizer", shortcutCinema = "Cinema",
     shortcutShuffle = "Shuffle", shortcutRepeat = "Repeat", shortcutMute = "Mute", shortcutDismiss = "Dismiss",
 )
 
@@ -506,6 +526,7 @@ private val BengaliStrings = DesktopStrings(
     shortcutLyrics = "লিরিকস প্যানেল", shortcutUpNext = "এরপর বাজবে", shortcutEqualizer = "ইকুয়ালাইজার", shortcutCinema = "সিনেমা মোড",
     shortcutShuffle = "শাফল", shortcutRepeat = "রিপিট", shortcutMute = "নিঃশব্দ", shortcutDismiss = "বন্ধ করুন",
 )
+
 fun stringsFor(language: DesktopLanguage) = if (language == DesktopLanguage.BENGALI) BengaliStrings else EnglishStrings
 val LocalDesktopStrings = staticCompositionLocalOf { EnglishStrings }
 
@@ -517,49 +538,18 @@ fun SitaraDesktopTheme(settings: SitaraSettings, nowPlaying: Artwork?, language:
         DarkMode.DARK -> true
     }
     val (scheme, raw) = remember(settings, nowPlaying, dark) { buildDesktopThemeTokens(settings, nowPlaying, dark) }
-    @Composable fun anim(c: Color, ms: Int, lbl: String) = animateColorAsState(c, tween(if (settings.reducedMotion) 0 else ms), label = lbl).value
-    val acc = anim(raw.accent, 260, "accent")
+    @Composable fun anim(c: Color, ms: Int, lbl: String) = animateColorAsState(c, studioTween(settings.reducedMotion, ms), label = lbl).value
+    val acc = anim(raw.accent, 220, "accent")
     val chrome = raw.copy(
         accent = acc,
         accentSoft = acc.copy(alpha = if (dark) 0.14f else 0.10f),
-        stageAccent = anim(raw.stageAccent, 260, "stageAccent"),
-        meshPrimary = anim(raw.meshPrimary, 520, "meshPrimary"),
-        meshSecondary = anim(raw.meshSecondary, 520, "meshSecondary"),
-        meshTertiary = anim(raw.meshTertiary, 520, "meshTertiary"),
+        stageAccent = anim(raw.stageAccent, 220, "stageAccent"),
+        meshPrimary = anim(raw.meshPrimary, 360, "meshPrimary"),
+        meshSecondary = anim(raw.meshSecondary, 360, "meshSecondary"),
+        meshTertiary = anim(raw.meshTertiary, 360, "meshTertiary"),
     )
     CompositionLocalProvider(LocalDesktopChrome provides chrome, LocalDesktopStrings provides stringsFor(language), LocalDesktopReducedMotion provides settings.reducedMotion) {
         MaterialTheme(scheme.copy(primary = acc, tertiary = acc), Shapes(), DesktopTypography, content)
-    }
-}
-
-@Composable
-fun Modifier.liquidGlass(shape: Shape = RoundedCornerShape(16.dp), tint: Color = LocalDesktopChrome.current.glassTint, tintAlpha: Float? = null, borderWidth: Dp = 1.dp, accentHighlight: Color? = null, showSheen: Boolean = false): Modifier {
-    val c = LocalDesktopChrome.current
-    val glass = c.material == SurfaceMaterial.LIQUID_GLASS
-    val active = showSheen && glass && !c.isPureBlack
-    val rim = when {
-        accentHighlight != null -> SolidColor(accentHighlight.copy(alpha = 0.42f))
-        else -> SolidColor(c.structuralHairline)
-    }
-    return clip(shape).background(if (tintAlpha != null) tint.copy(alpha = tintAlpha) else tint).drawWithCache {
-        val sa = when {
-            !active -> 0f
-            c.isDark -> 0.05f
-            else -> 0.24f
-        }
-        val sheen = Brush.verticalGradient(0f to Color.White.copy(alpha = sa), 0.24f to Color.Transparent)
-        onDrawBehind { if (sa > 0f) drawRect(sheen) }
-    }.border(borderWidth, rim, shape)
-}
-
-@Composable
-fun LiquidGlass(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(16.dp), tint: Color = LocalDesktopChrome.current.glassTint, tintAlpha: Float? = null, borderWidth: Dp = 1.dp, accentHighlight: Color? = null, showSheen: Boolean = false, vibrancySigmaPx: Float = 0f, contentAlignment: Alignment = Alignment.TopStart, content: @Composable BoxScope.() -> Unit) {
-    val c = LocalDesktopChrome.current
-    Box(modifier.liquidGlass(shape, tint, tintAlpha, borderWidth, accentHighlight, showSheen), contentAlignment = contentAlignment) {
-        if (showSheen && c.material == SurfaceMaterial.LIQUID_GLASS && !c.isPureBlack && vibrancySigmaPx > 0f) {
-            OpticalGlassBackdropPlate(tint, accentHighlight ?: c.meshPrimary, c.meshSecondary, c.isDark, c.isPureBlack, vibrancySigmaPx, Modifier.matchParentSize())
-        }
-        content()
     }
 }
 
@@ -569,18 +559,8 @@ fun LiquidGlass(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape
 @Composable
 fun rememberArtworkBitmap(url: String?, fallbackIndex: Int = 1): ImageBitmap? {
     val isRemote = url != null && (url.startsWith("http://", true) || url.startsWith("https://", true))
-    var b by remember(url, fallbackIndex) {
-        mutableStateOf(
-            if (isRemote) {
-                DesktopArtworkCache.peek(url)
-            } else {
-                DesktopArtworkCache.loadBundledBitmap(url, fallbackIndex)
-            },
-        )
-    }
-    LaunchedEffect(url, fallbackIndex) {
-        if (isRemote && b == null) b = DesktopArtworkCache.load(url, fallbackIndex)
-    }
+    var b by remember(url, fallbackIndex) { mutableStateOf(if (isRemote) DesktopArtworkCache.peek(url) else DesktopArtworkCache.loadBundledBitmap(url, fallbackIndex)) }
+    LaunchedEffect(url, fallbackIndex) { if (isRemote && b == null) b = DesktopArtworkCache.load(url, fallbackIndex) }
     return b
 }
 
@@ -592,7 +572,7 @@ fun AtmosphericArtworkMesh(artwork: Artwork?, isPlaying: Boolean, reducedMotion:
         DesktopArtworkCache.fnvIndex(artwork?.imageUrl ?: artwork?.colors?.joinToString().orEmpty())
     }
     val cover = rememberArtworkBitmap(artwork?.imageUrl, fallbackIdx)
-    val phase = if (reducedMotion) 0.85f else rememberInfiniteTransition(label = "liquidMesh").animateFloat(0f, 2f * PI.toFloat(), infiniteRepeatable(tween(if (isPlaying) 24_000 else 38_000, easing = LinearEasing), AnimationRepeatMode.Restart), label = "meshPhase").value
+    val phase = if (reducedMotion || !isPlaying) 0.85f else rememberInfiniteTransition(label = "liquidMesh").animateFloat(0f, 2f * PI.toFloat(), infiniteRepeatable(tween(24_000, easing = LinearEasing), AnimationRepeatMode.Restart), label = "meshPhase").value
     val boost = (intensity ?: c.ambientIntensity).coerceIn(0.35f, 2.20f)
     Box(modifier.background(c.canvasBg)) {
         SkslAtmosphericMeshCanvas(c.canvasBg, c.meshPrimary, c.meshSecondary, c.stageAccent, c.meshTertiary, phase, if (isPlaying) audioEnergy else 0f, c.isDark, boost, Modifier.fillMaxSize())
@@ -602,8 +582,7 @@ fun AtmosphericArtworkMesh(artwork: Artwork?, isPlaying: Boolean, reducedMotion:
                 null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().graphicsLayer {
-                    scaleX = 1.38f
-                    scaleY = 1.38f
+                    scaleX = 1.38f; scaleY = 1.38f
                     alpha = (if (c.isDark) 0.08f else 0.05f) * boost.coerceAtMost(1.2f)
                 }.blur(84.dp, BlurredEdgeTreatment.Unbounded),
             )
@@ -614,28 +593,13 @@ fun AtmosphericArtworkMesh(artwork: Artwork?, isPlaying: Boolean, reducedMotion:
 /** Canonical flat geometric Sitara acoustic resonance mark (viewBox 0..108, safe zone 25..83). */
 @Composable
 fun SitaraLogoMark(modifier: Modifier = Modifier, color: Color = DesktopColors.IvoryPrimary, showOrbitRing: Boolean = false) = Canvas(modifier) {
-    val s = min(size.width, size.height)
-    val cx = size.width / 2f
-    val cy = size.height / 2f
-    val scale = s / 58f
-    val rOut = 28.5f * scale
-    val rIn = 19.0f * scale
-    val rCore = 8.0f * scale
+    val s = min(size.width, size.height); val cx = size.width / 2f; val cy = size.height / 2f; val scale = s / 58f
+    val rOut = 28.5f * scale; val rIn = 19.0f * scale; val rCore = 8.0f * scale
     val outRect = Rect(cx - rOut, cy - rOut, cx + rOut, cy + rOut)
     val inRect = Rect(cx - rIn, cy - rIn, cx + rIn, cy + rIn)
-    val arc1 = Path().apply {
-        arcTo(outRect, 160f, 148f, true)
-        arcTo(inRect, 308f, -148f, false)
-        close()
-    }
-    val arc2 = Path().apply {
-        arcTo(outRect, -20f, 148f, true)
-        arcTo(inRect, 128f, -148f, false)
-        close()
-    }
-    drawPath(arc1, SolidColor(color))
-    drawPath(arc2, SolidColor(color))
-    drawCircle(color = color, radius = rCore, center = Offset(cx, cy))
+    val arc1 = Path().apply { arcTo(outRect, 160f, 148f, true); arcTo(inRect, 308f, -148f, false); close() }
+    val arc2 = Path().apply { arcTo(outRect, -20f, 148f, true); arcTo(inRect, 128f, -148f, false); close() }
+    drawPath(arc1, SolidColor(color)); drawPath(arc2, SolidColor(color)); drawCircle(color = color, radius = rCore, center = Offset(cx, cy))
 }
 
 object DesktopArtworkCache {
@@ -654,8 +618,7 @@ object DesktopArtworkCache {
 
     fun bundledCoverResource(url: String?, fallbackIndex: Int = 0): String {
         val clean = url?.trim().orEmpty()
-        val explicit = COVER_NAME_REGEX.find(clean)
-        if (explicit != null) return "/covers/cover_${explicit.groupValues[1]}.jpg"
+        COVER_NAME_REGEX.find(clean)?.let { return "/covers/cover_${it.groupValues[1]}.jpg" }
         val idx = when {
             clean.startsWith("sample:cover/", ignoreCase = true) -> fnvIndex(clean)
             fallbackIndex > 0 -> ((fallbackIndex - 1) % COVER_COUNT) + 1
@@ -670,8 +633,7 @@ object DesktopArtworkCache {
         synchronized(bytesCache) { if (bytesCache.containsKey(path)) return bytesCache[path] }
         val bytes = runCatching {
             val cl = Thread.currentThread().contextClassLoader
-            (DesktopArtworkCache::class.java.getResourceAsStream(path)
-                ?: cl?.getResourceAsStream(path.removePrefix("/")))?.use { it.readBytes() }
+            (DesktopArtworkCache::class.java.getResourceAsStream(path) ?: cl?.getResourceAsStream(path.removePrefix("/")))?.use { it.readBytes() }
         }.getOrNull()
         synchronized(bytesCache) { bytesCache[path] = bytes }
         return bytes
@@ -680,24 +642,20 @@ object DesktopArtworkCache {
     fun loadBundledBitmap(url: String?, fallbackIndex: Int = 0): ImageBitmap? {
         val path = bundledCoverResource(url, fallbackIndex)
         synchronized(cache) { if (cache.containsKey(path)) return cache[path] }
-        val bmp = loadBundledBytes(url, fallbackIndex)?.let { bytes ->
-            runCatching { ImageIO.read(ByteArrayInputStream(bytes))?.toComposeImageBitmap() }.getOrNull()
-        }
+        val bmp = loadBundledBytes(url, fallbackIndex)?.let { runCatching { ImageIO.read(ByteArrayInputStream(it))?.toComposeImageBitmap() }.getOrNull() }
         synchronized(cache) { cache[path] = bmp }
         return bmp
     }
 
-    fun peek(url: String): ImageBitmap? {
-        if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return loadBundledBitmap(url, 0)
-        return synchronized(cache) { cache[url] }
-    }
+    fun peek(url: String): ImageBitmap? =
+        if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) loadBundledBitmap(url, 0) else synchronized(cache) { cache[url] }
 
     suspend fun load(url: String, fallbackIndex: Int = 0): ImageBitmap? {
         if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return loadBundledBitmap(url, fallbackIndex)
         synchronized(cache) { if (cache.containsKey(url)) return cache[url] }
         val remote = withContext(Dispatchers.IO) {
             runCatching {
-                client.newCall(Request.Builder().url(url).header("User-Agent", "SitaraDesktop/6.0").build()).execute().use {
+                client.newCall(Request.Builder().url(url).header("User-Agent", "SitaraDesktop/7.0").build()).execute().use {
                     if (it.isSuccessful) ImageIO.read(ByteArrayInputStream(it.body.bytes()))?.toComposeImageBitmap() else null
                 }
             }.getOrNull()
@@ -708,13 +666,11 @@ object DesktopArtworkCache {
     }
 }
 
-internal fun editorialStyleIndex(artwork: Artwork, seedHint: String? = null): Int {
-    val h = (seedHint?.hashCode() ?: 0) xor artwork.colors.fold(0x811C9DC5.toInt()) { acc, col -> (acc * 16777619) xor col }
-    return (abs(h) % 12)
-}
+internal fun editorialStyleIndex(artwork: Artwork, seedHint: String? = null): Int =
+    abs((seedHint?.hashCode() ?: 0) xor artwork.colors.fold(0x811C9DC5.toInt()) { acc, col -> (acc * 16777619) xor col }) % 12
 
 @Composable
-fun DesktopArtworkSurface(artwork: Artwork, cornerRadius: Dp, modifier: Modifier = Modifier, showStarEmblem: Boolean = false, coverSeed: String? = null, showBorder: Boolean = false) {
+fun DesktopArtworkSurface(artwork: Artwork, cornerRadius: Dp, modifier: Modifier = Modifier, showStarEmblem: Boolean = false, coverSeed: String? = null, showBorder: Boolean = true) {
     val c = LocalDesktopChrome.current
     val fallbackIdx = remember(artwork.imageUrl, artwork.colors, coverSeed) {
         DesktopArtworkCache.fnvIndex(artwork.imageUrl ?: coverSeed ?: artwork.colors.joinToString())
@@ -731,40 +687,27 @@ fun DesktopArtworkSurface(artwork: Artwork, cornerRadius: Dp, modifier: Modifier
                 SitaraLogoMark(Modifier.fillMaxSize(0.32f), DesktopColors.IvoryPrimary.copy(alpha = 0.65f))
             }
         }
-        if (showBorder) {
-            Box(Modifier.fillMaxSize().border(0.6.dp, Brush.verticalGradient(0f to Color.White.copy(alpha = if (c.isDark) 0.16f else 0.50f), 1f to Color.White.copy(alpha = 0.04f)), shape))
-        }
+        if (showBorder) Box(Modifier.fillMaxSize().border(1.dp, c.structuralHairline, shape))
     }
 }
 
 @Composable
-fun NowPlayingArtworkCard(artwork: Artwork, size: Dp, cornerRadius: Dp, isPlaying: Boolean, modifier: Modifier = Modifier, audioEnergy: Float = 0f, pausedScale: Float = 0.94f, coverSeed: String? = null, shadowElevation: Dp = 16.dp) {
+fun NowPlayingArtworkCard(artwork: Artwork, size: Dp, cornerRadius: Dp, isPlaying: Boolean, modifier: Modifier = Modifier, audioEnergy: Float = 0f, pausedScale: Float = 0.94f, coverSeed: String? = null, shadowElevation: Dp = 0.dp) {
     val rm = LocalDesktopReducedMotion.current
-    val sc by animateFloatAsState(if (isPlaying) 1.0f else pausedScale, if (rm) tween(0) else spring(0.76f, Spring.StiffnessMediumLow), label = "nowScale")
-    val shape = RoundedCornerShape(cornerRadius)
+    val sc by animateFloatAsState(if (isPlaying) 1.0f else pausedScale, studioTween(rm, 180), label = "nowScale")
     Box(modifier, contentAlignment = Alignment.Center) {
-        DesktopArtworkSurface(
-            artwork = artwork,
-            cornerRadius = cornerRadius,
-            modifier = Modifier.size(size).graphicsLayer { scaleX = sc; scaleY = sc }.shadow(shadowElevation, shape, ambientColor = Color.Black.copy(alpha = 0.55f), spotColor = Color.Black.copy(alpha = 0.65f)),
-            coverSeed = coverSeed,
-            showBorder = false,
-        )
+        DesktopArtworkSurface(artwork, cornerRadius, Modifier.size(size).graphicsLayer { scaleX = sc; scaleY = sc }, coverSeed = coverSeed, showBorder = true)
     }
 }
 
 @Composable
-private fun LiquidGlassCapsuleTrack(fraction: Float, onChange: (Float) -> Unit, onCommit: ((Float) -> Unit)? = null, modifier: Modifier = Modifier, darkSurface: Boolean = LocalDesktopChrome.current.isDark, restingHeight: Dp = 4.dp, activeHeight: Dp = 6.dp, glow: Boolean = false, showPlayheadDot: Boolean = false) {
+private fun LiquidGlassCapsuleTrack(fraction: Float, onChange: (Float) -> Unit, onCommit: ((Float) -> Unit)? = null, modifier: Modifier = Modifier, darkSurface: Boolean = LocalDesktopChrome.current.isDark, restingHeight: Dp = 4.dp, activeHeight: Dp = 6.dp, showPlayheadDot: Boolean = false) {
     val rm = LocalDesktopReducedMotion.current
-    val lc by rememberUpdatedState(onChange)
-    val lcm by rememberUpdatedState(onCommit)
-    var dragging by remember { mutableStateOf(false) }
-    var dragF by remember { mutableFloatStateOf(fraction) }
-    var wPx by remember { mutableFloatStateOf(1f) }
-    val (interaction, hovered) = rememberHoverState()
-    val active = hovered || dragging
+    val lc by rememberUpdatedState(onChange); val lcm by rememberUpdatedState(onCommit)
+    var dragging by remember { mutableStateOf(false) }; var dragF by remember { mutableFloatStateOf(fraction) }; var wPx by remember { mutableFloatStateOf(1f) }
+    val (interaction, hovered) = rememberHoverState(); val active = hovered || dragging
     val display = (if (dragging && onCommit != null) dragF else fraction).coerceIn(0f, 1f)
-    val barH by animateDpAsState(if (active) activeHeight else restingHeight, if (rm) tween(0) else spring(0.72f, Spring.StiffnessMedium), label = "capsuleH")
+    val barH by animateDpAsState(if (active) activeHeight else restingHeight, studioTween(rm, 150), label = "capsuleH")
     val trackCol = if (darkSurface) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f)
     val fillCol = if (darkSurface) DesktopColors.IvoryPrimary.copy(alpha = if (active) 1f else 0.90f) else DesktopColors.CarbonInk.copy(alpha = if (active) 0.96f else 0.86f)
     val dotCol = if (darkSurface) DesktopColors.StarlightGold else DesktopColors.StarlightGoldInk
@@ -784,19 +727,16 @@ private fun LiquidGlassCapsuleTrack(fraction: Float, onChange: (Float) -> Unit, 
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val w = size.width.coerceAtLeast(1f)
-            val h = barH.toPx().coerceAtLeast(2f)
-            val top = (size.height - h) / 2f
-            val r = CornerRadius(h / 2f, h / 2f)
-            val fw = (w * display).coerceIn(0f, w)
+            val w = size.width.coerceAtLeast(1f); val h = barH.toPx().coerceAtLeast(2f); val top = (size.height - h) / 2f
+            val r = CornerRadius(h / 2f, h / 2f); val fw = (w * display).coerceIn(0f, w)
             drawRoundRect(trackCol, Offset(0f, top), Size(w, h), r)
-            if (fw > 0.5f) {
-                val cw = fw.coerceIn(min(h, w), w)
+            val cw = if (fw > 0.5f) fw.coerceIn(min(h, w), w) else 0f
+            if (cw > 0f) {
                 drawRoundRect(fillCol, Offset(0f, top), Size(cw, h), r)
-                if (showPlayheadDot) {
-                    val dotR = (if (active) 5.dp else 3.5.dp).toPx()
-                    drawCircle(dotCol, dotR, Offset(cw.coerceIn(dotR, w - dotR), size.height / 2f))
-                }
+            }
+            if (showPlayheadDot) {
+                val dotR = (if (active) 5.dp else 3.5.dp).toPx()
+                drawCircle(dotCol, dotR, Offset(cw.coerceIn(dotR, w - dotR), size.height / 2f))
             }
         }
     }
@@ -804,17 +744,17 @@ private fun LiquidGlassCapsuleTrack(fraction: Float, onChange: (Float) -> Unit, 
 
 @Composable
 fun LiquidGlassScrubber(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit, modifier: Modifier = Modifier, darkSurface: Boolean = LocalDesktopChrome.current.isDark) =
-    durationMs.coerceAtLeast(1L).let { d -> LiquidGlassCapsuleTrack((positionMs.toFloat() / d).coerceIn(0f, 1f), {}, { onSeek((it * d).toLong()) }, modifier, darkSurface, glow = false, showPlayheadDot = true) }
+    durationMs.coerceAtLeast(1L).let { d -> LiquidGlassCapsuleTrack((positionMs.toFloat() / d).coerceIn(0f, 1f), {}, { onSeek((it * d).toLong()) }, modifier, darkSurface, showPlayheadDot = true) }
 
 @Composable
-fun LiquidGlassCapsuleSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, darkSurface: Boolean = LocalDesktopChrome.current.isDark, restingHeight: Dp = 4.dp, activeHeight: Dp = 6.dp) =
-    LiquidGlassCapsuleTrack(value, onValueChange, null, modifier, darkSurface, restingHeight, activeHeight, glow = false, showPlayheadDot = false)
+fun LiquidGlassCapsuleSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, darkSurface: Boolean = LocalDesktopChrome.current.isDark, restingHeight: Dp = 4.dp, activeHeight: Dp = 6.dp, showThumb: Boolean = true) =
+    LiquidGlassCapsuleTrack(value, onValueChange, null, modifier, darkSurface, restingHeight, activeHeight, showPlayheadDot = showThumb)
 
 @Composable
 fun BorderlessTransportButton(icon: ImageVector, contentDescription: String?, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Color.White, iconSize: Dp = 20.dp, touchSize: Dp = 38.dp, activeDotColor: Color? = null, badgeText: String? = null) {
     val rm = LocalDesktopReducedMotion.current; val interaction = remember { MutableInteractionSource() }; val hovered by interaction.collectIsHoveredAsState(); val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(when { pressed -> 0.88f; hovered -> 1.10f; else -> 1f }, if (rm) tween(0) else spring(0.62f, Spring.StiffnessMedium), label = "btnScale")
-    val halo by animateFloatAsState(when { pressed -> 0.12f; hovered -> 0.07f; else -> 0f }, tween(if (rm) 0 else 130), label = "btnHalo")
+    val scale by animateFloatAsState(when { pressed -> 0.94f; hovered -> 1.06f; else -> 1f }, studioTween(rm, 140), label = "btnScale")
+    val halo by animateFloatAsState(when { pressed -> 0.12f; hovered -> 0.07f; else -> 0f }, studioTween(rm, 130), label = "btnHalo")
     Box(modifier.size(touchSize).clip(CircleShape).background(tint.copy(alpha = halo)).hoverable(interaction).clickableHand(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription, tint = if (hovered) tint.copy(alpha = 1f) else tint, modifier = Modifier.size(iconSize).graphicsLayer { scaleX = scale; scaleY = scale })
         if (badgeText != null) Text(badgeText, color = tint, fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold)
@@ -827,11 +767,8 @@ fun WhisperSpectrumBarStrip(spectrum: FloatArray, accent: Color, secondaryAccent
     val count = spectrum.size.coerceAtLeast(1); val slot = size.width.coerceAtLeast(1f) / count; val barW = (slot * 0.42f).coerceIn(2f, 4f)
     for (i in 0 until count) {
         val amp = if (isPlaying) spectrum[i].coerceIn(0.06f, 1f) else 0.08f
-        val bh = (size.height * amp).coerceAtLeast(2f)
-        val x = i * slot + (slot - barW) / 2f
-        val y = size.height - bh
-        val c = lerp(accent, secondaryAccent, i.toFloat() / count)
-        drawRoundRect(c.copy(alpha = 0.25f + amp * 0.45f), Offset(x, y), Size(barW, bh), CornerRadius(barW / 2f))
+        val bh = (size.height * amp).coerceAtLeast(2f); val x = i * slot + (slot - barW) / 2f; val y = size.height - bh
+        drawRoundRect(lerp(accent, secondaryAccent, i.toFloat() / count).copy(alpha = 0.25f + amp * 0.45f), Offset(x, y), Size(barW, bh), CornerRadius(barW / 2f))
     }
 }
 
@@ -840,34 +777,115 @@ fun WhisperSpectrumBarStrip(spectrum: FloatArray, accent: Color, secondaryAccent
 @Composable
 fun <T> DesktopGlassSegmentedTabs(items: List<GlassTabItem<T>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, height: Dp = 36.dp) {
     if (items.isEmpty()) return
-    val c = LocalDesktopChrome.current; val rm = LocalDesktopReducedMotion.current; val idx = items.indexOfFirst { it.value == selected }.coerceAtLeast(0); val n = items.size.toFloat()
-    val st by animateFloatAsState(idx / n, if (rm) tween(0) else spring(0.76f, Spring.StiffnessMediumLow), label = "glassLensS")
-    val en by animateFloatAsState((idx + 1) / n, if (rm) tween(0) else spring(0.72f, Spring.StiffnessMedium), label = "glassLensE")
-    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(10.dp)).background(c.subtleFill(0.05f, 0.72f)).border(1.dp, c.structuralHairline, RoundedCornerShape(10.dp)).padding(3.dp)) {
+    val c = LocalDesktopChrome.current; val rm = LocalDesktopReducedMotion.current
+    val idx = items.indexOfFirst { it.value == selected }.coerceAtLeast(0); val n = items.size.toFloat()
+    val st by animateFloatAsState(idx / n, studioTween(rm, 180), label = "glassLensS")
+    val en by animateFloatAsState((idx + 1) / n, studioTween(rm, 180), label = "glassLensE")
+    Box(modifier.fillMaxWidth().height(height).studioSurface(10.dp, c.subtleFill(0.05f, 0.72f), c.structuralHairline).padding(3.dp)) {
         Row(
             Modifier.fillMaxWidth().height(height - 6.dp).drawBehind {
                 val l = minOf(st, en).coerceIn(0f, 1f); val r = maxOf(st, en).coerceIn(l, 1f)
-                val x = l * size.width; val w = ((r - l) * size.width).coerceAtLeast(3.dp.toPx())
-                val cr = CornerRadius(8.dp.toPx())
                 val fill = if (c.isDark) Color.White.copy(alpha = 0.12f) else Color.White
-                drawRoundRect(fill, Offset(x, 0f), Size(w, size.height), cr)
+                drawRoundRect(fill, Offset(l * size.width, 0f), Size(((r - l) * size.width).coerceAtLeast(3.dp.toPx()), size.height), CornerRadius(8.dp.toPx()))
             },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            items.forEach { it ->
-                val sel = it.value == selected
+            items.forEach { item ->
+                val sel = item.value == selected
                 Row(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).clickable(remember { MutableInteractionSource() }, null) { onSelect(it.value) }.pointerHoverIcon(PointerIcon.Hand),
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).clickable(remember { MutableInteractionSource() }, null) { onSelect(item.value) }.pointerHoverIcon(PointerIcon.Hand),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    it.icon?.let { ic -> Icon(ic, it.label, tint = if (sel) c.textPrimary else c.textSecondary, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(5.dp)) }
-                    Text(it.label, color = if (sel) c.textPrimary else c.textSecondary, fontSize = 11.5.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium)
+                    item.icon?.let { ic -> Icon(ic, item.label, tint = if (sel) c.textPrimary else c.textSecondary, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(5.dp)) }
+                    Text(item.label, color = if (sel) c.textPrimary else c.textSecondary, fontSize = 11.5.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }
         }
     }
 }
+
+@Composable
+internal fun SignalTelemetryPill(state: DesktopUiState, onClick: () -> Unit, forceDark: Boolean = false, compact: Boolean = false, modifier: Modifier = Modifier) {
+    val c = LocalDesktopChrome.current
+    val sp = state.signalPath
+    val pure = state.settings.pureBypass || sp.verdict == BitExactVerdict.PURE_PASSTHROUGH
+    val dotCol = if (pure) (if (forceDark) DesktopColors.PureEmerald else c.pureColor) else (if (forceDark) DesktopColors.StarlightGold else c.signalGold)
+    val badge = if (pure) "Pure" else sp.compactBadge
+    val label = "${sp.sampleRateHz / 1000} kHz · 32-bit · $badge"
+    val bg = if (forceDark) Color.White.copy(alpha = 0.08f) else c.subtleFill(0.05f, 0.72f)
+    val border = if (forceDark) Color.White.copy(alpha = 0.14f) else c.structuralHairline
+    val textCol = if (forceDark) Color.White.copy(alpha = 0.84f) else c.textSecondary
+    Row(
+        modifier.clip(PillShape).background(bg).border(1.dp, border, PillShape).clickableHand(onClick = onClick)
+            .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 3.dp else 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(Modifier.size(5.dp).clip(CircleShape).background(dotCol))
+        Text(label, color = textCol, fontSize = if (compact) 10.5.sp else 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, style = TabularNumStyle, maxLines = 1)
+    }
+}
+
+@Composable
+internal fun EqualizerCurveCanvas(effBands: List<Int>, preampDb: Int, spectrum: FloatArray, active: Boolean, pureBypass: Boolean, consoleBg: Color, modifier: Modifier = Modifier) {
+    val c = LocalDesktopChrome.current
+    Canvas(modifier) {
+        val w = size.width.coerceAtLeast(1f); val h = size.height.coerceAtLeast(1f); val mid = h / 2f
+        listOf(0.06f, 0.28f, 0.5f, 0.72f, 0.94f).forEachIndexed { i, f ->
+            drawLine(c.structuralHairline.copy(alpha = if (i == 2) 0.9f else 0.45f), Offset(0f, h * f), Offset(w, h * f), if (i == 2) 1.2f else 0.75f)
+        }
+        for (i in 0 until EqualiserSettings.BAND_COUNT) {
+            val x = ((i + 0.5f) / EqualiserSettings.BAND_COUNT) * w
+            drawLine(c.structuralHairline.copy(alpha = 0.45f), Offset(x, 0f), Offset(x, h), 0.75f)
+        }
+        if (spectrum.isNotEmpty()) {
+            val slot = w / spectrum.size; val bw = (slot * 0.44f).coerceAtLeast(2f)
+            val barCol = if (c.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+            spectrum.forEachIndexed { i, e ->
+                val bh = h * 0.44f * e.coerceIn(0.04f, 1f)
+                drawRoundRect(barCol, Offset(i * slot + (slot - bw) / 2f, h - bh), Size(bw, bh), CornerRadius(2f))
+            }
+        }
+        val pts = effBands.mapIndexed { i, db ->
+            val eff = if (active && !pureBypass) (db + preampDb * 0.35f).coerceIn(-12f, 12f) else 0f
+            Offset(((i + 0.5f) / EqualiserSettings.BAND_COUNT) * w, mid - (eff / 12f) * (h * 0.42f))
+        }
+        val curve = Path().apply {
+            moveTo(0f, pts.first().y)
+            lineTo(pts.first().x, pts.first().y)
+            for (i in 0 until pts.lastIndex) {
+                val cx = (pts[i].x + pts[i + 1].x) / 2f
+                cubicTo(cx, pts[i].y, cx, pts[i + 1].y, pts[i + 1].x, pts[i + 1].y)
+            }
+            lineTo(w, pts.last().y)
+        }
+        val strokeCol = when {
+            pureBypass -> c.pureColor
+            active -> c.signalGold
+            else -> c.textMuted
+        }
+        val fillCol = if (active || pureBypass) strokeCol.copy(alpha = if (c.isDark) 0.14f else 0.10f) else Color.Transparent
+        drawPath(Path().apply { addPath(curve); lineTo(w, h); lineTo(0f, h); close() }, Brush.verticalGradient(listOf(fillCol, Color.Transparent)))
+        drawPath(curve, strokeCol, style = Stroke(2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        val peakIdx = effBands.indices.maxByOrNull { abs(effBands[it]) } ?: -1
+        pts.forEachIndexed { i, pt ->
+            val isPeak = active && !pureBypass && i == peakIdx && effBands[i] != 0
+            drawCircle(if (isPeak) strokeCol else strokeCol.copy(alpha = 0.85f), if (isPeak) 4.8f else 3.4f, pt)
+            drawCircle(consoleBg, 1.7f, pt)
+        }
+    }
+}
+
+internal fun Modifier.studioSurface(radius: Dp = 12.dp, bg: Color, borderColor: Color? = null, borderWidth: Dp = 1.dp): Modifier =
+    RoundedCornerShape(radius).let { s -> clip(s).background(bg).then(if (borderColor != null) border(borderWidth, borderColor, s) else Modifier) }
+
+internal fun Modifier.edgeFade(vertical: Boolean, startStop: Float = 0.05f, endStop: Float = 0.90f): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val stops = arrayOf(0f to Color.Transparent, startStop to Color.Black, endStop to Color.Black, 1f to Color.Transparent)
+        drawRect(if (vertical) Brush.verticalGradient(*stops) else Brush.horizontalGradient(*stops), blendMode = BlendMode.DstIn)
+    }
 
 internal fun Modifier.clickableHand(enabled: Boolean = true, onClick: () -> Unit) = clickable(enabled = enabled, onClick = onClick).pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
 internal fun formatLyricsOffset(ms: Long) = if (ms == 0L) "0.0s" else String.format(Locale.US, "%+.1fs", ms / 1_000.0)
@@ -877,19 +895,18 @@ internal fun CoroutineScope.exportPngWithBanner(c: DesktopController, ok: String
 @Composable internal fun SpaceBetweenRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically, content = content)
 @Composable internal fun HairlineDivider(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(1.dp).background(LocalDesktopChrome.current.structuralHairline))
 @Composable internal fun VerticalHairline(modifier: Modifier = Modifier) = Box(modifier.fillMaxHeight().width(1.dp).background(LocalDesktopChrome.current.structuralHairline))
-@Composable internal fun OverlineLabel(text: String, modifier: Modifier = Modifier, color: Color = LocalDesktopChrome.current.textMuted) = Text(text, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.9.sp, modifier = modifier)
+@Composable internal fun OverlineLabel(text: String, modifier: Modifier = Modifier, color: Color = LocalDesktopChrome.current.textMuted) = Text(text, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, modifier = modifier)
 @Composable internal fun SingleLineText(text: String, color: Color, size: Float, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier) = Text(text, color = color, fontSize = size.sp, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
 @Composable internal fun StageScrollColumn(spacing: Dp = 20.dp, verticalPadding: Dp = 24.dp, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = verticalPadding), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
 @Composable internal fun HorizontalScrollRow(spacing: Dp = 10.dp, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.CenterVertically, content = content)
 @Composable internal fun VerticalScrollCol(modifier: Modifier = Modifier, spacing: Dp = 4.dp, content: @Composable ColumnScope.() -> Unit) = Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
 @OptIn(ExperimentalLayoutApi::class) @Composable internal fun FlowTagWrap(spacing: Dp = 8.dp, centerV: Boolean = false, content: @Composable () -> Unit) = FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing), verticalArrangement = Arrangement.spacedBy(spacing), itemVerticalAlignment = if (centerV) Alignment.CenterVertically else Alignment.Top, content = { content() })
-@Composable internal fun SlideRightPanelVisibility(visible: Boolean, content: @Composable () -> Unit) = AnimatedVisibility(visible, enter = expandHorizontally(tween(if (LocalDesktopReducedMotion.current) 0 else 200)) + fadeIn(tween(if (LocalDesktopReducedMotion.current) 0 else 180)), exit = shrinkHorizontally(tween(if (LocalDesktopReducedMotion.current) 0 else 160)) + fadeOut(tween(if (LocalDesktopReducedMotion.current) 0 else 140))) { content() }
-@Composable internal fun FadeVisibility(visible: Boolean, durationIn: Int = 180, durationOut: Int = 220, modifier: Modifier = Modifier, content: @Composable () -> Unit) = AnimatedVisibility(visible, modifier, enter = fadeIn(tween(if (LocalDesktopReducedMotion.current) 0 else durationIn)), exit = fadeOut(tween(if (LocalDesktopReducedMotion.current) 0 else durationOut))) { content() }
-@Composable internal fun FadeScaleVisibility(visible: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) = AnimatedVisibility(visible, modifier, enter = fadeIn(tween(if (LocalDesktopReducedMotion.current) 0 else 220)) + scaleIn(initialScale = 0.98f, animationSpec = tween(if (LocalDesktopReducedMotion.current) 0 else 220)), exit = fadeOut(tween(if (LocalDesktopReducedMotion.current) 0 else 160)) + scaleOut(targetScale = 0.98f, animationSpec = tween(if (LocalDesktopReducedMotion.current) 0 else 160))) { content() }
-@Composable internal fun RadialGlowDisc(color: Color, alpha: Float, modifier: Modifier = Modifier) = Canvas(modifier) { drawCircle(Brush.radialGradient(listOf(color.copy(alpha = alpha), Color.Transparent)), size.minDimension * 0.48f) }
+@Composable internal fun SlideRightPanelVisibility(visible: Boolean, content: @Composable () -> Unit) = AnimatedVisibility(visible, enter = expandHorizontally(studioTween(LocalDesktopReducedMotion.current, 200)) + fadeIn(studioTween(LocalDesktopReducedMotion.current, 180)), exit = shrinkHorizontally(studioTween(LocalDesktopReducedMotion.current, 160)) + fadeOut(studioTween(LocalDesktopReducedMotion.current, 140))) { content() }
+@Composable internal fun FadeVisibility(visible: Boolean, durationIn: Int = 180, durationOut: Int = 220, modifier: Modifier = Modifier, content: @Composable () -> Unit) = AnimatedVisibility(visible, modifier, enter = fadeIn(studioTween(LocalDesktopReducedMotion.current, durationIn)), exit = fadeOut(studioTween(LocalDesktopReducedMotion.current, durationOut))) { content() }
+@Composable internal fun FadeScaleVisibility(visible: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) = AnimatedVisibility(visible, modifier, enter = fadeIn(studioTween(LocalDesktopReducedMotion.current, 200)) + scaleIn(initialScale = 0.98f, animationSpec = studioTween(LocalDesktopReducedMotion.current, 200)), exit = fadeOut(studioTween(LocalDesktopReducedMotion.current, 160)) + scaleOut(targetScale = 0.98f, animationSpec = studioTween(LocalDesktopReducedMotion.current, 160))) { content() }
 @Composable internal fun StageSection(title: String, subtitle: String? = null, spacing: Dp = 12.dp, content: @Composable ColumnScope.() -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(spacing)) { SectionHeader(title, subtitle); content() }
 @Composable internal fun StageTitle(text: String, size: Float = 28f, letterSpacing: Float = -0.6f) = Text(text, color = LocalDesktopChrome.current.textPrimary, fontSize = size.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = letterSpacing.sp)
-@Composable internal fun GlassCard(modifier: Modifier = Modifier, cornerRadius: Dp = 14.dp, padding: Dp = 16.dp, spacing: Dp = 12.dp, tint: Color = LocalDesktopChrome.current.cardSurface, content: @Composable ColumnScope.() -> Unit) = Column(modifier.fillMaxWidth().clip(RoundedCornerShape(cornerRadius)).background(tint).border(1.dp, LocalDesktopChrome.current.structuralHairline, RoundedCornerShape(cornerRadius)).padding(padding), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
+@Composable internal fun GlassCard(modifier: Modifier = Modifier, cornerRadius: Dp = 14.dp, padding: Dp = 16.dp, spacing: Dp = 12.dp, tint: Color = LocalDesktopChrome.current.cardSurface, content: @Composable ColumnScope.() -> Unit) = Column(modifier.fillMaxWidth().studioSurface(cornerRadius, tint, LocalDesktopChrome.current.structuralHairline).padding(padding), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
 @Composable internal fun <T> TwoColumnGrid(items: List<T>, rowSpacing: Dp = 10.dp, colSpacing: Dp = 12.dp, cell: @Composable (T, Modifier) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(rowSpacing)) { items.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(colSpacing)) { pair.forEach { cell(it, Modifier.weight(1f)) }; if (pair.size == 1) Spacer(Modifier.weight(1f)) } } }
 @Composable internal fun <T> ChipStrip(items: List<T>, label: (T) -> String, selected: (T) -> Boolean, scrollable: Boolean = false, spacing: Dp = 8.dp, onSelect: (T) -> Unit) = Row(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier, horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.CenterVertically) { items.forEach { StudioChip(label(it), selected(it)) { onSelect(it) } } }
 
@@ -899,9 +916,7 @@ internal fun GlassTextInput(value: String, onValueChange: (String) -> Unit, plac
     Box(modifier) {
         if (value.isEmpty()) Text(placeholder, color = c.textMuted, fontSize = fontSize.sp)
         BasicTextField(
-            value,
-            onValueChange,
-            singleLine = true,
+            value, onValueChange, singleLine = true,
             textStyle = TextStyle(color = c.textPrimary, fontSize = fontSize.sp, fontWeight = fontWeight),
             cursorBrush = SolidColor(c.primaryControl),
             modifier = Modifier.fillMaxWidth()
@@ -914,14 +929,13 @@ internal fun GlassTextInput(value: String, onValueChange: (String) -> Unit, plac
 @Composable
 internal fun GlassModalShell(visible: Boolean, onDismiss: () -> Unit, maxWidth: Dp, scrimAlpha: Float = 0.78f, darkTintAlpha: Float = 0.96f, lightTintAlpha: Float = 0.98f, cornerRadius: Dp = 20.dp, accentHighlight: Color? = null, maxHeight: Dp = Dp.Unspecified, alignment: Alignment = Alignment.Center, outerModifier: Modifier = Modifier.padding(24.dp), cardModifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val c = LocalDesktopChrome.current; val rm = LocalDesktopReducedMotion.current
-    AnimatedVisibility(visible, enter = fadeIn(tween(if (rm) 0 else 160)) + scaleIn(initialScale = 0.97f, animationSpec = tween(if (rm) 0 else 180)), exit = fadeOut(tween(if (rm) 0 else 120)) + scaleOut(targetScale = 0.98f, animationSpec = tween(if (rm) 0 else 120))) {
+    AnimatedVisibility(visible, enter = fadeIn(studioTween(rm, 160)) + scaleIn(initialScale = 0.97f, animationSpec = studioTween(rm, 180)), exit = fadeOut(studioTween(rm, 120)) + scaleOut(targetScale = 0.98f, animationSpec = studioTween(rm, 120))) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = scrimAlpha)).clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss), contentAlignment = alignment) {
+            val modalBg = if (c.isDark) DesktopColors.GlassSurface.copy(alpha = if (c.isPureBlack) 0.99f else darkTintAlpha) else Color.White.copy(alpha = lightTintAlpha)
             Box(
                 outerModifier.widthIn(max = maxWidth).fillMaxWidth()
                     .then(if (maxHeight != Dp.Unspecified) Modifier.heightIn(max = maxHeight) else Modifier)
-                    .clip(RoundedCornerShape(cornerRadius))
-                    .background(if (c.isDark) DesktopColors.GlassSurface.copy(alpha = if (c.isPureBlack) 0.99f else darkTintAlpha) else Color.White.copy(alpha = lightTintAlpha))
-                    .border(1.dp, accentHighlight?.copy(alpha = 0.35f) ?: c.structuralHairline, RoundedCornerShape(cornerRadius))
+                    .studioSurface(cornerRadius, modalBg, accentHighlight?.copy(alpha = 0.35f) ?: c.structuralHairline)
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .then(cardModifier),
                 content = content,
@@ -931,71 +945,58 @@ internal fun GlassModalShell(visible: Boolean, onDismiss: () -> Unit, maxWidth: 
 }
 
 @Composable internal fun GlassCloseButton(contentDescription: String, onClick: () -> Unit) = with(LocalDesktopChrome.current) { Box(Modifier.size(32.dp).clip(CircleShape).background(subtleFill(0.08f, 0.7f)).clickableHand(onClick = onClick), contentAlignment = Alignment.Center) { Icon(DesktopIcons.Close, contentDescription, tint = textSecondary, modifier = Modifier.size(15.dp)) } }
-@Composable internal fun KeycapBadge(text: String, accentText: Boolean = false, bg: Color = LocalDesktopChrome.current.activeGlassFill) = with(LocalDesktopChrome.current) { Box(Modifier.clip(RoundedCornerShape(6.dp)).background(bg).border(0.5.dp, structuralHairline, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.5.dp)) { Text(text, color = if (accentText) textPrimary else textSecondary, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold) } }
+@Composable internal fun KeycapBadge(text: String, accentText: Boolean = false, bg: Color = LocalDesktopChrome.current.activeGlassFill) = with(LocalDesktopChrome.current) { Box(Modifier.studioSurface(6.dp, bg, structuralHairline, 0.5.dp).padding(horizontal = 7.dp, vertical = 2.5.dp)) { Text(text, color = if (accentText) textPrimary else textSecondary, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold) } }
 @Composable internal fun SmallIconAction(icon: ImageVector, tint: Color, onClick: () -> Unit) { val (i, h) = rememberHoverState(); Box(Modifier.size(30.dp).clip(CircleShape).background(if (h) tint.copy(alpha = 0.10f) else Color.Transparent).hoverable(i).clickableHand(onClick = onClick), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp)) } }
 @Composable internal fun SectionHeader(title: String, subtitle: String? = null) = with(LocalDesktopChrome.current) { Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(title, color = textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp); if (subtitle != null) Text(subtitle, color = textMuted, fontSize = 12.sp) } }
 
 @Composable
-internal fun StudioChip(label: String, selected: Boolean, compact: Boolean = false, onClick: () -> Unit) = with(LocalDesktopChrome.current) {
+internal fun StudioPill(label: String, active: Boolean, forceDark: Boolean = false, compact: Boolean = false, icon: ImageVector? = null, dotColor: Color? = null, bordered: Boolean = false, onClick: () -> Unit) = with(LocalDesktopChrome.current) {
     val bg = when {
-        selected -> primaryControl
-        compact -> subtleFill(0.06f, 0.65f)
-        else -> subtleFill(0.05f, 0.60f)
+        active && forceDark -> DesktopColors.IvoryPrimary
+        active -> primaryControl
+        forceDark -> Color.White.copy(alpha = 0.10f)
+        else -> subtleFill(0.06f, 0.65f)
     }
     val fg = when {
-        selected -> onPrimaryControl
+        active && forceDark -> DesktopColors.Obsidian
+        active -> onPrimaryControl
+        forceDark -> Color.White.copy(alpha = 0.84f)
         compact -> textSecondary
         else -> textPrimary
     }
-    Box(
-        Modifier.clip(PillShape).background(bg).clickableHand(onClick = onClick)
-            .padding(horizontal = if (compact) 11.dp else 13.dp, vertical = if (compact) 5.dp else 6.dp),
-    ) {
-        Text(label, color = fg, fontSize = if (compact) 11.sp else 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
-    }
-}
-
-@Composable
-internal fun StudioPillButton(label: String, icon: ImageVector, primary: Boolean, onClick: () -> Unit) = with(LocalDesktopChrome.current) {
-    val bg = if (primary) primaryControl else subtleFill(0.08f, 0.72f)
-    val fg = if (primary) onPrimaryControl else textPrimary
+    val hPad = when { icon != null -> 16.dp; compact -> 11.dp; else -> 13.dp }
+    val vPad = when { icon != null -> 8.dp; compact -> 5.dp; else -> 6.dp }
     Row(
-        Modifier.clip(PillShape).background(bg)
-            .then(if (primary) Modifier else Modifier.border(1.dp, structuralHairline, PillShape))
-            .clickableHand(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.clip(PillShape).background(bg).then(if (bordered && !active) Modifier.border(1.dp, structuralHairline, PillShape) else Modifier)
+            .clickableHand(onClick = onClick).padding(horizontal = hPad, vertical = vPad),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (icon != null) 7.dp else 6.dp),
     ) {
-        Icon(icon, null, tint = fg, modifier = Modifier.size(14.dp))
-        Text(label, color = fg, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        dotColor?.let { Box(Modifier.size(6.dp).clip(CircleShape).background(it)) }
+        icon?.let { Icon(it, null, tint = fg, modifier = Modifier.size(14.dp)) }
+        Text(label, color = fg, fontSize = (if (icon != null) {
+            12.5f
+        } else if (compact) {
+            11f
+        } else {
+            12f
+        }).sp, fontWeight = if (active || icon != null) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false)
     }
 }
 
-@Composable
-internal fun StudioTogglePill(label: String, checked: Boolean, onToggle: () -> Unit) = with(LocalDesktopChrome.current) {
-    val bg = if (checked) primaryControl else subtleFill(0.06f, 0.65f)
-    val fg = if (checked) onPrimaryControl else textSecondary
+@Composable internal fun StudioChip(label: String, selected: Boolean, compact: Boolean = false, onClick: () -> Unit) = StudioPill(label, selected, compact = compact, onClick = onClick)
+@Composable internal fun StudioPillButton(label: String, icon: ImageVector, primary: Boolean, onClick: () -> Unit) = StudioPill(label, primary, icon = icon, bordered = !primary, onClick = onClick)
+@Composable internal fun StudioTogglePill(label: String, checked: Boolean, onToggle: () -> Unit) = with(LocalDesktopChrome.current) {
     val dot = when {
-        (label == "PURE" || label == "পিওর") && checked -> DesktopColors.PureEmerald
+        (label == "Pure" || label == "PURE" || label == "পিওর") && checked -> pureColor
         checked -> signalGold
         else -> textMuted
     }
-    Row(
-        Modifier.clip(PillShape).background(bg).clickableHand(onClick = onToggle).padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(dot))
-        Text(label, color = fg, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-    }
+    StudioPill(label, checked, compact = true, dotColor = dot, bordered = !checked, onClick = onToggle)
 }
 
-@Composable
-internal fun EmptyStageHint(message: String) = with(LocalDesktopChrome.current) {
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(cardSurface).border(1.dp, structuralHairline, RoundedCornerShape(14.dp)).padding(24.dp), contentAlignment = Alignment.Center) {
-        Text(message, color = textSecondary, fontSize = 13.sp)
-    }
+@Composable internal fun EmptyStageHint(message: String) = with(LocalDesktopChrome.current) {
+    Box(Modifier.fillMaxWidth().studioSurface(14.dp, cardSurface, structuralHairline).padding(24.dp), contentAlignment = Alignment.Center) { Text(message, color = textSecondary, fontSize = 13.sp) }
 }
 
 object DesktopIcons {

@@ -26,33 +26,27 @@ const LAST_LINE_FALLBACK_MS: i64 = 4_000;
 /// Handles multi-timestamp chorus lines, `[offset:±ms]`, and millisecond/centisecond fractions.
 pub fn parse_lrc(raw_text: &str, track_duration_ms: Option<i64>) -> Vec<LyricLine> {
     let mut offset_ms: i64 = 0;
-    let mut raw_entries: Vec<(i64, String)> = Vec::new();
-
-    // First pass: check for [offset:...] anywhere (matches LrcParser.kt)
     for line in raw_text.lines() {
-        let trimmed = line.trim();
-        if let Some(off) = parse_offset_tag(trimmed) {
+        if let Some(off) = parse_offset_tag(line.trim().as_bytes()) {
             offset_ms = off;
             break;
         }
     }
 
+    let mut raw_entries: Vec<(i64, &str)> = Vec::new();
+    let mut stamps: Vec<i64> = Vec::new();
     for line in raw_text.lines() {
         let trimmed = line.trim();
-        if trimmed.is_empty() {
+        if trimmed.is_empty() || parse_offset_tag(trimmed.as_bytes()).is_some() {
             continue;
         }
-        if parse_offset_tag(trimmed).is_some() {
-            continue;
-        }
-        let mut stamps: Vec<i64> = Vec::new();
+        stamps.clear();
         let mut rest = trimmed;
-        while rest.starts_with('[') {
-            if let Some(close) = rest.find(']') {
-                let inside = &rest[1..close];
-                if let Some(ms) = parse_lrc_clock_ms(inside) {
+        while let Some(after_open) = rest.strip_prefix('[') {
+            if let Some(close) = after_open.find(']') {
+                if let Some(ms) = parse_lrc_clock_ms(&after_open.as_bytes()[..close]) {
                     stamps.push((ms - offset_ms).max(0));
-                    rest = &rest[close + 1..];
+                    rest = &after_open[close + 1..];
                     continue;
                 }
             }
@@ -62,30 +56,28 @@ pub fn parse_lrc(raw_text: &str, track_duration_ms: Option<i64>) -> Vec<LyricLin
             continue;
         }
         let body = rest.trim();
-        if body.is_empty() {
-            continue;
-        }
-        for ts in stamps {
-            raw_entries.push((ts, body.to_string()));
+        if !body.is_empty() {
+            for &ts in &stamps {
+                raw_entries.push((ts, body));
+            }
         }
     }
 
     if raw_entries.is_empty() {
         return Vec::new();
     }
+    raw_entries.sort_by_key(|&(ts, _)| ts);
 
-    raw_entries.sort_by_key(|(ts, _)| *ts);
     let len = raw_entries.len();
     let mut out = Vec::with_capacity(len);
     for i in 0..len {
-        let (start_ms, ref body) = raw_entries[i];
+        let (start_ms, body) = raw_entries[i];
         let next_start = if i + 1 < len {
             raw_entries[i + 1].0
         } else {
             track_duration_ms.unwrap_or(start_ms + LAST_LINE_FALLBACK_MS)
         };
-        let end_ms = next_start.max(start_ms);
-        out.push(build_lrc_line(start_ms, end_ms, body, offset_ms));
+        out.push(build_lrc_line(start_ms, next_start.max(start_ms), body, offset_ms));
     }
     out
 }
@@ -94,19 +86,20 @@ fn build_lrc_line(start_ms: i64, end_ms: i64, body: &str, offset_ms: i64) -> Lyr
     let bytes = body.as_bytes();
     let mut tags: Vec<(usize, usize, i64)> = Vec::new();
     let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'<' {
-            if let Some(rel_close) = body[i + 1..].find('>') {
-                let close = i + 1 + rel_close;
-                let inside = &body[i + 1..close];
-                if let Some(ms) = parse_lrc_clock_ms(inside) {
-                    tags.push((i, close + 1, (ms - offset_ms).max(0)));
-                    i = close + 1;
-                    continue;
+    if bytes.contains(&b'<') {
+        while i < bytes.len() {
+            if bytes[i] == b'<' {
+                if let Some(rel) = bytes[i + 1..].iter().position(|&b| b == b'>') {
+                    let close = i + 1 + rel;
+                    if let Some(ms) = parse_lrc_clock_ms(&bytes[i + 1..close]) {
+                        tags.push((i, close + 1, (ms - offset_ms).max(0)));
+                        i = close + 1;
+                        continue;
+                    }
                 }
             }
+            i += 1;
         }
-        i += 1;
     }
 
     if tags.is_empty() {
@@ -120,9 +113,8 @@ fn build_lrc_line(start_ms: i64, end_ms: i64, body: &str, offset_ms: i64) -> Lyr
         };
     }
 
-    let mut words: Vec<LyricWord> = Vec::with_capacity(tags.len() + 1);
+    let mut words = Vec::with_capacity(tags.len() + 1);
     let mut full_text = String::with_capacity(body.len());
-
     let lead = &body[..tags[0].0];
     if !lead.is_empty() {
         full_text.push_str(lead);
@@ -132,21 +124,15 @@ fn build_lrc_line(start_ms: i64, end_ms: i64, body: &str, offset_ms: i64) -> Lyr
             end_ms: tags[0].2.max(start_ms),
         });
     }
-
     for idx in 0..tags.len() {
         let (_, tag_end, w_start) = tags[idx];
-        let text_end = if idx + 1 < tags.len() {
-            tags[idx + 1].0
+        let (text_end, w_end) = if idx + 1 < tags.len() {
+            (tags[idx + 1].0, tags[idx + 1].2)
         } else {
-            body.len()
+            (body.len(), end_ms)
         };
         let seg = &body[tag_end..text_end];
         if !seg.is_empty() {
-            let w_end = if idx + 1 < tags.len() {
-                tags[idx + 1].2
-            } else {
-                end_ms
-            };
             full_text.push_str(seg);
             words.push(LyricWord {
                 text: seg.to_string(),
@@ -169,120 +155,77 @@ fn build_lrc_line(start_ms: i64, end_ms: i64, body: &str, offset_ms: i64) -> Lyr
 /// Linear-time W3C / Apple Music TTML timed-text parser supporting `<p>`, `<span begin/end>`,
 /// duet alignment (`ttm:agent`), background vocals (`ttm:role="x-bg"`), and XML entity decoding.
 pub fn parse_ttml(xml: &str) -> Vec<LyricLine> {
-    let lower = xml.to_ascii_lowercase();
-    if !lower.contains("<p") {
-        return Vec::new();
-    }
-
     let mut lines: Vec<LyricLine> = Vec::new();
-    let mut lead_agent: Option<String> = None;
+    let mut lead_agent: Option<&str> = None;
     let mut pos = 0usize;
+    let (mut span_buf, mut main_buf, mut bg_buf) = (String::new(), String::new(), String::new());
 
-    while let Some(rel_p) = lower[pos..].find("<p") {
-        let p_start = pos + rel_p;
-        let after_tag = p_start + 2;
-        if after_tag < lower.len() {
-            let next_ch = lower.as_bytes()[after_tag];
-            if next_ch != b'>' && !next_ch.is_ascii_whitespace() {
-                pos = after_tag;
-                continue;
-            }
-        }
-        let Some(rel_gt) = xml[after_tag..].find('>') else {
-            break;
-        };
-        let attrs_str = &xml[after_tag..after_tag + rel_gt];
-        let body_start = after_tag + rel_gt + 1;
-        let Some(rel_close) = lower[body_start..].find("</p>") else {
-            break;
-        };
-        let body = &xml[body_start..body_start + rel_close];
-        pos = body_start + rel_close + 4;
-
-        let p_begin = extract_attr(attrs_str, "begin").and_then(parse_ttml_timestamp_ms);
-        let p_end = extract_attr(attrs_str, "end").and_then(parse_ttml_timestamp_ms);
-        let agent = extract_attr(attrs_str, "ttm:agent")
-            .map(str::trim)
-            .filter(|s| !s.is_empty());
+    while let Some((attrs, body)) = next_tag_block(xml, b"<p", b"</p>", &mut pos) {
+        let p_begin = extract_attr(attrs, b"begin").and_then(parse_ttml_timestamp_ms);
+        let p_end = extract_attr(attrs, b"end").and_then(parse_ttml_timestamp_ms);
+        let agent = extract_attr(attrs, b"ttm:agent").map(str::trim).filter(|s| !s.is_empty());
         if let Some(a) = agent {
             if lead_agent.is_none() {
-                lead_agent = Some(a.to_string());
+                lead_agent = Some(a);
             }
         }
-        let is_bg_p = extract_attr(attrs_str, "ttm:role")
-            .is_some_and(|r| r.eq_ignore_ascii_case("x-bg"));
+        let is_bg_p = extract_attr(attrs, b"ttm:role").is_some_and(|r| r.eq_ignore_ascii_case("x-bg"));
         let voice = if is_bg_p {
             "background"
-        } else if let (Some(a), Some(ref lead)) = (agent, &lead_agent) {
+        } else if let (Some(a), Some(lead)) = (agent, lead_agent) {
             if a != lead { "opposite" } else { "lead" }
         } else {
             "lead"
         };
 
         let mut words: Vec<LyricWord> = Vec::new();
-        let mut main_parts: Vec<String> = Vec::new();
-        let mut bg_parts: Vec<String> = Vec::new();
-
-        let body_lower = body.to_ascii_lowercase();
+        main_buf.clear();
+        bg_buf.clear();
+        let mut has_main_span = false;
         let mut s_pos = 0usize;
-        while let Some(rel_s) = body_lower[s_pos..].find("<span") {
-            let sp_start = s_pos + rel_s;
-            let after_s = sp_start + 5;
-            if after_s < body_lower.len() {
-                let nc = body_lower.as_bytes()[after_s];
-                if nc != b'>' && !nc.is_ascii_whitespace() {
-                    s_pos = after_s;
-                    continue;
-                }
-            }
-            let Some(rel_sgt) = body[after_s..].find('>') else {
-                break;
-            };
-            let s_attrs = &body[after_s..after_s + rel_sgt];
-            let s_body_start = after_s + rel_sgt + 1;
-            let Some(rel_sclose) = body_lower[s_body_start..].find("</span>") else {
-                break;
-            };
-            let s_body = &body[s_body_start..s_body_start + rel_sclose];
-            s_pos = s_body_start + rel_sclose + 7;
 
-            let span_text = decode_xml_entities(&strip_xml_tags(s_body)).trim().to_string();
+        while let Some((s_attrs, s_body)) = next_tag_block(body, b"<span", b"</span>", &mut s_pos) {
+            span_buf.clear();
+            push_strip_and_decode_xml(s_body, &mut span_buf);
+            let span_text = span_buf.trim();
             if span_text.is_empty() {
                 continue;
             }
-            let is_bg = extract_attr(s_attrs, "ttm:role")
-                .is_some_and(|r| r.eq_ignore_ascii_case("x-bg"));
-            if is_bg {
+            if extract_attr(s_attrs, b"ttm:role").is_some_and(|r| r.eq_ignore_ascii_case("x-bg")) {
                 let cleaned = span_text.trim_matches(|c| c == '(' || c == ')').trim();
                 if !cleaned.is_empty() {
-                    bg_parts.push(cleaned.to_string());
+                    if !bg_buf.is_empty() {
+                        bg_buf.push(' ');
+                    }
+                    bg_buf.push_str(cleaned);
                 }
             } else {
-                if let Some(w_start) = extract_attr(s_attrs, "begin").and_then(parse_ttml_timestamp_ms) {
-                    let w_end = extract_attr(s_attrs, "end")
+                if let Some(w_start) = extract_attr(s_attrs, b"begin").and_then(parse_ttml_timestamp_ms) {
+                    let w_end = extract_attr(s_attrs, b"end")
                         .and_then(parse_ttml_timestamp_ms)
-                        .map(|e| e.max(w_start))
-                        .unwrap_or(w_start + 250);
+                        .map_or(w_start + 250, |e| e.max(w_start));
                     words.push(LyricWord {
-                        text: span_text.clone(),
+                        text: span_text.to_string(),
                         start_ms: w_start,
                         end_ms: w_end,
                     });
                 }
-                main_parts.push(span_text);
+                if has_main_span {
+                    main_buf.push(' ');
+                }
+                main_buf.push_str(span_text);
+                has_main_span = true;
             }
         }
 
-        let main_text = if !main_parts.is_empty() {
-            collapse_spaces(&main_parts.join(" "))
+        let main_text = if has_main_span {
+            collapse_spaces(&main_buf)
         } else {
-            collapse_spaces(&decode_xml_entities(&strip_xml_tags(body)))
+            span_buf.clear();
+            push_strip_and_decode_xml(body, &mut span_buf);
+            collapse_spaces(&span_buf)
         };
-        let bg_text = if bg_parts.is_empty() {
-            None
-        } else {
-            Some(collapse_spaces(&bg_parts.join(" ")))
-        };
+        let bg_text = if bg_buf.is_empty() { None } else { Some(collapse_spaces(&bg_buf)) };
 
         if main_text.is_empty() && bg_text.is_none() {
             continue;
@@ -319,68 +262,131 @@ pub fn parse_ttml(xml: &str) -> Vec<LyricLine> {
 /// Returns `-1` when `starts_ms` is empty or `position_ms < starts_ms[0]`.
 #[inline]
 pub fn find_active_line_index(starts_ms: &[i64], position_ms: i64) -> i32 {
-    if starts_ms.is_empty() {
-        return -1;
-    }
-    let mut lo: usize = 0;
-    let mut hi: usize = starts_ms.len();
-    while lo < hi {
-        let mid = lo + ((hi - lo) >> 1);
-        if starts_ms[mid] <= position_ms {
-            lo = mid + 1;
-        } else {
-            hi = mid;
-        }
-    }
-    if lo == 0 {
-        -1
-    } else {
-        (lo - 1) as i32
-    }
+    starts_ms.partition_point(|&t| t <= position_ms) as i32 - 1
 }
 
-fn parse_offset_tag(trimmed: &str) -> Option<i64> {
-    if !trimmed.starts_with('[') || !trimmed.ends_with(']') {
+#[inline]
+fn find_ci(haystack: &[u8], needle_lower: &[u8]) -> Option<usize> {
+    if needle_lower.is_empty() || haystack.len() < needle_lower.len() {
+        return None;
+    }
+    let first = needle_lower[0];
+    let n = needle_lower.len();
+    for i in 0..=haystack.len() - n {
+        if haystack[i].eq_ignore_ascii_case(&first) && haystack[i..i + n].eq_ignore_ascii_case(needle_lower) {
+            return Some(i);
+        }
+    }
+    None
+}
+
+fn next_tag_block<'a>(
+    src: &'a str,
+    open_lower: &[u8],
+    close_lower: &[u8],
+    pos: &mut usize,
+) -> Option<(&'a str, &'a str)> {
+    let bytes = src.as_bytes();
+    while let Some(rel) = find_ci(&bytes[*pos..], open_lower) {
+        let after = *pos + rel + open_lower.len();
+        if after < bytes.len() && bytes[after] != b'>' && !bytes[after].is_ascii_whitespace() {
+            *pos = after;
+            continue;
+        }
+        let rel_gt = bytes[after..].iter().position(|&b| b == b'>')?;
+        let attrs = &src[after..after + rel_gt];
+        let body_start = after + rel_gt + 1;
+        let rel_close = find_ci(&bytes[body_start..], close_lower)?;
+        let body = &src[body_start..body_start + rel_close];
+        *pos = body_start + rel_close + close_lower.len();
+        return Some((attrs, body));
+    }
+    None
+}
+
+#[inline]
+fn trim_ascii_bytes(mut b: &[u8]) -> &[u8] {
+    while let Some((&first, rest)) = b.split_first() {
+        if !first.is_ascii_whitespace() { break; }
+        b = rest;
+    }
+    while let Some((&last, rest)) = b.split_last() {
+        if !last.is_ascii_whitespace() { break; }
+        b = rest;
+    }
+    b
+}
+
+#[inline]
+fn parse_uint_digits(b: &[u8], max_len: usize) -> Option<i64> {
+    if b.is_empty() || b.len() > max_len {
+        return None;
+    }
+    let mut acc = 0i64;
+    for &d in b {
+        if !d.is_ascii_digit() {
+            return None;
+        }
+        acc = acc * 10 + (d - b'0') as i64;
+    }
+    Some(acc)
+}
+
+fn parse_offset_tag(trimmed: &[u8]) -> Option<i64> {
+    if trimmed.len() < 2 || trimmed[0] != b'[' || trimmed[trimmed.len() - 1] != b']' {
         return None;
     }
     let inner = &trimmed[1..trimmed.len() - 1];
-    let (k, v) = inner.split_once(':')?;
-    if k.trim().eq_ignore_ascii_case("offset") {
-        v.trim().parse::<i64>().ok()
-    } else {
-        None
-    }
-}
-
-fn parse_lrc_clock_ms(s: &str) -> Option<i64> {
-    let (min_str, rest) = s.split_once(':')?;
-    if min_str.is_empty() || min_str.len() > 3 || !min_str.bytes().all(|b| b.is_ascii_digit()) {
+    let colon = inner.iter().position(|&b| b == b':')?;
+    if !trim_ascii_bytes(&inner[..colon]).eq_ignore_ascii_case(b"offset") {
         return None;
     }
-    let (sec_str, frac_str) = match rest.find(['.', ':']) {
+    std::str::from_utf8(trim_ascii_bytes(&inner[colon + 1..])).ok()?.parse::<i64>().ok()
+}
+
+fn parse_lrc_clock_ms(b: &[u8]) -> Option<i64> {
+    let colon = b.iter().position(|&c| c == b':')?;
+    let mins = parse_uint_digits(&b[..colon], 3)?;
+    let rest = &b[colon + 1..];
+    let (sec_b, frac_b) = match rest.iter().position(|&c| c == b'.' || c == b':') {
         Some(idx) => (&rest[..idx], Some(&rest[idx + 1..])),
         None => (rest, None),
     };
-    if sec_str.is_empty() || sec_str.len() > 2 || !sec_str.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let mins = min_str.parse::<i64>().ok()?;
-    let secs = sec_str.parse::<i64>().ok()?;
-    let millis = match frac_str {
-        None => 0i64,
+    let secs = parse_uint_digits(sec_b, 2)?;
+    let millis = match frac_b {
+        None => 0,
         Some(f) => {
-            if f.is_empty() || f.len() > 3 || !f.bytes().all(|b| b.is_ascii_digit()) {
-                return None;
-            }
-            let raw = f.parse::<i64>().ok()?;
-            match f.len() {
-                1 => raw * 100,
-                2 => raw * 10,
-                _ => raw,
-            }
+            let raw = parse_uint_digits(f, 3)?;
+            match f.len() { 1 => raw * 100, 2 => raw * 10, _ => raw }
         }
     };
     Some(mins * 60_000 + secs * 1_000 + millis)
+}
+
+#[inline]
+fn parse_secs_ms(raw: &str) -> Option<i64> {
+    let b = raw.as_bytes();
+    if !b.is_empty() && b.iter().all(|&c| c.is_ascii_digit() || c == b'.') {
+        if let Some(dot) = b.iter().position(|&c| c == b'.') {
+            let (int_b, frac_b) = (&b[..dot], &b[dot + 1..]);
+            if !int_b.is_empty() && int_b.len() <= 7 && frac_b.len() <= 6 && !frac_b.contains(&b'.') {
+                if let Some(whole) = parse_uint_digits(int_b, 7) {
+                    let mut ms = whole * 1_000;
+                    for (idx, &d) in frac_b.iter().take(3).enumerate() {
+                        ms += ((d - b'0') as i64) * [100, 10, 1][idx];
+                    }
+                    if frac_b.get(3).is_some_and(|&d| d >= b'5') {
+                        ms += 1;
+                    }
+                    return Some(ms);
+                }
+            }
+        } else if let Some(whole) = parse_uint_digits(b, 7) {
+            return Some(whole * 1_000);
+        }
+    }
+    let secs: f64 = raw.parse().ok()?;
+    Some(((secs * 1_000.0).round() as i64).max(0))
 }
 
 pub fn parse_ttml_timestamp_ms(raw: &str) -> Option<i64> {
@@ -388,80 +394,57 @@ pub fn parse_ttml_timestamp_ms(raw: &str) -> Option<i64> {
     if text.is_empty() {
         return None;
     }
-    if text.len() > 2 && text[text.len() - 2..].eq_ignore_ascii_case("ms") {
+    let b = text.as_bytes();
+    if b.len() > 2 && b[b.len() - 2..].eq_ignore_ascii_case(b"ms") {
         let v: f64 = text[..text.len() - 2].trim().parse().ok()?;
         return Some((v.round() as i64).max(0));
     }
-    if text.len() > 1 && text.as_bytes()[text.len() - 1].eq_ignore_ascii_case(&b's') {
-        let v: f64 = text[..text.len() - 1].trim().parse().ok()?;
-        return Some(((v * 1_000.0).round() as i64).max(0));
+    if b.len() > 1 && b[b.len() - 1].eq_ignore_ascii_case(&b's') {
+        return parse_secs_ms(text[..text.len() - 1].trim());
     }
     let mut parts = text.split(':');
-    let p0 = parts.next()?;
-    let p1 = parts.next();
-    let p2 = parts.next();
+    let (p0, p1, p2) = (parts.next()?, parts.next(), parts.next());
     if parts.next().is_some() {
         return None;
     }
     match (p1, p2) {
-        (None, None) => {
-            let secs: f64 = p0.parse().ok()?;
-            Some(((secs * 1_000.0).round() as i64).max(0))
-        }
+        (None, None) => parse_secs_ms(p0),
         (Some(s), None) => {
-            let mins: i64 = p0.parse().ok()?;
-            let secs: f64 = s.parse().ok()?;
-            Some((((mins as f64 * 60.0 + secs) * 1_000.0).round() as i64).max(0))
+            let mins = p0.parse::<i64>().ok()?;
+            Some((mins * 60_000 + parse_secs_ms(s)?).max(0))
         }
         (Some(m), Some(s)) => {
-            let hrs: i64 = p0.parse().ok()?;
-            let mins: i64 = m.parse().ok()?;
-            let secs: f64 = s.parse().ok()?;
-            Some((((hrs as f64 * 3_600.0 + mins as f64 * 60.0 + secs) * 1_000.0).round() as i64).max(0))
+            let hrs = p0.parse::<i64>().ok()?;
+            let mins = m.parse::<i64>().ok()?;
+            Some((hrs * 3_600_000 + mins * 60_000 + parse_secs_ms(s)?).max(0))
         }
         (None, Some(_)) => None,
     }
 }
 
-fn extract_attr<'a>(attrs: &'a str, target: &str) -> Option<&'a str> {
+fn extract_attr<'a>(attrs: &'a str, target: &[u8]) -> Option<&'a str> {
     let bytes = attrs.as_bytes();
     let mut i = 0;
     while i < bytes.len() {
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() { i += 1; }
         let key_start = i;
-        while i < bytes.len() && bytes[i] != b'=' && !bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        let key = &attrs[key_start..i];
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
+        while i < bytes.len() && bytes[i] != b'=' && !bytes[i].is_ascii_whitespace() { i += 1; }
+        let key = &bytes[key_start..i];
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() { i += 1; }
         if i >= bytes.len() || bytes[i] != b'=' {
-            while i < bytes.len() && !bytes[i].is_ascii_whitespace() {
-                i += 1;
-            }
+            while i < bytes.len() && !bytes[i].is_ascii_whitespace() { i += 1; }
             continue;
         }
         i += 1;
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        if i >= bytes.len() {
-            break;
-        }
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() { i += 1; }
+        if i >= bytes.len() { break; }
         let quote = bytes[i];
         if quote == b'"' || quote == b'\'' {
             i += 1;
             let val_start = i;
-            while i < bytes.len() && bytes[i] != quote {
-                i += 1;
-            }
+            while i < bytes.len() && bytes[i] != quote { i += 1; }
             let val = &attrs[val_start..i];
-            if i < bytes.len() {
-                i += 1;
-            }
+            if i < bytes.len() { i += 1; }
             if key.eq_ignore_ascii_case(target) {
                 return Some(val);
             }
@@ -470,33 +453,56 @@ fn extract_attr<'a>(attrs: &'a str, target: &str) -> Option<&'a str> {
     None
 }
 
-fn strip_xml_tags(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut in_tag = false;
-    for ch in s.chars() {
-        match ch {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag => out.push(ch),
-            _ => {}
+fn push_strip_and_decode_xml(raw: &str, out: &mut String) {
+    let bytes = raw.as_bytes();
+    let (mut i, mut in_tag) = (0usize, false);
+    while i < bytes.len() {
+        if in_tag {
+            if let Some(rel) = bytes[i..].iter().position(|&b| b == b'>') {
+                in_tag = false;
+                i += rel + 1;
+            } else {
+                break;
+            }
+        } else {
+            let start = i;
+            while i < bytes.len() && bytes[i] != b'<' && bytes[i] != b'&' {
+                i += 1;
+            }
+            if i > start {
+                out.push_str(&raw[start..i]);
+            }
+            if i >= bytes.len() {
+                break;
+            }
+            if bytes[i] == b'<' {
+                in_tag = true;
+                i += 1;
+            } else {
+                let tail = &bytes[i..];
+                let (ch, skip) = if tail.starts_with(b"&amp;") { ('&', 5) }
+                    else if tail.starts_with(b"&apos;") { ('\'', 6) }
+                    else if tail.starts_with(b"&#39;") { ('\'', 5) }
+                    else if tail.starts_with(b"&quot;") { ('"', 6) }
+                    else if tail.starts_with(b"&lt;") { ('<', 4) }
+                    else if tail.starts_with(b"&gt;") { ('>', 4) }
+                    else { ('&', 1) };
+                out.push(ch);
+                i += skip;
+            }
         }
     }
-    out
-}
-
-fn decode_xml_entities(s: &str) -> String {
-    if !s.contains('&') {
-        return s.to_string();
-    }
-    s.replace("&amp;", "&")
-        .replace("&apos;", "'")
-        .replace("&#39;", "'")
-        .replace("&quot;", "\"")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
 }
 
 fn collapse_spaces(s: &str) -> String {
+    if s.is_ascii()
+        && !s.starts_with(' ')
+        && !s.ends_with(' ')
+        && !s.contains("  ")
+        && s.as_bytes().iter().all(|&b| b >= 0x20 && b != 0x7F)
+    {
+        return s.to_owned();
+    }
     let mut out = String::with_capacity(s.len());
     let mut prev_ws = true;
     for ch in s.chars() {

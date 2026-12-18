@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#08080A">
-  <meta name="description" content="Sitara v6.0 delivers bit-transparent playback, headphone-calibrated AutoEQ, six-script offline karaoke, and a unified listening stage across Android, Desktop, Web Studio, and Smart TV.">
-  <title>Sitara v6.0 · Reference Sound. Every Screen.</title>
+  <meta name="theme-color" content="#0E0F12">
+  <meta name="description" content="Sitara v7.0.0 delivers bit-transparent playback, headphone-calibrated AutoEQ, six-script offline karaoke, and Rust acceleration across iOS, iPadOS, Android, Android TV, Desktop, Web Studio, and Smart TV.">
+  <title>Sitara v7.0.0 · Reference Sound. Eight Platforms.</title>
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link rel="canonical" href="https://muhib-karim.github.io/sitara/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Sitara v6.0 · Reference Sound. Every Screen.">
-  <meta property="og:description" content="Bit-transparent playback, headphone-calibrated AutoEQ, six-script offline karaoke, and a unified listening stage across Android, Desktop, Web Studio, and Smart TV.">
+  <meta property="og:title" content="Sitara v7.0.0 · Reference Sound. Eight Platforms.">
+  <meta property="og:description" content="Bit-transparent playback, headphone-calibrated AutoEQ, six-script offline karaoke, and Rust C-ABI/JNI/WASM acceleration across eight platforms.">
   <meta property="og:url" content="https://muhib-karim.github.io/sitara/">
   <meta property="og:image" content="https://muhib-karim.github.io/sitara/assets/brand/banner.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -55,14 +55,15 @@
   <main id="top">
     <section class="hero wrap">
       <div class="hero__intro">
-        <h1 id="hero-title" class="hero__title">Reference sound. Every screen.</h1>
-        <p class="hero__sub">Bit-transparent playback, headphone-calibrated EQ, and live karaoke across your phone, desktop, browser, and television.</p>
+        <span class="hero__eyebrow mono"><span class="hero__eyebrow-dot" aria-hidden="true"></span>Sitara v7.0.0 · Eight platforms · GNU GPL-3.0</span>
+        <h1 id="hero-title" class="hero__title">Reference sound. Eight platforms.</h1>
+        <p class="hero__sub">Bit-transparent playback, headphone-calibrated AutoEQ, six-script offline karaoke, and Rust C-ABI / JNI / WASM speed across iOS, Android, Desktop, Web, and TV.</p>
         <div class="hero__actions">
           <a class="btn-primary" href="studio/">Open Web Studio</a>
           <div class="hero__links">
             <a class="inline-link" href="tv/">Smart TV Mode</a>
-            <span class="link-sep" aria-hidden="true">·</span>
-            <a class="inline-link" href="https://github.com/muhib-karim/sitara/releases/latest" target="_blank" rel="noopener noreferrer">Download Apps</a>
+            <a class="inline-link" href="altstore.json" target="_blank" rel="noopener noreferrer">AltStore iOS Feed</a>
+            <a class="inline-link" href="https://github.com/muhib-karim/sitara/releases/latest" target="_blank" rel="noopener noreferrer">Download v7.0.0</a>
           </div>
         </div>
       </div>
@@ -180,8 +181,8 @@
     <section id="screens" class="section wrap">
       <div class="section__head">
         <div>
-          <h2 class="section__title">One listening language across every display.</h2>
-          <p class="section__lead">Phone, Tablet, Desktop, Smart TV, Android TV, and Web Studio sharing the same typography and acoustic engine.</p>
+          <h2 class="section__title">One listening language across eight platforms.</h2>
+          <p class="section__lead">iOS &amp; iPadOS, Android, Tablet, Android TV, Desktop, Big-Picture TV, Web Studio PWA, and Smart TV sharing one Carbon Studio design system and Rust core.</p>
         </div>
         <div class="section__tools">
           <div id="shots-theme" class="segmented segmented--compact" role="group" aria-label="Gallery appearance">
@@ -202,7 +203,7 @@
     <section id="console" class="section wrap">
       <div class="section__head">
         <div>
-          <h2 class="section__title">Precision Audio Console.</h2>
+          <h2 class="section__title">Precision audio console.</h2>
           <p class="section__lead">Ten-band constant-Q biquad filtering paired with measured AutoEQ headphone targets and one-click Pure Direct bypass.</p>
         </div>
         <div class="section__tools">
@@ -267,6 +268,7 @@
       <div class="arch-layout">
         <div class="arch-controls">
           <div id="platform-tabs" class="segmented" role="tablist" aria-label="Platforms">
+            <button class="segmented__item" type="button" role="tab" aria-selected="false" data-platform="ios">iOS &amp; iPadOS</button>
             <button class="segmented__item is-active" type="button" role="tab" aria-selected="true" data-platform="android">Android</button>
             <button class="segmented__item" type="button" role="tab" aria-selected="false" data-platform="tablet">Tablet &amp; Auto</button>
             <button class="segmented__item" type="button" role="tab" aria-selected="false" data-platform="desktop">Desktop</button>
@@ -289,10 +291,20 @@
       <dl id="craft-ledger" class="craft-ledger"></dl>
     </section>
 
+    <section id="benchmarks" class="section wrap">
+      <div class="section__head">
+        <div>
+          <h2 class="section__title">Verified speed &amp; code discipline.</h2>
+          <p class="section__lead">Profiled on cloud x86_64 compute with Binaryen v134 SIMD128 WASM (<code>wasm-opt -O4</code>) and Ponytail deduplication across Swift, Kotlin, Rust, and Web.</p>
+        </div>
+      </div>
+      <div id="bench-ledger" class="bench-ledger"></div>
+    </section>
+
     <section id="compare" class="section wrap">
       <div class="section__head">
         <div>
-          <h2 class="section__title">How Sitara v6.0 compares.</h2>
+          <h2 class="section__title">How Sitara v7.0.0 compares.</h2>
           <p class="section__lead">Audited transparently against BitChord, Metrolist, Meld, SimpMusic, Kreate, Spotify, Tidal, and Apple Music.</p>
         </div>
       </div>
@@ -301,7 +313,7 @@
           <thead>
             <tr>
               <th>Capability</th>
-              <th class="is-sitara">Sitara v6.0</th>
+              <th class="is-sitara">Sitara v7.0.0</th>
               <th>BitChord</th>
               <th>Metrolist</th>
               <th>Meld</th>
@@ -320,12 +332,13 @@
 
   <footer class="site-footer wrap">
     <div class="site-footer__left">
-      <span>Sitara v6.0 · GPL-3.0 Open Source</span>
+      <span>Sitara v7.0.0 · GNU GPL-3.0 Open Source</span>
       <span class="footer-note">Local FLAC/ALAC lossless · Standard AAC/Opus YouTube streams</span>
     </div>
     <div class="site-footer__links">
       <a href="studio/">Web Studio</a>
       <a href="tv/">Smart TV</a>
+      <a href="altstore.json" target="_blank" rel="noopener noreferrer">AltStore Feed</a>
       <a href="https://github.com/muhib-karim/sitara" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a href="https://github.com/muhib-karim/sitara/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>
       <a href="https://buymeacoffee.com/muhib.karim" target="_blank" rel="noopener noreferrer">Support Sitara</a>

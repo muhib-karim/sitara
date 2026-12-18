@@ -21,6 +21,16 @@ pub struct SitaraVocalCrossfeedHandle {
 }
 
 #[repr(C)]
+pub struct SitaraStudioDspHandle {
+    inner: StudioDspChain,
+}
+
+#[repr(C)]
+pub struct SitaraLibraryIndexHandle {
+    inner: LibraryIndex,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SitaraSpectrumMetrics {
     pub bass: f32,
@@ -31,31 +41,63 @@ pub struct SitaraSpectrumMetrics {
     pub beat_energy: f32,
 }
 
+macro_rules! ffi_free {
+    ($fn_name:ident, $handle_ty:ty) => {
+        /// # Safety
+        /// Caller must pass a pointer previously allocated by the matching `*_new` function (or null).
+        #[no_mangle]
+        pub unsafe extern "C" fn $fn_name(handle: *mut $handle_ty) {
+            if !handle.is_null() {
+                drop(Box::from_raw(handle));
+            }
+        }
+    };
+}
+
+macro_rules! ffi_reset {
+    ($fn_name:ident, $handle_ty:ty) => {
+        /// # Safety
+        /// Caller must pass a valid pointer to the handle (or null).
+        #[no_mangle]
+        pub unsafe extern "C" fn $fn_name(handle: *mut $handle_ty) {
+            if let Some(h) = handle.as_mut() {
+                h.inner.reset();
+            }
+        }
+    };
+}
+
+#[inline]
+unsafe fn read_utf8<'a>(ptr: *const u8, len: usize) -> &'a str {
+    if ptr.is_null() || len == 0 {
+        return "";
+    }
+    str::from_utf8(slice::from_raw_parts(ptr, len)).unwrap_or("")
+}
+
+#[inline]
+unsafe fn copy_bytes_nul(src: &[u8], out_ptr: *mut u8, out_cap: usize) -> usize {
+    if out_ptr.is_null() || out_cap == 0 {
+        return 0;
+    }
+    let n = src.len().min(out_cap);
+    let dst = slice::from_raw_parts_mut(out_ptr, out_cap);
+    dst[..n].copy_from_slice(&src[..n]);
+    if n < out_cap {
+        dst[n] = 0;
+    }
+    n
+}
+
 #[no_mangle]
 pub extern "C" fn sitara_dsp_new(fft_size: usize, band_count: usize) -> *mut SitaraDspHandle {
-    let boxed = Box::new(SitaraDspHandle {
+    Box::into_raw(Box::new(SitaraDspHandle {
         inner: StreamingDsp::new(fft_size, band_count),
-    });
-    Box::into_raw(boxed)
+    }))
 }
 
-/// # Safety
-/// Caller must pass valid non-dangling pointers and accurate buffer lengths matching the C ABI.
-#[no_mangle]
-pub unsafe extern "C" fn sitara_dsp_free(handle: *mut SitaraDspHandle) {
-    if !handle.is_null() {
-        drop(Box::from_raw(handle));
-    }
-}
-
-/// # Safety
-/// Caller must pass valid non-dangling pointers and accurate buffer lengths matching the C ABI.
-#[no_mangle]
-pub unsafe extern "C" fn sitara_dsp_reset(handle: *mut SitaraDspHandle) {
-    if let Some(h) = handle.as_mut() {
-        h.inner.reset();
-    }
-}
+ffi_free!(sitara_dsp_free, SitaraDspHandle);
+ffi_reset!(sitara_dsp_reset, SitaraDspHandle);
 
 /// # Safety
 /// Caller must pass valid non-dangling pointers and accurate buffer lengths matching the C ABI.
@@ -67,18 +109,11 @@ pub unsafe extern "C" fn sitara_dsp_feed_f32(
     channels: u32,
     sample_rate: u32,
 ) -> i32 {
-    let Some(h) = handle.as_mut() else {
-        return 0;
-    };
+    let Some(h) = handle.as_mut() else { return 0 };
     if samples.is_null() || count == 0 || channels == 0 || sample_rate == 0 {
         return 0;
     }
-    let slice = slice::from_raw_parts(samples, count);
-    if h.inner.feed_f32(slice, channels as usize, sample_rate) {
-        1
-    } else {
-        0
-    }
+    i32::from(h.inner.feed_f32(slice::from_raw_parts(samples, count), channels as usize, sample_rate))
 }
 
 /// # Safety
@@ -91,18 +126,11 @@ pub unsafe extern "C" fn sitara_dsp_feed_i16(
     channels: u32,
     sample_rate: u32,
 ) -> i32 {
-    let Some(h) = handle.as_mut() else {
-        return 0;
-    };
+    let Some(h) = handle.as_mut() else { return 0 };
     if samples.is_null() || count == 0 || channels == 0 || sample_rate == 0 {
         return 0;
     }
-    let slice = slice::from_raw_parts(samples, count);
-    if h.inner.feed_i16(slice, channels as usize, sample_rate) {
-        1
-    } else {
-        0
-    }
+    i32::from(h.inner.feed_i16(slice::from_raw_parts(samples, count), channels as usize, sample_rate))
 }
 
 /// # Safety
@@ -113,21 +141,18 @@ pub unsafe extern "C" fn sitara_dsp_copy_bands(
     out_bands: *mut f32,
     capacity: usize,
 ) -> usize {
-    let Some(h) = handle.as_ref() else {
-        return 0;
-    };
+    let Some(h) = handle.as_ref() else { return 0 };
     if out_bands.is_null() || capacity == 0 {
         return 0;
     }
     let src = h.inner.bands();
     let n = src.len().min(capacity);
-    let dst = slice::from_raw_parts_mut(out_bands, n);
-    dst.copy_from_slice(&src[..n]);
+    slice::from_raw_parts_mut(out_bands, n).copy_from_slice(&src[..n]);
     n
 }
 
 /// # Safety
-/// Caller must pass valid non-dangling pointers and accurate buffer lengths matching the C ABI.
+/// Caller must pass a valid `SitaraDspHandle` pointer (or null).
 #[no_mangle]
 pub unsafe extern "C" fn sitara_dsp_metrics(handle: *const SitaraDspHandle) -> SitaraSpectrumMetrics {
     let Some(h) = handle.as_ref() else {
@@ -144,14 +169,14 @@ pub unsafe extern "C" fn sitara_dsp_metrics(handle: *const SitaraDspHandle) -> S
 }
 
 /// # Safety
-/// Caller must pass a valid `SitaraDspHandle` pointer.
+/// Caller must pass a valid `SitaraDspHandle` pointer (or null).
 #[no_mangle]
 pub unsafe extern "C" fn sitara_dsp_bpm(handle: *const SitaraDspHandle) -> f32 {
     handle.as_ref().map_or(0.0, |h| h.inner.bpm_estimate())
 }
 
 /// # Safety
-/// Caller must pass a valid `SitaraDspHandle` pointer.
+/// Caller must pass a valid `SitaraDspHandle` pointer (or null).
 #[no_mangle]
 pub unsafe extern "C" fn sitara_dsp_true_peak_db(handle: *const SitaraDspHandle) -> f32 {
     handle.as_ref().map_or(-96.0, |h| h.inner.true_peak_db())
@@ -165,20 +190,8 @@ pub unsafe extern "C" fn sitara_dsp_camelot_key(
     out_buf: *mut u8,
     capacity: usize,
 ) -> usize {
-    let Some(h) = handle.as_ref() else {
-        return 0;
-    };
-    if out_buf.is_null() || capacity == 0 {
-        return 0;
-    }
-    let bytes = h.inner.camelot_key().as_bytes();
-    let n = bytes.len().min(capacity);
-    let dst = slice::from_raw_parts_mut(out_buf, capacity);
-    dst[..n].copy_from_slice(&bytes[..n]);
-    if n < capacity {
-        dst[n] = 0;
-    }
-    n
+    let Some(h) = handle.as_ref() else { return 0 };
+    copy_bytes_nul(h.inner.camelot_key().as_bytes(), out_buf, capacity)
 }
 
 #[no_mangle]
@@ -188,23 +201,8 @@ pub extern "C" fn sitara_vocal_crossfeed_new() -> *mut SitaraVocalCrossfeedHandl
     }))
 }
 
-/// # Safety
-/// Caller must pass a pointer previously allocated by `sitara_vocal_crossfeed_new` (or null).
-#[no_mangle]
-pub unsafe extern "C" fn sitara_vocal_crossfeed_free(handle: *mut SitaraVocalCrossfeedHandle) {
-    if !handle.is_null() {
-        drop(Box::from_raw(handle));
-    }
-}
-
-/// # Safety
-/// Caller must pass a valid `SitaraVocalCrossfeedHandle` pointer.
-#[no_mangle]
-pub unsafe extern "C" fn sitara_vocal_crossfeed_reset(handle: *mut SitaraVocalCrossfeedHandle) {
-    if let Some(h) = handle.as_mut() {
-        h.inner.reset();
-    }
-}
+ffi_free!(sitara_vocal_crossfeed_free, SitaraVocalCrossfeedHandle);
+ffi_reset!(sitara_vocal_crossfeed_reset, SitaraVocalCrossfeedHandle);
 
 /// # Safety
 /// Caller must pass valid `SitaraVocalCrossfeedHandle` and `samples` buffer of `count` f32s.
@@ -217,15 +215,11 @@ pub unsafe extern "C" fn sitara_vocal_crossfeed_process_f32(
     vocal_cut: f32,
     crossfeed: f32,
 ) {
-    let Some(h) = handle.as_mut() else {
-        return;
-    };
+    let Some(h) = handle.as_mut() else { return };
     if samples.is_null() || count < 2 || sample_rate < 8_000 {
         return;
     }
-    let slice = slice::from_raw_parts_mut(samples, count);
-    h.inner
-        .process_interleaved_f32(slice, sample_rate, vocal_cut, crossfeed);
+    h.inner.process_interleaved_f32(slice::from_raw_parts_mut(samples, count), sample_rate, vocal_cut, crossfeed);
 }
 
 /// # Safety
@@ -248,8 +242,7 @@ pub unsafe extern "C" fn sitara_extract_oklch_palette(
         slice::from_raw_parts(rgba_ptr, rgba_len)
     };
     let theme = extract_oklch_palette(bytes, width, height, dark != 0);
-    let out = slice::from_raw_parts_mut(out_argb8, 8);
-    out.copy_from_slice(&theme.to_argb_array());
+    slice::from_raw_parts_mut(out_argb8, 8).copy_from_slice(&theme.to_argb_array());
     8
 }
 
@@ -265,16 +258,8 @@ pub unsafe extern "C" fn sitara_transliterate_utf8(
     if out_ptr.is_null() || out_cap == 0 {
         return 0;
     }
-    let input = read_utf8(in_ptr, in_len);
-    let out = transliterate_text(input);
-    let bytes = out.as_bytes();
-    let n = bytes.len().min(out_cap);
-    let dst = slice::from_raw_parts_mut(out_ptr, out_cap);
-    dst[..n].copy_from_slice(&bytes[..n]);
-    if n < out_cap {
-        dst[n] = 0;
-    }
-    n
+    let out = transliterate_text(read_utf8(in_ptr, in_len));
+    copy_bytes_nul(out.as_bytes(), out_ptr, out_cap)
 }
 
 /// # Safety
@@ -288,8 +273,7 @@ pub unsafe extern "C" fn sitara_lyrics_active_line(
     if starts_ms.is_null() || len == 0 {
         return -1;
     }
-    let slice = slice::from_raw_parts(starts_ms, len);
-    find_active_line_index(slice, position_ms)
+    find_active_line_index(slice::from_raw_parts(starts_ms, len), position_ms)
 }
 
 /// # Safety
@@ -305,25 +289,13 @@ pub unsafe extern "C" fn sitara_search_score_utf8(
     album_ptr: *const u8,
     album_len: usize,
 ) -> f32 {
-    let query = read_utf8(query_ptr, query_len);
-    let title = read_utf8(title_ptr, title_len);
-    let artist = read_utf8(artist_ptr, artist_len);
-    let album = read_utf8(album_ptr, album_len);
-    let q_norm = normalize_fold(query);
-    score_track(&q_norm, title, artist, album)
-}
-
-unsafe fn read_utf8<'a>(ptr: *const u8, len: usize) -> &'a str {
-    if ptr.is_null() || len == 0 {
-        return "";
-    }
-    let bytes = slice::from_raw_parts(ptr, len);
-    str::from_utf8(bytes).unwrap_or("")
-}
-
-#[repr(C)]
-pub struct SitaraStudioDspHandle {
-    inner: StudioDspChain,
+    let q_norm = normalize_fold(read_utf8(query_ptr, query_len));
+    score_track(
+        &q_norm,
+        read_utf8(title_ptr, title_len),
+        read_utf8(artist_ptr, artist_len),
+        read_utf8(album_ptr, album_len),
+    )
 }
 
 #[no_mangle]
@@ -333,23 +305,8 @@ pub extern "C" fn sitara_studio_dsp_new() -> *mut SitaraStudioDspHandle {
     }))
 }
 
-/// # Safety
-/// Caller must pass a pointer previously allocated by `sitara_studio_dsp_new` (or null).
-#[no_mangle]
-pub unsafe extern "C" fn sitara_studio_dsp_free(handle: *mut SitaraStudioDspHandle) {
-    if !handle.is_null() {
-        drop(Box::from_raw(handle));
-    }
-}
-
-/// # Safety
-/// Caller must pass a valid `SitaraStudioDspHandle` pointer (or null).
-#[no_mangle]
-pub unsafe extern "C" fn sitara_studio_dsp_reset(handle: *mut SitaraStudioDspHandle) {
-    if let Some(h) = handle.as_mut() {
-        h.inner.reset();
-    }
-}
+ffi_free!(sitara_studio_dsp_free, SitaraStudioDspHandle);
+ffi_reset!(sitara_studio_dsp_reset, SitaraStudioDspHandle);
 
 /// # Safety
 /// Caller must pass a valid `SitaraStudioDspHandle`, `samples` buffer of `count` interleaved stereo `f32`s,
@@ -370,21 +327,17 @@ pub unsafe extern "C" fn sitara_studio_dsp_process_f32(
     crossfeed_strength: f32,
     eq_enabled: i32,
 ) {
-    let Some(h) = handle.as_mut() else {
-        return;
-    };
+    let Some(h) = handle.as_mut() else { return };
     if samples.is_null() || count < 2 || sample_rate < 8_000 {
         return;
     }
     let mut bands = [0.0f32; STUDIO_EQ_BAND_COUNT];
     if !bands_db.is_null() && bands_len > 0 {
         let copy_len = bands_len.min(STUDIO_EQ_BAND_COUNT);
-        let src = slice::from_raw_parts(bands_db, copy_len);
-        bands[..copy_len].copy_from_slice(src);
+        bands[..copy_len].copy_from_slice(slice::from_raw_parts(bands_db, copy_len));
     }
-    let pcm = slice::from_raw_parts_mut(samples, count);
     h.inner.process_interleaved_f32(
-        pcm,
+        slice::from_raw_parts_mut(samples, count),
         sample_rate,
         &bands,
         preamp_db,
@@ -396,11 +349,6 @@ pub unsafe extern "C" fn sitara_studio_dsp_process_f32(
     );
 }
 
-#[repr(C)]
-pub struct SitaraLibraryIndexHandle {
-    inner: LibraryIndex,
-}
-
 /// # Safety
 /// Caller must pass a valid UTF-8 byte buffer of `packed_len` bytes (or null/0 for an empty index).
 #[no_mangle]
@@ -408,20 +356,12 @@ pub unsafe extern "C" fn sitara_library_index_new_packed(
     packed_ptr: *const u8,
     packed_len: usize,
 ) -> *mut SitaraLibraryIndexHandle {
-    let packed = read_utf8(packed_ptr, packed_len);
     Box::into_raw(Box::new(SitaraLibraryIndexHandle {
-        inner: LibraryIndex::from_packed_records(packed),
+        inner: LibraryIndex::from_packed_records(read_utf8(packed_ptr, packed_len)),
     }))
 }
 
-/// # Safety
-/// Caller must pass a pointer previously allocated by `sitara_library_index_new_packed` (or null).
-#[no_mangle]
-pub unsafe extern "C" fn sitara_library_index_free(handle: *mut SitaraLibraryIndexHandle) {
-    if !handle.is_null() {
-        drop(Box::from_raw(handle));
-    }
-}
+ffi_free!(sitara_library_index_free, SitaraLibraryIndexHandle);
 
 /// # Safety
 /// Caller must pass a valid `SitaraLibraryIndexHandle` pointer (or null).
@@ -443,33 +383,26 @@ pub unsafe extern "C" fn sitara_library_index_query(
     out_scores: *mut f32,
     capacity: usize,
 ) -> usize {
-    let Some(h) = handle.as_ref() else {
-        return 0;
-    };
+    let Some(h) = handle.as_ref() else { return 0 };
     if capacity == 0 || (out_indices.is_null() && out_scores.is_null()) {
         return 0;
     }
-    let query = read_utf8(query_ptr, query_len);
-    let effective_limit = if limit == 0 {
-        capacity
-    } else {
-        limit.min(capacity)
-    };
-    let hits = h.inner.search(query, effective_limit);
+    let effective_limit = if limit == 0 { capacity } else { limit.min(capacity) };
+    let hits = h.inner.search(read_utf8(query_ptr, query_len), effective_limit);
     let n = hits.len().min(capacity);
     if n == 0 {
         return 0;
     }
     if !out_indices.is_null() {
         let dst = slice::from_raw_parts_mut(out_indices, n);
-        for (i, hit) in hits[..n].iter().enumerate() {
-            dst[i] = hit.index as u32;
+        for (slot, hit) in dst.iter_mut().zip(&hits[..n]) {
+            *slot = hit.index as u32;
         }
     }
     if !out_scores.is_null() {
         let dst = slice::from_raw_parts_mut(out_scores, n);
-        for (i, hit) in hits[..n].iter().enumerate() {
-            dst[i] = hit.score;
+        for (slot, hit) in dst.iter_mut().zip(&hits[..n]) {
+            *slot = hit.score;
         }
     }
     n
@@ -486,9 +419,7 @@ pub(crate) fn push_json_str(out: &mut String, s: &str) {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => {
-                let _ = write!(out, "\\u{:04x}", c as u32);
-            }
+            c if (c as u32) < 0x20 => { let _ = write!(out, "\\u{:04x}", c as u32); }
             c => out.push(c),
         }
     }
@@ -499,9 +430,7 @@ fn format_lyrics_json(lines: &[LyricLine]) -> String {
     let mut out = String::with_capacity(lines.len().saturating_mul(96) + 2);
     out.push('[');
     for (i, line) in lines.iter().enumerate() {
-        if i > 0 {
-            out.push(',');
-        }
+        if i > 0 { out.push(','); }
         let _ = write!(out, "{{\"s\":{},\"e\":{},\"t\":", line.start_ms, line.end_ms);
         push_json_str(&mut out, &line.text);
         out.push_str(",\"v\":");
@@ -513,9 +442,7 @@ fn format_lyrics_json(lines: &[LyricLine]) -> String {
         }
         out.push_str(",\"w\":[");
         for (wi, w) in line.words.iter().enumerate() {
-            if wi > 0 {
-                out.push(',');
-            }
+            if wi > 0 { out.push(','); }
             out.push_str("{\"t\":");
             push_json_str(&mut out, &w.text);
             let _ = write!(out, ",\"s\":{},\"e\":{}}}", w.start_ms, w.end_ms);

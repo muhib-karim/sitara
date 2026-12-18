@@ -180,7 +180,13 @@ function extractAttachmentsFromXcresult(xcresultPath, targetDir) {
           if (!srcName || !destName) continue;
           const srcPath = path.join(modernDir, srcName);
           if (!fs.existsSync(srcPath)) continue;
-          const safeName = path.basename(destName).replace(/_[0-9A-F-]{8,}(?=\.[a-z0-9]+$)/i, "");
+          let safeName = path.basename(destName)
+            .replace(/(?:_[0-9A-F-]{8,})?(?:_\d+)?(?=\.[a-z0-9]+$)/i, "")
+            .replace(/_\d+(?=\.[a-z0-9]+$)/i, "");
+          if (/^ios-ux-evidence/i.test(safeName) && safeName.endsWith(".json")) {
+            safeName = "ios-ux-evidence.json";
+          }
+          if (!/^(step-.*\.png|ios-ux-evidence\.json)$/i.test(safeName)) continue;
           const dstPath = path.join(targetDir, safeName);
           fs.copyFileSync(srcPath, dstPath);
           extractedNames.push(safeName);
@@ -293,40 +299,47 @@ async function main() {
     ensureSimulatorBooted(sim);
     ensureXcodeProjectReady();
 
-    const xcresultPath = path.join(outDir, "TestResults.xcresult");
+    const xcresultPath = path.join(os.tmpdir(), `sitara-${persona.id}-${Date.now()}.xcresult`);
     fs.rmSync(xcresultPath, { recursive: true, force: true });
 
-    const testArgs = [
-      "test",
-      "-project", XCODEPROJ_PATH,
-      "-scheme", "Sitara",
-      "-only-testing:SitaraUITests",
-      "-destination", `id=${sim.udid}`,
-      "-resultBundlePath", xcresultPath,
-    ];
+    try {
+      const testArgs = [
+        "test",
+        "-project", XCODEPROJ_PATH,
+        "-scheme", "Sitara",
+        "-only-testing:SitaraUITests",
+        "-destination", `id=${sim.udid}`,
+        "-resultBundlePath", xcresultPath,
+      ];
 
-    const testEnv = {
-      ...process.env,
-      TEST_RUNNER_SITARA_UX_PERSONA: persona.id,
-      TEST_RUNNER_SITARA_UX_DEVICE: persona.device || "iPhone",
-      TEST_RUNNER_SITARA_UX_JOURNEYS: (persona.journeys || []).join(","),
-    };
+      const testEnv = {
+        ...process.env,
+        TEST_RUNNER_SITARA_UX_PERSONA: persona.id,
+        TEST_RUNNER_SITARA_UX_DEVICE: persona.device || "iPhone",
+        TEST_RUNNER_SITARA_UX_JOURNEYS: (persona.journeys || []).join(","),
+      };
 
-    const runRes = spawnSync("xcodebuild", testArgs, {
-      cwd: REPO_ROOT,
-      env: testEnv,
-      encoding: "utf8",
-      timeout: 1_200_000,
-      maxBuffer: 40 * 1024 * 1024,
-    });
+      const runRes = spawnSync("xcodebuild", testArgs, {
+        cwd: REPO_ROOT,
+        env: testEnv,
+        encoding: "utf8",
+        timeout: 1_200_000,
+        maxBuffer: 40 * 1024 * 1024,
+      });
 
-    const logText = `${runRes.stdout || ""}\n${runRes.stderr || ""}`.trim();
-    fs.writeFileSync(path.join(outDir, "xcodebuild.log"), `${logText}\n`, "utf8");
-    artifacts.push("xcodebuild.log");
+      const logText = `${runRes.stdout || ""}\n${runRes.stderr || ""}`.trim();
+      fs.writeFileSync(path.join(outDir, "xcodebuild.log"), `${logText}\n`, "utf8");
+      artifacts.push("xcodebuild.log");
 
-    const extracted = extractAttachmentsFromXcresult(xcresultPath, outDir);
-    for (const file of extracted) {
-      if (!artifacts.includes(file)) artifacts.push(file);
+      const extracted = extractAttachmentsFromXcresult(xcresultPath, outDir);
+      for (const file of extracted) {
+        if (!artifacts.includes(file)) artifacts.push(file);
+      }
+
+      var exitStatus = runRes.status;
+      var tailLog = logText;
+    } finally {
+      fs.rmSync(xcresultPath, { recursive: true, force: true });
     }
 
     const evidencePath = path.join(outDir, "ios-ux-evidence.json");
@@ -387,15 +400,15 @@ async function main() {
       }
     }
 
-    if (runRes.status !== 0 && !findings.some((f) => f.severity === "blocker")) {
-      const tail = logText.split(/\r?\n/).slice(-25).join(" | ");
+    if (exitStatus !== 0 && !findings.some((f) => f.severity === "blocker")) {
+      const tail = tailLog.split(/\r?\n/).slice(-25).join(" | ");
       findings.push(
         createFinding({
           id: `${persona.id}-xcodebuild-failed`,
           surface: persona.surface,
           personaId: persona.id,
           journeyKey: "onboarding_offline",
-          title: `xcodebuild test exited with status ${runRes.status}`,
+          title: `xcodebuild test exited with status ${exitStatus}`,
           detail: tail || "xcodebuild test failed without detailed output.",
           category: "product_bug",
           severity: "blocker",

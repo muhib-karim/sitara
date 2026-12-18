@@ -4,17 +4,32 @@ All notable changes to Sitara are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [7.0.0] - 2026-12-18
+
+**Sitara v7.0.0** — expands to an **eight-surface open-source music studio** by launching the **Native iOS & iPadOS Flagship App** (`ios/`, `app.sitara.music`, `version 7.0.0` build `70`) alongside **Fast Anything** Rust/WASM kernel optimization, **Ponytail** cross-stack code minimalism (`−37.5%` LOC across audited Rust/Swift/Kotlin/JS modules), canonical **`DESIGN.md`** Carbon Studio & Archival Gallery Paper unification, and multi-platform release checksums & AltStore distribution.
 
 ### Added
-- **Cloud-Only Autonomous End-User UX Testing Layer**: Added `.github/workflows/end-user-agents.yml` (`PR` 12 personas / 8 surfaces; `full` live GitHub Pages 16 personas / 9 surfaces; zero-secret Accessibility-Graph + Deterministic Judge with Playwright, `agent-device`, and Compose Desktop Skia semantics).
-- **Smart TV Bangla & Theme Switchers**: Added D-Pad focusable Bengali (`#tv-lang-toggle`) and Archival Gallery Paper light/dark (`#tv-theme-toggle`) controls to `site/tv/`.
-- **Sponsorship & Funding**: Added `.github/FUNDING.yml` and Pro Buy Me a Coffee links in `README.md`.
 
-### Changed & Fixed
-- **Cross-Surface UX Parity & Accessibility**: Localized remaining Desktop Bengali (`DesktopLanguage.BENGALI`) and Web Studio Bengali strings, eliminated Web Homepage `375x667` / `150%` text-scale horizontal overflow, added ARIA names and `>= 38px` touch targets in `site/` and `site/studio/` (`sitara-studio-v10`), added `Ctrl+K` navigation/language/Equalizer commands in Web Studio, and excluded active user-typed `EditText` text from Android Bengali chrome checks.
-- **YouTube Music Charts Fallback**: Added `FEmusic_charts` + `twoColumnBrowseResultsRenderer` playlist fallback in `YouTubeMusicSource.chart()` / `YouTubeMappers.kt` after YouTube retired the legacy `trending_music` kiosk.
-- **CI, Device Screens, Baseline Profile & Release Reliability**: Updated `tools/capture-device-screens.py` lyrics readiness probe (`"Every window keeps a spark"`), refreshed `app/src/main/baseline-prof.txt` from cloud API 34 run `50142845153`, made `.github/workflows/release.yml` upload `--clobber` idempotent when a release tag already exists, and aligned `rust/sitara-core` (`Cargo.toml` / `Cargo.lock`) and `DesktopStore.APP_VERSION` to `"6.0.0"`.
+- **Native iOS & iPadOS Flagship App (`ios/`, 5,479 Swift + Metal LOC after Ponytail slimming)**:
+  - Expanded `rust/sitara-core` with `SitaraCore.xcframework` (`aarch64-apple-ios` + `aarch64-apple-ios-sim`), `SitaraStudioDspHandle`, `SitaraLibraryIndexHandle`, `include/sitara_core.h`, and `module SitaraCoreFFI`.
+  - Built native iPhone floating dock & iPad `NavigationSplitView` UI (`SwiftUI`), Metal `AtmosphereShader`, zero-allocation 15 Hz CoreAudio PCM/Camelot tap (`SitaraAudioEngine`), 10-band EQ + AutoEQ + Sitara Sing + Bauer Crossfeed + Pure Direct, offline 6-script karaoke & RTL viewer, 4-style `ImageRenderer` Poster Studio, SponsorBlock, Backup v2 JSON, full EN/BN localization (`152` keys), `14/14` `SitaraCoreTests`, and autonomous `SitaraUxAgentUITests` + `ios-agent.mjs` (`ios-iphone-en-bn`, `ios-ipad-en`) CI wiring.
+  - Added unsigned `.ipa` + `sitara-core-ios-xcframework-v7.0.0.tar.gz` + `SHA256SUMS.ios` release automation (`.github/workflows/ci.yml` & `release.yml`) and official AltStore/SideStore source feed (`site/altstore.json`).
+- **v7.0.0 Adaptive Brand Kit & Release Packaging**: Added dark/light adaptive README banners (`banner-dark.png`, `banner-light.png`), architecture poster (`poster.png`), verified Colab benchmark chart (`benchmarks.png`), `sitara-core-native-${GITHUB_REF_NAME}.tar.gz`, and per-OS Desktop `SHA256SUMS.desktop-*` archives in `.github/workflows/release.yml`.
+
+### Changed & Optimized
+
+- **Fast Anything Core Optimizations (`rust/sitara-core` `4,480` src LOC, `−29.5%`)**:
+  - `palette.rs`: Compile-time 256-entry `sRGB -> linear` lookup table, 8-step binary search inverse, 1-NR `fast_cbrt_pos`, and stack buckets cut 48×48 OKLCH extraction to **`36.81 µs/op`** in Binaryen v134 SIMD128 WASM (**`34.9×` vs pure JS**, **`3.32×` vs v6 WASM**), resolving the `< 100 µs` release unit test gate.
+  - `search.rs` & `lyrics.rs` & `dsp.rs` & `translit.rs`: Unified UTF-8 arena + flat CSR trigram index (**`5.89 µs` / `7,203.55×`** 10k fuzzy search; **`6.44 µs` / `3,030.61×`** 100k search), zero-copy byte-slice LRC/TTML parsing (**`682.58 µs`** TTML, **`968.31 µs`** LRC), sparse active-band bitmask + shared `Biquad` (`659.88 µs` FFT+LUFS+beat), and ASCII fast-path table-driven transliteration (`−48.4%` LOC in `translit.rs`, `6.28 µs` Bangla line).
+  - Optimized Web & Node WASM packages (`317,250 B` via Binaryen `wasm-opt 134 -O4 --enable-simd`), cross-compiled 16KB-aligned Android NDK `.so` libraries (`arm64-v8a`, `x86_64`) + `armeabi-v7a`, and bumped Desktop (`packageVersion = "7.0.0"`, `DesktopStore.APP_VERSION = "7.0.0"`) and Android (`versionCode = 70`, `versionName = "7.0.0"`).
+- **Ponytail Code Discipline & Carbon Studio `DESIGN.md` Alignment (`−37.5%` audited LOC)**:
+  - **iOS (`−48.8%` Swift LOC, `10,567 -> 5,407`)**: Shared `CarbonTheme` primitives, zero-alloc CoreAudio render path, `CarbonToggleRow` (`minWidth: 51, minHeight: 44`), static/UI-test backdrop guards, sentence-case UI copy, and Starlight Gold active rails.
+  - **Desktop & Android TV/Player (`−31.6%` Kotlin LOC, `11,334 -> 7,756`)**: Unified `DesktopTheme` tokens (`#0E0F12`/`#FBF9F5`/`#F6CA70`/`#22C58B`), paused idle shader motion, `SitaraTvShell.kt` (`−55.2%`) & `:feature:player` deduplication preserving Roborazzi pixel parity and `0` `ktlint 1.8.0` violations.
+  - **Homepage, Web Studio PWA & Smart TV Web (`sitara-studio-v11`, `−36.7%` across deduplicated JS)**: Visibility and `prefers-reduced-motion` RAF loop pausing (`createRenderLoop` across Homepage, Studio, and TV), Starlight Gold hairline accents, tactile `scale(0.97)` press states, Native iOS platform tab & verified Colab benchmark ledger.
+
+## [Unreleased]
+
+- *(Nothing pending ahead of v7.0.0 release.)*
 
 ## [6.0.0] - 2026-12-16
 

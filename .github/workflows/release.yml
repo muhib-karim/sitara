@@ -46,20 +46,22 @@ jobs:
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_SHARED_SECRET: ${{ secrets.LASTFM_SHARED_SECRET }}
         run: gradle :app:assembleRelease --stacktrace
-      - name: Package Rust WASM bundle & checksums
+      - name: Package Rust WASM, native JNI/C-ABI bundle & checksums
         run: |
           mkdir -p dist
           apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
           cp "$apk" "dist/sitara-${GITHUB_REF_NAME}.apk"
           tar -czf "dist/sitara-core-wasm-${GITHUB_REF_NAME}.tar.gz" -C site/studio/pkg .
+          tar -czf "dist/sitara-core-native-${GITHUB_REF_NAME}.tar.gz" \
+            app/src/main/jniLibs desktop/src/main/resources/native rust/sitara-core/include
           (cd dist && sha256sum sitara-* > SHA256SUMS)
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
             echo "Signed release build." > notes.md
           else
-            echo "**Unsigned APK:** signing secrets are not configured, so the Android APK is unsigned and must be signed before installing." > notes.md
+            echo "**Unsigned APK & IPA:** signing secrets/provisioning certificates are not configured on CI, so mobile packages are distributed unsigned alongside checksums." > notes.md
           fi
           echo "" >> notes.md
-          echo "Verify all downloads with \`sha256sum -c SHA256SUMS\`." >> notes.md
+          echo "Verify all downloads with \`sha256sum -c SHA256SUMS\` (plus platform \`.ios\` / \`.desktop-*\` checksums)." >> notes.md
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -116,7 +118,7 @@ jobs:
           if [ -f "$src" ]; then mkdir -p "$(dirname "$dst")"; cp "$src" "$dst"; fi
       - name: Package desktop installer
         run: gradle :desktop:${{ matrix.task }} :desktop:packageUberJarForCurrentOS --stacktrace
-      - name: Upload desktop assets to release
+      - name: Upload desktop assets & checksums to release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -124,7 +126,10 @@ jobs:
           shopt -s nullglob
           files=(${{ matrix.glob }} desktop/build/compose/jars/*.jar)
           if [ ${#files[@]} -gt 0 ]; then
-            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+            mkdir -p dist-desktop
+            cp "${files[@]}" dist-desktop/
+            (cd dist-desktop && sha256sum * > "SHA256SUMS.desktop-${{ matrix.label }}")
+            gh release upload "$GITHUB_REF_NAME" dist-desktop/* --clobber
           fi
 
   release-ios:
