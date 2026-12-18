@@ -22,6 +22,7 @@ import app.sitara.music.core.designsystem.LocalAudioEnergy
 import app.sitara.music.core.designsystem.SitaraIcons
 import app.sitara.music.core.model.CollectionPreview
 import app.sitara.music.core.model.LocalSong
+import app.sitara.music.core.model.SitaraSettings
 import app.sitara.music.core.model.StatsRange
 import app.sitara.music.core.model.Track
 import app.sitara.music.core.player.PlaybackEngineRegistry
@@ -29,6 +30,7 @@ import app.sitara.music.feature.home.FeedState
 import app.sitara.music.feature.library.DetailState
 import app.sitara.music.feature.library.LocalKind
 import app.sitara.music.feature.library.StatsState
+import app.sitara.music.feature.player.PlayerUiState
 import app.sitara.music.feature.search.SearchState
 import app.sitara.music.source.spotify.spotifyLinkFrom
 import app.sitara.music.source.youtube.playlistIdFromLink
@@ -99,7 +101,7 @@ interface DetailPages { fun state(route: DetailRoute): StateFlow<DetailState>; f
 internal fun matchLocalSongs(songs: List<LocalSong>, query: String): List<Track> = FuzzySearch.rank(query, songs) { listOf(it.track.title, it.track.artist, it.track.album) }.map { it.item.track }
 
 @Composable
-fun SitaraRoot(vm: AppViewModel, systemReducedMotion: Boolean) {
+fun ProvideSitaraRoot(vm: AppViewModel, systemReducedMotion: Boolean, content: @Composable (SitaraSettings, PlayerUiState) -> Unit) {
     val settings by vm.settings.collectAsState(); val player by vm.playerState.collectAsState()
     val effective = if (systemReducedMotion) settings.copy(reducedMotion = true) else settings
     val liveEnergy = remember { mutableFloatStateOf(0f) }
@@ -110,40 +112,49 @@ fun SitaraRoot(vm: AppViewModel, systemReducedMotion: Boolean) {
             liveEnergy.floatValue = 0f
         }
     }
-    CompositionLocalProvider(LocalAudioEnergy provides { liveEnergy.floatValue }) {
-        SitaraShell(
-            effective, vm.home.collectAsState().value, vm.library.collectAsState().value, vm.query.collectAsState().value,
-            vm.searchFilter.collectAsState().value, vm.search.collectAsState().value, player, vm, vm, { vm.query.value = it },
-            vm::setSearchFilter, vm::retrySearch, vm::play, vm::shuffle, vm::updateSettings,
-            tabRequests = vm.requestedTabs, playerRequests = vm.requestedPlayer, detailRequests = vm.requestedDetail,
-            savedIds = vm.savedIds.collectAsState().value, playlists = vm.playlists.collectAsState().value,
-            libraryActions = vm, homeActions = vm.homeActions, downloads = vm.downloads.collectAsState().value,
-            playCounts = vm.playCounts.collectAsState().value, formats = vm.formats.collectAsState().value,
-            onRemoveAllDownloads = vm::removeAllDownloads, onClearHistory = vm::clearListeningHistory,
-            searchLanding = vm.searchLanding.collectAsState().value, searchActions = vm,
-            imports = vm.imports.state.collectAsState().value, importActions = vm.imports, importRequests = vm.requestedImport,
-            scrobbling = vm.scrobbling.state.collectAsState().value, scrobblingActions = vm.scrobbling,
-            local = vm.local.collectAsState().value, localActions = vm, backup = vm.backups.state.collectAsState().value,
-            backupActions = vm.backups, export = vm.exports.state.collectAsState().value, onExportDownloads = vm.exports::export, connectStatus = vm.connectStatus.collectAsState().value,
-        )
-    }
+    CompositionLocalProvider(LocalAudioEnergy provides { liveEnergy.floatValue }) { content(effective, player) }
+}
+
+@Composable
+fun SitaraRoot(vm: AppViewModel, systemReducedMotion: Boolean) = ProvideSitaraRoot(vm, systemReducedMotion) { effective, player ->
+    SitaraShell(
+        effective, vm.home.collectAsState().value, vm.library.collectAsState().value, vm.query.collectAsState().value,
+        vm.searchFilter.collectAsState().value, vm.search.collectAsState().value, player, vm, vm, { vm.query.value = it },
+        vm::setSearchFilter, vm::retrySearch, vm::play, vm::shuffle, vm::updateSettings,
+        tabRequests = vm.requestedTabs, playerRequests = vm.requestedPlayer, detailRequests = vm.requestedDetail,
+        savedIds = vm.savedIds.collectAsState().value, playlists = vm.playlists.collectAsState().value,
+        libraryActions = vm, homeActions = vm.homeActions, downloads = vm.downloads.collectAsState().value,
+        playCounts = vm.playCounts.collectAsState().value, formats = vm.formats.collectAsState().value,
+        onRemoveAllDownloads = vm::removeAllDownloads, onClearHistory = vm::clearListeningHistory,
+        searchLanding = vm.searchLanding.collectAsState().value, searchActions = vm,
+        imports = vm.imports.state.collectAsState().value, importActions = vm.imports, importRequests = vm.requestedImport,
+        scrobbling = vm.scrobbling.state.collectAsState().value, scrobblingActions = vm.scrobbling,
+        local = vm.local.collectAsState().value, localActions = vm, backup = vm.backups.state.collectAsState().value,
+        backupActions = vm.backups, export = vm.exports.state.collectAsState().value, onExportDownloads = vm.exports::export, connectStatus = vm.connectStatus.collectAsState().value,
+    )
+}
+
+fun ComponentActivity.initSitaraActivity(savedInstanceState: Bundle?, handleExtraPlayer: Boolean, render: @Composable (AppViewModel, Boolean) -> Unit): AppViewModel {
+    enableEdgeToEdge()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+    val app = application as SitaraApplication
+    val vm = ViewModelProvider(this, AppViewModel.factory(app))[AppViewModel::class.java]
+    if (savedInstanceState == null) { openSitaraIntent(vm, intent, handleExtraPlayer); app.songDownloads.resumeUnfinished() }
+    val reduced = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    setContent { render(vm, reduced) }
+    return vm
+}
+
+fun openSitaraIntent(vm: AppViewModel, intent: Intent, handleExtraPlayer: Boolean = false) {
+    shortcutTarget(intent.action)?.let { vm.openShortcut(it); return }
+    if (handleExtraPlayer && intent.getBooleanExtra(MainActivity.EXTRA_OPEN_PLAYER, false)) vm.openPlayer()
+    val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(); val playlistLink = sharedPlaylistLink(intent.action, intent.dataString, text)
+    if (playlistLink != null) vm.importPlaylist(playlistLink) else sharedRequest(intent.action, intent.dataString, text)?.let(vm::open)
 }
 
 class MainActivity : ComponentActivity() {
     private lateinit var vm: AppViewModel
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState); enableEdgeToEdge()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
-        vm = ViewModelProvider(this, AppViewModel.factory(application as SitaraApplication))[AppViewModel::class.java]
-        if (savedInstanceState == null) { open(intent); (application as SitaraApplication).songDownloads.resumeUnfinished() }
-        setContent { SitaraRoot(vm, Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) }
-    }
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); open(intent) }
-    private fun open(intent: Intent) {
-        shortcutTarget(intent.action)?.let { vm.openShortcut(it); return }
-        if (intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false)) vm.openPlayer()
-        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(); val playlistLink = sharedPlaylistLink(intent.action, intent.dataString, text)
-        if (playlistLink != null) vm.importPlaylist(playlistLink) else sharedRequest(intent.action, intent.dataString, text)?.let(vm::open)
-    }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); vm = initSitaraActivity(savedInstanceState, true) { model, r -> SitaraRoot(model, r) } }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); openSitaraIntent(vm, intent, true) }
     companion object { const val EXTRA_OPEN_PLAYER = "app.sitara.music.extra.OPEN_PLAYER" }
 }

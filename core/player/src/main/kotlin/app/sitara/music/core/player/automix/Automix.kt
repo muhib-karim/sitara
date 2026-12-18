@@ -24,6 +24,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.abs
@@ -61,10 +62,9 @@ object BeatTracker {
         val frames = (samples.size - FFT) / HOP + 1; if (frames < 8) return RegionAnalysis(null, emptyList(), SILENCE_DB.toFloat(), startMs, startMs)
         val fps = sampleRate.toDouble() / HOP; fun frameMs(f: Double) = startMs + ((f * HOP + FFT / 2) * 1_000.0 / sampleRate).roundToInt()
         val flux = FloatArray(frames); val lowFlux = FloatArray(frames); val rmsDb = FloatArray(frames)
-        val win = FloatArray(FFT) { (0.5 - 0.5 * cos(2 * PI * it / FFT)).toFloat() }; val lowBins = max(2, (200.0 * FFT / sampleRate).toInt()); val re = FloatArray(FFT); val im = FloatArray(FFT)
-        var prev = FloatArray(FFT / 2 + 1); var cur = FloatArray(FFT / 2 + 1)
+        val lowBins = max(2, (200.0 * FFT / sampleRate).toInt()); val re = FloatArray(FFT); val im = FloatArray(FFT); var prev = FloatArray(FFT / 2 + 1); var cur = FloatArray(FFT / 2 + 1)
         for (f in 0 until frames) {
-            val off = f * HOP; var energy = 0.0; for (i in 0 until FFT) { val s = samples[off + i]; energy += s * s; re[i] = s * win[i]; im[i] = 0f }
+            val off = f * HOP; var energy = 0.0; for (i in 0 until FFT) { val s = samples[off + i]; energy += s * s; re[i] = s * HANN_512[i]; im[i] = 0f }
             rmsDb[f] = (10 * log10((energy / FFT).coerceAtLeast(1e-12))).toFloat(); fft(re, im); var all = 0f; var lows = 0f
             for (k in 0..FFT / 2) { cur[k] = ln(1f + 100f * sqrt(re[k] * re[k] + im[k] * im[k])); val rise = cur[k] - prev[k]; if (rise > 0 && f > 0) { all += rise; if (k in 1..lowBins) lows += rise } }
             flux[f] = all; lowFlux[f] = lows; prev = cur.also { cur = prev }
@@ -73,7 +73,7 @@ object BeatTracker {
         val floor = max(SILENCE_DB, peakDb - 35.0); val first = rmsDb.indexOfFirst { it >= floor }; val last = rmsDb.indexOfLast { it >= floor }
         val loudness = gatedLoudness(rmsDb); val firstMs = frameMs(first.toDouble()) - FFT / 2 * 1_000L / sampleRate; val lastMs = frameMs(last.toDouble()) + FFT / 2 * 1_000L / sampleRate
         val onset = detrend(flux, (fps * 0.5).roundToInt()); for (i in 0 until first) onset[i] = 0f
-        val sd = sqrt(onset.map { it.toDouble() * it }.average()); if (sd < 1e-9) return RegionAnalysis(null, emptyList(), loudness, firstMs, lastMs)
+        var onsetSq = 0.0; for (v in onset) onsetSq += v.toDouble() * v; val sd = sqrt(onsetSq / onset.size); if (sd < 1e-9) return RegionAnalysis(null, emptyList(), loudness, firstMs, lastMs)
         for (i in onset.indices) onset[i] = (onset[i] / sd).toFloat()
         val (period, periodicity) = tempoPeriod(onset, fps); val beats = trackBeats(onset, period, first); if (beats.size < 4) return RegionAnalysis(null, beats.map { frameMs(it.toDouble()) }, loudness, firstMs, lastMs)
         val meanI = (beats.size - 1) / 2.0; val meanB = beats.average(); var sxy = 0.0; var sxx = 0.0
@@ -91,38 +91,39 @@ object BeatTracker {
     }
     private fun trackBeats(onset: FloatArray, period: Double, from: Int): List<Int> {
         val n = onset.size; val score = DoubleArray(n); val back = IntArray(n) { -1 }; val earliest = (2 * period).roundToInt(); val latest = max(1, (period / 2).roundToInt())
-        for (t in from until n) {
-            var bp = -1; var bv = 0.0; for (tau in max(from, t - earliest)..t - latest) { val v = score[tau] - 100.0 * ln((t - tau) / period).let { it * it }; if (bp < 0 || v > bv) { bv = v; bp = tau } }
-            val take = bp >= 0 && bv > 0; score[t] = onset[t] + if (take) bv else 0.0; back[t] = if (take) bp else -1
-        }
+        for (t in from until n) { var bp = -1; var bv = 0.0; for (tau in max(from, t - earliest)..t - latest) { val v = score[tau] - 100.0 * ln((t - tau) / period).let { it * it }; if (bp < 0 || v > bv) { bv = v; bp = tau } }; val take = bp >= 0 && bv > 0; score[t] = onset[t] + if (take) bv else 0.0; back[t] = if (take) bp else -1 }
         var t = (max(from, n - period.roundToInt()) until n).maxByOrNull { score[it] } ?: return emptyList(); return buildList { while (t >= 0) { add(t); t = back[t] } }.reversed()
     }
     private fun gatedLoudness(rmsDb: FloatArray): Float {
-        val meanDb: (List<Float>) -> Double = { vs -> 10 * log10(vs.map { 10.0.pow(it / 10.0) }.average().coerceAtLeast(1e-12)) }
-        val all = rmsDb.toList(); val plain = meanDb(all); return meanDb(all.filter { it >= plain - 20 }.ifEmpty { all }).toFloat()
+        var sum = 0.0; for (v in rmsDb) sum += 10.0.pow(v / 10.0); val plain = 10.0 * log10((sum / rmsDb.size).coerceAtLeast(1e-12)); val gate = plain - 20.0
+        var gatedSum = 0.0; var gatedN = 0; for (v in rmsDb) if (v >= gate) { gatedSum += 10.0.pow(v / 10.0); gatedN++ }
+        return if (gatedN == 0) plain.toFloat() else (10.0 * log10((gatedSum / gatedN).coerceAtLeast(1e-12))).toFloat()
     }
-    private fun detrend(values: FloatArray, radius: Int): FloatArray { val pre = DoubleArray(values.size + 1); for (i in values.indices) pre[i + 1] = pre[i] + values[i]; return FloatArray(values.size) { i -> val lo = max(0, i - radius); val hi = min(values.size, i + radius + 1); max(0.0, values[i] - (pre[hi] - pre[lo]) / (hi - lo)).toFloat() } }
+    private fun detrend(v: FloatArray, r: Int): FloatArray { val pre = DoubleArray(v.size + 1); for (i in v.indices) pre[i + 1] = pre[i] + v[i]; return FloatArray(v.size) { i -> val lo = max(0, i - r); val hi = min(v.size, i + r + 1); max(0.0, v[i] - (pre[hi] - pre[lo]) / (hi - lo)).toFloat() } }
+    private val HANN_512 = FloatArray(FFT) { (0.5 - 0.5 * cos(2 * PI * it / FFT)).toFloat() }
 }
-
+private class FftPlan(val n: Int) {
+    val bitRev = IntArray(n); val cosT = FloatArray(n / 2); val sinT = FloatArray(n / 2)
+    init { val bits = Integer.numberOfTrailingZeros(n); for (i in 0 until n) bitRev[i] = Integer.reverse(i) ushr (32 - bits); for (k in 0 until n / 2) { val a = -2.0 * PI * k / n; cosT[k] = cos(a).toFloat(); sinT[k] = sin(a).toFloat() } }
+}
+private val fftPlans = ConcurrentHashMap<Int, FftPlan>()
 internal fun fft(re: FloatArray, im: FloatArray) {
-    val n = re.size; var j = 0; for (i in 1 until n) { var bit = n shr 1; while (j and bit != 0) { j = j xor bit; bit = bit shr 1 }; j = j or bit; if (i < j) { re[i] = re[j].also { re[j] = re[i] }; im[i] = im[j].also { im[j] = im[i] } } }
-    var len = 2; while (len <= n) {
-        val angle = -2 * PI / len; val wRe = cos(angle).toFloat(); val wIm = sin(angle).toFloat(); var start = 0
-        while (start < n) { var cRe = 1f; var cIm = 0f; for (k in 0 until len / 2) { val a = start + k; val b = a + len / 2; val tRe = re[b] * cRe - im[b] * cIm; val tIm = re[b] * cIm + im[b] * cRe; re[b] = re[a] - tRe; im[b] = im[a] - tIm; re[a] += tRe; im[a] += tIm; val nr = cRe * wRe - cIm * wIm; cIm = cRe * wIm + cIm * wRe; cRe = nr }; start += len }
-        len = len shl 1
+    val n = re.size; if (n <= 1) return; val plan = fftPlans.getOrPut(n) { FftPlan(n) }; val br = plan.bitRev
+    for (i in 0 until n) { val j = br[i]; if (i < j) { val tr = re[i]; re[i] = re[j]; re[j] = tr; val ti = im[i]; im[i] = im[j]; im[j] = ti } }
+    var half = 1
+    while (half < n) {
+        val step = half shl 1; val stride = n / step; var start = 0
+        while (start < n) {
+            for (k in 0 until half) { val a = start + k; val b = a + half; val ti = k * stride; val wr = plan.cosT[ti]; val wi = plan.sinT[ti]; val tr = re[b] * wr - im[b] * wi; val tm = re[b] * wi + im[b] * wr; re[b] = re[a] - tr; im[b] = im[a] - tm; re[a] += tr; im[a] += tm }
+            start += step
+        }; half = step
     }
 }
-
-fun downsampleForAnalysis(mono: FloatArray, sampleRate: Int): Pair<FloatArray, Int> {
-    val factor = max(1, sampleRate / 11_025); if (factor == 1) return mono to sampleRate
-    return FloatArray(mono.size / factor) { i -> var s = 0f; for (k in 0 until factor) s += mono[i * factor + k]; s / factor } to sampleRate / factor
-}
-
+fun downsampleForAnalysis(mono: FloatArray, sampleRate: Int): Pair<FloatArray, Int> = max(1, sampleRate / 11_025).let { f -> if (f == 1) mono to sampleRate else FloatArray(mono.size / f) { i -> var s = 0f; for (k in 0 until f) s += mono[i * f + k]; s / f } to sampleRate / f }
 interface SongBeatsStore { suspend fun get(trackId: String): SongBeats?; suspend fun put(beats: SongBeats) }
 enum class SongSide { INTRO, OUTRO }; class Pcm(val samples: FloatArray, val sampleRate: Int, val startMs: Long)
 fun interface RegionDecoder { suspend fun decode(track: Track, side: SongSide): Pcm? }
 class AnalysisDeferredException : Exception("analysis deferred"); const val REGION_MS = 30_000L
-
 class SongAnalyser(private val scope: CoroutineScope, private val store: SongBeatsStore?, private val decoder: RegionDecoder, private val work: CoroutineDispatcher = Dispatchers.Default) {
     var enabled = false; set(v) { if (field != v) { field = v; if (!v) { jobs.values.forEach(Job::cancel); jobs.clear() } } }
     private val known = object : LinkedHashMap<String, SongBeats>(16, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, SongBeats>?) = size > 64 }
@@ -131,7 +132,7 @@ class SongAnalyser(private val scope: CoroutineScope, private val store: SongBea
     fun follow(current: Track?, next: Track?) { if (!enabled) return; val w = listOfNotNull(current?.let { it to SongSide.OUTRO }, next?.let { it to SongSide.INTRO }); val keys = w.mapTo(HashSet()) { (t, s) -> t.id to s }; jobs.keys.filter { it !in keys }.forEach { jobs.remove(it)?.cancel() }; w.forEach { (t, s) -> ask(t, s) } }
     private fun ask(track: Track, side: SongSide) {
         val key = track.id to side; if (key in jobs || key in failed || known[track.id]?.has(side) == true) return
-        val job = scope.launch(start = CoroutineStart.LAZY) { try { oneAtATime.withLock { val beats = try { findOrAnalyse(track, side) } catch (e: CancellationException) { throw e } catch (_: AnalysisDeferredException) { return@withLock } catch (_: Exception) { null }; currentCoroutineContext().ensureActive(); if (beats?.has(side) == true) known[track.id] = merge(known[track.id], beats) else failed.add(key) } } finally { if (jobs[key] === currentCoroutineContext()[Job]) jobs.remove(key) } }
+        val job = scope.launch(start = CoroutineStart.LAZY) { try { oneAtATime.withLock { val b = try { findOrAnalyse(track, side) } catch (e: CancellationException) { throw e } catch (_: AnalysisDeferredException) { return@withLock } catch (_: Exception) { null }; currentCoroutineContext().ensureActive(); if (b?.has(side) == true) known[track.id] = merge(known[track.id], b) else failed.add(key) } } finally { if (jobs[key] === currentCoroutineContext()[Job]) jobs.remove(key) } }
         jobs[key] = job; job.start()
     }
     private suspend fun findOrAnalyse(track: Track, side: SongSide): SongBeats? {
@@ -143,7 +144,6 @@ class SongAnalyser(private val scope: CoroutineScope, private val store: SongBea
     private fun merge(old: SongBeats?, new: SongBeats) = SongBeats(new.trackId, new.intro ?: old?.intro, new.outro ?: old?.outro)
     companion object { const val VERSION = 1 }
 }
-
 @OptIn(UnstableApi::class)
 class MediaCodecRegionDecoder(private val context: Context, private val streams: StreamResolver, private val cache: Cache, private val streamsAllowed: () -> Boolean = { true }) : RegionDecoder {
     override suspend fun decode(track: Track, side: SongSide): Pcm? {
@@ -153,13 +153,11 @@ class MediaCodecRegionDecoder(private val context: Context, private val streams:
         return runInterruptible(Dispatchers.IO) { val ex = MediaExtractor(); val src = download ?: url?.let { RemoteAnalysisSource(it, streamsAllowed) }; try { if (local != null) ex.setDataSource(context, Uri.parse(local), null) else ex.setDataSource(checkNotNull(src)); decodeSide(ex, side, track.durationMs) } finally { try { ex.release() } finally { src?.close() } } }
     }
 }
-
 fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Long): Pcm? {
     val idx = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: return null
     extractor.selectTrack(idx); val fmt = extractor.getTrackFormat(idx); val mime = fmt.getString(MediaFormat.KEY_MIME) ?: return null
     val durUs = if (fmt.containsKey(MediaFormat.KEY_DURATION)) fmt.getLong(MediaFormat.KEY_DURATION) else fallbackDurationMs * 1_000
-    val startUs = if (side == SongSide.INTRO) 0L else max(0L, durUs - REGION_MS * 1_000); val endUs = startUs + REGION_MS * 1_000
-    if (startUs > 0) extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+    val startUs = if (side == SongSide.INTRO) 0L else max(0L, durUs - REGION_MS * 1_000); val endUs = startUs + REGION_MS * 1_000; if (startUs > 0) extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
     var rate = fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE); var ch = fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT); var isFloat = false
     val codec = MediaCodec.createDecoderByType(mime); var data = FloatArray(1 shl 16); var size = 0; var firstUs = -1L; val started = SystemClock.elapsedRealtime(); var lastProg = started
     try {
@@ -171,17 +169,12 @@ fun decodeSide(extractor: MediaExtractor, side: SongSide, fallbackDurationMs: Lo
             val out = codec.dequeueOutputBuffer(info, 10_000L)
             when {
                 out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> codec.outputFormat.let { f -> lastProg = SystemClock.elapsedRealtime(); rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE); ch = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT); isFloat = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT }
-                out >= 0 -> {
-                    lastProg = SystemClock.elapsedRealtime()
-                    try { codec.getOutputBuffer(out)?.takeIf { info.size > 0 }?.let { buf -> buf.position(info.offset).limit(info.offset + info.size); buf.order(ByteOrder.nativeOrder()); val frames = info.size / ((if (isFloat) 4 else 2) * ch); for (f in 0 until frames) { val us = info.presentationTimeUs + f * 1_000_000L / rate; var sum = 0f; for (c in 0 until ch) sum += if (isFloat) buf.float else buf.short / 32_768f; if (us in startUs until endUs) { if (firstUs < 0) firstUs = us; if (size == data.size) data = data.copyOf(size * 2); data[size++] = sum / ch } } } } finally { codec.releaseOutputBuffer(out, false) }
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
-                }
+                out >= 0 -> { lastProg = SystemClock.elapsedRealtime(); try { codec.getOutputBuffer(out)?.takeIf { info.size > 0 }?.let { buf -> buf.position(info.offset).limit(info.offset + info.size); buf.order(ByteOrder.nativeOrder()); val frames = info.size / ((if (isFloat) 4 else 2) * ch); for (f in 0 until frames) { val us = info.presentationTimeUs + f * 1_000_000L / rate; var sum = 0f; for (c in 0 until ch) sum += if (isFloat) buf.float else buf.short / 32_768f; if (us in startUs until endUs) { if (firstUs < 0) firstUs = us; if (size == data.size) data = data.copyOf(size * 2); data[size++] = sum / ch } } } } finally { codec.releaseOutputBuffer(out, false) }; if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break }
             }
         }
     } finally { runCatching { codec.stop() }; codec.release() }
     return if (size < rate) null else Pcm(data.copyOf(size), rate, firstUs / 1_000)
 }
-
 internal class RemoteAnalysisSource(private val url: String, private val allowed: () -> Boolean) : MediaDataSource() {
     private var closed = false; private var length = -1L; private var transferred = 0L; private val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
     override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
@@ -195,19 +188,14 @@ internal class RemoteAnalysisSource(private val url: String, private val allowed
             if (conn.responseCode != HttpURLConnection.HTTP_PARTIAL) throw IOException()
             val (s, e, tot) = (RANGE.matchEntire(conn.getHeaderField("Content-Range").orEmpty()) ?: throw IOException()).destructured
             val from = s.toLongOrNull() ?: throw IOException(); val to = e.toLongOrNull() ?: throw IOException(); val full = tot.toLongOrNull() ?: throw IOException()
-            if (from != position || to < from || to >= position + count || full <= to || (length >= 0 && length != full)) throw IOException()
-            length = full; val wanted = (to - from + 1).toInt(); var done = 0
-            conn.inputStream.use { input -> while (done < wanted) { if (Thread.currentThread().isInterrupted) throw CancellationException(); if (System.nanoTime() >= deadline) throw IOException(); val r = input.read(buffer, offset + done, wanted - done); if (r < 0) throw IOException(); done += r; transferred += r } }
-            return done
+            if (from != position || to < from || to >= position + count || full <= to || (length >= 0 && length != full)) throw IOException(); length = full; val wanted = (to - from + 1).toInt(); var done = 0
+            conn.inputStream.use { inp -> while (done < wanted) { if (Thread.currentThread().isInterrupted) throw CancellationException(); if (System.nanoTime() >= deadline) throw IOException(); val r = inp.read(buffer, offset + done, wanted - done); if (r < 0) throw IOException(); done += r; transferred += r } }; return done
         } finally { conn.disconnect() }
     }
-    override fun getSize(): Long { if (length < 0) readAt(0, ByteArray(1), 0, 1); return length }
-    override fun close() { closed = true }
+    override fun getSize(): Long { if (length < 0) readAt(0, ByteArray(1), 0, 1); return length }; override fun close() { closed = true }
     private companion object { val RANGE = Regex("bytes (\\d+)-(\\d+)/(\\d+)") }
 }
-
 data class Transition(val fadeAtMs: Long, val windowMs: Long, val incomingStartMs: Long, val tailSpeed: Float, val matchDb: Float, val onBeat: Boolean, val bars: Int = 0, val outgoingGrid: BeatGrid? = null, val incomingGrid: BeatGrid? = null, val rawMatchDb: Float = matchDb)
-
 object AutomixPlanner {
     const val MIN_WINDOW_MS = 6_000L; const val MAX_WINDOW_MS = 16_000L; const val UNMATCHED_WINDOW_MS = 8_000L; const val MAX_INTRO_SKIP_MS = 8_000L; const val MAX_STRETCH = 0.08; const val MAX_MATCH_DB = 6f
     fun plan(outgoing: SongBeats?, outDurationMs: Long, incoming: SongBeats?, fallbackWindowMs: Long): Transition {
@@ -221,11 +209,7 @@ object AutomixPlanner {
         return Transition(fadeAtMs, windowMs, if (start > MAX_INTRO_SKIP_MS) 0 else start, stretch.toFloat(), matchDb, onBeat = true, bars = bars, outgoingGrid = outGrid, incomingGrid = inGrid, rawMatchDb = rawMatchDb)
     }
 }
-
-fun automixGains(progress: Float, matchDb: Float): Pair<Float, Float> {
-    val p = progress.coerceIn(0f, 1f); val (out, incoming) = Crossfade.gains(p)
-    return if (matchDb >= 0f) { val s = (p / 0.5f).coerceAtMost(1f); out * Loudness.dbToLinear(-matchDb * s * s * (3 - 2 * s)) to incoming } else out to incoming * Loudness.dbToLinear(matchDb * (1 - p))
-}
+fun automixGains(progress: Float, matchDb: Float): Pair<Float, Float> { val p = progress.coerceIn(0f, 1f); val (out, incoming) = Crossfade.gains(p); return if (matchDb >= 0f) { val s = (p / 0.5f).coerceAtMost(1f); out * Loudness.dbToLinear(-matchDb * s * s * (3 - 2 * s)) to incoming } else out to incoming * Loudness.dbToLinear(matchDb * (1 - p)) }
 fun beatSyncCorrection(incomingPhase: Double, outgoingPhase: Double): Double { var error = incomingPhase - outgoingPhase; error -= floor(error + 0.5); return (error * 0.2).coerceIn(-MAX_SYNC_CORRECTION, MAX_SYNC_CORRECTION) }
 const val MAX_SYNC_CORRECTION = 0.03
 internal fun residualMatchDb(rawDifferenceDb: Float, outgoingGainDb: Float, incomingGainDb: Float) = (rawDifferenceDb + outgoingGainDb - incomingGainDb).coerceIn(-AutomixPlanner.MAX_MATCH_DB, AutomixPlanner.MAX_MATCH_DB)

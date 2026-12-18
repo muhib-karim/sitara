@@ -14,95 +14,63 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 
-/**
- * Live checks of the owner's acceptance track ("Niye Jabe Ki" by Xefer). Excluded from `test`; run with
- * `gradle :source:youtube:networkSmokeTest`. Skipped when YouTube cannot be reached, or when it answers this network's
- * IP with a "confirm you're not a bot" check (common on CI data-centre runners), so only real regressions fail.
- */
+/** Live checks of the acceptance track ("Niye Jabe Ki" by Xefer). Excluded from `test`; run via `gradle :source:youtube:networkSmokeTest`. */
 @Tag("network")
 class NetworkSmokeTest {
     private val link = "https://music.youtube.com/watch?v=x7kGuhlXmFI"
 
-    @BeforeEach
-    fun requireNetwork() {
-        assumeTrue(runCatching { InetAddress.getByName("music.youtube.com") }.isSuccess, "offline: YouTube Music is not resolvable")
-        installNewPipe()
-    }
+    @BeforeEach fun requireNetwork() { assumeTrue(runCatching { InetAddress.getByName("music.youtube.com") }.isSuccess, "offline: YouTube Music is not resolvable"); installNewPipe() }
 
-    @Test
-    fun `the acceptance link resolves to the song and a playable audio stream`() = runBlocking {
+    @Test fun `the acceptance link resolves to the song and a playable audio stream`() = runBlocking {
         val track = unlessBotChecked { YouTubeMusicSource().search(link) }.tracks.single()
         println("link -> ${track.id} | ${track.title} | ${track.artist} | ${track.durationMs} ms")
-        assertEquals("x7kGuhlXmFI", track.id)
-        assertTrue(track.title.contains("Niye Jabe Ki", ignoreCase = true), track.title)
-
+        assertEquals("x7kGuhlXmFI", track.id); assertTrue(track.title.contains("Niye Jabe Ki", ignoreCase = true), track.title)
         val stream = unlessBotChecked { YouTubeStreamResolver { AudioQuality.HIGH }.resolve(track) }
         println("stream -> ${stream.mimeType} ${stream.bitrateKbps} kbps, expires ${stream.expiresAtMs}")
-        assertTrue(stream.url.startsWith("https://"))
-        assertTrue(stream.mimeType.startsWith("audio/"), stream.mimeType)
+        assertTrue(stream.url.startsWith("https://")); assertTrue(stream.mimeType.startsWith("audio/"), stream.mimeType)
     }
 
-    @Test
-    fun `at least one stream route plays the acceptance track, and each route reports how it fared`() = runBlocking {
+    @Test fun `at least one stream route plays the acceptance track, and each route reports how it fared`() = runBlocking {
         val track = Track("x7kGuhlXmFI", "Niye Jabe Ki", "Xefer", "", 0, Artwork(listOf(0)))
         val outcomes = youTubeStreamRoutes { AudioQuality.HIGH }.map { route -> route.id to runCatching { route.resolve(track) } }
         outcomes.forEach { (id, outcome) -> println("route $id -> ${outcome.fold({ "${it.mimeType} ${it.bitrateKbps} kbps" }, { it.toString() })}") }
-        if (outcomes.none { it.second.isSuccess } && outcomes.any { it.second.exceptionOrNull() is SignInConfirmNotBotException }) {
-            abort<Unit>("YouTube asked this network to confirm it is not a bot")
-        }
+        if (outcomes.none { it.second.isSuccess } && outcomes.any { it.second.exceptionOrNull() is SignInConfirmNotBotException }) abort<Unit>("YouTube asked this network to confirm it is not a bot")
         assertTrue(outcomes.any { it.second.isSuccess }, "no route could stream x7kGuhlXmFI")
     }
 
-    @Test
-    fun `a songs search finds the acceptance track`() = runBlocking {
+    @Test fun `a songs search finds the acceptance track`() = runBlocking {
         val tracks = YouTubeMusicSource().search("Niye Jabe Ki Xefer").tracks
         tracks.take(5).forEach { println("search -> ${it.id} | ${it.title} | ${it.artist}") }
-        assertTrue(
-            tracks.any { it.title.contains("Niye Jabe Ki", ignoreCase = true) && it.artist.contains("Xefer", ignoreCase = true) },
-            "no Niye Jabe Ki by Xefer among ${tracks.size} songs",
-        )
+        assertTrue(tracks.any { it.title.contains("Niye Jabe Ki", ignoreCase = true) && it.artist.contains("Xefer", ignoreCase = true) }, "no Niye Jabe Ki by Xefer among ${tracks.size} songs")
     }
 
-    @Test
-    fun `the trending chart lists songs`() = runBlocking {
+    @Test fun `the trending chart lists songs`() = runBlocking {
         val chart = YouTubeMusicSource().trending()
         chart.tracks.take(5).forEach { println("chart ${chart.label} -> ${it.id} | ${it.title} | ${it.artist}") }
         assertTrue(chart.tracks.size >= 10, "only ${chart.tracks.size} songs in ${chart.label}")
     }
 
-    @Test
-    fun `YouTube Music Home has shelves and continues with more of them`() = runBlocking {
-        val source = YouTubeMusicSource()
-        val home = source.home()
+    @Test fun `YouTube Music Home has shelves and continues with more of them`() = runBlocking {
+        val source = YouTubeMusicSource(); val home = source.home()
         home.shelves.forEach { println("home -> ${it.title} (${it.layout}, ${it.items.size} items)") }
-        println("home chips -> ${home.chips.joinToString { it.title }}")
-        assertTrue(home.shelves.isNotEmpty())
+        println("home chips -> ${home.chips.joinToString { it.title }}"); assertTrue(home.shelves.isNotEmpty())
         val more = source.moreHome(home.continuation ?: return@runBlocking)
         more.shelves.forEach { println("home more -> ${it.title} (${it.layout}, ${it.items.size} items)") }
         assertTrue(more.shelves.isNotEmpty(), "the continuation brought no shelves")
     }
 
-    @Test
-    fun `search suggestions complete a half-typed query`() = runBlocking {
-        val suggestions = YouTubeMusicSource().suggestions("lofi")
-        println("suggestions lofi -> ${suggestions.joinToString()}")
+    @Test fun `search suggestions complete a half-typed query`() = runBlocking {
+        val suggestions = YouTubeMusicSource().suggestions("lofi"); println("suggestions lofi -> ${suggestions.joinToString()}")
         assertTrue(suggestions.any { it.startsWith("lofi", ignoreCase = true) }, "no completion of lofi among $suggestions")
     }
 
-    @Test
-    fun `Moods and genres list tiles, and a tile opens a page of shelves`() = runBlocking {
-        val source = YouTubeMusicSource()
-        val sections = source.moods()
+    @Test fun `Moods and genres list tiles, and a tile opens a page of shelves`() = runBlocking {
+        val source = YouTubeMusicSource(); val sections = source.moods()
         sections.forEach { println("moods -> ${it.title}: ${it.moods.joinToString { mood -> mood.title }}") }
-        val first = sections.first().moods.first()
-        val page = source.moodPage(first.params)
+        val first = sections.first().moods.first(); val page = source.moodPage(first.params)
         page.shelves.forEach { println("mood ${first.title} -> ${it.title} (${it.layout}, ${it.items.size} items)") }
         assertTrue(page.shelves.isNotEmpty(), "${first.title} opened no shelves")
     }
 
-    private inline fun <T> unlessBotChecked(block: () -> T): T = try {
-        block()
-    } catch (e: SignInConfirmNotBotException) {
-        abort("YouTube asked this network to confirm it is not a bot: ${e.message}")
-    }
+    private inline fun <T> unlessBotChecked(block: () -> T): T = try { block() } catch (e: SignInConfirmNotBotException) { abort("YouTube asked this network to confirm it is not a bot: ${e.message}") }
 }

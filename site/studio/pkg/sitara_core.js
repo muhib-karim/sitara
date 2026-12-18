@@ -112,29 +112,6 @@ export class WasmSitaraDsp {
         wasm.__wbg_wasmsitaradsp_free(ptr, 0);
     }
     /**
-     * @param {Float32Array | number[]} samples
-     * @param {number} channels
-     * @param {number} sample_rate
-     * @returns {Float32Array}
-     */
-    analyze_spectrum_f32(samples, channels, sample_rate) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-            const val2 = +channels;
-            const val3 = +sample_rate;
-            const ptr0 = passArrayF32ToWasm0(samples, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.wasmsitaradsp_analyze_spectrum_f32(retptr, this.__wbg_ptr, ptr0, len0, val2, val3);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v4 = getArrayF32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export2(r0, r1 * 4, 4);
-            return v4;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
      * @returns {Float32Array}
      */
     bands() {
@@ -363,19 +340,6 @@ export function wasm_extract_oklch_palette(rgba, width, height, dark) {
 }
 
 /**
- * @param {BigInt64Array | bigint[]} starts_ms
- * @param {bigint} position_ms
- * @returns {number}
- */
-export function wasm_find_active_line_i64(starts_ms, position_ms) {
-    const val2 = BigInt.asIntN(64, position_ms);
-    const ptr0 = passArray64ToWasm0(starts_ms, wasm.__wbindgen_export);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.wasm_find_active_line_i64(ptr0, len0, val2);
-    return ret;
-}
-
-/**
  * @param {Float64Array | number[]} starts_ms
  * @param {number} position_ms
  * @returns {number}
@@ -386,31 +350,6 @@ export function wasm_find_active_line_ms(starts_ms, position_ms) {
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.wasm_find_active_line_ms(ptr0, len0, val2);
     return ret;
-}
-
-/**
- * @param {string} raw_text
- * @param {number} track_duration_ms
- * @returns {string}
- */
-export function wasm_parse_lrc_json(raw_text, track_duration_ms) {
-    let deferred3_0;
-    let deferred3_1;
-    try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        const val2 = +track_duration_ms;
-        const ptr0 = passStringToWasm0(raw_text, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-        const len0 = WASM_VECTOR_LEN;
-        wasm.wasm_parse_lrc_json(retptr, ptr0, len0, val2);
-        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-        deferred3_0 = r0;
-        deferred3_1 = r1;
-        return getStringFromWasm0(r0, r1);
-    } finally {
-        wasm.__wbindgen_add_to_stack_pointer(16);
-        wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
-    }
 }
 
 /**
@@ -435,29 +374,6 @@ export function wasm_parse_lrc_packed(raw_text, track_duration_ms) {
     } finally {
         wasm.__wbindgen_add_to_stack_pointer(16);
         wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
-    }
-}
-
-/**
- * @param {string} xml
- * @returns {string}
- */
-export function wasm_parse_ttml_json(xml) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        const ptr0 = passStringToWasm0(xml, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-        const len0 = WASM_VECTOR_LEN;
-        wasm.wasm_parse_ttml_json(retptr, ptr0, len0);
-        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-        deferred2_0 = r0;
-        deferred2_1 = r1;
-        return getStringFromWasm0(r0, r1);
-    } finally {
-        wasm.__wbindgen_add_to_stack_pointer(16);
-        wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
     }
 }
 
@@ -533,71 +449,6 @@ export function wasm_process_studio_chain(samples, sample_rate, bands_db, preamp
 }
 
 /**
- * @param {string} query
- * @param {string} tracks_json
- * @param {number} limit
- * @returns {Uint32Array}
- */
-export function wasm_search_library_indices(query, tracks_json, limit) {
-    try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        const val3 = +limit;
-        let ptr0, len0, ptr1, len1;
-        try {
-            ptr0 = passStringToWasm0(query, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-            len0 = WASM_VECTOR_LEN;
-            ptr1 = passStringToWasm0(tracks_json, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-            len1 = WASM_VECTOR_LEN;
-        } catch (e) {
-            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
-            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
-            throw e;
-        }
-        wasm.wasm_search_library_indices(retptr, ptr0, len0, ptr1, len1, val3);
-        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-        var v4 = getArrayU32FromWasm0(r0, r1).slice();
-        wasm.__wbindgen_export2(r0, r1 * 4, 4);
-        return v4;
-    } finally {
-        wasm.__wbindgen_add_to_stack_pointer(16);
-    }
-}
-
-/**
- * Fast flat-delimited library search avoiding JSON parsing overhead.
- * @param {string} query
- * @param {string} packed
- * @param {number} limit
- * @returns {Uint32Array}
- */
-export function wasm_search_packed_indices(query, packed, limit) {
-    try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        const val3 = +limit;
-        let ptr0, len0, ptr1, len1;
-        try {
-            ptr0 = passStringToWasm0(query, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-            len0 = WASM_VECTOR_LEN;
-            ptr1 = passStringToWasm0(packed, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-            len1 = WASM_VECTOR_LEN;
-        } catch (e) {
-            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
-            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
-            throw e;
-        }
-        wasm.wasm_search_packed_indices(retptr, ptr0, len0, ptr1, len1, val3);
-        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-        var v4 = getArrayU32FromWasm0(r0, r1).slice();
-        wasm.__wbindgen_export2(r0, r1 * 4, 4);
-        return v4;
-    } finally {
-        wasm.__wbindgen_add_to_stack_pointer(16);
-    }
-}
-
-/**
  * @param {string} text
  * @returns {string}
  */
@@ -668,14 +519,6 @@ function getArrayU8FromWasm0(ptr, len) {
     return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
 }
 
-let cachedBigUint64ArrayMemory0 = null;
-function getBigUint64ArrayMemory0() {
-    if (cachedBigUint64ArrayMemory0 === null || cachedBigUint64ArrayMemory0.byteLength === 0) {
-        cachedBigUint64ArrayMemory0 = new BigUint64Array(wasm.memory.buffer);
-    }
-    return cachedBigUint64ArrayMemory0;
-}
-
 let cachedDataViewMemory0 = null;
 function getDataViewMemory0() {
     if (cachedDataViewMemory0 === null || cachedDataViewMemory0.buffer.detached === true || (cachedDataViewMemory0.buffer.detached === undefined && cachedDataViewMemory0.buffer !== wasm.memory.buffer)) {
@@ -719,13 +562,6 @@ function getUint8ArrayMemory0() {
         cachedUint8ArrayMemory0 = new Uint8Array(wasm.memory.buffer);
     }
     return cachedUint8ArrayMemory0;
-}
-
-function passArray64ToWasm0(arg, malloc) {
-    const ptr = malloc(arg.length * 8, 8) >>> 0;
-    getBigUint64ArrayMemory0().set(arg, ptr / 8);
-    WASM_VECTOR_LEN = arg.length;
-    return ptr;
 }
 
 function passArray8ToWasm0(arg, malloc) {
@@ -820,7 +656,6 @@ function __wbg_finalize_init(instance, module) {
     wasmInstance = instance;
     wasm = instance.exports;
     wasmModule = module;
-    cachedBigUint64ArrayMemory0 = null;
     cachedDataViewMemory0 = null;
     cachedFloat32ArrayMemory0 = null;
     cachedFloat64ArrayMemory0 = null;

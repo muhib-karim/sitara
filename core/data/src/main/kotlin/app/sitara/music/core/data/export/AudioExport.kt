@@ -20,10 +20,7 @@ fun exportFileName(artist: String, title: String, extension: String, occurrence:
     val stem = listOf(artist, title).map { it.map { c -> if (c in "\\/:*?\"<>|" || c.code < 32) ' ' else c }.joinToString("").replace(SPACES, " ").trim(' ', '.') }.filter(String::isNotEmpty).joinToString(" - ").ifEmpty { "Untitled" }
     val suffix = if (occurrence == 1) "" else " ($occurrence)"; val ending = "$suffix.$extension"; val byteLimit = 240 - ending.toByteArray().size
     var end = 0; var bytes = 0
-    while (end < stem.length) {
-        val next = end + Character.charCount(stem.codePointAt(end)); val size = stem.substring(end, next).toByteArray().size
-        if (next > 120 - suffix.length || bytes + size > byteLimit) break; bytes += size; end = next
-    }
+    while (end < stem.length) { val next = end + Character.charCount(stem.codePointAt(end)); val size = stem.substring(end, next).toByteArray().size; if (next > 120 - suffix.length || bytes + size > byteLimit) break; bytes += size; end = next }
     return stem.substring(0, end).trimEnd(' ', '.', '-') + ending
 }
 
@@ -33,8 +30,7 @@ fun lrcFile(tags: SongTags, synced: String): String {
     val lines = synced.lines(); val present = lines.mapNotNull { HEADER.matchEntire(it.trim())?.groupValues?.get(1)?.lowercase() }.toSet()
     val headers = buildList {
         if ("ti" !in present && tags.title.isNotBlank()) add("[ti:${tags.title}]"); if ("ar" !in present && tags.artist.isNotBlank()) add("[ar:${tags.artist}]")
-        if ("al" !in present && tags.album.isNotBlank()) add("[al:${tags.album}]")
-        if ("length" !in present && tags.durationMs > 0) add("[length:%02d:%02d]".format(tags.durationMs / 60_000, (tags.durationMs / 1000) % 60))
+        if ("al" !in present && tags.album.isNotBlank()) add("[al:${tags.album}]"); if ("length" !in present && tags.durationMs > 0) add("[length:%02d:%02d]".format(tags.durationMs / 60_000, (tags.durationMs / 1000) % 60))
     }
     return (headers + lines.dropLastWhile(String::isBlank)).joinToString("\n", postfix = "\n")
 }
@@ -46,8 +42,7 @@ fun webmOpusToOgg(webm: ByteArray, output: OutputStream, tags: SongTags) {
         page(listOf(head), granule = 0, first = true); page(listOf(opusTags(tags)), granule = 0)
         var granule = 0L; val pending = mutableListOf<ByteArray>(); var pendingBytes = 0
         audio.frames.forEachIndexed { idx, r ->
-            val f = webm.copyOfRange(r.offset, r.offset + r.length); granule += opusSamples(f); pending += f; pendingBytes += f.size
-            val last = idx == audio.frames.lastIndex
+            val f = webm.copyOfRange(r.offset, r.offset + r.length); granule += opusSamples(f); pending += f; pendingBytes += f.size; val last = idx == audio.frames.lastIndex
             if (last || pendingBytes >= 4_000 || pending.size >= 50) { page(pending.toList(), if (last) (granule - audio.discardSamples).coerceAtLeast(0) else granule, last = last); pending.clear(); pendingBytes = 0 }
         }
         if (audio.frames.isEmpty()) page(emptyList(), 0, last = true)
@@ -58,8 +53,8 @@ fun isOpusWebm(webm: ByteArray) = try { WebmReader.read(webm).codecId == "A_OPUS
 
 internal fun opusTags(tags: SongTags): ByteArray {
     val comments = buildList {
-        if (tags.title.isNotBlank()) add("TITLE=${tags.title}"); if (tags.artist.isNotBlank()) add("ARTIST=${tags.artist}")
-        if (tags.album.isNotBlank()) add("ALBUM=${tags.album}"); tags.lyrics?.takeIf { it.isNotBlank() }?.let { add("LYRICS=$it") }
+        if (tags.title.isNotBlank()) add("TITLE=${tags.title}"); if (tags.artist.isNotBlank()) add("ARTIST=${tags.artist}"); if (tags.album.isNotBlank()) add("ALBUM=${tags.album}")
+        tags.lyrics?.takeIf { it.isNotBlank() }?.let { add("LYRICS=$it") }
         tags.cover?.let { add("METADATA_BLOCK_PICTURE=" + Base64.getEncoder().encodeToString(flacPicture(it, tags.coverMime ?: "image/jpeg"))) }
     }
     return ByteArrayOutputStream().apply {
@@ -74,8 +69,8 @@ internal fun flacPicture(picture: ByteArray, mime: String) = ByteArrayOutputStre
 }.toByteArray()
 
 internal fun pictureSize(bytes: ByteArray): Pair<Int, Int> {
-    val u8 = { i: Int -> bytes[i].toInt() and 0xFF }
-    val u16 = { i: Int -> (u8(i) shl 8) or u8(i + 1) }
+    fun u8(i: Int) = bytes[i].toInt() and 0xFF
+    fun u16(i: Int) = (u8(i) shl 8) or u8(i + 1)
     if (bytes.size >= 24 && u8(0) == 0x89 && bytes[1] == 'P'.code.toByte()) return u32(bytes, 16).toInt() to u32(bytes, 20).toInt()
     if (bytes.size < 4 || u8(0) != 0xFF || u8(1) != 0xD8) return 0 to 0; var i = 2
     while (i + 9 < bytes.size) { if (u8(i) != 0xFF) return 0 to 0; val mk = u8(i + 1); if (mk in 0xC0..0xCF && mk != 0xC4 && mk != 0xC8 && mk != 0xCC) return u16(i + 7) to u16(i + 5); i += 2 + u16(i + 2) }
@@ -117,7 +112,6 @@ internal object WebmReader {
         var pos = hdr.dataEnd; while (pos < bytes.size) { val e = element(bytes, pos, bytes.size) ?: break; if (e.id == SEGMENT) return segment(bytes, e); pos = e.dataEnd }
         throw UnsupportedAudioException("No segment")
     }
-
     private fun segment(bytes: ByteArray, seg: Element): WebmAudio {
         var track: Long? = null; var codecId: String? = null; var codecPrivate: ByteArray? = null; val frames = mutableListOf<Frame>(); var discardNs = 0L
         fun block(s: Int, e: Int) { val n = track?.let { varInt(bytes, s, 8, false) }?.takeIf { it.first == track } ?: return; val at = s + n.second + 3; if (at <= e) frames += laced(bytes, at, e, (bytes[at - 1].toInt() shr 1) and 3) }
@@ -146,7 +140,6 @@ internal object WebmReader {
         }
         return WebmAudio(codecId ?: throw UnsupportedAudioException("No audio track"), codecPrivate, frames, (discardNs.coerceAtLeast(0) * 48_000L) / 1_000_000_000L)
     }
-
     private fun laced(bytes: ByteArray, start: Int, end: Int, lacing: Int): List<Frame> {
         if (lacing == 0) return listOf(Frame(start, end - start)); if (start >= end) throw UnsupportedAudioException("Bad lacing")
         var at = start; val count = (bytes[at++].toInt() and 0xFF) + 1; val sizes = LongArray(count)
@@ -158,7 +151,6 @@ internal object WebmReader {
         sizes[count - 1] = (end - at) - sizes.take(count - 1).sum()
         return sizes.map { s -> if (s < 0 || at + s > end) throw UnsupportedAudioException("Bad lacing"); Frame(at, s.toInt()).also { at += s.toInt() } }
     }
-
     private fun children(b: ByteArray, p: Element) = buildList { var pos = p.dataStart; while (pos < p.dataEnd) { val e = element(b, pos, p.dataEnd) ?: break; add(e); pos = e.dataEnd } }
     private fun element(b: ByteArray, pos: Int, limit: Int): Element? {
         if (pos >= limit) return null; val id = varInt(b, pos, 4, true) ?: throw UnsupportedAudioException("Bad element id")

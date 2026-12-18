@@ -27,6 +27,7 @@ import app.sitara.music.core.model.SourceSong
 import app.sitara.music.core.model.SourceSongList
 import app.sitara.music.core.model.SpotifyLink
 import app.sitara.music.core.model.Track
+import com.grack.nanojson.JsonParser
 import java.net.URI
 import java.text.Normalizer
 import java.util.Locale
@@ -118,32 +119,13 @@ class PlaylistImporter(
         return dao.create(ImportJobEntity(sourceKey = source.key, name = name, playlistId = previous?.playlistId?.takeIf { dao.playlistExists(it) }, finished = false, createdAt = clock(), truncated = truncated), carried)
     }
     suspend fun match(id: Long) {
-        val pending = dao.rows(id).filter { it.state == MatchState.PENDING.name }
-        if (pending.isEmpty()) return
+        val pending = dao.rows(id).filter { it.state == MatchState.PENDING.name }; if (pending.isEmpty()) return
         val semaphore = Semaphore(MATCH_CONCURRENCY)
         for (batch in pending.chunked(MATCH_BATCH_SIZE)) {
             val aborted = AtomicBoolean(false)
             coroutineScope {
-                val results = batch.map { row ->
-                    async {
-                        semaphore.withPermit {
-                            if (aborted.get()) return@withPermit null
-                            try {
-                                Result.success(lookUp(row))
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                aborted.set(true)
-                                Result.failure(e)
-                            }
-                        }
-                    }
-                }
-                for (deferred in results) {
-                    val outcome = deferred.await() ?: break
-                    val (decided, cands) = outcome.getOrElse { throw it }
-                    dao.record(decided, cands)
-                }
+                val results = batch.map { row -> async { semaphore.withPermit { if (aborted.get()) return@withPermit null; try { Result.success(lookUp(row)) } catch (e: CancellationException) { throw e } catch (e: Exception) { aborted.set(true); Result.failure(e) } } } }
+                for (deferred in results) { val (decided, cands) = (deferred.await() ?: break).getOrElse { throw it }; dao.record(decided, cands) }
             }
         }
     }
@@ -169,21 +151,15 @@ class PlaylistImporter(
             else -> row.copy(state = MatchState.NOT_FOUND.name) to emptyList()
         }
     }
-    companion object {
-        const val MAX_SONGS = 2_000
-        private const val MATCH_CONCURRENCY = 6
-        private const val MATCH_BATCH_SIZE = 12
-        private val DECIDED = setOf(MatchState.MATCHED.name, MatchState.SKIPPED.name)
-    }
+    companion object { const val MAX_SONGS = 2_000; private const val MATCH_CONCURRENCY = 6; private const val MATCH_BATCH_SIZE = 12; private val DECIDED = setOf(MatchState.MATCHED.name, MatchState.SKIPPED.name) }
 }
 
 fun matchScore(source: SourceSong, candidate: Track): Float {
-    val parts = buildList {
-        add(0.6 to overlap(words(cleanTitle(source.title)), words(cleanTitle(withoutArtistPrefix(candidate.title, source.artist)))))
-        if (source.artist.isNotBlank()) add(0.3 to artistSimilarity(source.artist, candidate.artist))
-        source.durationMs?.takeIf { candidate.durationMs > 0 }?.let { add(0.1 to (1.0 - (abs(it - candidate.durationMs) / 1_000.0 - 3.0) / 27.0).coerceIn(0.0, 1.0)) }
-    }
-    return (parts.sumOf { (w, s) -> w * s } / parts.sumOf { it.first }).toFloat()
+    var weighted = 0.6 * overlap(words(cleanTitle(source.title)), words(cleanTitle(withoutArtistPrefix(candidate.title, source.artist))))
+    var totalWeight = 0.6
+    if (source.artist.isNotBlank()) { weighted += 0.3 * artistSimilarity(source.artist, candidate.artist); totalWeight += 0.3 }
+    source.durationMs?.takeIf { candidate.durationMs > 0 }?.let { weighted += 0.1 * (1.0 - (abs(it - candidate.durationMs) / 1_000.0 - 3.0) / 27.0).coerceIn(0.0, 1.0); totalWeight += 0.1 }
+    return (weighted / totalWeight).toFloat()
 }
 
 private val LATIN_ACCENTS = Regex("(?<=\\p{IsLatin})\\p{Mn}+"); private val BRACKETED = Regex("\\([^)]*\\)|\\[[^\\]]*\\]|\\{[^}]*\\}")
@@ -197,20 +173,9 @@ private fun artistNames(c: String) = c.split(ARTIST_SEP).map { n -> words(CHANNE
 private fun artistSimilarity(s: String, c: String) = artistNames(c).let { ca -> if (artistNames(s).any { it in ca }) 1.0 else overlap(words(s), words(c)) }
 
 fun parsePlaylistFile(fileName: String, text: String): List<SourceSong> = when (fileName.substringAfterLast('.', "").lowercase()) {
-    "m3u", "m3u8" -> parseM3u(text)
-    "csv", "tsv", "txt" -> parseCsv(text)
-    "pls" -> parsePls(text)
-    "xspf" -> parseXspf(text)
-    "json", "jspf" -> parseJsonPlaylist(text)
-    else -> {
-        val trimmed = text.removePrefix("\uFEFF").trimStart()
-        when {
-            trimmed.startsWith("#EXT", ignoreCase = true) -> parseM3u(text)
-            trimmed.startsWith("[playlist]", ignoreCase = true) -> parsePls(text)
-            trimmed.startsWith("{") || trimmed.startsWith("[") -> parseJsonPlaylist(text)
-            trimmed.startsWith("<") && (trimmed.contains("<playlist", ignoreCase = true) || trimmed.contains("<trackList", ignoreCase = true)) -> parseXspf(text)
-            else -> parseCsv(text)
-        }
+    "m3u", "m3u8" -> parseM3u(text); "csv", "tsv", "txt" -> parseCsv(text); "pls" -> parsePls(text); "xspf" -> parseXspf(text); "json", "jspf" -> parseJsonPlaylist(text)
+    else -> text.removePrefix("\uFEFF").trimStart().let { t ->
+        when { t.startsWith("#EXT", true) -> parseM3u(text); t.startsWith("[playlist]", true) -> parsePls(text); t.startsWith("{") || t.startsWith("[") -> parseJsonPlaylist(text); t.startsWith("<") && (t.contains("<playlist", true) || t.contains("<trackList", true)) -> parseXspf(text); else -> parseCsv(text) }
     }
 }
 
@@ -221,12 +186,7 @@ fun parseM3u(text: String): List<SourceSong> {
         when {
             line.isEmpty() || (line.startsWith("#") && !line.startsWith("#EXTINF:", true)) -> Unit
             line.startsWith("#EXTINF:", true) -> info = line.substring(8)
-            else -> {
-                val web = isWebUrl(line); val sec = info?.substringBefore(',')?.trim()?.substringBefore(' ')?.toLongOrNull()?.takeIf { it > 0 }
-                val disp = info?.substringAfter(',', "")?.trim()?.takeIf { it.isNotEmpty() } ?: if (web) "" else fileStem(line)
-                val (artist, title) = splitArtistTitle(disp)
-                songs += SourceSong(title = title, artist = artist, durationMs = sec?.times(1_000), link = line.takeIf { web }); info = null
-            }
+            else -> { val web = isWebUrl(line); val sec = info?.substringBefore(',')?.trim()?.substringBefore(' ')?.toLongOrNull()?.takeIf { it > 0 }; val disp = info?.substringAfter(',', "")?.trim()?.takeIf { it.isNotEmpty() } ?: if (web) "" else fileStem(line); val (artist, title) = splitArtistTitle(disp); songs += SourceSong(title, artist, durationMs = sec?.times(1_000), link = line.takeIf { web }); info = null }
         }
     }
     return songs
@@ -236,377 +196,116 @@ fun parsePls(text: String): List<SourceSong> {
     class PlsEntry(var file: String = "", var title: String = "", var lengthSec: Long? = null)
     val entries = linkedMapOf<Int, PlsEntry>()
     for (raw in fileLines(text)) {
-        val line = raw.trim()
-        if (line.isEmpty() || line.startsWith(";") || line.startsWith("#") || line.equals("[playlist]", ignoreCase = true)) continue
-        val m = PLS_FIELD.matchEntire(line) ?: continue
-        val idx = m.groupValues[2].toIntOrNull() ?: continue
-        val entry = entries.getOrPut(idx) { PlsEntry() }
-        val value = m.groupValues[3].trim()
-        when (m.groupValues[1].lowercase(Locale.ROOT)) {
-            "file" -> entry.file = value
-            "title" -> entry.title = value
-            "length" -> entry.lengthSec = value.toLongOrNull()?.takeIf { it > 0 }
-        }
+        val line = raw.trim(); if (line.isEmpty() || line.startsWith(";") || line.startsWith("#") || line.equals("[playlist]", true)) continue
+        val m = PLS_FIELD.matchEntire(line) ?: continue; val e = entries.getOrPut(m.groupValues[2].toIntOrNull() ?: continue) { PlsEntry() }; val v = m.groupValues[3].trim()
+        when (m.groupValues[1].lowercase(Locale.ROOT)) { "file" -> e.file = v; "title" -> e.title = v; "length" -> e.lengthSec = v.toLongOrNull()?.takeIf { it > 0 } }
     }
-    return entries.entries.sortedBy { it.key }.mapNotNull { (_, e) ->
-        val web = e.file.takeIf(::isWebUrl)
-        val disp = e.title.ifEmpty { if (web != null) "" else fileStem(e.file) }
-        val (artist, title) = splitArtistTitle(disp)
-        if (title.isEmpty() && web == null) null else SourceSong(title = title, artist = artist, durationMs = e.lengthSec?.times(1_000L), link = web)
-    }
+    return entries.entries.sortedBy { it.key }.mapNotNull { (_, e) -> val web = e.file.takeIf(::isWebUrl); val (artist, title) = splitArtistTitle(e.title.ifEmpty { if (web != null) "" else fileStem(e.file) }); if (title.isEmpty() && web == null) null else SourceSong(title, artist, durationMs = e.lengthSec?.times(1_000L), link = web) }
 }
 
 fun parseXspf(text: String): List<SourceSong> {
-    val src = text.removePrefix("\uFEFF")
-    val songs = mutableListOf<SourceSong>()
-    var i = 0
-    var inTrack = false
-    var depth = 0
-    var currentTag: String? = null
-    val textBuf = StringBuilder()
-    var title = ""
-    var creator = ""
-    var album = ""
-    var duration = ""
-    var location = ""
+    val src = text.removePrefix("\uFEFF"); val songs = mutableListOf<SourceSong>(); var i = 0; var inTrack = false; var depth = 0; var tag: String? = null
+    val buf = StringBuilder(); val fields = HashMap<String, String>(8)
     while (i < src.length) {
-        if (src.startsWith("<!--", i)) {
-            val end = src.indexOf("-->", i + 4)
-            i = if (end < 0) src.length else end + 3
-            continue
-        }
-        if (src.startsWith("<![CDATA[", i)) {
-            val end = src.indexOf("]]>", i + 9)
-            val chunkEnd = if (end < 0) src.length else end
-            if (inTrack && depth == 2 && currentTag != null) textBuf.append(src, i + 9, chunkEnd)
-            i = if (end < 0) src.length else end + 3
-            continue
-        }
+        if (src.startsWith("<!--", i)) { val e = src.indexOf("-->", i + 4); i = if (e < 0) src.length else e + 3; continue }
+        if (src.startsWith("<![CDATA[", i)) { val e = src.indexOf("]]>", i + 9); if (inTrack && depth == 2 && tag != null) buf.append(src, i + 9, if (e < 0) src.length else e); i = if (e < 0) src.length else e + 3; continue }
         if (src[i] == '<') {
-            val close = src.indexOf('>', i + 1)
-            if (close < 0) break
-            val rawTag = src.substring(i + 1, close).trim()
-            i = close + 1
+            val close = src.indexOf('>', i + 1); if (close < 0) break; val rawTag = src.substring(i + 1, close).trim(); i = close + 1
             if (rawTag.isEmpty() || rawTag.startsWith("?") || rawTag.startsWith("!")) continue
-            val isClosing = rawTag.startsWith("/")
-            val isSelfClosing = !isClosing && rawTag.endsWith("/")
+            val isClose = rawTag.startsWith("/"); val isSelf = !isClose && rawTag.endsWith("/")
             val name = rawTag.trimStart('/').trimEnd('/').substringBefore(' ').substringBefore('\t').substringBefore('\n').substringBefore('\r').substringAfter(':').lowercase(Locale.ROOT)
-            if (!inTrack) {
-                if (!isClosing && !isSelfClosing && name == "track") {
-                    inTrack = true; depth = 1; currentTag = null; textBuf.clear()
-                    title = ""; creator = ""; album = ""; duration = ""; location = ""
+            if (!inTrack) { if (!isClose && !isSelf && name == "track") { inTrack = true; depth = 1; tag = null; buf.clear(); fields.clear() }; continue }
+            if (isSelf) continue
+            if (isClose) {
+                if (depth == 2 && tag == name) { fields.putIfAbsent(name, decodeXmlEntities(buf.toString()).trim()); tag = null; buf.clear() }
+                if (--depth <= 0) {
+                    inTrack = false; depth = 0; val title = fields["title"].orEmpty(); val loc = fields["location"].orEmpty(); val web = loc.takeIf(::isWebUrl)
+                    val (pa, pt) = if (title.isEmpty() && loc.isNotEmpty() && web == null) splitArtistTitle(fileStem(loc)) else "" to title
+                    if (title.ifEmpty { pt }.isNotEmpty() || web != null) songs += SourceSong(title.ifEmpty { pt }, fields["creator"].orEmpty().ifEmpty { pa }, fields["album"].orEmpty(), fields["duration"]?.toLongOrNull()?.takeIf { it > 0 }, web)
                 }
-                continue
-            }
-            if (isSelfClosing) continue
-            if (isClosing) {
-                if (depth == 2 && currentTag == name) {
-                    val value = decodeXmlEntities(textBuf.toString()).trim()
-                    when (name) {
-                        "title" -> if (title.isEmpty()) title = value
-                        "creator" -> if (creator.isEmpty()) creator = value
-                        "album" -> if (album.isEmpty()) album = value
-                        "duration" -> if (duration.isEmpty()) duration = value
-                        "location" -> if (location.isEmpty()) location = value
-                    }
-                    currentTag = null; textBuf.clear()
-                }
-                depth--
-                if (depth <= 0) {
-                    inTrack = false; depth = 0
-                    val web = location.takeIf(::isWebUrl)
-                    val (pathArtist, pathTitle) = if (title.isEmpty() && location.isNotEmpty() && web == null) splitArtistTitle(fileStem(location)) else "" to title
-                    val finalTitle = title.ifEmpty { pathTitle }
-                    val finalArtist = creator.ifEmpty { pathArtist }
-                    if (finalTitle.isNotEmpty() || web != null) {
-                        songs += SourceSong(finalTitle, finalArtist, album, duration.toLongOrNull()?.takeIf { it > 0 }, web)
-                    }
-                }
-            } else {
-                depth++
-                if (depth == 2 && name in XSPF_FIELDS) {
-                    currentTag = name; textBuf.clear()
-                }
-            }
-        } else {
-            val nextTag = src.indexOf('<', i)
-            val end = if (nextTag < 0) src.length else nextTag
-            if (inTrack && depth == 2 && currentTag != null) textBuf.append(src, i, end)
-            i = end
-        }
+            } else if (++depth == 2 && name in XSPF_FIELDS) { tag = name; buf.clear() }
+        } else { val next = src.indexOf('<', i).let { if (it < 0) src.length else it }; if (inTrack && depth == 2 && tag != null) buf.append(src, i, next); i = next }
     }
     return songs
 }
 
-fun parseJsonPlaylist(text: String): List<SourceSong> {
-    val root = JsonReader(text.removePrefix("\uFEFF")).parseOrNull() ?: return emptyList()
-    val rawTracks = mutableListOf<Pair<Map<String, Any?>, Boolean>>()
-    collectJsonTracks(root, jspf = false, out = rawTracks)
-    return rawTracks.mapNotNull { (map, isJspf) -> jsonMapToSong(map, isJspf) }
-}
+private val ARTIST_KEYS = arrayOf("artist", "creator", "artistName", "artist_name", "author", "uploader")
+private val MS_KEYS = arrayOf("durationMs", "duration_ms", "lengthMs", "length_ms")
+private val SEC_KEYS = arrayOf("durationSec", "duration_sec", "seconds")
+private val DUR_KEYS = arrayOf("duration", "length", "time")
+private val LINK_KEYS = arrayOf("url", "link", "youtubeUrl", "youtube_url", "videoUrl", "location")
 
+fun parseJsonPlaylist(text: String): List<SourceSong> {
+    val clean = text.removePrefix("\uFEFF").trim(); if (clean.isEmpty()) return emptyList()
+    val root = runCatching { JsonParser.any().from(clean) }.getOrNull() ?: return emptyList()
+    val rawTracks = mutableListOf<Pair<Map<String, Any?>, Boolean>>()
+    collectJsonTracks(root, false, rawTracks)
+    return rawTracks.mapNotNull { (m, jspf) -> jsonMapToSong(m, jspf) }
+}
+private fun childTrackList(m: Map<String, Any?>) = (m["songs"] as? List<*>) ?: (m["tracks"] as? List<*>) ?: (m["items"] as? List<*>) ?: (m["track"] as? List<*>)
 private fun collectJsonTracks(node: Any?, jspf: Boolean, out: MutableList<Pair<Map<String, Any?>, Boolean>>) {
     when (node) {
         is List<*> -> for (item in node) {
-            if (item is Map<*, *>) {
-                val m = item.asStringKeyed() ?: continue
-                val childList = (m["songs"] as? List<*>) ?: (m["tracks"] as? List<*>) ?: (m["items"] as? List<*>) ?: (m["track"] as? List<*>)
-                when {
-                    m["playlist"] is Map<*, *> -> collectJsonTracks(m["playlist"], jspf = true, out = out)
-                    childList != null -> collectJsonTracks(childList, jspf = jspf || m.containsKey("track"), out = out)
-                    else -> out += m to (jspf || m.containsKey("creator"))
-                }
+            (item as? Map<*, *>)?.asStringKeyed()?.let { m ->
+                val cl = childTrackList(m)
+                when { m["playlist"] is Map<*, *> -> collectJsonTracks(m["playlist"], true, out); cl != null -> collectJsonTracks(cl, jspf || m.containsKey("track"), out); else -> out += m to (jspf || m.containsKey("creator")) }
             }
         }
-        is Map<*, *> -> {
-            val m = node.asStringKeyed() ?: return
-            (m["playlists"] as? List<*>)?.let { collectJsonTracks(it, jspf = jspf, out = out); return }
-            (m["playlist"] as? Map<*, *>)?.let { collectJsonTracks(it, jspf = true, out = out); return }
-            (m["data"] as? Map<*, *>)?.let { collectJsonTracks(it, jspf = jspf, out = out); return }
-            (m["data"] as? List<*>)?.let { collectJsonTracks(it, jspf = jspf, out = out); return }
-            val list = (m["songs"] as? List<*>) ?: (m["tracks"] as? List<*>) ?: (m["items"] as? List<*>) ?: (m["track"] as? List<*>)
-            if (list != null) collectJsonTracks(list, jspf = jspf || m.containsKey("track"), out = out)
+        is Map<*, *> -> node.asStringKeyed()?.let { m ->
+            (m["playlists"] as? List<*>)?.let { collectJsonTracks(it, jspf, out); return }
+            (m["playlist"] as? Map<*, *>)?.let { collectJsonTracks(it, true, out); return }
+            ((m["data"] as? Map<*, *>) ?: (m["data"] as? List<*>))?.let { collectJsonTracks(it, jspf, out); return }
+            childTrackList(m)?.let { collectJsonTracks(it, jspf || m.containsKey("track"), out) }
         }
     }
 }
-
 private fun jsonMapToSong(raw: Map<String, Any?>, isJspf: Boolean): SourceSong? {
     val m = ((raw["track"] as? Map<*, *>) ?: (raw["song"] as? Map<*, *>))?.asStringKeyed() ?: raw
     val title = firstNonBlank(m, "title", "trackName", "track_name", "name", "songTitle", "song_title", "song", "track")
-    val artist = extractJsonArtists(m)
+    val artist = ARTIST_KEYS.firstNotNullOfOrNull { extractJsonName(m[it]) } ?: ((m["artists"] as? List<*>) ?: (m["creators"] as? List<*>))?.mapNotNull(::extractJsonName)?.joinToString(", ")?.ifEmpty { null } ?: firstNonBlank(m, "artists", "creators")
     val album = extractJsonName(m["album"]) ?: firstNonBlank(m, "albumName", "album_name", "release")
-    val durationMs = extractJsonDurationMs(m, isJspf || m.containsKey("creator"))
-    val link = extractJsonLink(m)
-    return if (title.isEmpty() && link == null) null else SourceSong(title, artist, album, durationMs, link)
+    val dur = parseDur(m, MS_KEYS, 1L) ?: parseDur(m, SEC_KEYS, 1_000L) ?: extractFlexDur(m, isJspf || m.containsKey("creator"))
+    val link = LINK_KEYS.firstNotNullOfOrNull { k -> when (val v = m[k]) { is String -> v.trim().takeIf(::isWebUrl); is List<*> -> v.filterIsInstance<String>().firstNotNullOfOrNull { it.trim().takeIf(::isWebUrl) }; else -> null } }
+    return if (title.isEmpty() && link == null) null else SourceSong(title, artist, album, dur, link)
 }
-
-private fun firstNonBlank(m: Map<String, Any?>, vararg keys: String): String {
-    for (k in keys) {
-        val v = m[k]
-        if (v is String) {
-            val t = v.trim()
-            if (t.isNotEmpty()) return t
-        }
-    }
-    return ""
+private fun parseDur(m: Map<String, Any?>, keys: Array<String>, unit: Long): Long? {
+    for (k in keys) when (val v = m[k]) { is Number -> return v.toLong().takeIf { it > 0 }?.times(unit); is String -> return clockMs(v) ?: v.trim().toLongOrNull()?.takeIf { it > 0 }?.times(unit) }
+    return null
 }
-
-private fun extractJsonName(v: Any?): String? = when (v) {
-    is String -> v.trim().takeIf { it.isNotEmpty() }
-    is Map<*, *> -> v.asStringKeyed()?.let { firstNonBlank(it, "name", "title").takeIf(String::isNotEmpty) }
-    else -> null
-}
-
-private fun extractJsonArtists(m: Map<String, Any?>): String {
-    for (k in listOf("artist", "creator", "artistName", "artist_name", "author", "uploader")) {
-        extractJsonName(m[k])?.let { return it }
-    }
-    val list = (m["artists"] as? List<*>) ?: (m["creators"] as? List<*>)
-    if (list != null) {
-        val joined = list.mapNotNull(::extractJsonName).joinToString(", ")
-        if (joined.isNotEmpty()) return joined
-    }
-    return firstNonBlank(m, "artists", "creators")
-}
-
-private fun extractJsonDurationMs(m: Map<String, Any?>, msDefault: Boolean): Long? {
-    for (k in listOf("durationMs", "duration_ms", "lengthMs", "length_ms")) {
+private fun extractFlexDur(m: Map<String, Any?>, msDefault: Boolean): Long? {
+    for (k in DUR_KEYS) {
         when (val v = m[k]) {
-            is Number -> return v.toLong().takeIf { it > 0 }
-            is String -> return clockMs(v) ?: v.trim().toLongOrNull()?.takeIf { it > 0 }
-        }
-    }
-    for (k in listOf("durationSec", "duration_sec", "seconds")) {
-        when (val v = m[k]) {
-            is Number -> return v.toLong().takeIf { it > 0 }?.times(1_000L)
-            is String -> return clockMs(v) ?: v.trim().toLongOrNull()?.takeIf { it > 0 }?.times(1_000L)
-        }
-    }
-    for (k in listOf("duration", "length", "time")) {
-        when (val v = m[k]) {
-            is Number -> {
-                val n = v.toLong()
-                if (n <= 0L) continue
-                return if (msDefault || n >= 10_000L) n else n * 1_000L
-            }
-            is String -> {
-                val parsed = clockMs(v) ?: v.trim().toLongOrNull()?.let { n ->
-                    when {
-                        n <= 0L -> null
-                        msDefault || n >= 10_000L -> n
-                        else -> n * 1_000L
-                    }
-                }
-                if (parsed != null) return parsed
-            }
+            is Number -> v.toLong().takeIf { it > 0 }?.let { return if (msDefault || it >= 10_000L) it else it * 1_000L }
+            is String -> (clockMs(v) ?: v.trim().toLongOrNull()?.let { n -> if (n <= 0L) {
+                null
+            } else if (msDefault || n >= 10_000L) {
+                n
+            } else {
+                n * 1_000L
+            } })?.let { return it }
         }
     }
     return null
 }
-
-private fun extractJsonLink(m: Map<String, Any?>): String? {
-    for (k in listOf("url", "link", "youtubeUrl", "youtube_url", "videoUrl", "location")) {
-        when (val v = m[k]) {
-            is String -> v.trim().takeIf(::isWebUrl)?.let { return it }
-            is List<*> -> v.filterIsInstance<String>().firstNotNullOfOrNull { it.trim().takeIf(::isWebUrl) }?.let { return it }
-        }
-    }
-    return null
-}
-
+private fun firstNonBlank(m: Map<String, Any?>, vararg keys: String) = keys.firstNotNullOfOrNull { (m[it] as? String)?.trim()?.takeIf(String::isNotEmpty) }.orEmpty()
+private fun extractJsonName(v: Any?): String? = when (v) { is String -> v.trim().takeIf { it.isNotEmpty() }; is Map<*, *> -> v.asStringKeyed()?.let { firstNonBlank(it, "name", "title").takeIf(String::isNotEmpty) }; else -> null }
 private fun Map<*, *>.asStringKeyed(): Map<String, Any?>? = entries.associate { (k, v) -> (k as? String ?: return null) to v }
+private fun splitArtistTitle(disp: String): Pair<String, String> = disp.indexOf(" - ").let { at -> if (at < 0) "" to disp else disp.substring(0, at).trim() to disp.substring(at + 3).trim() }
 
-private fun splitArtistTitle(disp: String): Pair<String, String> =
-    disp.indexOf(" - ").let { at -> if (at < 0) "" to disp else disp.substring(0, at).trim() to disp.substring(at + 3).trim() }
-
-private fun decodeXmlEntities(s: String): String =
-    if ('&' !in s) {
-        s
-    } else {
-        XML_ENTITY.replace(s) { m ->
-            when (val ref = m.groupValues[1]) {
-                "amp" -> "&"
-                "lt" -> "<"
-                "gt" -> ">"
-                "quot" -> "\""
-                "apos" -> "'"
-                else -> {
-                    val code = when {
-                        ref.startsWith("#x", ignoreCase = true) -> ref.substring(2).toIntOrNull(16)
-                        ref.startsWith("#") -> ref.substring(1).toIntOrNull(10)
-                        else -> null
-                    }
-                    code?.takeIf { it in 1..0x10FFFF }?.let { String(Character.toChars(it)) } ?: m.value
-                }
-            }
+private fun decodeXmlEntities(s: String): String = if ('&' !in s) {
+    s
+} else {
+    XML_ENTITY.replace(s) { m ->
+        when (val ref = m.groupValues[1]) {
+            "amp" -> "&"; "lt" -> "<"; "gt" -> ">"; "quot" -> "\""; "apos" -> "'"
+            else -> when { ref.startsWith("#x", true) -> ref.substring(2).toIntOrNull(16); ref.startsWith("#") -> ref.substring(1).toIntOrNull(10); else -> null }?.takeIf { it in 1..0x10FFFF }?.let { String(Character.toChars(it)) } ?: m.value
         }
     }
+}
 
 private val PLS_FIELD = Regex("^(file|title|length)(\\d+)\\s*=(.*)$", RegexOption.IGNORE_CASE)
 private val XSPF_FIELDS = setOf("title", "creator", "album", "duration", "location")
 private val XML_ENTITY = Regex("&(#x[0-9A-Fa-f]+|#[0-9]+|amp|lt|gt|quot|apos);")
-
-private class JsonReader(private val src: String) {
-    private var i = 0
-    fun parseOrNull(): Any? = runCatching {
-        val v = readValue(0)
-        skipWs()
-        if (i != src.length) null else v
-    }.getOrNull()
-
-    private fun readValue(depth: Int): Any? {
-        require(depth <= 64)
-        skipWs()
-        if (i >= src.length) error("eof")
-        return when (src[i]) {
-            '{' -> readObject(depth + 1)
-            '[' -> readArray(depth + 1)
-            '"' -> readString()
-            't' -> { require(src.startsWith("true", i)); i += 4; true }
-            'f' -> { require(src.startsWith("false", i)); i += 5; false }
-            'n' -> { require(src.startsWith("null", i)); i += 4; null }
-            '-', in '0'..'9' -> readNumber()
-            else -> error("unexpected")
-        }
-    }
-
-    private fun readObject(depth: Int): Map<String, Any?> {
-        i++
-        skipWs()
-        val map = LinkedHashMap<String, Any?>()
-        if (i < src.length && src[i] == '}') { i++; return map }
-        while (true) {
-            skipWs()
-            require(i < src.length && src[i] == '"')
-            val key = readString()
-            skipWs()
-            require(i < src.length && src[i] == ':')
-            i++
-            map[key] = readValue(depth)
-            skipWs()
-            require(i < src.length)
-            when (src[i]) {
-                ',' -> i++
-                '}' -> { i++; return map }
-                else -> error("bad object")
-            }
-        }
-    }
-
-    private fun readArray(depth: Int): List<Any?> {
-        i++
-        skipWs()
-        val list = mutableListOf<Any?>()
-        if (i < src.length && src[i] == ']') { i++; return list }
-        while (true) {
-            list += readValue(depth)
-            skipWs()
-            require(i < src.length)
-            when (src[i]) {
-                ',' -> i++
-                ']' -> { i++; return list }
-                else -> error("bad array")
-            }
-        }
-    }
-
-    private fun readString(): String {
-        i++
-        val sb = StringBuilder()
-        while (i < src.length) {
-            when (val c = src[i++]) {
-                '"' -> return sb.toString()
-                '\\' -> {
-                    require(i < src.length)
-                    when (val e = src[i++]) {
-                        '"', '\\', '/' -> sb.append(e)
-                        'b' -> sb.append('\b')
-                        'f' -> sb.append('\u000C')
-                        'n' -> sb.append('\n')
-                        'r' -> sb.append('\r')
-                        't' -> sb.append('\t')
-                        'u' -> {
-                            require(i + 4 <= src.length)
-                            sb.append(src.substring(i, i + 4).toInt(16).toChar())
-                            i += 4
-                        }
-                        else -> error("bad escape")
-                    }
-                }
-                else -> {
-                    require(c.code >= 0x20)
-                    sb.append(c)
-                }
-            }
-        }
-        error("unterminated string")
-    }
-
-    private fun readNumber(): Number {
-        val start = i
-        if (src[i] == '-') i++
-        while (i < src.length && src[i] in '0'..'9') i++
-        var isFloat = false
-        if (i < src.length && src[i] == '.') {
-            isFloat = true
-            i++
-            while (i < src.length && src[i] in '0'..'9') i++
-        }
-        if (i < src.length && (src[i] == 'e' || src[i] == 'E')) {
-            isFloat = true
-            i++
-            if (i < src.length && (src[i] == '+' || src[i] == '-')) i++
-            while (i < src.length && src[i] in '0'..'9') i++
-        }
-        val token = src.substring(start, i)
-        return if (isFloat) token.toDouble() else token.toLongOrNull() ?: token.toDouble()
-    }
-
-    private fun skipWs() {
-        while (i < src.length && src[i] in " \t\r\n") i++
-    }
-}
-
 private fun clockMs(s: String) = s.trim().split(':').map { it.toLongOrNull() ?: return null }.takeIf { it.size in 1..3 }?.fold(0L) { tot, p -> tot * 60 + p }?.takeIf { it > 0 }?.times(1_000)
 
 fun parseCsv(text: String): List<SourceSong> {
@@ -614,11 +313,14 @@ fun parseCsv(text: String): List<SourceSong> {
     val cols = records.firstOrNull()?.map { it.lowercase().filter(Char::isLetter) }?.takeIf { h -> h.any { it in H_TITLE } }?.let(CsvCols::of)
     return records.drop(if (cols != null) 1 else 0).mapNotNull { (cols ?: CsvCols.POS).song(it) }
 }
-
 private fun isWebUrl(s: String) = s.startsWith("http://", true) || s.startsWith("https://", true)
 private fun fileLines(text: String) = text.removePrefix("\uFEFF").split("\r\n", "\n", "\r")
 private fun fileStem(loc: String) = (if (loc.startsWith("file:", true)) runCatching { URI(loc).path }.getOrNull() ?: loc else loc).substringAfterLast('/').substringAfterLast('\\').let { if (it.substringAfterLast('.', "").length in 1..4) it.substringBeforeLast('.') else it }.replace('_', ' ').trim()
-private fun delimiterOf(line: String): Char { var q = false; val c = mutableMapOf(',' to 0, ';' to 0, '\t' to 0); for (ch in line) when { ch == '"' -> q = !q; !q && ch in c -> c[ch] = c.getValue(ch) + 1 }; return c.entries.filter { it.value > 0 }.maxByOrNull { it.value }?.key ?: ',' }
+private fun delimiterOf(line: String): Char {
+    var q = false; var cm = 0; var sc = 0; var tb = 0
+    for (ch in line) when { ch == '"' -> q = !q; !q && ch == ',' -> cm++; !q && ch == ';' -> sc++; !q && ch == '\t' -> tb++ }
+    return when { tb > cm && tb > sc -> '\t'; sc > cm -> ';'; else -> ',' }
+}
 private fun csvRecords(text: String, delim: Char): List<List<String>> {
     val out = mutableListOf<List<String>>(); var rec = mutableListOf<String>(); val f = StringBuilder(); var q = false; var i = 0
     while (i < text.length) {
@@ -632,9 +334,8 @@ private val H_ARTIST = setOf("artist", "artists", "artistname", "artistnames", "
 private val H_DUR_MS = setOf("durationms", "lengthms"); private val H_DUR = setOf("duration", "length", "time"); private val H_LINK = setOf("url", "link", "youtube", "youtubeurl", "youtubelink", "videourl")
 private class CsvCols(val title: Int, val artist: Int, val album: Int, val durMs: Int, val dur: Int, val link: Int) {
     fun song(rec: List<String>): SourceSong? {
-        val col = { i: Int -> rec.getOrNull(i)?.trim().orEmpty() }
-        val t = col(title)
-        val l = col(link).takeIf(::isWebUrl)
+        fun col(i: Int) = rec.getOrNull(i)?.trim().orEmpty()
+        val t = col(title); val l = col(link).takeIf(::isWebUrl)
         return if (t.isEmpty() && l == null) null else SourceSong(t, col(artist), col(album), col(durMs).toLongOrNull()?.takeIf { it > 0 } ?: clockMs(col(dur)), l)
     }
     companion object { val POS = CsvCols(0, 1, 2, -1, -1, -1); fun of(h: List<String>) = CsvCols(h.indexOfFirst { it in H_TITLE }, h.indexOfFirst { it in H_ARTIST }, h.indexOfFirst { it in H_ALBUM }, h.indexOfFirst { it in H_DUR_MS }, h.indexOfFirst { it in H_DUR }, h.indexOfFirst { it in H_LINK }) }

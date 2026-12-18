@@ -74,7 +74,6 @@ object LyricsTransliterator {
         }
         return i
     }
-
     private fun dropHindiSchwa(text: String, pos: Int): Boolean {
         val len = text.length; if (pos >= len || text[pos] !in DEVA_CONSONANTS) return false
         var a = pos + 1; if (a < len && text[a] == '\u093C') a++; if (a >= len || text[a] == '\u094D') return false
@@ -82,10 +81,15 @@ object LyricsTransliterator {
     }
 
     private val ARABIC_VOWEL_NEXT = setOf('\u0627', '\u0622', '\u0648', '\u06CC', '\u064A', '\u06D2')
+    private val ARABIC_NON_LETTERS = setOf('\u0640', '\u060C', '\u061B', '\u061F', '\u06D4')
+    private val ARABIC_HEH = setOf('\u0647', '\u06C1', '\u0629', '\u06C3')
+    private val ARABIC_YEH = setOf('\u06CC', '\u064A', '\u0649')
+    private val ARABIC_LONG_VOWELS = setOf('\u0627', '\u0622', '\u0623', '\u0625', '\u0671', '\u06D2', '\u0624', '\u0626', '\u06C2')
+    private val ARABIC_GLIDES = setOf('\u0648', '\u06CC', '\u064A', '\u0649')
     private val ARABIC_DIAC_VOWELS = charMap("\u064E\u0670=a \u0650=i \u064F=u \u064B=an \u064D=in \u064C=un"); private val ARABIC_VOWELS = charMap("\u0622=aa \u0623\u0671=a \u0625\u0626=i \u06D2\u06C2=e \u0624=o")
     private val ARABIC_CONSONANTS = charMap("\u0628=b \u067E=p \u062A\u0679\u0637=t \u062B\u0633\u0635=s \u062C=j \u0686=ch \u062D\u06BE=h \u062E=kh \u062F\u0688=d \u0630\u0632\u0636\u0638=z \u0631\u0691=r \u0698=zh \u0634=sh \u063A=gh \u0641=f \u0642=q \u0643\u06A9=k \u06AF=g \u0644=l \u0645=m \u0646\u06BA=n")
     private fun isArDiac(c: Char) = c in '\u064B'..'\u065F' || c == '\u0670'
-    private fun isArLetter(c: Char) = isArabic(c) && !isArDiac(c) && c !in '\u0660'..'\u0669' && c !in '\u06F0'..'\u06F9' && c !in setOf('\u0640', '\u060C', '\u061B', '\u061F', '\u06D4')
+    private fun isArLetter(c: Char) = isArabic(c) && !isArDiac(c) && c !in '\u0660'..'\u0669' && c !in '\u06F0'..'\u06F9' && c !in ARABIC_NON_LETTERS
 
     private fun arabicRun(text: String, start: Int, out: StringBuilder): Int {
         var i = start; val len = text.length; var wordLen = 0; var wordCount = 0; var lastWasVowel = false; var lastCons = ""; var prev = '\u0000'
@@ -102,8 +106,8 @@ object LyricsTransliterator {
                         ch in ARABIC_CONSONANTS -> { mapped = ARABIC_CONSONANTS[ch]!!; isC = true }; ch in ARABIC_VOWELS -> { mapped = ARABIC_VOWELS[ch]!!; isV = true }
                         ch == '\u0627' -> if (atStart && nextDir in ARABIC_DIAC_VOWELS) mapped = "" else { mapped = "a"; isV = true }; ch == '\u0639' -> if (nextDir in ARABIC_DIAC_VOWELS || nextL in ARABIC_VOWEL_NEXT) mapped = "" else { mapped = "a"; isV = true }
                         ch == '\u0648' -> if (atStart || nextL in ARABIC_VOWEL_NEXT) { mapped = "w"; isC = true } else { mapped = "o"; isV = true }
-                        ch in setOf('\u0647', '\u06C1', '\u0629', '\u06C3') -> if (atEnd && wordLen >= 3 && prev != '\u0627' && prev != '\u0622') { mapped = "a"; isV = true } else { mapped = "h"; isC = true }
-                        ch in setOf('\u06CC', '\u064A', '\u0649') -> if (atStart || nextL in ARABIC_VOWEL_NEXT) { mapped = "y"; isC = true } else { mapped = "i"; isV = true }; ch == '\u0621' -> mapped = ""; else -> mapped = ch.toString()
+                        ch in ARABIC_HEH -> if (atEnd && wordLen >= 3 && prev != '\u0627' && prev != '\u0622') { mapped = "a"; isV = true } else { mapped = "h"; isC = true }
+                        ch in ARABIC_YEH -> if (atStart || nextL in ARABIC_VOWEL_NEXT) { mapped = "y"; isC = true } else { mapped = "i"; isV = true }; ch == '\u0621' -> mapped = ""; else -> mapped = ch.toString()
                     }
                     if (!(isV && ((ch == '\u0648' && prev == '\u064F') || ((ch == '\u06CC' || ch == '\u064A') && prev == '\u0650') || (ch == '\u0627' && prev == '\u064E')))) out.append(mapped)
                     when { isC -> lastCons = mapped; isV -> lastCons = "" }; var j = i + 1; var sawDiac = false; var sawVDiac = false; var sawShadda = false
@@ -111,7 +115,7 @@ object LyricsTransliterator {
                     if (sawShadda) emitDiac('\u0651'); for (k in i + 1 until j) if (text[k] != '\u0651' && emitDiac(text[k])) sawVDiac = true
                     if (isC && !sawDiac && !atEnd && nextL != '\u06BE') {
                         val afterIdx = if (nextPos < len) skipDiac(nextPos + 1) else len; val afterL = if (afterIdx < len && isArLetter(text[afterIdx])) text[afterIdx] else '\u0000'
-                        val nextIsV = nextL in setOf('\u0627', '\u0622', '\u0623', '\u0625', '\u0671', '\u06D2', '\u0624', '\u0626', '\u06C2') || (nextL in setOf('\u0648', '\u06CC', '\u064A', '\u0649') && afterL !in ARABIC_VOWEL_NEXT) || (nextL in setOf('\u0647', '\u06C1', '\u0629', '\u06C3') && afterL == '\u0000' && wordLen >= 3)
+                        val nextIsV = nextL in ARABIC_LONG_VOWELS || (nextL in ARABIC_GLIDES && afterL !in ARABIC_VOWEL_NEXT) || (nextL in ARABIC_HEH && afterL == '\u0000' && wordLen >= 3)
                         val nextGlide = (nextL == '\u06CC' || nextL == '\u064A') && afterL in ARABIC_VOWEL_NEXT
                         lastWasVowel = if (!nextIsV && !nextGlide && !(ch == '\u062E' && nextL == '\u0648') && (atStart || !lastWasVowel)) { out.append('a'); true } else false
                     } else {
@@ -124,6 +128,7 @@ object LyricsTransliterator {
         return i
     }
 
+    private val KANA_SPECIAL = setOf('\u3063', '\u30C3', '\u30FC', '\u30FB')
     private val KANA_DIGRAPHS: Map<Int, String> = buildMap {
         fun add(c1: Char, c2: Char, v: String) = put((c1.code shl 16) or c2.code, v)
         for ((c, s) in charMap("\u304D=ky \u3057=sh \u3061=ch \u306B=ny \u3072=hy \u307F=my \u308A=ry \u304E=gy \u3058\u3062=j \u3073=by \u3074=py")) { add(c, '\u3083', "${s}a"); add(c, '\u3085', "${s}u"); add(c, '\u3087', "${s}o") }
@@ -135,7 +140,7 @@ object LyricsTransliterator {
 
     private fun kanaRun(text: String, start: Int, out: StringBuilder): Int {
         var i = start; val len = text.length
-        fun peek(idx: Int): String? { val c = text.getOrNull(idx)?.takeIf { isKana(it) && it !in setOf('\u3063', '\u30C3', '\u30FC', '\u30FB') } ?: return null; val h1 = toHira(c); return (if (idx + 1 < len && isKana(text[idx + 1])) KANA_DIGRAPHS[(h1.code shl 16) or toHira(text[idx + 1]).code] else null) ?: KANA_SINGLES[h1] }
+        fun peek(idx: Int): String? { val c = text.getOrNull(idx)?.takeIf { isKana(it) && it !in KANA_SPECIAL } ?: return null; val h1 = toHira(c); return (if (idx + 1 < len && isKana(text[idx + 1])) KANA_DIGRAPHS[(h1.code shl 16) or toHira(text[idx + 1]).code] else null) ?: KANA_SINGLES[h1] }
         while (i < len && isKana(text[i])) {
             when (val ch = text[i]) {
                 '\u30FB' -> { out.append(' '); i++ }; '\u30FC' -> { out.append(out.lastOrNull()?.takeIf { it in LATIN_VOWELS } ?: '-'); i++ }

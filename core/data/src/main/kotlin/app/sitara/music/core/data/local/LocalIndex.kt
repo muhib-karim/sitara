@@ -94,7 +94,7 @@ internal fun List<LocalSongEntity>.withoutDuplicates(): List<LocalSongEntity> {
     }
     return filter { it.uri in keep }
 }
-private val COVER_TONES = listOf(listOf(0xFF3A2A55, 0xFFE0A030), listOf(0xFF1E3A4C, 0xFF7FB8C9), listOf(0xFF4A2320, 0xFFD9774B), listOf(0xFF22382B, 0xFF8CC08E), listOf(0xFF2E2A4A, 0xFF9A7BFF), listOf(0xFF40301A, 0xFFF2C14E)).map { p -> p.map(Long::toInt) }
+private val COVER_TONES = listOf(listOf(0xFF3A2A55.toInt(), 0xFFE0A030.toInt()), listOf(0xFF1E3A4C.toInt(), 0xFF7FB8C9.toInt()), listOf(0xFF4A2320.toInt(), 0xFFD9774B.toInt()), listOf(0xFF22382B.toInt(), 0xFF8CC08E.toInt()), listOf(0xFF2E2A4A.toInt(), 0xFF9A7BFF.toInt()), listOf(0xFF40301A.toInt(), 0xFFF2C14E.toInt()))
 internal fun LocalSongEntity.toLocalSong() = LocalSong(Track(localTrackId(uri), title, artist, album, durationMs, Artwork(COVER_TONES[Math.floorMod(album.lowercase().hashCode(), COVER_TONES.size)], artUri)), folder, path, trackNumber, addedAt)
 
 val musicPermission get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
