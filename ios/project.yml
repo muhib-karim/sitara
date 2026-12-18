@@ -53,10 +53,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.sitara.music.ios.tests
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Sitara.app/Sitara"
         BUNDLE_LOADER: "$(TEST_HOST)"
-        SWIFT_INCLUDE_PATHS:
-          - "$(SRCROOT)/../rust/sitara-core/include"
-        HEADER_SEARCH_PATHS:
-          - "$(SRCROOT)/../rust/sitara-core/include"
 
   SitaraUITests:
     type: bundle.ui-testing
