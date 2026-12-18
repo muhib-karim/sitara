@@ -771,15 +771,20 @@ internal class Crossfader(
             fun tailDown() = tail.playbackState != Player.STATE_READY || !tail.isPlaying
             suspend fun awaitIncoming(dl: Long): Boolean { while (main.playbackState != Player.STATE_READY || !main.isPlaying) { if (activeGen != generation || tailDown() || now() > dl) return false; tailGain.setEnvelope(1f); mainGain.setEnvelope(0f); delay(30L) }; return activeGen == generation && !tailDown() && now() <= dl }
             if (!awaitIncoming(now() + ((durationMs - tail.currentPosition).coerceAtLeast(0) / baseSpeed).toLong() + 2_000L)) { abort(); return@launch }
-            val advancing = tail.currentPosition > tailStart
+            val advancing = tail.currentPosition > tailStart; var warmLag = 0L
             if (plan.onBeat && advancing) {
-                val m0 = main.currentPosition; val warmBy = now() + 400L
+                val m0 = main.currentPosition; val t0 = tail.currentPosition; val warmBy = now() + 400L
                 while (main.currentPosition - m0 < 20L && now() < warmBy && activeGen == generation && !tailDown() && main.playbackState == Player.STATE_READY && main.isPlaying) { delay(20L) }
+                warmLag = (((tail.currentPosition - t0) / plan.tailSpeed).toLong() - (main.currentPosition - m0)).coerceIn(0L, 400L)
             }
             val outEnd = minOf(durationMs, trackOf(item)?.id?.let(beatsOf)?.outro?.lastSoundMs ?: durationMs); var beatPlan: Transition? = null; val alignBy = now() + 10_000L; var attempts = 0; var alignSpeed = baseSpeed; var rej = 0L
             while (plan.onBeat && attempts++ < 3 && now() <= alignBy) {
-                val cand = readyPlan(plan, outEnd, rej, advancing) ?: break; val targetPos = (cand.incomingStartMs + ((tail.currentPosition - cand.fadeAtMs) / plan.tailSpeed).toLong()).coerceIn(0, AutomixPlanner.MAX_INTRO_SKIP_MS)
-                if (attempts == 1 && abs(main.currentPosition - targetPos) > 25L) { expectedSeek = next to targetPos; main.seekTo(main.nextMediaItemIndex, targetPos); if (!awaitIncoming(alignBy)) break }
+                val cand = readyPlan(plan, outEnd, rej, advancing) ?: break
+                val rawTarget = cand.incomingStartMs + ((tail.currentPosition - cand.fadeAtMs) / plan.tailSpeed).toLong()
+                if (attempts == 1 && abs(main.currentPosition - rawTarget) > 25L) {
+                    val targetPos = (rawTarget + warmLag).coerceIn(0, AutomixPlanner.MAX_INTRO_SKIP_MS)
+                    expectedSeek = next to targetPos; main.seekTo(main.currentMediaItemIndex, targetPos); if (!awaitIncoming(alignBy)) break
+                }
                 while (tail.currentPosition < cand.fadeAtMs && now() <= alignBy && !tailDown() && main.playbackState == Player.STATE_READY && main.isPlaying) {
                     val outL = (cand.fadeAtMs - tail.currentPosition) / plan.tailSpeed; val inL = cand.incomingStartMs - main.currentPosition; val corr = if (inL > 0) (outL / inL - 1).toDouble().coerceIn(-MAX_SYNC_CORRECTION, MAX_SYNC_CORRECTION) else MAX_SYNC_CORRECTION
                     val target = baseSpeed * (1 + corr).toFloat(); if (abs(target - alignSpeed) > alignSpeed * 0.002f) { alignSpeed = target; tail.playbackParameters = PlaybackParameters(alignSpeed, session.pitch) }
@@ -806,7 +811,7 @@ internal class Crossfader(
         }
     }
     private fun readyPlan(plan: Transition, outEnd: Long, rej: Long, advancing: Boolean): Transition? {
-        val og = plan.outgoingGrid ?: return null; val ig = plan.incomingGrid ?: return null; val floor = tail.currentPosition + if (advancing) 50L else -25L; val fadeAtMs = og.downbeatAtOrAfter(maxOf(floor, rej + 1))
+        val og = plan.outgoingGrid ?: return null; val ig = plan.incomingGrid ?: return null; val floor = tail.currentPosition + if (advancing) 500L else -25L; val fadeAtMs = og.downbeatAtOrAfter(maxOf(floor, rej + 1))
         val bars = listOf(8, 4, 16).firstOrNull { val w = (it * og.barMs).toLong(); w in AutomixPlanner.MIN_WINDOW_MS..AutomixPlanner.MAX_WINDOW_MS && fadeAtMs + w <= outEnd } ?: return null
         val until = ((fadeAtMs - tail.currentPosition).coerceAtLeast(0) / plan.tailSpeed).toLong(); val proj = main.currentPosition + until
         val inStart = listOf(ig.downbeatAtOrBefore(proj), ig.downbeatAtOrAfter(proj)).filter { it >= maxOf(plan.incomingStartMs, until) && it <= AutomixPlanner.MAX_INTRO_SKIP_MS }.minByOrNull { abs(it - proj) } ?: return null

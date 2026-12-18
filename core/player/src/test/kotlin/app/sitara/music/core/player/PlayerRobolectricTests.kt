@@ -132,7 +132,7 @@ class CrossfaderTest {
         every { main.currentPosition } answers { position + if (advanceTransport) (scope.testScheduler.currentTime - mainAnchorAt).coerceAtLeast(0) else 0 }
         every { main.currentMediaItem } answers { currentItem }; every { main.duration } returns 240_000; every { main.isPlaying } returns true
         every { main.playbackState } answers { if (scope.testScheduler.currentTime >= mainReadyAt) Player.STATE_READY else Player.STATE_BUFFERING }
-        every { main.nextMediaItemIndex } returns 1; every { main.currentMediaItemIndex } answers { if (currentItem == a) 0 else 1 }
+        every { main.nextMediaItemIndex } answers { if (currentItem == a) 1 else C.INDEX_UNSET }; every { main.currentMediaItemIndex } answers { if (currentItem == a) 0 else 1 }
         every { main.getMediaItemAt(1) } returns b; every { main.repeatMode } returns Player.REPEAT_MODE_OFF
         every { main.pauseAtEndOfMediaItems } returns false; every { main.playbackParameters } returns PlaybackParameters.DEFAULT
         val msg = mockk<PlayerMessage>(relaxed = true)
@@ -237,6 +237,12 @@ class CrossfaderTest {
         every { main.currentPosition } answers { position + (scope.testScheduler.currentTime - mainAnchorAt - if (currentItem == b) 100L else 0L).coerceAtLeast(0) }
         val e = mutableListOf<Double>(); captureBeatPhaseErrors(e); blendFor(8_000, plan.fadeAtMs)
         assertTrue("an audible beat blend occurred after warmup", e.isNotEmpty()); assertTrue("audible phase error was ${e.maxOrNull()} beats", e.all { it < 0.06 })
+    }
+    @Test fun `an alignment seek uses the current incoming item and compensates startup stall`() {
+        equalTempoBeats(); advanceTransport = true; incomingDelayMs = 60L; alignmentSeekDelayMs = 60L; crossfader.automix = true; playTo(plan.fadeAtMs - 5_000)
+        every { main.currentPosition } answers { position + (scope.testScheduler.currentTime - mainAnchorAt - if (currentItem == b) 140L else 0L).coerceAtLeast(0) }
+        val e = mutableListOf<Double>(); captureBeatPhaseErrors(e); blendFor(8_000, plan.fadeAtMs)
+        assertTrue("an audible beat blend occurred after alignment seek", e.isNotEmpty()); assertTrue("audible phase error was ${e.maxOrNull()} beats", e.all { it < 0.06 })
     }
 }
 
