@@ -175,22 +175,26 @@ jobs:
         run: |
           SIM_UDID=$(python3 - <<'PY'
           import json, subprocess, sys
+          sdk_ver = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True).strip()
+          sdk_major = sdk_ver.split(".")[0] if sdk_ver else ""
           raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"], text=True)
           data = json.loads(raw)
           candidates = []
           for runtime, devs in data.get("devices", {}).items():
               if "iOS" not in runtime:
                   continue
+              matches_sdk = bool(sdk_major and f"iOS-{sdk_major}-" in runtime)
               for d in devs:
                   if d.get("isAvailable") and "iPhone" in d.get("name", ""):
-                      candidates.append((runtime, d["name"], d["udid"]))
+                      candidates.append((matches_sdk, d.get("state") == "Booted", runtime, "Pro" in d["name"], d["name"], d["udid"]))
           assert candidates, f"No available iPhone simulator found in {list(data.get('devices', {}).keys())}"
-          candidates.sort(key=lambda x: (x[0], "Pro" in x[1], x[1]), reverse=True)
-          sys.stderr.write(f"Selected simulator: {candidates[0]}\n")
-          print(candidates[0][2])
+          candidates.sort(reverse=True)
+          sys.stderr.write(f"Selected simulator (sdk={sdk_ver}): {candidates[0]}\n")
+          print(candidates[0][5])
           PY
           )
           xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b || true
           xcodebuild test \
             -project ios/Sitara.xcodeproj \
             -scheme Sitara \

@@ -48,10 +48,23 @@ const findings = [];
 const falsePositives = [];
 const artifacts = [];
 
+function activeSimulatorSdkMajor() {
+  try {
+    const ver = execFileSync("xcrun", ["--sdk", "iphonesimulator", "--show-sdk-version"], {
+      encoding: "utf8",
+      timeout: 60_000,
+    }).trim();
+    return ver.split(".")[0] || "";
+  } catch {
+    return "";
+  }
+}
+
 function discoverSimulator(deviceFamily) {
+  const sdkMajor = activeSimulatorSdkMajor();
   const raw = execFileSync("xcrun", ["simctl", "list", "devices", "available", "-j"], {
     encoding: "utf8",
-    timeout: 20_000,
+    timeout: 120_000,
   });
   const parsed = JSON.parse(raw);
   const needle = String(deviceFamily || "iPhone").toLowerCase();
@@ -59,12 +72,15 @@ function discoverSimulator(deviceFamily) {
 
   for (const [runtime, devices] of Object.entries(parsed.devices || {})) {
     if (!runtime.includes("iOS")) continue;
+    const matchesSdk = Boolean(sdkMajor && runtime.includes(`iOS-${sdkMajor}-`));
     for (const dev of devices) {
       if (!dev.isAvailable) continue;
       const name = String(dev.name || "");
       if (!name.toLowerCase().includes(needle)) continue;
       candidates.push({
         runtime,
+        matchesSdk,
+        isBooted: dev.state === "Booted",
         name,
         udid: dev.udid,
         state: dev.state,
@@ -78,6 +94,8 @@ function discoverSimulator(deviceFamily) {
   }
 
   candidates.sort((a, b) => {
+    if (a.matchesSdk !== b.matchesSdk) return Number(b.matchesSdk) - Number(a.matchesSdk);
+    if (a.isBooted !== b.isBooted) return Number(b.isBooted) - Number(a.isBooted);
     if (a.runtime !== b.runtime) return b.runtime.localeCompare(a.runtime);
     if (a.isPro !== b.isPro) return Number(b.isPro) - Number(a.isPro);
     return b.name.localeCompare(a.name);
@@ -88,9 +106,9 @@ function discoverSimulator(deviceFamily) {
 
 function ensureSimulatorBooted(sim) {
   if (sim.state !== "Booted") {
-    spawnSync("xcrun", ["simctl", "boot", sim.udid], { encoding: "utf8", timeout: 30_000 });
+    spawnSync("xcrun", ["simctl", "boot", sim.udid], { encoding: "utf8", timeout: 180_000 });
   }
-  spawnSync("xcrun", ["simctl", "bootstatus", sim.udid, "-b"], { encoding: "utf8", timeout: 120_000 });
+  spawnSync("xcrun", ["simctl", "bootstatus", sim.udid, "-b"], { encoding: "utf8", timeout: 300_000 });
 }
 
 function ensureXcodeProjectReady() {
@@ -147,7 +165,7 @@ function extractAttachmentsFromXcresult(xcresultPath, targetDir) {
   const modern = spawnSync(
     "xcrun",
     ["xcresulttool", "export", "attachments", "--path", xcresultPath, "--output-path", modernDir],
-    { encoding: "utf8", timeout: 60_000 }
+    { encoding: "utf8", timeout: 120_000 }
   );
 
   const manifestPath = path.join(modernDir, "manifest.json");
@@ -181,7 +199,7 @@ function extractAttachmentsFromXcresult(xcresultPath, targetDir) {
     const rootRes = spawnSync(
       "xcrun",
       ["xcresulttool", "get", ...extraArgs, "--format", "json", "--path", xcresultPath],
-      { encoding: "utf8", timeout: 30_000, maxBuffer: 25 * 1024 * 1024 }
+      { encoding: "utf8", timeout: 60_000, maxBuffer: 25 * 1024 * 1024 }
     );
     if (rootRes.status !== 0 || !rootRes.stdout) continue;
 
@@ -209,7 +227,7 @@ function extractAttachmentsFromXcresult(xcresultPath, targetDir) {
       const subRes = spawnSync(
         "xcrun",
         ["xcresulttool", "get", ...extraArgs, "--format", "json", "--path", xcresultPath, "--id", tid],
-        { encoding: "utf8", timeout: 30_000, maxBuffer: 25 * 1024 * 1024 }
+        { encoding: "utf8", timeout: 60_000, maxBuffer: 25 * 1024 * 1024 }
       );
       if (subRes.status === 0 && subRes.stdout) {
         try {
@@ -227,7 +245,7 @@ function extractAttachmentsFromXcresult(xcresultPath, targetDir) {
       const exp = spawnSync(
         "xcrun",
         ["xcresulttool", "export", ...extraArgs, "--type", "file", "--id", p.payloadId, "--path", xcresultPath, "--output-path", dstPath],
-        { encoding: "utf8", timeout: 20_000 }
+        { encoding: "utf8", timeout: 45_000 }
       );
       if (exp.status === 0 && fs.existsSync(dstPath)) {
         extractedNames.push(safeName);

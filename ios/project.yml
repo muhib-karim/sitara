@@ -16,6 +16,7 @@ settings:
     SUPPORTS_MACCATALYST: NO
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
+    "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
 
 targets:
   Sitara:
@@ -50,7 +51,7 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: app.sitara.music.ios.tests
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Sitara.app/$(BUNDLE_EXECUTABLE_PATH)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Sitara.app/Sitara"
         BUNDLE_LOADER: "$(TEST_HOST)"
         SWIFT_INCLUDE_PATHS:
           - "$(SRCROOT)/../rust/sitara-core/include"
