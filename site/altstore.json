@@ -33,7 +33,7 @@
           "date": "2026-12-18",
           "localizedDescription": "Initial native iOS & iPadOS flagship release built on Rust SitaraCore XCFramework, Metal shaders, AVAudioEngine, and Carbon Studio UI.",
           "downloadURL": "https://github.com/muhib-karim/sitara/releases/download/v7.0.0/Sitara-v7.0.0-unsigned.ipa",
-          "size": 1685488,
+          "size": 1687457,
           "minOSVersion": "17.0"
         }
       ],

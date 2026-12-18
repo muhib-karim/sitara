@@ -113,6 +113,16 @@ final class SitaraUxAgentUITests: XCTestCase {
 
                 let dismissBtn = app.buttons["player-dismiss"]
                 try require(dismissBtn.waitForExistence(timeout: 8), "NowPlayingSheet should open")
+                defer {
+                    if app.descendants(matching: .any)["signal-path-sheet"].exists || app.switches["signal-pure-toggle"].exists {
+                        dismissTopModalIfPresent()
+                        RunLoop.current.run(until: Date().addingTimeInterval(0.35))
+                    }
+                    if dismissBtn.exists && dismissBtn.isHittable {
+                        dismissBtn.tap()
+                        RunLoop.current.run(until: Date().addingTimeInterval(0.35))
+                    }
+                }
                 try require(app.buttons["player-play"].exists, "player-play missing")
                 try require(app.buttons["player-next"].exists, "player-next missing")
                 try require(app.buttons["player-prev"].exists, "player-prev missing")
@@ -125,14 +135,10 @@ final class SitaraUxAgentUITests: XCTestCase {
                 let pureToggle = app.switches["signal-pure-toggle"]
                 try require(pureToggle.waitForExistence(timeout: 6), "Signal Path sheet with Pure toggle must appear")
                 let initialVal = switchValue(pureToggle)
-                pureToggle.tap()
-                let toggledVal = switchValue(pureToggle)
-                try require(initialVal != toggledVal, "Pure bypass toggle should change state (\(initialVal) -> \(toggledVal))")
+                try require(toggleSwitchAndConfirm(pureToggle), "Pure bypass toggle should change state (stayed \(initialVal))")
                 let shotSignal = captureStep("signal-path")
-                pureToggle.tap()
+                toggleSwitchAndConfirm(pureToggle)
 
-                dismissTopModalIfPresent()
-                if dismissBtn.exists { dismissBtn.tap() }
                 return ("Played showcase track, inspected Now Playing, and toggled Pure Direct in Signal Path.", [shotPlayer, shotSignal])
             }
         }
@@ -156,10 +162,9 @@ final class SitaraUxAgentUITests: XCTestCase {
 
                 let pureEq = app.switches["eq-pure-toggle"]
                 let before = switchValue(pureEq)
-                pureEq.tap()
-                try require(before != switchValue(pureEq), "eq-pure-toggle state did not change")
+                try require(toggleSwitchAndConfirm(pureEq), "eq-pure-toggle state did not change (stayed \(before))")
                 let shot = captureStep("equalizer-pure")
-                pureEq.tap()
+                toggleSwitchAndConfirm(pureEq)
                 app.buttons["eq-reset-btn"].tap()
                 return ("Verified 10-band EQ, AutoEQ target selection, Pure Direct toggle, and reset.", [shot])
             }
@@ -167,6 +172,13 @@ final class SitaraUxAgentUITests: XCTestCase {
 
         if shouldRun("lyrics_karaoke_rtl") {
             runJourney("lyrics_karaoke_rtl") {
+                defer {
+                    let pd = app.buttons["player-dismiss"]
+                    if pd.exists && pd.isHittable {
+                        pd.tap()
+                        RunLoop.current.run(until: Date().addingTimeInterval(0.35))
+                    }
+                }
                 tapNav("nav-home")
                 let bnRow = app.buttons["track-row-showcase-meghla"]
                 scrollToReveal(bnRow)
@@ -289,6 +301,27 @@ final class SitaraUxAgentUITests: XCTestCase {
     private func switchValue(_ sw: XCUIElement) -> String {
         let raw = String(describing: sw.value ?? "0").lowercased()
         return (raw == "1" || raw == "true" || raw == "on") ? "1" : "0"
+    }
+
+    @discardableResult
+    private func toggleSwitchAndConfirm(_ sw: XCUIElement) -> Bool {
+        let initial = switchValue(sw)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.35))
+        let offsets: [CGVector?] = [nil, CGVector(dx: 0.72, dy: 0.5), CGVector(dx: 0.28, dy: 0.5)]
+        for offset in offsets {
+            if let offset {
+                sw.coordinate(withNormalizedOffset: offset).tap()
+            } else {
+                sw.tap()
+            }
+            for _ in 0..<5 {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+                if switchValue(sw) != initial {
+                    return true
+                }
+            }
+        }
+        return switchValue(sw) != initial
     }
 
     private func runJourney(_ key: String, block: () throws -> (String, [String])) {
