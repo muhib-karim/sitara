@@ -49,7 +49,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Sitara"
-            packageVersion = "6.0.0"
+            packageVersion = "7.0.0"
             description = "Sitara Multi-Platform Music Player"
             vendor = "Sitara Open Source"
             licenseFile.set(rootProject.file("LICENSE"))

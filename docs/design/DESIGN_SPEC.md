@@ -1,6 +1,8 @@
-# Sitara design spec v6: Carbon Studio & Archival Gallery Paper
+# Sitara design spec v7: Carbon Studio & Archival Gallery Paper
 
-Status: active across Android Phone/Tablet/Auto, Android TV Leanback, Desktop & Big-Picture TV, Homepage, Web Studio PWA, and Smart TV Web (`site/tv/`) as of 2026-12-16 (supersedes v4 NOVA / v5 chrome tokens). References set a quality bar, never a template. All Sitara code, photography covers, shaders, and acoustic marks are authored for this project; Inter remains under its own OFL licence.
+> **Canonical Design Tokens:** See root [`DESIGN.md`](../../DESIGN.md) for the v7.0.0 eight-surface visual contract (including Native iOS & iPadOS and Homepage Workbench alignment).
+
+Status: active across Native iOS & iPadOS, Android Phone/Tablet/Auto, Android TV Leanback, Desktop & Big-Picture TV, Homepage, Web Studio PWA, and Smart TV Web (`site/tv/`) (supersedes v4 NOVA / v5 chrome tokens). References set a quality bar, never a template. All Sitara code, photography covers, shaders, and acoustic marks are authored for this project; Inter remains under its own OFL licence.
 
 ## 0. Identity and intent
 Sitara is an open-source GPL-3.0 seven-surface music player. Its v6 mark is a flat architectural ivory split-orbital acoustic emblem (`#F5F5F7`) set on a Carbon Studio Obsidian ground (`#08080A`), paired with bespoke `512x512` editorial photography covers and quiet hairline geometry. No pastel candy chrome, plastic bevels, generic gradient blobs, or opaque text collisions.

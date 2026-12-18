@@ -34,6 +34,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -86,6 +87,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -172,6 +174,9 @@ import kotlinx.coroutines.launch
 
 internal const val WAVEFORM_BARS = 48
 private const val TWO_PI = (2.0 * PI).toFloat()
+private val DockShape = RoundedCornerShape(22.dp)
+private val WideDockShape = RoundedCornerShape(16.dp)
+private val HeadroomMeterShape = RoundedCornerShape(12.dp)
 
 @Suppress("DEPRECATION") internal fun systemBarFlags(flags: Int, darkIcons: Boolean): Int =
     (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).let { m -> if (darkIcons) flags or m else flags and m.inv() }
@@ -207,46 +212,31 @@ private const val TWO_PI = (2.0 * PI).toFloat()
                 Box(Modifier.fillMaxSize()) {
                     val wash = LocalArtworkWash.current; val c = MaterialTheme.colorScheme; val dark = c.background.luminance() < 0.5f
                     val accent = if (track != null && wash) animateArtworkColor(rememberArtworkTheme(track.artwork, dark).accent, "dock accent") else c.primary
-                    fun tint(dw: Float, lw: Float, da: Float): Color = (if (dark) SitaraColors.ObsidianSurface else SitaraColors.AlabasterElevated).let { b -> if (track != null && wash) accent.copy(if (dark) dw else lw).compositeOver(b) else b }.let { t -> if (dark) t.copy(da) else t }
+                    val dockTint = (if (dark) SitaraColors.ObsidianSurface else SitaraColors.AlabasterElevated).let { b -> if (track != null && wash) accent.copy(if (dark) 0.03f else 0.02f).compositeOver(b) else b }.let { t -> if (dark) t.copy(0.98f) else t }
                     val navBottomPadding = (bottomReserved - SitaraSpacing.DockBottom).coerceAtLeast(0.dp)
-                    val dockTint = tint(0.03f, 0.02f, 0.98f); val navTint = tint(0.03f, 0.02f, 0.97f)
                     val liftPx = remember(track?.id) { Animatable(0f) }; val maxLiftPx = with(density) { 28.dp.toPx() }; val scope = rememberCoroutineScope()
                     val resetLift = { scope.launch { if (reduced) liftPx.snapTo(0f) else liftPx.animateTo(0f, SitaraMotion.smooth()) } }
                     val dockMeasure = Modifier.testTag("playback-dock").onSizeChanged { onDockHeightChanged(with(density) { it.height.toDp() }) }
                     val liftLayer = Modifier.graphicsLayer { val l = liftPx.value; translationY = l; val s = 1f + 0.015f * (-l / maxLiftPx.coerceAtLeast(1f)).coerceIn(0f, 1f); scaleX = s; scaleY = s }
                     val mini: @Composable (Modifier) -> Unit = { p -> if (track != null) MiniPlayer(state, actions, coverMod, if (wide) false else folded, p.tactilePressScale(1.015f).pointerInput(track.id) { var dx = 0f; var dy = 0f; detectDragGestures(onDragStart = { dx = 0f; dy = 0f }, onDragCancel = { resetLift() }, onDragEnd = { val th = 48.dp.toPx(); when { abs(dx) > th && abs(dx) > abs(dy) -> { resetLift(); if (dx < 0) currentActions.next() else currentActions.previous() }; dy < -th -> { scope.launch { liftPx.snapTo(0f) }; expanded = true }; else -> resetLift() } }) { ch, d -> ch.consume(); dx += d.x; dy += d.y; if (!reduced && dy < 0f && abs(dy) > abs(dx) * 0.5f) { val pull = -dy; scope.launch { liftPx.snapTo(-maxLiftPx * pull / (pull + maxLiftPx * 2f)) } } } }) { expanded = true } }
                     val resize = SitaraMotion.orReduced<IntSize>(reduced, SitaraMotion.smooth())
-                    val dockShape = RoundedCornerShape(22.dp)
                     val railHairline = if (dark) SitaraColors.ObsidianHairline else SitaraColors.AlabasterHairline
-                    when {
-                        wide -> {
-                            Box(
-                                Modifier.align(Alignment.CenterStart).fillMaxHeight().width(84.dp)
-                                    .drawBehind {
-                                        drawRect(if (dark) SitaraColors.ObsidianSurface.copy(0.96f) else SitaraColors.AlabasterSurface.copy(0.96f))
-                                        val x = if (layoutDirection == LayoutDirection.Rtl) 0f else size.width
-                                        drawLine(railHairline, Offset(x, 0f), Offset(x, size.height), 0.5.dp.toPx())
-                                    }
-                                    .statusBarsPadding().navigationBarsPadding()
-                                    .testTag("navigation-rail"),
-                            ) { navigation(accent, false) }
-                            if (track != null) GlassSurface(Modifier.align(Alignment.BottomEnd).padding(end = SitaraSpacing.Gutter, bottom = bottomReserved).widthIn(300.dp, 380.dp).then(liftLayer).animateContentSize(resize), haze = haze, shape = RoundedCornerShape(16.dp), tint = dockTint, elevated = true) { mini(dockMeasure) }
-                        }
-                        folded && track != null -> {
-                            Box(dockMeasure.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).padding(bottom = navBottomPadding)) {
-                                GlassSurface(Modifier.fillMaxWidth().graphicsLayer { translationY = liftPx.value }.animateContentSize(resize), haze = haze, shape = dockShape, tint = dockTint, elevated = true) {
+                    if (wide) {
+                        Box(
+                            Modifier.align(Alignment.CenterStart).fillMaxHeight().width(84.dp)
+                                .drawBehind { drawRect(if (dark) SitaraColors.ObsidianSurface.copy(0.96f) else SitaraColors.AlabasterSurface.copy(0.96f)); val x = if (layoutDirection == LayoutDirection.Rtl) 0f else size.width; drawLine(railHairline, Offset(x, 0f), Offset(x, size.height), 0.5.dp.toPx()) }
+                                .statusBarsPadding().navigationBarsPadding().testTag("navigation-rail"),
+                        ) { navigation(accent, false) }
+                        if (track != null) GlassSurface(Modifier.align(Alignment.BottomEnd).padding(end = SitaraSpacing.Gutter, bottom = bottomReserved).widthIn(300.dp, 380.dp).then(liftLayer).animateContentSize(resize), haze = haze, shape = WideDockShape, tint = dockTint, elevated = true) { mini(dockMeasure) }
+                    } else {
+                        Box(dockMeasure.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).padding(bottom = navBottomPadding)) {
+                            val isFoldedDock = folded && track != null
+                            GlassSurface(Modifier.fillMaxWidth().then(if (isFoldedDock) Modifier.graphicsLayer { translationY = liftPx.value } else Modifier).animateContentSize(resize), haze = haze, shape = DockShape, tint = dockTint, elevated = true) {
+                                if (isFoldedDock) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { navigation(accent, true); mini(Modifier.weight(1f)) }
-                                }
-                            }
-                        }
-                        else -> {
-                            Box(dockMeasure.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).padding(bottom = navBottomPadding)) {
-                                GlassSurface(Modifier.fillMaxWidth().animateContentSize(resize), haze = haze, shape = dockShape, tint = dockTint, elevated = true) {
+                                } else {
                                     Column(Modifier.fillMaxWidth()) {
-                                        if (track != null) {
-                                            Box(Modifier.fillMaxWidth().then(liftLayer)) { mini(Modifier) }
-                                            HorizontalDivider(thickness = 0.5.dp, color = railHairline)
-                                        }
+                                        if (track != null) { Box(Modifier.fillMaxWidth().then(liftLayer)) { mini(Modifier) }; HorizontalDivider(thickness = 0.5.dp, color = railHairline) }
                                         navigation(accent, false)
                                     }
                                 }
@@ -334,32 +324,30 @@ private fun DrawScope.drawSponsorMarkers(segments: List<SponsorSegment>, duratio
     if (segments.isEmpty() || duration <= 0) return
     segments.forEach { seg ->
         if (seg.endMs <= seg.startMs) return@forEach
-        val x1 = lerpX(startX, endX, (seg.startMs.toFloat() / duration).coerceIn(0f, 1f))
-        val x2 = lerpX(startX, endX, (seg.endMs.toFloat() / duration).coerceIn(0f, 1f))
+        val x1 = lerpX(startX, endX, (seg.startMs.toFloat() / duration).coerceIn(0f, 1f)); val x2 = lerpX(startX, endX, (seg.endMs.toFloat() / duration).coerceIn(0f, 1f))
         val tag = seg.category.name.uppercase()
-        val color = when {
-            "SPONSOR" in tag -> Color(0xFF4ADE80)
-            "INTRO" in tag -> Color(0xFF38BDF8)
-            "OUTRO" in tag -> Color(0xFFC084FC)
-            else -> SitaraColors.DspGold
-        }
+        val color = when { "SPONSOR" in tag -> Color(0xFF4ADE80); "INTRO" in tag -> Color(0xFF38BDF8); "OUTRO" in tag -> Color(0xFFC084FC); else -> SitaraColors.DspGold }
         drawLine(color.copy(0.76f), Offset(x1, cy), Offset(x2, cy), (strokePx * 1.15f).coerceAtLeast(3.dp.toPx()), StrokeCap.Round)
     }
 }
 
-@Composable private fun Scrubber(state: PlayerUiState, actions: PlayerActions, onSignalPath: (() -> Unit)? = null, compact: Boolean = false) {
-    var dragging by remember(state.track?.id) { mutableStateOf(false) }; var dragValue by remember(state.track?.id) { mutableFloatStateOf(0f) }
-    val dur = state.durationMs.coerceAtLeast(0); val v = if (dragging) {
-        dragValue
-    } else if (dur > 0) {
-        (state.positionMs.toFloat() / dur).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
+@Composable private fun ScrubberFrame(state: PlayerUiState, actions: PlayerActions, height: Dp, onSignalPath: (() -> Unit)?, sliderPadH: Dp = 0.dp, boxModifier: Modifier = Modifier, trackContent: @Composable BoxScope.(v: Float, dur: Long, seekable: Boolean, dragging: Boolean, widthPx: Float, rtl: Boolean) -> Unit) {
+    val tid = state.track?.id; var dragging by remember(tid) { mutableStateOf(false) }; var dragValue by remember(tid) { mutableFloatStateOf(0f) }
+    val dur = state.durationMs.coerceAtLeast(0)
+    val v = when { dragging -> dragValue; dur > 0 -> (state.positionMs.toFloat() / dur).coerceIn(0f, 1f); else -> 0f }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl; val seekable = dur > 0 && !state.failed
-    val ink = MaterialTheme.colorScheme.onSurface; val accent = MaterialTheme.colorScheme.primary; val th by animateDpAsState(if (dragging) 10.dp else 5.dp, SitaraMotion.orReduced(LocalReducedMotion.current, spring(0.62f, 420f)), label = "scrubber")
-    val h = if (compact) 30.dp else 32.dp; val label = stringResource(R.string.player_seek)
-    Box(Modifier.fillMaxWidth().height(h)) {
+    val label = stringResource(R.string.player_seek); var widthPx by remember { mutableFloatStateOf(1f) }
+    Box(boxModifier.fillMaxWidth().height(height).onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }) {
+        trackContent(v, dur, seekable, dragging, widthPx, rtl)
+        Slider(v, { dragging = true; dragValue = it }, Modifier.fillMaxWidth().then(if (sliderPadH > 0.dp) Modifier.padding(horizontal = sliderPadH) else Modifier).height(height).semantics { contentDescription = label }, enabled = seekable, onValueChangeFinished = { if (dragging && dur > 0) actions.seekTo((dragValue * dur).toLong()); dragging = false }, colors = transparentSliderColors())
+    }
+    ScrubberTimes(state, v, dur, onSignalPath)
+}
+
+@Composable private fun Scrubber(state: PlayerUiState, actions: PlayerActions, onSignalPath: (() -> Unit)? = null, compact: Boolean = false) {
+    val ink = MaterialTheme.colorScheme.onSurface; val accent = MaterialTheme.colorScheme.primary; val red = LocalReducedMotion.current
+    ScrubberFrame(state, actions, if (compact) 30.dp else 32.dp, onSignalPath) { v, dur, seekable, dragging, _, rtl ->
+        val th by animateDpAsState(if (dragging) 10.dp else 5.dp, SitaraMotion.orReduced(red, spring(0.62f, 420f)), label = "scrubber")
         Canvas(Modifier.fillMaxSize()) {
             val ins = 6.dp.toPx(); val s = if (rtl) size.width - ins else ins; val e = if (rtl) ins else size.width - ins; val cy = size.height / 2f; val t = lerpX(s, e, v); val px = th.toPx()
             drawLoopMarkers(state.loopRange, dur, s, e, size.height); drawLine(ink.copy(0.20f), Offset(s, cy), Offset(e, cy), px, StrokeCap.Round)
@@ -367,24 +355,15 @@ private fun DrawScope.drawSponsorMarkers(segments: List<SponsorSegment>, duratio
             if (v > 0f) drawLine(Brush.horizontalGradient(listOf(ink.copy(0.84f), ink), minOf(s, t), maxOf(s, t).coerceAtLeast(minOf(s, t) + 1f)), Offset(s, cy), Offset(t, cy), px, StrokeCap.Round)
             if (seekable && dragging) { val halo = px * 1.9f; drawCircle(Brush.radialGradient(listOf(accent.copy(0.45f), Color.Transparent), Offset(t, cy), halo), halo, Offset(t, cy)); drawCircle(ink, px * 0.68f, Offset(t, cy)) }
         }
-        Slider(v, { dragging = true; dragValue = it }, Modifier.fillMaxWidth().height(h).semantics { contentDescription = label }, enabled = seekable, onValueChangeFinished = { if (dragging && dur > 0) actions.seekTo((dragValue * dur).toLong()); dragging = false }, colors = transparentSliderColors())
     }
-    ScrubberTimes(state, v, dur, onSignalPath)
 }
 
 @Composable internal fun WaveformScrubber(state: PlayerUiState, actions: PlayerActions, onSignalPath: (() -> Unit)? = null) {
-    val tid = state.track?.id; var dragging by remember(tid) { mutableStateOf(false) }; var dragValue by remember(tid) { mutableFloatStateOf(0f) }
-    val dur = state.durationMs.coerceAtLeast(0); val v = if (dragging) {
-        dragValue
-    } else if (dur > 0) {
-        (state.positionMs.toFloat() / dur).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val bars = remember(tid) { waveformBars(tid) }; val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl; val ink = MaterialTheme.colorScheme.onSurface; val played = MaterialTheme.colorScheme.primary; val head = remember(played, ink) { lerp(played, ink, 0.45f) }
-    val seekable = dur > 0 && !state.failed; val label = stringResource(R.string.player_seek); val reduced = LocalReducedMotion.current; val energy = LocalAudioEnergy.current
-    val dragScale by animateFloatAsState(if (dragging) 1.24f else 1f, SitaraMotion.orReduced(reduced, SitaraMotion.smooth()), label = "waveScale"); var widthPx by remember { mutableFloatStateOf(1f) }
-    Box(Modifier.fillMaxWidth().height(48.dp).onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }.testTag("waveform-scrubber")) {
+    val bars = remember(state.track?.id) { waveformBars(state.track?.id) }
+    val ink = MaterialTheme.colorScheme.onSurface; val played = MaterialTheme.colorScheme.primary; val head = remember(played, ink) { lerp(played, ink, 0.45f) }
+    val reduced = LocalReducedMotion.current; val energy = LocalAudioEnergy.current
+    ScrubberFrame(state, actions, 48.dp, onSignalPath, sliderPadH = 6.dp, boxModifier = Modifier.testTag("waveform-scrubber")) { v, dur, seekable, dragging, widthPx, rtl ->
+        val dragScale by animateFloatAsState(if (dragging) 1.24f else 1f, SitaraMotion.orReduced(reduced, SitaraMotion.smooth()), label = "waveScale")
         Canvas(Modifier.fillMaxSize()) {
             val ins = 10.dp.toPx(); val span = (size.width - ins * 2f).coerceAtLeast(1f); val step = span / (bars.size - 1).coerceAtLeast(1)
             val sw = (step * 0.56f).coerceIn(2.dp.toPx(), 4.dp.toPx()); val cy = size.height / 2f; val maxH = (size.height * 0.36f).coerceAtLeast(sw)
@@ -401,9 +380,7 @@ private fun DrawScope.drawSponsorMarkers(segments: List<SponsorSegment>, duratio
             val d = LocalDensity.current; val hp = with(d) { 36.dp.toPx() }; val ip = with(d) { 10.dp.toPx() }; val cx = (ip + (widthPx - ip * 2f) * (if (rtl) 1f - v else v) - hp).coerceIn(0f, (widthPx - hp * 2f).coerceAtLeast(0f))
             Box(Modifier.align(Alignment.TopStart).offset { IntOffset(cx.roundToInt(), with(d) { (-34).dp.roundToPx() }) }) { GlassSurface(shape = CircleShape, tint = MaterialTheme.colorScheme.surfaceContainerHighest) { Text(formatDuration((v * dur).toLong()), color = ink, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) } }
         }
-        Slider(v, { dragging = true; dragValue = it }, Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(48.dp).semantics { contentDescription = label }, enabled = seekable, onValueChangeFinished = { if (dragging && dur > 0) actions.seekTo((dragValue * dur).toLong()); dragging = false }, colors = transparentSliderColors())
     }
-    ScrubberTimes(state, v, dur, onSignalPath)
 }
 
 internal fun waveformBars(trackId: String?, count: Int = WAVEFORM_BARS): FloatArray {
@@ -435,7 +412,7 @@ internal fun waveformBars(trackId: String?, count: Int = WAVEFORM_BARS): FloatAr
                 val primaryText = if (hasStream) stringResource(R.string.player_stream_format, codec, fmt.bitrateKbps) else "${path!!.bitDepthLabel} · ${formatSampleRate(path.sampleRateHz)} · ${if (path.pureBypass || path.verdict == BitExactVerdict.PURE_PASSTHROUGH) stringResource(R.string.player_quality_pure) else path.compactBadge}"
                 val suffix = if (hasStream && path != null) " · ${path.compactBadge}" else null
                 val desc = if (hasStream) stringResource(R.string.player_streaming_description, codec, fmt.bitrateKbps) else stringResource(R.string.player_signal_path_pill_description, primaryText)
-                val dot = if (path != null) verdictColor(path.verdict) else MaterialTheme.colorScheme.primary; val hl = path?.verdict == BitExactVerdict.PURE_PASSTHROUGH || state.pureBypass
+                val dot = if (path != null) verdictColor(path.verdict) else MaterialTheme.colorScheme.primary
                 val outer = if (onSignalPath != null) Modifier.defaultMinSize(SitaraSpacing.TouchTarget, SitaraSpacing.TouchTarget).tactilePressScale(0.94f).clip(CircleShape).clickable(role = Role.Button, onClick = onSignalPath).semantics { contentDescription = desc }.testTag("signal-path-pill") else Modifier.semantics { contentDescription = desc }
                 Box(outer, Alignment.Center) {
                     Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -451,6 +428,12 @@ internal fun waveformBars(trackId: String?, count: Int = WAVEFORM_BARS): FloatAr
 
 @Composable fun AudioPipelineSheet(path: AudioSignalPath, onTogglePureBypass: () -> Unit, onOpenEqualiser: () -> Unit, onDismiss: () -> Unit) =
     SitaraSheet(onDismiss) { close -> AudioPipelineContent(path, onTogglePureBypass, { close(onOpenEqualiser) }) }
+
+@Composable private fun SignalBadgeChip(label: String, color: Color, fillAlpha: Float, borderAlpha: Float, hPad: Dp, vPad: Dp, fontWeight: FontWeight? = null) =
+    Box(Modifier.clip(CircleShape).background(color.copy(fillAlpha)).border(0.5.dp, color.copy(borderAlpha), CircleShape).padding(horizontal = hPad, vertical = vPad)) {
+        Text(label, style = fontWeight?.let { MaterialTheme.typography.labelSmall.copy(fontWeight = it) } ?: MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun AudioPipelineContent(path: AudioSignalPath, onTogglePureBypass: () -> Unit, onOpenEqualiser: () -> Unit, modifier: Modifier = Modifier) {
     val red = LocalReducedMotion.current; val photon = if (red) -1f else rememberInfiniteTransition(label = "photon").animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing), AnimRepeatMode.Restart), "photon").value
@@ -462,21 +445,8 @@ internal fun waveformBars(trackId: String?, count: Int = WAVEFORM_BARS): FloatAr
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.size(8.dp).clip(CircleShape).background(accent)); Text(vt, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Text("${formatSampleRate(path.sampleRateHz)} · ${path.bitDepthLabel} · $ch", style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1, softWrap = false) }
             Text(path.verdictReason, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            val meta = listOfNotNull(
-                path.outputRoute?.label,
-                if (path.bitExactHardware) stringResource(R.string.player_bit_exact_hw) else null,
-                path.camelotKey?.let { stringResource(R.string.player_signal_key, it) },
-                path.nativeEngine,
-            )
-            if (meta.isNotEmpty()) {
-                FlowRow(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    meta.forEach { label ->
-                        Box(Modifier.clip(CircleShape).background(accent.copy(0.14f)).border(0.5.dp, accent.copy(0.28f), CircleShape).padding(horizontal = 9.dp, vertical = 4.dp)) {
-                            Text(label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
+            val meta = listOfNotNull(path.outputRoute?.label, if (path.bitExactHardware) stringResource(R.string.player_bit_exact_hw) else null, path.camelotKey?.let { stringResource(R.string.player_signal_key, it) }, path.nativeEngine)
+            if (meta.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { meta.forEach { SignalBadgeChip(it, accent, 0.14f, 0.28f, 9.dp, 4.dp, FontWeight.SemiBold) } }
         }
         SignalHeadroomMeter(path.outputGainDb, accent)
         Row(Modifier.fillMaxWidth().heightIn(min = SitaraSpacing.TouchTarget).toggleable(path.pureBypass, role = Role.Switch, onValueChange = { onTogglePureBypass() }).padding(vertical = 4.dp).testTag("pure-bypass-toggle"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -486,20 +456,20 @@ internal fun waveformBars(trackId: String?, count: Int = WAVEFORM_BARS): FloatAr
         HorizontalDivider(thickness = 0.5.dp, color = c.onSurface.copy(0.10f))
         Column(Modifier.fillMaxWidth()) { path.nodes.forEachIndexed { idx, node -> ConduitNode(node, idx, path.nodes.size, photon, accent) } }
         PillButton(stringResource(R.string.player_open_equaliser), onOpenEqualiser, Modifier.fillMaxWidth().padding(top = 4.dp).tactilePressScale(0.98f), accent = true)
-    } }
+    }
+}
 
 @Composable private fun SignalHeadroomMeter(gainDb: Float, accent: Color) = MaterialTheme.colorScheme.let { c ->
-    val dark = c.background.luminance() < 0.5f; val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-    val level = ((gainDb + 12f) / 18f).coerceIn(0.06f, 1f)
-    Column(Modifier.fillMaxWidth().clip(shape).background(c.onSurface.copy(if (dark) 0.06f else 0.04f)).border(0.5.dp, c.onSurface.copy(0.10f), shape).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val dark = c.background.luminance() < 0.5f; val level = ((gainDb + 12f) / 18f).coerceIn(0.06f, 1f)
+    Column(Modifier.fillMaxWidth().clip(HeadroomMeterShape).background(c.onSurface.copy(if (dark) 0.06f else 0.04f)).border(0.5.dp, c.onSurface.copy(0.10f), HeadroomMeterShape).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.player_signal_lufs_meter), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
             Text(formatGainDb(gainDb), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold), color = accent)
         }
         Canvas(Modifier.fillMaxWidth().height(8.dp)) {
-            val cy = size.height / 2f; val zeroX = size.width * (12f / 18f); val fillW = size.width * level
-            drawRoundRect(c.onSurface.copy(0.12f), Offset.Zero, size, androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
-            drawRoundRect(Brush.horizontalGradient(listOf(SitaraColors.PureEmerald, SitaraColors.DspGold, accent), 0f, fillW.coerceAtLeast(1f)), Offset.Zero, Size(fillW, size.height), androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
+            val zeroX = size.width * (12f / 18f); val fillW = size.width * level; val cr = CornerRadius(size.height / 2f)
+            drawRoundRect(c.onSurface.copy(0.12f), Offset.Zero, size, cr)
+            drawRoundRect(Brush.horizontalGradient(listOf(SitaraColors.PureEmerald, SitaraColors.DspGold, accent), 0f, fillW.coerceAtLeast(1f)), Offset.Zero, Size(fillW, size.height), cr)
             drawLine(c.onSurface.copy(0.45f), Offset(zeroX, 0f), Offset(zeroX, size.height), 1.5.dp.toPx(), StrokeCap.Round)
         }
     }
@@ -515,19 +485,14 @@ internal fun waveformBars(trackId: String?, count: Int = WAVEFORM_BARS): FloatAr
         if (index < total - 1) drawLine(l, Offset(cx, (cy + r + 2.dp.toPx()).coerceAtMost(size.height)), Offset(cx, size.height), 2.dp.toPx(), StrokeCap.Round)
         if (photonProgress >= 0f && total > 0) { val t = photonProgress * total - index; if (t in 0f..1f) { val p = Offset(cx, size.height * t); val g = 10.dp.toPx(); drawCircle(Brush.radialGradient(listOf(photonColor.copy(0.85f), Color.Transparent), p, g), g, p); drawCircle(Color.White, 2.5.dp.toPx(), p) } }
         drawCircle(sc.copy(0.18f), r + 3.dp.toPx(), Offset(cx, cy)); drawCircle(sc, r, Offset(cx, cy), style = Stroke(1.6.dp.toPx())); drawCircle(sc, 2.5.dp.toPx(), Offset(cx, cy))
-    }) { Column(Modifier.fillMaxWidth().padding(start = 34.dp, top = 6.dp, bottom = if (index < total - 1) 10.dp else 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(stringResource(R.string.player_signal_step, index + 1, node.title), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Text(sl, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = sc, maxLines = 1) }
-        Text(node.detail, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-        if (node.activeBadges.isNotEmpty()) {
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                node.activeBadges.forEach { badge ->
-                    Box(Modifier.clip(CircleShape).background(sc.copy(0.12f)).border(0.5.dp, sc.copy(0.24f), CircleShape).padding(horizontal = 8.dp, vertical = 3.dp)) {
-                        Text(badge, style = MaterialTheme.typography.labelSmall, color = sc, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
+    }) {
+        Column(Modifier.fillMaxWidth().padding(start = 34.dp, top = 6.dp, bottom = if (index < total - 1) 10.dp else 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(stringResource(R.string.player_signal_step, index + 1, node.title), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Text(sl, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = sc, maxLines = 1) }
+            Text(node.detail, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            if (node.activeBadges.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { node.activeBadges.forEach { SignalBadgeChip(it, sc, 0.12f, 0.24f, 8.dp, 3.dp) } }
         }
-    } } }
+    }
+}
 
 internal fun verdictColor(verdict: BitExactVerdict) = if (verdict == BitExactVerdict.PURE_PASSTHROUGH) SitaraColors.PureEmerald else SitaraColors.DspGold
 internal fun formatSampleRate(hz: Int) = if (hz % 1_000 == 0) "${hz / 1_000} kHz" else String.format(Locale.US, "%.1f kHz", hz / 1_000.0)
@@ -550,7 +515,8 @@ private fun formatGainDb(gainDb: Float) = (if (gainDb > -0.05f && gainDb < 0.05f
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { if (state.upNext.isEmpty()) Text(stringResource(R.string.player_queue_end), color = mutedInk, modifier = Modifier.padding(24.dp)) else UpNextList(state.upNext, state.upNextFromRadio, actions, remove, Modifier.fillMaxSize()); SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) }
         PlayerControls(state, actions, Modifier.padding(horizontal = 20.dp, vertical = 6.dp), onTuning, onSleepTimer, onSignalPath = onSignalPath)
-    } }
+    }
+}
 
 @Composable private fun UpNextList(upNext: List<Track>, fromRadio: Int, actions: PlayerActions, onRemove: (Int, Track) -> Unit, modifier: Modifier) {
     var order by remember(upNext) { mutableStateOf(upNext) }; val radio = fromRadio.coerceIn(0, order.size); val ownR = rememberReorderState(); val radioR = rememberReorderState(); val remAct = stringResource(R.string.player_remove_from_queue); val mutedInk = MaterialTheme.colorScheme.onSurfaceVariant
@@ -561,7 +527,8 @@ private fun formatGainDb(gainDb: Float) = (if (gainDb > -0.05f && gainDb < 0.05f
     LazyColumn(modifier.testTag("up-next")) {
         part(0, order.size - radio, ownR)
         if (radio > 0) { item("radio-heading") { Text(stringResource(R.string.player_up_next_from_radio), style = MaterialTheme.typography.titleSmall, color = mutedInk, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp).semantics { heading() }) }; part(order.size - radio, radio, radioR) }
-    } }
+    }
+}
 
 @Composable private fun QueueRow(track: Track, onPlay: () -> Unit, onRemove: () -> Unit, row: Modifier, handle: Modifier) {
     val scope = rememberCoroutineScope(); val red = LocalReducedMotion.current; var swipe by remember { mutableFloatStateOf(0f) }; val rm by rememberUpdatedState(onRemove)

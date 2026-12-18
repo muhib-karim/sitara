@@ -1,0 +1,48 @@
+{
+  "name": "Sitara Official Source",
+  "subtitle": "Open-source Carbon Studio music player with Rust DSP & 6-script karaoke",
+  "description": "Official AltStore & SideStore distribution feed for Sitara (GPL-3.0) on iPhone and iPad.",
+  "iconURL": "https://muhib-karim.github.io/sitara/assets/icon-512.png",
+  "headerURL": "https://muhib-karim.github.io/sitara/assets/brand/banner.png",
+  "website": "https://muhib-karim.github.io/sitara/",
+  "tintColor": "#F5B841",
+  "featuredApps": [
+    "app.sitara.music.ios"
+  ],
+  "apps": [
+    {
+      "name": "Sitara",
+      "bundleIdentifier": "app.sitara.music.ios",
+      "developerName": "Muhib Karim (Sitara Open Source)",
+      "subtitle": "Reference Sound. Every Screen.",
+      "localizedDescription": "Native SwiftUI + Metal Carbon Studio music player powered by a shared Rust XCFramework core: 10-band EQ + AutoEQ profiles, Pure Direct bypass, LR4 vocal reduction, Bauer crossfeed, SponsorBlock skip, offline 6-script karaoke transliteration, and zero telemetry under GNU GPL-3.0.",
+      "iconURL": "https://muhib-karim.github.io/sitara/assets/icon-512.png",
+      "tintColor": "#F5B841",
+      "category": "music",
+      "screenshots": [
+        "https://muhib-karim.github.io/sitara/screenshots/ios_home_dark.png",
+        "https://muhib-karim.github.io/sitara/screenshots/ios_player_dark.png",
+        "https://muhib-karim.github.io/sitara/screenshots/ios_signal_path_dark.png",
+        "https://muhib-karim.github.io/sitara/screenshots/ios_lyrics_bn_dark.png",
+        "https://muhib-karim.github.io/sitara/screenshots/ios_settings_light.png"
+      ],
+      "versions": [
+        {
+          "version": "7.0.0",
+          "buildVersion": "70",
+          "date": "2026-12-18",
+          "localizedDescription": "Initial native iOS & iPadOS flagship release built on Rust SitaraCore XCFramework, Metal shaders, AVAudioEngine, and Carbon Studio UI.",
+          "downloadURL": "https://github.com/muhib-karim/sitara/releases/download/v7.0.0/Sitara-v7.0.0-unsigned.ipa",
+          "size": 1687457,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "Sitara uses your local Wi-Fi network for optional LAN remote control and synced playback."
+        }
+      }
+    }
+  ]
+}

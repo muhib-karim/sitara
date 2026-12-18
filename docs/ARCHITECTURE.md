@@ -2,7 +2,7 @@
 
 This document describes how Sitara is put together: the module map, how data moves from a music source to the screen, how playback is wired to Media3, how stream lookups fall back, and how the code is tested and shipped.
 
-> Status: **v6.0.0 (`27,060` strict `main` lines across `89` files + `7,301` Rust lines + `23,531` Kotlin test lines)**. Shared pure-Kotlin domain/source modules plus the fat-LTO Rust acceleration core (`rust/sitara-core`: `308,443 B` Binaryen v122 `-O4` SIMD128 WASM and stripped JNI `.so`/`.dll` libraries for Android `arm64-v8a`/`armeabi-v7a`/`x86_64`, Linux `x86_64`, and Windows `x86_64`) power **Android & Tablet** (`:app`, `6.4 MiB` R8 APK), **Android TV Leanback** (`SitaraTvActivity` / `SitaraTvShell`), **Desktop & Big-Picture TV** (`:desktop` for macOS/Windows/Linux with `mpv` JSON-IPC + Windows named pipe + `DesktopTvMode` + `DesktopDiscordRpc` + `DesktopSponsorBlock`), **Homepage & Web Studio PWA** (`site/studio/`, `sitara-studio-v9`), and the **Smart TV 10-Foot Web App** (`site/tv/`). Visual language: **Carbon Studio** (`#08080A` / `#111114`) & **Archival Gallery Paper** (`#F6F5F2` / `#FFFFFF`) with `10` deterministic `512x512` editorial photographs and `32/32` Visual QA PASS. See [PROJECT_BRAIN.md](PROJECT_BRAIN.md) and [REPORT_v600.md](reports/REPORT_v600.md).
+> Status: **v7.0.0 across eight platforms**. Shared pure-Kotlin domain/source modules plus the Rust acceleration core (`rust/sitara-core`: `4,480` src LOC, `317,250 B` Binaryen v134 `-O4 --enable-simd` WASM, universal Apple `SitaraCore.xcframework` with `SitaraCoreFFI` C-ABI, and stripped 16 KB-aligned JNI `.so`/`.dll` libraries) power **Native iOS & iPadOS** (`ios/Sitara`, `5,479` Swift+Metal LOC), **Android & Tablet & Auto** (`:app`, `versionCode = 70`), **Android TV Leanback** (`SitaraTvActivity` / `SitaraTvShell`), **Desktop & Big-Picture TV** (`:desktop` for macOS/Windows/Linux with `mpv` JSON-IPC + Windows named pipe + `DesktopTvMode` + `DesktopDiscordRpc` + `DesktopSponsorBlock`), **Homepage & Web Studio PWA** (`site/studio/`, `sitara-studio-v11`), and the **Smart TV 10-Foot Web App** (`site/tv/`). Visual language: [`DESIGN.md`](../DESIGN.md) **Carbon Studio** (`#0E0F12` / `#131417` / `#181A1F`) & **Archival Gallery Paper** (`#FBF9F5` / `#F3F1EC` / `#FFFFFF`) with `10` deterministic `512x512` editorial photographs. See [PROJECT_BRAIN.md](PROJECT_BRAIN.md) and [REPORT_v700.md](reports/REPORT_v700.md).
 
 ## Goals
 
@@ -15,10 +15,11 @@ This document describes how Sitara is put together: the module map, how data mov
 
 | Module | Kind | Responsibility |
 | --- | --- | --- |
-| `:app` | Android & Android TV application | Mobile/tablet shell (`SitaraActivity`, `SitaraShell`), **Android TV Leanback** D-Pad shell (`SitaraTvActivity`, `SitaraTvShell`), adaptive tablet navigation rail & shelf clearance, dependency wiring (`LibraryContent` for Android Auto, imports, stream quality & signal path synthesis), Glance widget (`widget/`), and `10` debug photographic covers (`app/src/debug/assets/covers/`, excluded from release APKs) |
-| `:desktop` | Compose Multiplatform Desktop (`6.0.0`) | Native macOS / Windows / Linux 3-pane Carbon Studio workstation (`SitaraDesktopMain`, `DesktopUi`, `DesktopStage`, `DesktopTheme`), **Big-Picture TV Mode** (`DesktopTvMode`), SkSL shader optics (`DesktopShaders`), `mpv` Unix socket + Windows named pipe audio bridge (`DesktopAudioBridge`), `AutoEqProfile`, `DesktopSponsorBlock`, `DesktopDiscordRpc`, pure-Skia Poster & Taste DNA exporter (`DesktopPosterExporter`), `Cmd/Ctrl+K` native JNI command palette (`490,165.4×` 100k speedup), deterministic 2× Retina renderer (`DesktopScreenshotHarness` outputting `7` PNGs incl. `desktop_tv_bigpicture.png`) |
-| `site/`, `site/studio/` & `site/tv/` | Static Homepage, Web Studio PWA & Smart TV Web | GitHub Pages showcase (`site/`), installable WebGL2 (`#version 300 es`, `shader.js`) + Web Audio API Studio PWA (`studio.js`, `poster.js`, `sitara-core-bridge.js`, `pkg/sitara_core_bg.wasm`, `sw.js` `sitara-studio-v9`), and dedicated `site/tv/` (`index.html`, `tv.css`, `tv.js`) 10-foot D-Pad & Gamepad Smart TV web interface sharing `site/glass.css`, `site/shared.js`, DOM-aligned EQ curve centers, self-hosted `Inter` webfonts (`site/assets/fonts/`), and `10` `512x512` editorial photographs (`site/assets/covers/`) |
-| `rust/sitara-core` | Fat-LTO Rust (JNI + C-ABI + SIMD128 WASM) | Native & Binaryen v122 `-O4` WASM acceleration core (`308,443 B` `sitara_core_bg.wasm`, stripped `libsitara_core.so` for Android ABIs & Linux x64, Windows `sitara_core.dll`, C header `include/sitara_core.h`) for `LibraryIndex::from_packed_records` (`490,165.4×` OpenJDK 21 JNI / `2,513.12×` WASM 100k search), `StudioDspChain`, OKLCH palette extraction, 6-script zero-alloc transliteration, Goertzel Camelot key + BPM, 4× True Peak + LR4 `190 Hz` Sitara Sing & Bauer Crossfeed, Radix-2 FFT + LUFS, and LRC/TTML binary lookup with 100%-parity JS fallback |
+| `ios/Sitara` | Native iOS & iPadOS (`7.0.0`) | Swift 5.9 + SwiftUI + Metal `AtmosphereShader` + `AVAudioEngine` / `AVPlayer` flagship (`app.sitara.music`) consuming `SitaraCore.xcframework` (`SitaraCoreFFI`), 15 Hz zero-alloc FFT/Camelot tap, iPhone floating dock & iPad `NavigationSplitView`, 10-band EQ + AutoEQ, Bauer Crossfeed, Sitara Sing, SponsorBlock, 6-script offline lyrics, `ImageRenderer` Poster Studio, Taste DNA, Backup v2 JSON, and AltStore source (`site/altstore.json`) |
+| `:app` | Android & Android TV application (`7.0.0`) | Mobile/tablet shell (`SitaraActivity`, `SitaraShell`), **Android TV Leanback** D-Pad shell (`SitaraTvActivity`, `SitaraTvShell`), adaptive tablet navigation rail & shelf clearance, dependency wiring (`LibraryContent` for Android Auto, imports, stream quality & signal path synthesis), Glance widget (`widget/`), and `10` debug photographic covers (`app/src/debug/assets/covers/`, excluded from release APKs) |
+| `:desktop` | Compose Multiplatform Desktop (`7.0.0`) | Native macOS / Windows / Linux 3-pane Carbon Studio workstation (`SitaraDesktopMain`, `DesktopUi`, `DesktopStage`, `DesktopTheme`), **Big-Picture TV Mode** (`DesktopTvMode`), SkSL shader optics (`DesktopShaders`), `mpv` Unix socket + Windows named pipe audio bridge (`DesktopAudioBridge`), `AutoEqProfile`, `DesktopSponsorBlock`, `DesktopDiscordRpc`, pure-Skia Poster & Taste DNA exporter (`DesktopPosterExporter`), `Cmd/Ctrl+K` native JNI command palette, deterministic 2× Retina renderer (`DesktopScreenshotHarness` outputting `7` PNGs incl. `desktop_tv_bigpicture.png`) |
+| `site/`, `site/studio/` & `site/tv/` | Static Homepage, Web Studio PWA & Smart TV Web | GitHub Pages showcase (`site/`), installable WebGL2 (`#version 300 es`, `shader.js`) + Web Audio API Studio PWA (`studio.js`, `poster.js`, `sitara-core-bridge.js`, `pkg/sitara_core_bg.wasm`, `sw.js` `sitara-studio-v11`), AltStore feed (`site/altstore.json`), and dedicated `site/tv/` (`index.html`, `tv.css`, `tv.js`) 10-foot D-Pad & Gamepad Smart TV web interface sharing `site/glass.css`, `site/shared.js`, visibility/reduced-motion loop pausing, DOM-aligned EQ curve centers, self-hosted `Inter` webfonts (`site/assets/fonts/`), and `10` `512x512` editorial photographs (`site/assets/covers/`) |
+| `rust/sitara-core` | Rust Core (`7.0.0`: C-ABI + JNI + SIMD128 WASM) | Native & Binaryen v134 `-O4` WASM acceleration core (`317,250 B` `sitara_core_bg.wasm`, `SitaraCore.xcframework`, stripped 16 KB-aligned `libsitara_core.so` for Android ABIs & Linux x64, Windows `sitara_core.dll`, C header `include/sitara_core.h`) for flat CSR 3-gram search (`5.89 µs` 10k / `7,203.55×`, `6.44 µs` 100k), `StudioDspChain`, `const` LUT OKLCH palette extraction (`36.81 µs`), 6-script zero-alloc transliteration, Goertzel Camelot key + BPM, 4× True Peak + LR4 `190 Hz` Sitara Sing & Bauer Crossfeed, Radix-2 FFT + LUFS, and zero-copy LRC/TTML parsing |
 | `:core:model` | Pure Kotlin | Domain types: `Track`, `Album`, `Artist`, `Playlist`, `Queue`, `LyricsLine`, `LyricsWord`, duet alignment; `AutoEqProfile`, `AudioOutputRoute`, `PlayerArtStyle`, `SponsorCategory`, `SponsorSegment`; `SurfaceMaterial`, `CrossfeedMode`, `LoopRange`, `HarmonicKey` + `harmonicCompatibility`; `AudioSignalPath`, `SignalNode`, `BitExactVerdict`; `SonicDna`; `Listen`, `StatsRange`, `ListeningStats` |
 | `:core:common` | Pure Kotlin | `SitaraNativeCore` JNI loader + pure-Kotlin fallback, `OklchPalette`, result types, coroutine dispatchers, time/formatting helpers, `FuzzySearch`, `InstantCatalogueCache` (single-flight LRU + SWR) |
 | `:core:data` | Android library | DataStore-backed settings (theme, motion, sound, `pureBypass`, Wi-Fi-only downloads, search/library prefs); `LibraryStore` (Room, schema exported to `core/data/schemas`) for likes, history, stats, saved albums/artists, playlists, queue, lyrics cache, volume trims, scrobble outbox with Keystore-sealed tokens (`scrobble/`), resumable playlist imports (`imports/`), local audio index (`local/`), versioned JSON backups (`backup/`), tagged Opus/MP4 + `.lrc` export (`export/`), and automix beats (`beats/`) |
@@ -42,10 +43,11 @@ Arrows point from a module to the modules it depends on (direct project dependen
 
 ```mermaid
 graph TD
-    app[":app (Android)"]
+    ios["ios/Sitara (SwiftUI + Metal)"]
+    app[":app (Android & TV)"]
     desktop[":desktop (macOS / Windows / Linux)"]
-    web["site/studio (WebGL2 PWA)"]
-    rust["rust/sitara-core (JNI + C-ABI + SIMD128 WASM)"]
+    web["site/studio & site/tv (WebGL2 PWA)"]
+    rust["rust/sitara-core (C-ABI + JNI + SIMD128 WASM)"]
 
     subgraph feature
         home[":feature:home"]
@@ -72,6 +74,7 @@ graph TD
         spotify[":source:spotify"]
     end
 
+    ios -.->|C-ABI SitaraCoreFFI| rust
     app --> home & search & library & fplayer & settings
     app --> cplayer & data & youtube & lyrics & scrobble & spotify & common
     app -. debug and tests .-> fake
@@ -479,8 +482,9 @@ flowchart LR
 
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
-| `ci.yml` | Pull request & manual dispatch | `ktlint`, all 8 Web JS checks + `bench_parity.mjs` parity check, unit tests (`946` module + `23` Desktop + `515` Android `:app`), Roborazzi verification (`204` baselines), `assembleDebug` & Desktop JAR artifact |
-| `release.yml` | Tags matching `v*` | Verifies Rust crate tests (`--release` + `--features wasm`), builds Android release APK + WASM bundle + `SHA256SUMS`, creates GitHub Release, then compiles per-OS native Rust JNI + Linux `.deb`, macOS `.dmg`, Windows `.msi`, and Desktop Uber JARs |
+| `ci.yml` | Pull request & manual dispatch | `ktlint`, all 8 Web JS checks + `bench_parity.mjs` parity check, unit tests (non-desktop + Desktop + Android `:app`), Roborazzi verification (`204` baselines), `assembleDebug`, Desktop JAR, and `macos-15` Rust XCFramework + `SitaraCoreTests` + `Sitara-unsigned.ipa` |
+| `end-user-agents.yml` | Pull request, `main`, release & manual dispatch | Autonomous cloud UX persona testing across Desktop (`runDesktopUxAgent`), Web Homepage, Web Studio PWA, Smart TV Web, Android Phone/Tablet/TV emulators, and iOS/iPadOS simulators with governance gate |
+| `release.yml` | Tags matching `v*` | Verifies Rust crate tests (`--release` + `--features wasm`), builds Android release APK + WASM bundle + `SHA256SUMS`, creates GitHub Release, then compiles `macos-15` `.ipa`/`.xcframework` and per-OS native Rust JNI + Linux `.deb`, macOS `.dmg`, Windows `.msi`, and Desktop Uber JARs |
 | `pages.yml` | Push to `main` & manual dispatch (plus `gh-pages` branch mirror) | Publishes `site/` (Homepage, Web Studio PWA, and Smart TV `site/tv/`) to GitHub Pages, copying in `docs/assets` and `docs/screenshots` |
 | `gitleaks.yml` | Pull request & manual dispatch | Scans for committed secrets |
 | `device-screens.yml` | Pull request & manual dispatch | Runs API 34 emulator screenshots & performance profile checks |

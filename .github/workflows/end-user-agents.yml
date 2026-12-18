@@ -21,7 +21,7 @@ on:
       surfaces:
         description: Surfaces to exercise
         type: choice
-        options: [all, web, android, android-tv, desktop]
+        options: [all, web, android, android-tv, desktop, ios]
         default: all
         required: true
 
@@ -49,8 +49,10 @@ jobs:
       run_android: ${{ steps.plan.outputs.run_android }}
       run_android_tv: ${{ steps.plan.outputs.run_android_tv }}
       run_desktop: ${{ steps.plan.outputs.run_desktop }}
+      run_ios: ${{ steps.plan.outputs.run_ios }}
       web_matrix: ${{ steps.plan.outputs.web_matrix }}
       android_matrix: ${{ steps.plan.outputs.android_matrix }}
+      ios_matrix: ${{ steps.plan.outputs.ios_matrix }}
       expected_surfaces: ${{ steps.plan.outputs.expected_surfaces }}
     steps:
       - uses: actions/checkout@v5
@@ -74,6 +76,7 @@ jobs:
           const wantAndroid = surfacesOpt === "all" || surfacesOpt === "android";
           const wantTv = surfacesOpt === "all" || surfacesOpt === "android-tv";
           const wantDesktop = surfacesOpt === "all" || surfacesOpt === "desktop";
+          const wantIos = surfacesOpt === "all" || surfacesOpt === "ios";
 
           const pick = (fn) => catalog.personas
             .filter((p) => fn(p) && (mode === "full" || p.tier === "pr"))
@@ -87,6 +90,7 @@ jobs:
             }));
           const webList = wantWeb ? pick((p) => p.surface.startsWith("web-")) : [];
           const androidList = wantAndroid ? pick((p) => p.surface === "android-phone" || p.surface === "android-tablet") : [];
+          const iosList = wantIos ? pick((p) => p.surface.startsWith("ios-")) : [];
 
           const expected = new Set();
           for (const p of webList) expected.add(p.surface);
@@ -97,12 +101,16 @@ jobs:
             expected.add("desktop-macos");
             expected.add("desktop-windows");
           }
+          for (const p of iosList) expected.add(p.surface);
 
           // Ensure GitHub Actions matrix.include never receives an empty array even when skipped via job `if`.
           const safeWebMatrix = webList.length ? webList : [{ id: "noop", surface: "web-home", browser: "chromium" }];
           const safeAndroidMatrix = androidList.length
             ? androidList
             : [{ id: "noop", surface: "android-phone", device: "pixel_6", apiLevel: 34, target: "google_apis" }];
+          const safeIosMatrix = iosList.length
+            ? iosList
+            : [{ id: "noop", surface: "ios-iphone", device: "iPhone" }];
 
           const out = [
             `mode=${mode}`,
@@ -111,8 +119,10 @@ jobs:
             `run_android=${androidList.length > 0}`,
             `run_android_tv=${wantTv}`,
             `run_desktop=${wantDesktop}`,
+            `run_ios=${iosList.length > 0}`,
             `web_matrix=${JSON.stringify(safeWebMatrix)}`,
             `android_matrix=${JSON.stringify(safeAndroidMatrix)}`,
+            `ios_matrix=${JSON.stringify(safeIosMatrix)}`,
             `expected_surfaces=${[...expected].join(",")}`,
           ].join("\n");
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `${out}\n`);
@@ -413,9 +423,56 @@ jobs:
           path: artifacts/ux-agents/desktop-${{ matrix.label }}/
           if-no-files-found: ignore
 
+  ios-agents:
+    name: iOS UX (${{ matrix.id }})
+    needs: plan-matrix
+    if: ${{ !cancelled() && needs.plan-matrix.outputs.run_ios == 'true' }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan-matrix.outputs.ios_matrix) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install UX agent Node dependencies
+        run: npm install --prefix tests/ux-agents --no-audit --no-fund
+      - name: Install XcodeGen & Rust iOS targets
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          rustup default stable
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - name: Build Rust SitaraCore XCFramework & generate Xcode project
+        run: |
+          bash ios/scripts/build-rust-xcframework.sh
+          xcodegen generate --spec ios/project.yml --project ios
+      - name: Run autonomous iOS/iPadOS simulator persona agent
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          UX_AGENT_MODEL: ${{ vars.UX_AGENT_MODEL }}
+        run: |
+          node tests/ux-agents/ios-agent.mjs \
+            --persona "${{ matrix.id }}" \
+            --out-dir "artifacts/ux-agents/${{ matrix.id }}"
+      - name: Upload iOS UX evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          retention-days: 14
+          name: ux-evidence-ios-${{ matrix.id }}
+          path: artifacts/ux-agents/${{ matrix.id }}/
+          if-no-files-found: ignore
+
   triage-and-gate:
     name: Cross-surface triage & governance gate
-    needs: [plan-matrix, web-agents, android-agents, android-tv-agent, desktop-agents]
+    needs: [plan-matrix, web-agents, android-agents, android-tv-agent, desktop-agents, ios-agents]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 15

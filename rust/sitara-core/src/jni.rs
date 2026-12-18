@@ -10,7 +10,7 @@ use std::sync::Mutex;
 
 use crate::dsp::{StreamingDsp, StudioDspChain, VocalCrossfeedProcessor, STUDIO_EQ_BAND_COUNT};
 use crate::palette::extract_oklch_palette;
-use crate::search::{normalize_fold, score_track, LibraryIndex, SearchScratch};
+use crate::search::{normalize_fold, scale_hit_score, score_track, LibraryIndex, SearchScratch};
 use crate::translit::transliterate_text;
 
 pub type JByte = i8;
@@ -37,7 +37,6 @@ pub struct JniNativeInterface {
 /// `JNIEnv *` is a pointer to `const struct JNINativeInterface_ *`.
 pub type JniEnv = *const *const JniNativeInterface;
 
-// Verified indices in `struct JNINativeInterface_` (`jni.h`):
 #[allow(dead_code)]
 const SLOT_FIND_CLASS: usize = 6;
 const SLOT_NEW_STRING_UTF: usize = 167;
@@ -59,8 +58,7 @@ struct NativeLibraryEntry {
     scratch: SearchScratch,
 }
 
-static JNI_SING_PROCESSOR: Mutex<VocalCrossfeedProcessor> =
-    Mutex::new(VocalCrossfeedProcessor::new());
+static JNI_SING_PROCESSOR: Mutex<VocalCrossfeedProcessor> = Mutex::new(VocalCrossfeedProcessor::new());
 static JNI_STUDIO_DSP: Mutex<StudioDspChain> = Mutex::new(StudioDspChain::new());
 static JNI_SPECTRUM_DSP: Mutex<StudioDspChain> = Mutex::new(StudioDspChain::new());
 static NEXT_LIBRARY_HANDLE: AtomicI64 = AtomicI64::new(1);
@@ -79,6 +77,11 @@ type FnSetIntArrayRegion = unsafe extern "system" fn(JniEnv, JIntArray, JSize, J
 type FnSetFloatArrayRegion = unsafe extern "system" fn(JniEnv, JFloatArray, JSize, JSize, *const JFloat);
 
 #[inline]
+fn lock_unpoison<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+#[inline]
 unsafe fn jni_slot(env: JniEnv, slot: usize) -> Option<*const c_void> {
     if env.is_null() {
         return None;
@@ -91,19 +94,21 @@ unsafe fn jni_slot(env: JniEnv, slot: usize) -> Option<*const c_void> {
     if ptr.is_null() { None } else { Some(ptr) }
 }
 
+macro_rules! jni_fn {
+    ($env:expr, $slot:expr, $ty:ty) => {
+        std::mem::transmute::<*const c_void, $ty>(jni_slot($env, $slot)?)
+    };
+}
+
 unsafe fn jstring_to_string(env: JniEnv, jstr: JString) -> String {
     if jstr.is_null() {
         return String::new();
     }
-    let Some(get_ptr) = jni_slot(env, SLOT_GET_STRING_UTF_CHARS) else {
+    let (Some(get_p), Some(rel_p)) = (jni_slot(env, SLOT_GET_STRING_UTF_CHARS), jni_slot(env, SLOT_RELEASE_STRING_UTF_CHARS)) else {
         return String::new();
     };
-    let Some(rel_ptr) = jni_slot(env, SLOT_RELEASE_STRING_UTF_CHARS) else {
-        return String::new();
-    };
-    let get_fn: FnGetStringUtfChars = std::mem::transmute(get_ptr);
-    let rel_fn: FnReleaseStringUtfChars = std::mem::transmute(rel_ptr);
-
+    let get_fn: FnGetStringUtfChars = std::mem::transmute(get_p);
+    let rel_fn: FnReleaseStringUtfChars = std::mem::transmute(rel_p);
     let mut is_copy: JBoolean = 0;
     let chars = get_fn(env, jstr, &mut is_copy);
     if chars.is_null() {
@@ -119,24 +124,33 @@ unsafe fn jstring_to_string(env: JniEnv, jstr: JString) -> String {
 }
 
 unsafe fn string_to_jstring(env: JniEnv, text: &str) -> JString {
-    let Some(new_ptr) = jni_slot(env, SLOT_NEW_STRING_UTF) else {
+    let Some(new_p) = jni_slot(env, SLOT_NEW_STRING_UTF) else {
         return std::ptr::null_mut();
     };
-    let new_fn: FnNewStringUtf = std::mem::transmute(new_ptr);
+    let new_fn: FnNewStringUtf = std::mem::transmute(new_p);
+    if text.is_ascii() && !text.as_bytes().contains(&0) {
+        if text.len() < 512 {
+            let mut stack = [0u8; 512];
+            stack[..text.len()].copy_from_slice(text.as_bytes());
+            stack[text.len()] = 0;
+            return new_fn(env, stack.as_ptr().cast());
+        }
+        let mut buf = Vec::with_capacity(text.len() + 1);
+        buf.extend_from_slice(text.as_bytes());
+        buf.push(0);
+        return new_fn(env, buf.as_ptr().cast());
+    }
     let mut mutf8 = Vec::with_capacity(text.len() + 4);
     for ch in text.chars() {
         let code = ch as u32;
         if code == 0 {
-            mutf8.push(0xC0);
-            mutf8.push(0x80);
+            mutf8.extend_from_slice(&[0xC0, 0x80]);
         } else if code <= 0xFFFF {
             let mut buf = [0u8; 4];
             mutf8.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
         } else {
             let u = code - 0x1_0000;
-            let hi = 0xD800 + (u >> 10);
-            let lo = 0xDC00 + (u & 0x3FF);
-            for cp in [hi, lo] {
+            for cp in [0xD800 + (u >> 10), 0xDC00 + (u & 0x3FF)] {
                 mutf8.push((0xE0 | (cp >> 12)) as u8);
                 mutf8.push((0x80 | ((cp >> 6) & 0x3F)) as u8);
                 mutf8.push((0x80 | (cp & 0x3F)) as u8);
@@ -156,21 +170,19 @@ fn decode_mutf8(bytes: &[u8]) -> String {
             out.push(b0 as char);
             i += 1;
         } else if (b0 & 0xE0) == 0xC0 && i + 1 < bytes.len() {
-            let b1 = bytes[i + 1];
-            let cp = (((b0 & 0x1F) as u32) << 6) | ((b1 & 0x3F) as u32);
+            let cp = (((b0 & 0x1F) as u32) << 6) | ((bytes[i + 1] & 0x3F) as u32);
             out.push(char::from_u32(cp).unwrap_or('\u{FFFD}'));
             i += 2;
         } else if (b0 & 0xF0) == 0xE0 && i + 2 < bytes.len() {
-            let b1 = bytes[i + 1];
-            let b2 = bytes[i + 2];
-            let cp = (((b0 & 0x0F) as u32) << 12) | (((b1 & 0x3F) as u32) << 6) | ((b2 & 0x3F) as u32);
+            let cp = (((b0 & 0x0F) as u32) << 12)
+                | (((bytes[i + 1] & 0x3F) as u32) << 6)
+                | ((bytes[i + 2] & 0x3F) as u32);
             if (0xD800..=0xDBFF).contains(&cp) && i + 5 < bytes.len() && (bytes[i + 3] & 0xF0) == 0xE0 {
                 let lo = (((bytes[i + 3] & 0x0F) as u32) << 12)
                     | (((bytes[i + 4] & 0x3F) as u32) << 6)
                     | ((bytes[i + 5] & 0x3F) as u32);
                 if (0xDC00..=0xDFFF).contains(&lo) {
-                    let full = 0x1_0000 + (((cp - 0xD800) << 10) | (lo - 0xDC00));
-                    out.push(char::from_u32(full).unwrap_or('\u{FFFD}'));
+                    out.push(char::from_u32(0x1_0000 + (((cp - 0xD800) << 10) | (lo - 0xDC00))).unwrap_or('\u{FFFD}'));
                     i += 6;
                     continue;
                 }
@@ -183,6 +195,52 @@ fn decode_mutf8(bytes: &[u8]) -> String {
         }
     }
     out
+}
+
+unsafe fn with_float_buf<R>(
+    env: JniEnv,
+    arr: JFloatArray,
+    needed: usize,
+    write_back: bool,
+    f: impl FnOnce(&mut [f32]) -> R,
+) -> Option<R> {
+    if env.is_null() || arr.is_null() || needed == 0 || needed > 16 * 1024 * 1024 {
+        return None;
+    }
+    let len_fn = jni_fn!(env, SLOT_GET_ARRAY_LENGTH, FnGetArrayLength);
+    let get_f = jni_fn!(env, SLOT_GET_FLOAT_ARRAY_REGION, FnGetFloatArrayRegion);
+    let set_f = if write_back { Some(jni_fn!(env, SLOT_SET_FLOAT_ARRAY_REGION, FnSetFloatArrayRegion)) } else { None };
+    let arr_len = len_fn(env, arr);
+    if arr_len <= 0 || (arr_len as usize) < needed {
+        return None;
+    }
+    let mut stack_buf = [0.0f32; 2048];
+    let mut heap_buf = Vec::new();
+    let buf: &mut [f32] = if needed <= stack_buf.len() {
+        &mut stack_buf[..needed]
+    } else {
+        heap_buf.resize(needed, 0.0);
+        heap_buf.as_mut_slice()
+    };
+    get_f(env, arr, 0, needed as JSize, buf.as_mut_ptr());
+    let res = f(buf);
+    if let Some(sf) = set_f {
+        sf(env, arr, 0, needed as JSize, buf.as_ptr());
+    }
+    Some(res)
+}
+
+unsafe fn new_int_array_from(env: JniEnv, vals: &[JInt]) -> Option<JIntArray> {
+    let new_arr = jni_fn!(env, SLOT_NEW_INT_ARRAY, FnNewIntArray);
+    let arr = new_arr(env, vals.len() as JSize);
+    if arr.is_null() {
+        return None;
+    }
+    if !vals.is_empty() {
+        let set_reg = jni_fn!(env, SLOT_SET_INT_ARRAY_REGION, FnSetIntArrayRegion);
+        set_reg(env, arr, 0, vals.len() as JSize, vals.as_ptr());
+    }
+    Some(arr)
 }
 
 /// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
@@ -202,12 +260,13 @@ pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore
     if env.is_null() {
         return 0.0;
     }
-    let q = jstring_to_string(env, query);
-    let t = jstring_to_string(env, title);
-    let a = jstring_to_string(env, artist);
-    let al = jstring_to_string(env, album);
-    let q_norm = normalize_fold(&q);
-    score_track(&q_norm, &t, &a, &al)
+    let q_norm = normalize_fold(&jstring_to_string(env, query));
+    score_track(
+        &q_norm,
+        &jstring_to_string(env, title),
+        &jstring_to_string(env, artist),
+        &jstring_to_string(env, album),
+    )
 }
 
 /// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
@@ -226,68 +285,50 @@ pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore
     if env.is_null() {
         return std::ptr::null_mut();
     }
-    let Some(new_int_arr_ptr) = jni_slot(env, SLOT_NEW_INT_ARRAY) else {
-        return std::ptr::null_mut();
-    };
-    let Some(set_int_reg_ptr) = jni_slot(env, SLOT_SET_INT_ARRAY_REGION) else {
-        return std::ptr::null_mut();
-    };
-    let new_int_arr: FnNewIntArray = std::mem::transmute(new_int_arr_ptr);
-    let set_int_reg: FnSetIntArrayRegion = std::mem::transmute(set_int_reg_ptr);
-
     let is_dark = dark != 0;
-    let theme = if !colors.is_null() {
-        let arr_len = jni_slot(env, SLOT_GET_ARRAY_LENGTH).map_or(0, |p| {
-            let len_fn: FnGetArrayLength = std::mem::transmute(p);
-            len_fn(env, colors).max(0) as usize
-        });
-        let read_len = arr_len.min(256 * 256);
-        if read_len > 0 {
-            if let Some(get_ints_ptr) = jni_slot(env, SLOT_GET_INT_ARRAY_REGION) {
-                let get_ints: FnGetIntArrayRegion = std::mem::transmute(get_ints_ptr);
-                let mut argb_buf = vec![0i32; read_len];
-                get_ints(env, colors, 0, read_len as JSize, argb_buf.as_mut_ptr());
-                let step = ((read_len + 2303) / 2304).max(1);
-                let mut rgba = Vec::with_capacity(((read_len + step - 1) / step) * 4);
-                let mut idx = 0usize;
-                while idx < read_len {
-                    let c = argb_buf[idx] as u32;
-                    rgba.push(((c >> 16) & 0xFF) as u8);
-                    rgba.push(((c >> 8) & 0xFF) as u8);
-                    rgba.push((c & 0xFF) as u8);
-                    rgba.push(((c >> 24) & 0xFF) as u8);
-                    idx += step;
-                }
-                extract_oklch_palette(&rgba, rgba.len() / 4, 1, is_dark)
-            } else {
-                extract_oklch_palette(&[], 0, 0, is_dark)
-            }
-        } else {
-            extract_oklch_palette(&[], 0, 0, is_dark)
+    let theme = (|| {
+        if colors.is_null() {
+            return None;
         }
-    } else {
-        extract_oklch_palette(&[], 0, 0, is_dark)
-    };
+        let len_fn = jni_fn!(env, SLOT_GET_ARRAY_LENGTH, FnGetArrayLength);
+        let get_ints = jni_fn!(env, SLOT_GET_INT_ARRAY_REGION, FnGetIntArrayRegion);
+        let read_len = (len_fn(env, colors).max(0) as usize).min(256 * 256);
+        if read_len == 0 {
+            return None;
+        }
+        let mut stack_ints = [0i32; 2304];
+        let mut heap_ints = Vec::new();
+        let argb_buf: &mut [i32] = if read_len <= stack_ints.len() {
+            &mut stack_ints[..read_len]
+        } else {
+            heap_ints.resize(read_len, 0);
+            heap_ints.as_mut_slice()
+        };
+        get_ints(env, colors, 0, read_len as JSize, argb_buf.as_mut_ptr());
+        let step = ((read_len + 2303) / 2304).max(1);
+        let mut rgba = [0u8; 2304 * 4];
+        let (mut idx, mut px) = (0usize, 0usize);
+        while idx < read_len && px < 2304 {
+            let c = argb_buf[idx] as u32;
+            let o = px * 4;
+            rgba[o] = ((c >> 16) & 0xFF) as u8;
+            rgba[o + 1] = ((c >> 8) & 0xFF) as u8;
+            rgba[o + 2] = (c & 0xFF) as u8;
+            rgba[o + 3] = ((c >> 24) & 0xFF) as u8;
+            idx += step;
+            px += 1;
+        }
+        Some(extract_oklch_palette(&rgba[..px * 4], px, 1, is_dark))
+    })()
+    .unwrap_or_else(|| extract_oklch_palette(&[], 0, 0, is_dark));
 
-    let out_arr = new_int_arr(env, 9);
-    if out_arr.is_null() {
-        return std::ptr::null_mut();
-    }
     let content = if is_dark { 0xFFFF_FFFFu32 } else { 0xFF08_0808u32 };
     let c8 = theme.to_argb_array();
     let packed: [JInt; 9] = [
-        c8[0] as JInt,
-        c8[1] as JInt,
-        c8[2] as JInt,
-        c8[3] as JInt,
-        content as JInt,
-        c8[4] as JInt,
-        c8[5] as JInt,
-        c8[6] as JInt,
-        c8[7] as JInt,
+        c8[0] as JInt, c8[1] as JInt, c8[2] as JInt, c8[3] as JInt, content as JInt,
+        c8[4] as JInt, c8[5] as JInt, c8[6] as JInt, c8[7] as JInt,
     ];
-    set_int_reg(env, out_arr, 0, 9, packed.as_ptr());
-    out_arr
+    new_int_array_from(env, &packed).unwrap_or(std::ptr::null_mut())
 }
 
 /// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
@@ -305,45 +346,14 @@ pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore
     vocal_cut: JFloat,
     crossfeed_strength: JFloat,
 ) -> JBoolean {
-    if env.is_null() || samples.is_null() || frame_count <= 0 || sample_rate < 8_000 {
+    if frame_count <= 0 || sample_rate < 8_000 {
         return 0;
     }
-    let Some(len_ptr) = jni_slot(env, SLOT_GET_ARRAY_LENGTH) else {
-        return 0;
-    };
-    let Some(get_f_ptr) = jni_slot(env, SLOT_GET_FLOAT_ARRAY_REGION) else {
-        return 0;
-    };
-    let Some(set_f_ptr) = jni_slot(env, SLOT_SET_FLOAT_ARRAY_REGION) else {
-        return 0;
-    };
-    let len_fn: FnGetArrayLength = std::mem::transmute(len_ptr);
-    let get_f: FnGetFloatArrayRegion = std::mem::transmute(get_f_ptr);
-    let set_f: FnSetFloatArrayRegion = std::mem::transmute(set_f_ptr);
-
-    let arr_len = len_fn(env, samples);
     let needed = (frame_count as usize).saturating_mul(2);
-    if arr_len < 2 || (arr_len as usize) < needed || needed > 16 * 1024 * 1024 {
-        return 0;
-    }
-
-    let mut stack_buf = [0.0f32; 1024];
-    let mut heap_buf = Vec::new();
-    let buf: &mut [f32] = if needed <= stack_buf.len() {
-        &mut stack_buf[..needed]
-    } else {
-        heap_buf.resize(needed, 0.0);
-        heap_buf.as_mut_slice()
-    };
-    get_f(env, samples, 0, needed as JSize, buf.as_mut_ptr());
-    {
-        let mut proc = JNI_SING_PROCESSOR
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        proc.process_interleaved_f32(buf, sample_rate as u32, vocal_cut, crossfeed_strength);
-    }
-    set_f(env, samples, 0, needed as JSize, buf.as_ptr());
-    1
+    let ok = with_float_buf(env, samples, needed, true, |buf| {
+        lock_unpoison(&JNI_SING_PROCESSOR).process_interleaved_f32(buf, sample_rate as u32, vocal_cut, crossfeed_strength);
+    });
+    u8::from(ok.is_some())
 }
 
 /// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
@@ -360,13 +370,8 @@ pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore
     if env.is_null() || text.is_null() {
         return std::ptr::null_mut();
     }
-    let input = jstring_to_string(env, text);
-    let rom = transliterate_text(&input);
-    if rom.is_empty() {
-        std::ptr::null_mut()
-    } else {
-        string_to_jstring(env, &rom)
-    }
+    let rom = transliterate_text(&jstring_to_string(env, text));
+    if rom.is_empty() { std::ptr::null_mut() } else { string_to_jstring(env, &rom) }
 }
 
 /// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
@@ -385,32 +390,25 @@ pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore
     if env.is_null() || mono_samples.is_null() || sample_rate <= 0 {
         return std::ptr::null_mut();
     }
-    let Some(len_ptr) = jni_slot(env, SLOT_GET_ARRAY_LENGTH) else {
+    let Some(len_fn) = (|| Some(jni_fn!(env, SLOT_GET_ARRAY_LENGTH, FnGetArrayLength)))() else {
         return std::ptr::null_mut();
     };
-    let Some(get_f_ptr) = jni_slot(env, SLOT_GET_FLOAT_ARRAY_REGION) else {
-        return std::ptr::null_mut();
-    };
-    let len_fn: FnGetArrayLength = std::mem::transmute(len_ptr);
-    let get_f: FnGetFloatArrayRegion = std::mem::transmute(get_f_ptr);
-
     let count = len_fn(env, mono_samples);
     if count <= 0 || count > 16 * 1024 * 1024 {
         return std::ptr::null_mut();
     }
-    let mut buf = vec![0.0f32; count as usize];
-    get_f(env, mono_samples, 0, count, buf.as_mut_ptr());
-
-    let fft_size = if count as usize >= 1024 { 1024 } else { 256 };
-    let mut dsp = StreamingDsp::new(fft_size, 24);
-    let _ = dsp.feed_f32(&buf, 1, sample_rate as u32);
-    let bpm = dsp.bpm_estimate().round() as i32;
-    if bpm <= 0 {
-        return std::ptr::null_mut();
-    }
-    let (camelot, musical) = dsp.camelot_and_musical_key();
-    let out = format!("{camelot}|{musical}|{bpm}");
-    string_to_jstring(env, &out)
+    let out = with_float_buf(env, mono_samples, count as usize, false, |buf| {
+        let mut dsp = StreamingDsp::new(if buf.len() >= 1024 { 1024 } else { 256 }, 24);
+        let _ = dsp.feed_f32(buf, 1, sample_rate as u32);
+        let bpm = dsp.bpm_estimate().round() as i32;
+        if bpm <= 0 {
+            return None;
+        }
+        let (camelot, musical) = dsp.camelot_and_musical_key();
+        Some(format!("{camelot}|{musical}|{bpm}"))
+    })
+    .flatten();
+    out.map_or(std::ptr::null_mut(), |s| string_to_jstring(env, &s))
 }
 
 /// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
@@ -428,15 +426,12 @@ pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore
     if env.is_null() || packed_utf8.is_null() {
         return 0;
     }
-    let Some(len_ptr) = jni_slot(env, SLOT_GET_ARRAY_LENGTH) else {
+    let Some((len_fn, get_b)) = (|| Some((
+        jni_fn!(env, SLOT_GET_ARRAY_LENGTH, FnGetArrayLength),
+        jni_fn!(env, SLOT_GET_BYTE_ARRAY_REGION, FnGetByteArrayRegion),
+    )))() else {
         return 0;
     };
-    let Some(get_b_ptr) = jni_slot(env, SLOT_GET_BYTE_ARRAY_REGION) else {
-        return 0;
-    };
-    let len_fn: FnGetArrayLength = std::mem::transmute(len_ptr);
-    let get_b: FnGetByteArrayRegion = std::mem::transmute(get_b_ptr);
-
     let len = len_fn(env, packed_utf8);
     if len < 0 || len > 128 * 1024 * 1024 {
         return 0;
@@ -452,16 +447,10 @@ pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore
         };
         LibraryIndex::from_packed_records(&text)
     };
-
     let handle = NEXT_LIBRARY_HANDLE.fetch_add(1, Ordering::Relaxed);
-    let entry = NativeLibraryEntry {
-        index,
-        scratch: SearchScratch::new(),
-    };
-    let mut table = LIBRARY_INDEXES
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    table.get_or_insert_with(HashMap::new).insert(handle, entry);
+    lock_unpoison(&LIBRARY_INDEXES)
+        .get_or_insert_with(HashMap::new)
+        .insert(handle, NativeLibraryEntry { index, scratch: SearchScratch::new() });
     handle
 }
 
@@ -482,58 +471,25 @@ pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore
     if env.is_null() || handle <= 0 {
         return std::ptr::null_mut();
     }
-    let Some(new_int_arr_ptr) = jni_slot(env, SLOT_NEW_INT_ARRAY) else {
-        return std::ptr::null_mut();
-    };
-    let Some(set_int_reg_ptr) = jni_slot(env, SLOT_SET_INT_ARRAY_REGION) else {
-        return std::ptr::null_mut();
-    };
-    let new_int_arr: FnNewIntArray = std::mem::transmute(new_int_arr_ptr);
-    let set_int_reg: FnSetIntArrayRegion = std::mem::transmute(set_int_reg_ptr);
-
     if limit <= 0 || query.is_null() {
-        return new_int_arr(env, 0);
+        return new_int_array_from(env, &[]).unwrap_or(std::ptr::null_mut());
     }
     let q = jstring_to_string(env, query);
     if normalize_fold(&q).is_empty() {
-        return new_int_arr(env, 0);
+        return new_int_array_from(env, &[]).unwrap_or(std::ptr::null_mut());
     }
-
-    let packed: Option<Vec<JInt>> = {
-        let mut table = LIBRARY_INDEXES
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        table.as_mut().and_then(|map| {
-            map.get_mut(&handle).map(|entry| {
-                let hits = entry
-                    .index
-                    .search_with_scratch(&q, limit as usize, &mut entry.scratch);
-                let mut out = Vec::with_capacity(hits.len() * 2);
-                for hit in hits {
-                    let scaled = if hit.score <= 0.0 {
-                        0
-                    } else {
-                        ((hit.score.clamp(0.0, 1.0) * 20_000.0).round() as JInt).clamp(1, 20_000)
-                    };
-                    out.push(hit.index as JInt);
-                    out.push(scaled);
-                }
-                out
-            })
+    let packed: Option<Vec<JInt>> = lock_unpoison(&LIBRARY_INDEXES).as_mut().and_then(|map| {
+        map.get_mut(&handle).map(|entry| {
+            let hits = entry.index.search_with_scratch(&q, limit as usize, &mut entry.scratch);
+            let mut out = Vec::with_capacity(hits.len() * 2);
+            for hit in hits {
+                out.push(hit.index as JInt);
+                out.push(scale_hit_score(hit.score) as JInt);
+            }
+            out
         })
-    };
-
-    let Some(packed) = packed else {
-        return std::ptr::null_mut();
-    };
-    let out_arr = new_int_arr(env, packed.len() as JSize);
-    if out_arr.is_null() {
-        return std::ptr::null_mut();
-    }
-    if !packed.is_empty() {
-        set_int_reg(env, out_arr, 0, packed.len() as JSize, packed.as_ptr());
-    }
-    out_arr
+    });
+    packed.and_then(|vals| new_int_array_from(env, &vals)).unwrap_or(std::ptr::null_mut())
 }
 
 /// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
@@ -550,14 +506,7 @@ pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore
     if handle <= 0 {
         return 0;
     }
-    let mut table = LIBRARY_INDEXES
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let removed = table
-        .as_mut()
-        .and_then(|map| map.remove(&handle))
-        .is_some();
-    if removed { 1 } else { 0 }
+    u8::from(lock_unpoison(&LIBRARY_INDEXES).as_mut().and_then(|m| m.remove(&handle)).is_some())
 }
 
 /// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
@@ -580,63 +529,28 @@ pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore
     crossfeed_strength: JFloat,
     eq_enabled: JBoolean,
 ) -> JBoolean {
-    if env.is_null() || samples.is_null() || frame_count <= 0 || sample_rate < 8_000 {
+    if env.is_null() || frame_count <= 0 || sample_rate < 8_000 {
         return 0;
     }
-    let Some(len_ptr) = jni_slot(env, SLOT_GET_ARRAY_LENGTH) else {
-        return 0;
-    };
-    let Some(get_f_ptr) = jni_slot(env, SLOT_GET_FLOAT_ARRAY_REGION) else {
-        return 0;
-    };
-    let Some(set_f_ptr) = jni_slot(env, SLOT_SET_FLOAT_ARRAY_REGION) else {
-        return 0;
-    };
-    let len_fn: FnGetArrayLength = std::mem::transmute(len_ptr);
-    let get_f: FnGetFloatArrayRegion = std::mem::transmute(get_f_ptr);
-    let set_f: FnSetFloatArrayRegion = std::mem::transmute(set_f_ptr);
-
-    let arr_len = len_fn(env, samples);
-    let needed = (frame_count as usize).saturating_mul(2);
-    if arr_len < 2 || (arr_len as usize) < needed || needed > 16 * 1024 * 1024 {
-        return 0;
-    }
-
     let mut bands = [0.0f32; STUDIO_EQ_BAND_COUNT];
     if !bands_db.is_null() {
-        let bands_len = (len_fn(env, bands_db).max(0) as usize).min(STUDIO_EQ_BAND_COUNT);
-        if bands_len > 0 {
-            get_f(env, bands_db, 0, bands_len as JSize, bands.as_mut_ptr());
+        if let Some((len_fn, get_f)) = (|| Some((
+            jni_fn!(env, SLOT_GET_ARRAY_LENGTH, FnGetArrayLength),
+            jni_fn!(env, SLOT_GET_FLOAT_ARRAY_REGION, FnGetFloatArrayRegion),
+        )))() {
+            let blen = (len_fn(env, bands_db).max(0) as usize).min(STUDIO_EQ_BAND_COUNT);
+            if blen > 0 {
+                get_f(env, bands_db, 0, blen as JSize, bands.as_mut_ptr());
+            }
         }
     }
-
-    let mut stack_buf = [0.0f32; 2048];
-    let mut heap_buf = Vec::new();
-    let buf: &mut [f32] = if needed <= stack_buf.len() {
-        &mut stack_buf[..needed]
-    } else {
-        heap_buf.resize(needed, 0.0);
-        heap_buf.as_mut_slice()
-    };
-    get_f(env, samples, 0, needed as JSize, buf.as_mut_ptr());
-    {
-        let mut chain = JNI_STUDIO_DSP
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        chain.process_interleaved_f32(
-            buf,
-            sample_rate as u32,
-            &bands,
-            preamp_db,
-            spatial_width,
-            bass_warmth,
-            vocal_cut,
-            crossfeed_strength,
-            eq_enabled != 0,
+    let ok = with_float_buf(env, samples, (frame_count as usize).saturating_mul(2), true, |buf| {
+        lock_unpoison(&JNI_STUDIO_DSP).process_interleaved_f32(
+            buf, sample_rate as u32, &bands, preamp_db, spatial_width, bass_warmth,
+            vocal_cut, crossfeed_strength, eq_enabled != 0,
         );
-    }
-    set_f(env, samples, 0, needed as JSize, buf.as_ptr());
-    1
+    });
+    u8::from(ok.is_some())
 }
 
 /// Kotlin signature (`app.sitara.music.core.common.SitaraNativeCore`):
@@ -654,68 +568,25 @@ pub unsafe extern "system" fn Java_app_sitara_music_core_common_SitaraNativeCore
     sample_rate: JInt,
     band_count: JInt,
 ) -> JFloatArray {
-    if env.is_null()
-        || samples.is_null()
-        || frame_count <= 0
-        || channels <= 0
-        || sample_rate <= 0
-        || band_count <= 0
-    {
+    if env.is_null() || frame_count <= 0 || channels <= 0 || sample_rate <= 0 || band_count <= 0 {
         return std::ptr::null_mut();
     }
-    let Some(len_ptr) = jni_slot(env, SLOT_GET_ARRAY_LENGTH) else {
-        return std::ptr::null_mut();
-    };
-    let Some(get_f_ptr) = jni_slot(env, SLOT_GET_FLOAT_ARRAY_REGION) else {
-        return std::ptr::null_mut();
-    };
-    let Some(new_f_ptr) = jni_slot(env, SLOT_NEW_FLOAT_ARRAY) else {
-        return std::ptr::null_mut();
-    };
-    let Some(set_f_ptr) = jni_slot(env, SLOT_SET_FLOAT_ARRAY_REGION) else {
-        return std::ptr::null_mut();
-    };
-    let len_fn: FnGetArrayLength = std::mem::transmute(len_ptr);
-    let get_f: FnGetFloatArrayRegion = std::mem::transmute(get_f_ptr);
-    let new_f: FnNewFloatArray = std::mem::transmute(new_f_ptr);
-    let set_f: FnSetFloatArrayRegion = std::mem::transmute(set_f_ptr);
-
-    let arr_len = len_fn(env, samples);
     let needed = (frame_count as usize).saturating_mul(channels as usize);
-    if arr_len <= 0 || needed == 0 || (arr_len as usize) < needed || needed > 16 * 1024 * 1024 {
-        return std::ptr::null_mut();
-    }
-
-    let mut stack_buf = [0.0f32; 2048];
-    let mut heap_buf = Vec::new();
-    let buf: &mut [f32] = if needed <= stack_buf.len() {
-        &mut stack_buf[..needed]
-    } else {
-        heap_buf.resize(needed, 0.0);
-        heap_buf.as_mut_slice()
-    };
-    get_f(env, samples, 0, needed as JSize, buf.as_mut_ptr());
-
-    let result = {
-        let mut chain = JNI_SPECTRUM_DSP
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        chain.analyze_spectrum_f32(
-            buf,
-            channels as usize,
-            sample_rate as u32,
-            band_count as usize,
+    let result = with_float_buf(env, samples, needed, false, |buf| {
+        lock_unpoison(&JNI_SPECTRUM_DSP).analyze_spectrum_f32(
+            buf, channels as usize, sample_rate as u32, band_count as usize,
         )
-    };
-
-    let Some(vals) = result else {
+    })
+    .flatten();
+    let Some(vals) = result else { return std::ptr::null_mut() };
+    let Some((new_f, set_f)) = (|| Some((
+        jni_fn!(env, SLOT_NEW_FLOAT_ARRAY, FnNewFloatArray),
+        jni_fn!(env, SLOT_SET_FLOAT_ARRAY_REGION, FnSetFloatArrayRegion),
+    )))() else {
         return std::ptr::null_mut();
     };
     let out_arr = new_f(env, vals.len() as JSize);
-    if out_arr.is_null() {
-        return std::ptr::null_mut();
-    }
-    if !vals.is_empty() {
+    if !out_arr.is_null() && !vals.is_empty() {
         set_f(env, out_arr, 0, vals.len() as JSize, vals.as_ptr());
     }
     out_arr

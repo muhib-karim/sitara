@@ -77,9 +77,9 @@ object DesktopPosterExporter {
         val ix = m + 64f; val iw = cw - 128f; val hy = vp + 64f
         drawTrackBanner(c, req.track, pal, ix, hy, iw, 120f, 24f, 38f, 25f, 0xFFFAFBFD.toInt(), 0xFFD5D7E4.toInt().alpha(0.86f), 30f, 16f, 70f)
         c.hairline(ix, hy + 162f, ix + iw, hy + 162f, WHITE.alpha(0.15f))
-        val quoteTop = hy + 206f; val quoteBot = vp + ch - 134f
+        val quoteTop = hy + 200f; val quoteBot = vp + ch - 118f
         drawLyricStack(c, lines, req, ix, quoteTop, iw, quoteBot, sized(lines.size, 76f, 64f, 52f), WHITE, 28f, lerpArgb(0xFFF6D5A8.toInt(), pal.accent, 0.32f).alpha(0.92f), 1.18f, -1.2f, verticalCenter = true)
-        drawColophon(c, ix, vp + ch - 88f, iw, 40f, 0xFFF5F5F7.toInt(), "SITARA · LIQUID GLASS", 22f, WHITE.alpha(0.76f))
+        drawColophon(c, ix, vp + ch - 82f, iw, 40f, 0xFFF5F5F7.toInt(), "Sitara · Liquid Glass", 22f, WHITE.alpha(0.76f))
     }
 
     private fun drawVinylPoster(c: Canvas, w: Float, h: Float, req: LyricsPosterRequest, lines: List<String>, pal: PosterPalette) {

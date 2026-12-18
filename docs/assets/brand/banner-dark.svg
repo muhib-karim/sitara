@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 520" width="1600" height="520" role="img" aria-labelledby="sitara-v7-banner-dark-title">
+  <title id="sitara-v7-banner-dark-title">Sitara v7.0 · Reference Sound Across Eight Screens</title>
+  <defs>
+    <radialGradient id="s7d-glow" cx="78%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="#F6CA70" stop-opacity="0.11"/>
+      <stop offset="52%" stop-color="#22C58B" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#0E0F12" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="s7d-curve" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F6CA70" stop-opacity="0.95"/>
+      <stop offset="62%" stop-color="#F5F5F7" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#22C58B" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="s7d-cover" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#292117"/>
+      <stop offset="55%" stop-color="#1A1D24"/>
+      <stop offset="100%" stop-color="#101216"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="520" fill="#0E0F12"/>
+  <rect width="1600" height="520" fill="url(#s7d-glow)"/>
+  <line x1="0" y1="0.5" x2="1600" y2="0.5" stroke="#2B2E36" stroke-width="1"/>
+  <line x1="0" y1="519.5" x2="1600" y2="519.5" stroke="#2B2E36" stroke-width="1"/>
+
+  <!-- Left editorial header (strictly x <= 756) -->
+  <g transform="translate(80 78)">
+    <g transform="translate(0 0) scale(0.40)">
+      <rect width="108" height="108" rx="26" fill="#131417" stroke="#2B2E36" stroke-width="2.5"/>
+      <path d="M 27.22,63.75 A 28.50,28.50 0 0,1 71.55,31.54 L 65.70,39.03 A 19.00,19.00 0 0,0 36.15,60.50 Z" fill="#F5F5F7"/>
+      <path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z" fill="#F6CA70"/>
+      <circle cx="54" cy="54" r="8" fill="#F5F5F7"/>
+    </g>
+    <g transform="translate(60 4)">
+      <rect width="268" height="36" rx="18" fill="#181A1F" stroke="#2B2E36" stroke-width="1"/>
+      <circle cx="19" cy="18" r="4.5" fill="#22C58B"/>
+      <text x="34" y="22.5" font-family="'JetBrains Mono', 'Inter', monospace" font-size="13" font-weight="600" fill="#F5F5F7">Sitara v7.0.0 · GNU GPL-3.0</text>
+    </g>
+
+    <text x="0" y="108" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.5" fill="#F5F5F7">Reference sound.</text>
+    <text x="0" y="168" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.5" fill="#F6CA70">Eight platforms. One core.</text>
+
+    <text x="0" y="210" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="400" fill="#A1A6B3">iOS &amp; iPadOS · Android · Android TV · Desktop</text>
+    <text x="0" y="236" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="400" fill="#A1A6B3">Big-Picture TV · Web Studio PWA · Smart TV · Rust Core</text>
+
+    <!-- Verified Telemetry Strip -->
+    <g transform="translate(0 278)">
+      <line x1="0" y1="0" x2="650" y2="0" stroke="#2B2E36" stroke-width="1"/>
+      <g transform="translate(0 26)">
+        <text x="0" y="16" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" fill="#8B919E">10k search (WASM)</text>
+        <text x="0" y="42" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#F5F5F7">7,203.6× <tspan font-size="13" font-weight="500" fill="#22C58B">5.89 µs</tspan></text>
+      </g>
+      <g transform="translate(226 26)">
+        <text x="0" y="16" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" fill="#8B919E">OKLCH 48×48 pass</text>
+        <text x="0" y="42" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#F5F5F7">36.81 µs <tspan font-size="13" font-weight="500" fill="#F6CA70">3.3× v6</tspan></text>
+      </g>
+      <g transform="translate(452 26)">
+        <text x="0" y="16" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" fill="#8B919E">Ponytail audit</text>
+        <text x="0" y="42" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#F5F5F7">−37.5% <tspan font-size="13" font-weight="500" fill="#A1A6B3">LOC trimmed</tspan></text>
+      </g>
+    </g>
+  </g>
+
+  <!-- Desktop Workstation Frame (x=786..1310, zero overlap with iOS device) -->
+  <g transform="translate(786 66)">
+    <rect x="0" y="10" width="524" height="368" rx="18" fill="#131417" stroke="#2B2E36" stroke-width="1.4"/>
+    <rect x="14" y="24" width="496" height="340" rx="12" fill="#0E0F12" stroke="#2B2E36" stroke-width="1"/>
+    <circle cx="34" cy="43" r="4" fill="#2B2E36"/>
+    <circle cx="50" cy="43" r="4" fill="#2B2E36"/>
+    <circle cx="66" cy="43" r="4" fill="#2B2E36"/>
+    <text x="86" y="47" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="600" fill="#A1A6B3">Pure Direct · 48 kHz · 32-bit · Rust JNI</text>
+    <circle cx="488" cy="43" r="4.5" fill="#22C58B"/>
+    <line x1="14" y1="62" x2="510" y2="62" stroke="#2B2E36" stroke-width="1"/>
+
+    <rect x="30" y="80" width="114" height="114" rx="14" fill="url(#s7d-cover)" stroke="#2B2E36" stroke-width="1"/>
+    <g transform="translate(57 107) scale(0.55)">
+      <path d="M 27.22,63.75 A 28.50,28.50 0 0,1 71.55,31.54 L 65.70,39.03 A 19.00,19.00 0 0,0 36.15,60.50 Z" fill="#F5F5F7"/>
+      <path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z" fill="#F6CA70"/>
+      <circle cx="54" cy="54" r="8" fill="#F5F5F7"/>
+    </g>
+
+    <text x="162" y="106" font-family="'Inter', sans-serif" font-size="20" font-weight="700" fill="#F5F5F7">After Rain on Canal St.</text>
+    <text x="162" y="129" font-family="'Inter', sans-serif" font-size="13" fill="#A1A6B3">Canal Quartet · Late September · FLAC</text>
+    <line x1="162" y1="150" x2="162" y2="174" stroke="#F6CA70" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="174" y="168" font-family="'Inter', sans-serif" font-size="15.5" font-weight="600" fill="#F6CA70">Every window keeps a spark</text>
+    <text x="174" y="192" font-family="'Noto Sans Bengali', 'Inter', sans-serif" font-size="13.5" fill="#8B919E">সুরের রেখা ভাসে আলোর কিনারায়</text>
+
+    <line x1="30" y1="224" x2="494" y2="224" stroke="#2B2E36" stroke-width="1"/>
+    <line x1="30" y1="274" x2="494" y2="274" stroke="#2B2E36" stroke-width="1" stroke-dasharray="4 4"/>
+    <path d="M 34 284 C 90 254, 150 248, 212 276 C 276 302, 336 266, 398 256 C 446 250, 472 264, 492 272" fill="none" stroke="url(#s7d-curve)" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="84" cy="259" r="4" fill="#F6CA70"/>
+    <circle cx="170" cy="259" r="4" fill="#F5F5F7"/>
+    <circle cx="272" cy="289" r="4" fill="#F5F5F7"/>
+    <circle cx="396" cy="257" r="4" fill="#22C58B"/>
+
+    <rect x="30" y="322" width="464" height="5" rx="2.5" fill="#1F2229"/>
+    <rect x="30" y="322" width="220" height="5" rx="2.5" fill="#F6CA70"/>
+    <rect x="164" y="321" width="24" height="7" rx="3.5" fill="#22C58B" opacity="0.85"/>
+    <text x="30" y="346" font-family="'JetBrains Mono', monospace" font-size="11.5" fill="#8B919E">01:36 / 03:34 · SponsorBlock guard active</text>
+    <text x="494" y="346" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="11.5" fill="#22C58B">317 KB WASM</text>
+  </g>
+
+  <!-- Native iOS Device Frame beside Desktop (x=1332..1520, non-overlapping) -->
+  <g transform="translate(1332 108)">
+    <rect x="0" y="0" width="188" height="304" rx="28" fill="#131417" stroke="#393D48" stroke-width="1.6"/>
+    <rect x="10" y="10" width="168" height="284" rx="21" fill="#0E0F12" stroke="#2B2E36" stroke-width="1"/>
+    <rect x="68" y="18" width="52" height="10" rx="5" fill="#181A1F"/>
+    <rect x="30" y="40" width="128" height="128" rx="14" fill="url(#s7d-cover)" stroke="#2B2E36" stroke-width="1"/>
+    <g transform="translate(66 76) scale(0.52)">
+      <path d="M 27.22,63.75 A 28.50,28.50 0 0,1 71.55,31.54 L 65.70,39.03 A 19.00,19.00 0 0,0 36.15,60.50 Z" fill="#F5F5F7"/>
+      <path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z" fill="#F6CA70"/>
+      <circle cx="54" cy="54" r="8" fill="#F5F5F7"/>
+    </g>
+    <text x="94" y="192" text-anchor="middle" font-family="'Inter', sans-serif" font-size="13.5" font-weight="700" fill="#F5F5F7">Sitara iOS 7.0</text>
+    <text x="94" y="210" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10.5" fill="#22C58B">SitaraCoreFFI · Metal</text>
+    <rect x="30" y="226" width="128" height="4" rx="2" fill="#1F2229"/>
+    <rect x="30" y="226" width="76" height="4" rx="2" fill="#F6CA70"/>
+    <circle cx="94" cy="260" r="16" fill="#F5F5F7"/>
+    <polygon points="90,253 101,260 90,267" fill="#0E0F12"/>
+  </g>
+</svg>

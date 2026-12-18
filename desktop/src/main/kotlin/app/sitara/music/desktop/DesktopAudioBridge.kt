@@ -53,11 +53,7 @@ enum class AudioBackendKind(val label: String) {
     SIMULATION("Studio Clock"),
 }
 
-enum class AutoEqProfile(
-    val label: String,
-    val shortLabel: String,
-    val bandsDb: List<Int>,
-) {
+enum class AutoEqProfile(val label: String, val shortLabel: String, val bandsDb: List<Int>) {
     OFF("Off / Direct", "Off", listOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
     HARMAN_2019("Harman Over-Ear 2019", "Harman 2019", listOf(3, 2, 0, -1, 0, 1, 2, 2, 1, 0)),
     HD650("Sennheiser HD 650", "HD 650", listOf(4, 3, 1, -1, 0, 0, 1, 2, 2, 3)),
@@ -119,14 +115,7 @@ object DesktopAudioFilterBuilder {
         return base.mapIndexed { i, db -> (db + autoEq.bandsDb.getOrElse(i) { 0 }).coerceIn(-gMax, gMax) }
     }
 
-    fun buildFilterGraph(
-        equaliser: EqualiserSettings,
-        tuning: PlaybackTuning,
-        pureBypass: Boolean = false,
-        vocalCut: Float = 0f,
-        crossfeed: CrossfeedMode = CrossfeedMode.OFF,
-        autoEq: AutoEqProfile = AutoEqProfile.OFF,
-    ): String? {
+    fun buildFilterGraph(equaliser: EqualiserSettings, tuning: PlaybackTuning, pureBypass: Boolean = false, vocalCut: Float = 0f, crossfeed: CrossfeedMode = CrossfeedMode.OFF, autoEq: AutoEqProfile = AutoEqProfile.OFF): String? {
         if (pureBypass) return null
         val combinedBands = effectiveBands(equaliser, autoEq)
         val hasEqSignal = (equaliser.enabled && !equaliser.isFlat) || autoEq != AutoEqProfile.OFF
@@ -134,9 +123,7 @@ object DesktopAudioFilterBuilder {
             if (hasEqSignal) {
                 if (equaliser.preampDb != 0) add("volume=${equaliser.preampDb}dB")
                 EqualiserSettings.BAND_CENTRES_HZ.forEachIndexed { i, hz ->
-                    combinedBands[i].takeIf { it != 0 }?.let { g ->
-                        add("equalizer=f=${if (hz % 1.0 == 0.0) hz.toInt() else fmt("%.2f", hz)}:t=o:w=1:g=$g")
-                    }
+                    combinedBands[i].takeIf { it != 0 }?.let { g -> add("equalizer=f=${if (hz % 1.0 == 0.0) hz.toInt() else fmt("%.2f", hz)}:t=o:w=1:g=$g") }
                 }
                 if (equaliser.enabled && equaliser.spatialWidth > 0f) add(fmt("extrastereo=m=%.2f:c=1", 1.0 + equaliser.spatialWidth * 0.85))
                 if (equaliser.enabled && equaliser.bassWarmth > 0f) add(fmt("bass=g=%.2f:f=85:w=0.6", equaliser.bassWarmth * 4.0))
@@ -151,48 +138,23 @@ object DesktopAudioFilterBuilder {
             }
             if (tuning.semitones != 0) {
                 val r = tuning.pitch.toDouble()
-                addAll(
-                    listOf(
-                        "asetrate=${(44_100.0 * r).toInt().coerceIn(8_000, 192_000)}",
-                        "aresample=44100",
-                        fmt("atempo=%.4f", (1.0 / r).coerceIn(0.5, 2.0)),
-                    ),
-                )
+                addAll(listOf("asetrate=${(44_100.0 * r).toInt().coerceIn(8_000, 192_000)}", "aresample=44100", fmt("atempo=%.4f", (1.0 / r).coerceIn(0.5, 2.0))))
             }
             if (abs(tuning.speed - 1f) > 0.005f) add(fmt("atempo=%.3f", tuning.speed))
         }.takeIf { it.isNotEmpty() }?.joinToString(",")
     }
 
-    fun estimateLufsAndHeadroom(
-        equaliser: EqualiserSettings,
-        autoEq: AutoEqProfile,
-        pureBypass: Boolean,
-        spectrum: FloatArray,
-        isPlaying: Boolean,
-    ): Pair<Float, Float> {
+    fun estimateLufsAndHeadroom(equaliser: EqualiserSettings, autoEq: AutoEqProfile, pureBypass: Boolean, spectrum: FloatArray, isPlaying: Boolean): Pair<Float, Float> {
         val avgEnergy = if (spectrum.isEmpty()) 0.1f else spectrum.average().toFloat().coerceIn(0.02f, 1f)
         val combined = if (pureBypass) emptyList() else effectiveBands(equaliser, autoEq)
         val peakBoostDb = combined.maxOfOrNull { it.toFloat() }?.coerceAtLeast(0f) ?: 0f
         val preamp = if (pureBypass || !equaliser.enabled) 0f else equaliser.preampDb.toFloat()
-        val lufsBase = if (isPlaying) -17.8f + avgEnergy * 4.4f else -24.5f
-        val lufs = (lufsBase + (preamp * 0.35f)).coerceIn(-28.0f, -8.5f)
+        val lufs = ((if (isPlaying) -17.8f + avgEnergy * 4.4f else -24.5f) + preamp * 0.35f).coerceIn(-28.0f, -8.5f)
         val headroom = (9.6f - avgEnergy * 5.2f - (peakBoostDb + preamp).coerceAtLeast(0f) * 0.48f).coerceIn(0.6f, 16.0f)
         return lufs to headroom
     }
 
-    fun buildCommand(
-        binary: NativeMediaBinary,
-        url: String,
-        startPositionMs: Long,
-        volume: Float,
-        muted: Boolean,
-        tuning: PlaybackTuning,
-        equaliser: EqualiserSettings,
-        pureBypass: Boolean = false,
-        vocalCut: Float = 0f,
-        crossfeed: CrossfeedMode = CrossfeedMode.OFF,
-        autoEq: AutoEqProfile = AutoEqProfile.OFF,
-    ): List<String> {
+    fun buildCommand(binary: NativeMediaBinary, url: String, startPositionMs: Long, volume: Float, muted: Boolean, tuning: PlaybackTuning, equaliser: EqualiserSettings, pureBypass: Boolean = false, vocalCut: Float = 0f, crossfeed: CrossfeedMode = CrossfeedMode.OFF, autoEq: AutoEqProfile = AutoEqProfile.OFF): List<String> {
         if (binary.kind == AudioBackendKind.SIMULATION) return emptyList()
         val vol = if (muted) 0f else volume.coerceIn(0f, 1f)
         val t = if (pureBypass) PlaybackTuning() else tuning
@@ -224,63 +186,29 @@ object DesktopAudioFilterBuilder {
 }
 
 object DesktopBinaryLocator {
-    fun detect(
-        osName: String = System.getProperty("os.name").orEmpty(),
-        pathEnv: String = System.getenv("PATH").orEmpty(),
-    ): NativeMediaBinary? {
+    fun detect(osName: String = System.getProperty("os.name").orEmpty(), pathEnv: String = System.getenv("PATH").orEmpty()): NativeMediaBinary? {
         val win = osName.contains("win", true)
-        val cands = if (win) {
-            listOf(AudioBackendKind.MPV to "mpv.exe", AudioBackendKind.FFPLAY to "ffplay.exe", AudioBackendKind.VLC to "vlc.exe")
-        } else {
-            listOf(AudioBackendKind.MPV to "mpv", AudioBackendKind.FFPLAY to "ffplay", AudioBackendKind.VLC to "cvlc", AudioBackendKind.VLC to "vlc")
-        }
-        val extra = if (win) {
-            listOf("C:\\Program Files\\ffmpeg\\bin", "C:\\Program Files\\mpv", "C:\\Program Files\\VideoLAN\\VLC")
-        } else {
-            listOf("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/snap/bin")
-        }
+        val cands = if (win) listOf(AudioBackendKind.MPV to "mpv.exe", AudioBackendKind.FFPLAY to "ffplay.exe", AudioBackendKind.VLC to "vlc.exe") else listOf(AudioBackendKind.MPV to "mpv", AudioBackendKind.FFPLAY to "ffplay", AudioBackendKind.VLC to "cvlc", AudioBackendKind.VLC to "vlc")
+        val extra = if (win) listOf("C:\\Program Files\\ffmpeg\\bin", "C:\\Program Files\\mpv", "C:\\Program Files\\VideoLAN\\VLC") else listOf("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/snap/bin")
         val dirs = (pathEnv.split(File.pathSeparatorChar).filter(String::isNotBlank) + extra).distinct()
         return cands.firstNotNullOfOrNull { (k, exe) ->
-            dirs.firstNotNullOfOrNull { d ->
-                Paths.get(d, exe).takeIf { Files.isRegularFile(it) && Files.isExecutable(it) }?.let { NativeMediaBinary(k, it.toAbsolutePath().toString()) }
-            }
+            dirs.firstNotNullOfOrNull { d -> Paths.get(d, exe).takeIf { Files.isRegularFile(it) && Files.isExecutable(it) }?.let { NativeMediaBinary(k, it.toAbsolutePath().toString()) } }
         }
     }
 }
 
 internal object SpectrumSynthesizer {
     const val BAND_COUNT = 32
-    fun frame(
-        posMs: Long,
-        playing: Boolean,
-        vol: Float,
-        muted: Boolean,
-        seed: Int,
-        eq: EqualiserSettings,
-        bypass: Boolean = false,
-        autoEq: AutoEqProfile = AutoEqProfile.OFF,
-    ): FloatArray {
-        val t = posMs / 1_000.0
-        val ph = (abs(seed) % 97) * 0.19
-        val amp = when {
-            !playing -> 0.10f
-            muted -> 0.16f
-            else -> 0.35f + vol.coerceIn(0f, 1f) * 0.65f
-        }
+    fun frame(posMs: Long, playing: Boolean, vol: Float, muted: Boolean, seed: Int, eq: EqualiserSettings, bypass: Boolean = false, autoEq: AutoEqProfile = AutoEqProfile.OFF): FloatArray {
+        val t = posMs / 1_000.0; val ph = (abs(seed) % 97) * 0.19
+        val amp = when { !playing -> 0.10f; muted -> 0.16f; else -> 0.35f + vol.coerceIn(0f, 1f) * 0.65f }
         val beat = if (playing) (0.5 + 0.5 * sin(2.0 * PI * (1.85 + (abs(seed) % 7) * 0.14) * t + ph)).pow(2.4) else 0.12
         val effBands = if (bypass) null else DesktopAudioFilterBuilder.effectiveBands(eq, autoEq)
         return FloatArray(BAND_COUNT) { i ->
             val n = i.toFloat() / (BAND_COUNT - 1)
-            val eqB = if (effBands != null) {
-                val bandIdx = (n * (EqualiserSettings.BAND_COUNT - 1)).toInt().coerceIn(0, EqualiserSettings.BAND_COUNT - 1)
-                10.0.pow((effBands[bandIdx] + eq.preampDb * 0.4f) / 28.0).toFloat().coerceIn(0.42f, 1.75f)
-            } else {
-                1f
-            }
+            val eqB = effBands?.let { 10.0.pow((it[(n * (EqualiserSettings.BAND_COUNT - 1)).toInt().coerceIn(0, EqualiserSettings.BAND_COUNT - 1)] + eq.preampDb * 0.4f) / 28.0).toFloat().coerceIn(0.42f, 1.75f) } ?: 1f
             (if (playing) {
-                ((0.5 + 0.5 * sin(t * (2.6 + i * 0.37) + ph + i * 0.52)) * 0.44 +
-                    (0.5 + 0.5 * sin(t * (5.1 + i * 0.21) - ph * 0.7 + i * 0.85)) * 0.26 +
-                    beat * 0.38 * (1.0 - n * 0.55)) * amp * eqB
+                ((0.5 + 0.5 * sin(t * (2.6 + i * 0.37) + ph + i * 0.52)) * 0.44 + (0.5 + 0.5 * sin(t * (5.1 + i * 0.21) - ph * 0.7 + i * 0.85)) * 0.26 + beat * 0.38 * (1.0 - n * 0.55)) * amp * eqB
             } else {
                 (0.05 + 0.04 * sin(i * 0.45 + ph)) * eqB
             }).toFloat().coerceIn(0.03f, 1f)
@@ -298,61 +226,24 @@ abstract class BaseDesktopAudioBackend(
     private val activeStatus: String,
 ) : DesktopAudioBackend {
     protected enum class ConfigChange { VOLUME, MUTE, TUNING, EQUALISER, AUTOEQ, BYPASS, VOCAL_CUT, CROSSFEED, CROSSFADE }
-
     protected val _telemetry = MutableStateFlow(AudioPlaybackTelemetry(backendKind = kind, statusDetail = initialStatus))
     override val telemetry: StateFlow<AudioPlaybackTelemetry> = _telemetry.asStateFlow()
-
     private val _spectrum = MutableStateFlow(FloatArray(SpectrumSynthesizer.BAND_COUNT) { 0.06f })
     override val spectrum: StateFlow<FloatArray> = _spectrum.asStateFlow()
-
     private val _onTrackEnded = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     override val onTrackEnded: SharedFlow<Unit> = _onTrackEnded.asSharedFlow()
-
-    private var tickerJob: Job? = null
-    private var trackSeed = 0
-    private var lastTickClockMs = 0L
+    private var tickerJob: Job? = null; private var trackSeed = 0; private var lastTickClockMs = 0L
 
     override fun play(url: String, durationMs: Long, startPositionMs: Long, trackSeed: Int) {
-        this.trackSeed = trackSeed
-        val dur = durationMs.coerceAtLeast(1_000L)
-        val st = startPositionMs.coerceIn(0L, dur)
+        this.trackSeed = trackSeed; val dur = durationMs.coerceAtLeast(1_000L); val st = startPositionMs.coerceIn(0L, dur)
         _telemetry.update { it.copy(isPlaying = true, positionMs = st, durationMs = dur, activeStreamUrl = url, statusDetail = activeStatus) }
-        onStartStream(url, st)
-        updateSpectrum()
-        startTicker()
+        onStartStream(url, st); updateSpectrum(); startTicker()
     }
 
-    override fun pause() {
-        stopTicker()
-        onPauseStream()
-        _telemetry.update { it.copy(isPlaying = false) }
-        updateSpectrum()
-    }
-
-    override fun resume() {
-        _telemetry.value.activeStreamUrl?.let { u ->
-            _telemetry.update { it.copy(isPlaying = true) }
-            onResumeStream(u, _telemetry.value.positionMs)
-            startTicker()
-        }
-    }
-
-    override fun seekTo(positionMs: Long) {
-        val c = _telemetry.value
-        val p = positionMs.coerceIn(0L, c.durationMs.coerceAtLeast(0L))
-        lastTickClockMs = clock()
-        _telemetry.update { it.copy(positionMs = p) }
-        onSeekStream(c, p)
-        updateSpectrum()
-    }
-
-    override fun stop() {
-        stopTicker()
-        onStopStream()
-        _telemetry.update { it.copy(isPlaying = false, positionMs = 0L, activeStreamUrl = null) }
-        updateSpectrum()
-    }
-
+    override fun pause() { stopTicker(); onPauseStream(); _telemetry.update { it.copy(isPlaying = false) }; updateSpectrum() }
+    override fun resume() { _telemetry.value.activeStreamUrl?.let { u -> _telemetry.update { it.copy(isPlaying = true) }; onResumeStream(u, _telemetry.value.positionMs); startTicker() } }
+    override fun seekTo(positionMs: Long) { val c = _telemetry.value; val p = positionMs.coerceIn(0L, c.durationMs.coerceAtLeast(0L)); lastTickClockMs = clock(); _telemetry.update { it.copy(positionMs = p) }; onSeekStream(c, p); updateSpectrum() }
+    override fun stop() { stopTicker(); onStopStream(); _telemetry.update { it.copy(isPlaying = false, positionMs = 0L, activeStreamUrl = null) }; updateSpectrum() }
     override fun setVolume(volume: Float) = cfg(ConfigChange.VOLUME) { it.copy(volume = volume.coerceIn(0f, 1f)) }
     override fun setMuted(muted: Boolean) = cfg(ConfigChange.MUTE) { it.copy(muted = muted) }
     override fun setTuning(tuning: PlaybackTuning) = cfg(ConfigChange.TUNING, false) { it.copy(tuning = tuning) }
@@ -364,56 +255,35 @@ abstract class BaseDesktopAudioBackend(
     override fun setCrossfadeGain(gain: Float) = cfg(ConfigChange.CROSSFADE) { it.copy(crossfadeGain = gain.coerceIn(0f, 1f)) }
     override fun release() { stop(); onRelease() }
 
-    private fun cfg(c: ConfigChange, refresh: Boolean = true, f: (AudioPlaybackTelemetry) -> AudioPlaybackTelemetry) {
-        _telemetry.update(f)
-        onConfigChanged(c)
-        if (refresh) updateSpectrum()
-    }
+    private fun cfg(c: ConfigChange, refresh: Boolean = true, f: (AudioPlaybackTelemetry) -> AudioPlaybackTelemetry) { _telemetry.update(f); onConfigChanged(c); if (refresh) updateSpectrum() }
 
     protected fun advanceClockBy(deltaMs: Long): Boolean {
-        val c = _telemetry.value
-        if (deltaMs <= 0L || !c.isPlaying) return false
-        val n = c.positionMs + (deltaMs * c.tuning.speed).toLong()
-        val end = c.durationMs > 0L && n >= c.durationMs
+        val c = _telemetry.value; if (deltaMs <= 0L || !c.isPlaying) return false
+        val n = c.positionMs + (deltaMs * c.tuning.speed).toLong(); val end = c.durationMs > 0L && n >= c.durationMs
         if (end) onStopStream()
         _telemetry.update { if (end) it.copy(isPlaying = false, positionMs = c.durationMs) else it.copy(positionMs = n) }
-        updateSpectrum()
-        if (end) _onTrackEnded.tryEmit(Unit)
-        return end
+        updateSpectrum(); if (end) _onTrackEnded.tryEmit(Unit); return end
     }
 
     protected fun applyObservedTiming(observedPosMs: Long?, observedDurationMs: Long?) {
-        val current = _telemetry.value
-        val nextDur = observedDurationMs?.takeIf { it > 0L } ?: current.durationMs
-        val nextPos = observedPosMs?.coerceIn(0L, nextDur.coerceAtLeast(1_000L)) ?: current.positionMs
-        _telemetry.update { it.copy(positionMs = nextPos, durationMs = nextDur) }
-        updateSpectrum()
+        val cur = _telemetry.value; val nextDur = observedDurationMs?.takeIf { it > 0L } ?: cur.durationMs
+        val nextPos = observedPosMs?.coerceIn(0L, nextDur.coerceAtLeast(1_000L)) ?: cur.positionMs
+        _telemetry.update { it.copy(positionMs = nextPos, durationMs = nextDur) }; updateSpectrum()
     }
 
-    protected fun stopTicker() {
-        tickerJob?.cancel()
-        tickerJob = null
-    }
-
+    protected fun stopTicker() { tickerJob?.cancel(); tickerJob = null }
     private fun startTicker() {
         if (!autoTick) return
-        stopTicker()
-        lastTickClockMs = clock()
+        stopTicker(); lastTickClockMs = clock()
         tickerJob = scope.launch {
             while (isActive && _telemetry.value.isPlaying) {
-                delay(tickIntervalMs)
-                val now = clock()
-                val dt = (now - lastTickClockMs).coerceIn(1L, 500L)
-                lastTickClockMs = now
+                delay(tickIntervalMs); val now = clock(); val dt = (now - lastTickClockMs).coerceIn(1L, 500L); lastTickClockMs = now
                 if (advanceClockBy(dt)) break
             }
         }
     }
 
-    protected fun updateSpectrum() = with(_telemetry.value) {
-        _spectrum.value = SpectrumSynthesizer.frame(positionMs, isPlaying, volume * crossfadeGain, muted, trackSeed, equaliser, pureBypass, autoEq)
-    }
-
+    protected fun updateSpectrum() = with(_telemetry.value) { _spectrum.value = SpectrumSynthesizer.frame(positionMs, isPlaying, volume * crossfadeGain, muted, trackSeed, equaliser, pureBypass, autoEq) }
     protected open fun onStartStream(url: String, startPositionMs: Long) {}
     protected open fun onPauseStream() {}
     protected open fun onResumeStream(url: String, positionMs: Long) {}
@@ -423,105 +293,54 @@ abstract class BaseDesktopAudioBackend(
     protected open fun onRelease() {}
 }
 
-class ClockSimulationBackend(
-    scope: CoroutineScope,
-    tickIntervalMs: Long = 16L,
-    clock: () -> Long = System::currentTimeMillis,
-    autoTick: Boolean = true,
-) : BaseDesktopAudioBackend(AudioBackendKind.SIMULATION, scope, tickIntervalMs, clock, autoTick, activeStatus = "Studio Clock (no native audio binary)") {
+class ClockSimulationBackend(scope: CoroutineScope, tickIntervalMs: Long = 16L, clock: () -> Long = System::currentTimeMillis, autoTick: Boolean = true) :
+    BaseDesktopAudioBackend(AudioBackendKind.SIMULATION, scope, tickIntervalMs, clock, autoTick, activeStatus = "Studio Clock (no native audio binary)") {
     fun advanceBy(deltaMs: Long) { advanceClockBy(deltaMs) }
 }
 
-abstract class NativeProcessAudioBackend(
-    kind: AudioBackendKind,
-    scope: CoroutineScope,
-    clock: () -> Long,
-    initialStatus: String,
-    activeStatus: String,
-) : BaseDesktopAudioBackend(kind, scope, clock = clock, initialStatus = initialStatus, activeStatus = activeStatus) {
+abstract class NativeProcessAudioBackend(kind: AudioBackendKind, scope: CoroutineScope, clock: () -> Long, initialStatus: String, activeStatus: String) :
+    BaseDesktopAudioBackend(kind, scope, clock = clock, initialStatus = initialStatus, activeStatus = activeStatus) {
     protected var process: Process? = null
     private val hook = Thread { teardownProcess() }
-
-    init {
-        runCatching { Runtime.getRuntime().addShutdownHook(hook) }
-    }
+    init { runCatching { Runtime.getRuntime().addShutdownHook(hook) } }
 
     protected fun spawnSilentProcess(cmd: List<String>, err: String, fb: String): Boolean = try {
-        process = ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
-        true
+        process = ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start(); true
     } catch (e: Exception) {
-        _telemetry.update { it.copy(statusDetail = "$err (${e.message ?: fb})") }
-        false
+        _telemetry.update { it.copy(statusDetail = "$err (${e.message ?: fb})") }; false
     }
 
     protected open fun teardownProcess() {
-        process.also { process = null }?.let { p ->
-            if (p.isAlive) {
-                p.destroy()
-                if (p.isAlive) p.destroyForcibly()
-            }
-        }
+        process.also { process = null }?.let { p -> if (p.isAlive) { p.destroy(); if (p.isAlive) p.destroyForcibly() } }
     }
 
-    override fun onRelease() {
-        runCatching { Runtime.getRuntime().removeShutdownHook(hook) }
-    }
+    override fun onRelease() { runCatching { Runtime.getRuntime().removeShutdownHook(hook) } }
 }
 
-class ProcessAudioBackend(
-    private val binary: NativeMediaBinary,
-    scope: CoroutineScope,
-    clock: () -> Long = System::currentTimeMillis,
-) : NativeProcessAudioBackend(binary.kind, scope, clock, "${binary.kind.label} ready", "${binary.kind.label} active") {
+class ProcessAudioBackend(private val binary: NativeMediaBinary, scope: CoroutineScope, clock: () -> Long = System::currentTimeMillis) :
+    NativeProcessAudioBackend(binary.kind, scope, clock, "${binary.kind.label} ready", "${binary.kind.label} active") {
     private var restartJob: Job? = null
-
     override fun onStartStream(url: String, startPositionMs: Long) = launchNative(url, startPositionMs)
     override fun onPauseStream() = teardownProcess()
     override fun onResumeStream(url: String, positionMs: Long) = launchNative(url, positionMs)
-    override fun onSeekStream(previous: AudioPlaybackTelemetry, clampedMs: Long) {
-        if (previous.isPlaying && previous.activeStreamUrl != null) launchNative(previous.activeStreamUrl, clampedMs)
-    }
-
-    override fun onStopStream() {
-        restartJob?.cancel()
-        restartJob = null
-        teardownProcess()
-    }
-
+    override fun onSeekStream(previous: AudioPlaybackTelemetry, clampedMs: Long) { if (previous.isPlaying && previous.activeStreamUrl != null) launchNative(previous.activeStreamUrl, clampedMs) }
+    override fun onStopStream() { restartJob?.cancel(); restartJob = null; teardownProcess() }
     override fun onConfigChanged(change: ConfigChange) {
         if (change != ConfigChange.CROSSFADE && _telemetry.value.isPlaying && _telemetry.value.activeStreamUrl != null) {
             restartJob?.cancel()
-            restartJob = scope.launch {
-                delay(180L)
-                _telemetry.value.takeIf { it.isPlaying && it.activeStreamUrl != null }?.let { launchNative(it.activeStreamUrl!!, it.positionMs) }
-            }
+            restartJob = scope.launch { delay(180L); _telemetry.value.takeIf { it.isPlaying && it.activeStreamUrl != null }?.let { launchNative(it.activeStreamUrl!!, it.positionMs) } }
         }
     }
 
     private fun launchNative(url: String, posMs: Long) {
-        teardownProcess()
-        val c = _telemetry.value
-        DesktopAudioFilterBuilder.buildCommand(binary, url, posMs, c.volume * c.crossfadeGain, c.muted, c.tuning, c.equaliser, c.pureBypass, c.vocalCut, c.crossfeed, c.autoEq)
-            .takeIf { it.isNotEmpty() }
-            ?.let { spawnSilentProcess(it, "Fallback clock", "spawn failed") }
+        teardownProcess(); val c = _telemetry.value
+        DesktopAudioFilterBuilder.buildCommand(binary, url, posMs, c.volume * c.crossfadeGain, c.muted, c.tuning, c.equaliser, c.pureBypass, c.vocalCut, c.crossfeed, c.autoEq).takeIf { it.isNotEmpty() }?.let { spawnSilentProcess(it, "Fallback clock", "spawn failed") }
     }
 }
 
 object MpvIpcCommands {
     private fun quote(v: String) = buildString(v.length + 2) {
-        append('"')
-        v.forEach {
-            append(
-                when (it) {
-                    '\\' -> "\\\\"
-                    '"' -> "\\\""
-                    '\n' -> "\\n"
-                    '\r' -> "\\r"
-                    else -> it
-                },
-            )
-        }
-        append('"')
+        append('"'); v.forEach { append(when (it) { '\\' -> "\\\\"; '"' -> "\\\""; '\n' -> "\\n"; '\r' -> "\\r"; else -> it }) }; append('"')
     }
 
     private fun setProp(name: String, raw: Any) = """{"command":["set_property","$name",$raw]}"""
@@ -538,68 +357,32 @@ object MpvIpcCommands {
     fun parsePropertyDouble(jsonLine: String, expectedRequestId: Int? = null): Double? {
         val obj = runCatching { JsonParser.`object`().from(jsonLine.trim()) }.getOrNull() ?: return null
         if (obj["error"] != "success") return null
-        if (expectedRequestId != null) {
-            val reqId = (obj["request_id"] as? Number)?.toInt() ?: return null
-            if (reqId != expectedRequestId) return null
-        }
+        if (expectedRequestId != null && (obj["request_id"] as? Number)?.toInt() != expectedRequestId) return null
         return (obj["data"] as? Number)?.toDouble()?.takeIf(Double::isFinite)
     }
 
-    fun defaultIpcEndpoint(
-        osName: String = System.getProperty("os.name").orEmpty(),
-        tempDir: String = System.getProperty("java.io.tmpdir").orEmpty(),
-        idSuffix: String = UUID.randomUUID().toString().take(8),
-    ): String = if (osName.contains("win", ignoreCase = true)) {
-        "\\\\.\\pipe\\sitara-mpv-$idSuffix"
-    } else {
-        Paths.get(tempDir, "sitara-mpv-$idSuffix.sock").toAbsolutePath().toString()
-    }
+    fun defaultIpcEndpoint(osName: String = System.getProperty("os.name").orEmpty(), tempDir: String = System.getProperty("java.io.tmpdir").orEmpty(), idSuffix: String = UUID.randomUUID().toString().take(8)): String =
+        if (osName.contains("win", ignoreCase = true)) "\\\\.\\pipe\\sitara-mpv-$idSuffix" else Paths.get(tempDir, "sitara-mpv-$idSuffix.sock").toAbsolutePath().toString()
 }
 
-class MpvIpcAudioBackend(
-    private val binary: NativeMediaBinary,
-    scope: CoroutineScope,
-    clock: () -> Long = System::currentTimeMillis,
-    private val osName: String = System.getProperty("os.name").orEmpty(),
-) : NativeProcessAudioBackend(AudioBackendKind.MPV, scope, clock, "MPV Live IPC ready", "MPV Live IPC active") {
+class MpvIpcAudioBackend(private val binary: NativeMediaBinary, scope: CoroutineScope, clock: () -> Long = System::currentTimeMillis, osName: String = System.getProperty("os.name").orEmpty()) :
+    NativeProcessAudioBackend(AudioBackendKind.MPV, scope, clock, "MPV Live IPC ready", "MPV Live IPC active") {
     private val isWindows = osName.contains("win", ignoreCase = true)
     private val ipcEndpoint: String = MpvIpcCommands.defaultIpcEndpoint(osName)
     private val unixSocketPath: Path? = if (isWindows) null else Paths.get(ipcEndpoint)
     private var pollJob: Job? = null
 
     override fun onStartStream(url: String, startPositionMs: Long) {
-        ensureDaemon()
-        val c = _telemetry.value
-        sendVol(c)
-        send(MpvIpcCommands.setMute(c.muted))
-        sendDsp(c)
-        send(MpvIpcCommands.loadFile(url))
-        send(MpvIpcCommands.setPause(false))
+        ensureDaemon(); val c = _telemetry.value
+        sendVol(c); send(MpvIpcCommands.setMute(c.muted)); sendDsp(c); send(MpvIpcCommands.loadFile(url)); send(MpvIpcCommands.setPause(false))
         if (startPositionMs > 0L) send(MpvIpcCommands.seekAbsolute(startPositionMs / 1_000.0))
         startIpcPoll()
     }
 
-    override fun onPauseStream() {
-        pollJob?.cancel()
-        pollJob = null
-        send(MpvIpcCommands.setPause(true))
-    }
-
-    override fun onResumeStream(url: String, positionMs: Long) {
-        send(MpvIpcCommands.setPause(false))
-        startIpcPoll()
-    }
-
-    override fun onSeekStream(previous: AudioPlaybackTelemetry, clampedMs: Long) {
-        if (previous.activeStreamUrl != null) send(MpvIpcCommands.seekAbsolute(clampedMs / 1_000.0))
-    }
-
-    override fun onStopStream() {
-        pollJob?.cancel()
-        pollJob = null
-        send(MpvIpcCommands.stop())
-    }
-
+    override fun onPauseStream() { pollJob?.cancel(); pollJob = null; send(MpvIpcCommands.setPause(true)) }
+    override fun onResumeStream(url: String, positionMs: Long) { send(MpvIpcCommands.setPause(false)); startIpcPoll() }
+    override fun onSeekStream(previous: AudioPlaybackTelemetry, clampedMs: Long) { if (previous.activeStreamUrl != null) send(MpvIpcCommands.seekAbsolute(clampedMs / 1_000.0)) }
+    override fun onStopStream() { pollJob?.cancel(); pollJob = null; send(MpvIpcCommands.stop()) }
     override fun onConfigChanged(change: ConfigChange) {
         val c = _telemetry.value
         when (change) {
@@ -610,50 +393,28 @@ class MpvIpcAudioBackend(
         }
     }
 
-    override fun release() {
-        pollJob?.cancel()
-        pollJob = null
-        stopTicker()
-        teardownProcess()
-        super.onRelease()
-    }
-
-    override fun teardownProcess() {
-        super.teardownProcess()
-        unixSocketPath?.let { runCatching { Files.deleteIfExists(it) } }
-    }
+    override fun release() { pollJob?.cancel(); pollJob = null; stopTicker(); teardownProcess(); super.onRelease() }
+    override fun teardownProcess() { super.teardownProcess(); unixSocketPath?.let { runCatching { Files.deleteIfExists(it) } } }
 
     private fun startIpcPoll() {
         pollJob?.cancel()
         pollJob = scope.launch {
             while (isActive && _telemetry.value.isPlaying) {
-                delay(450L)
-                if (!_telemetry.value.isPlaying) break
-                val posSec = queryDoubleProperty("time-pos", 101)
-                val durSec = queryDoubleProperty("duration", 102)
-                if (posSec != null || durSec != null) {
-                    applyObservedTiming(
-                        observedPosMs = posSec?.let { (it * 1_000.0).toLong().coerceAtLeast(0L) },
-                        observedDurationMs = durSec?.let { (it * 1_000.0).toLong().coerceAtLeast(1_000L) },
-                    )
-                }
+                delay(450L); if (!_telemetry.value.isPlaying) break
+                val posSec = queryDoubleProperty("time-pos", 101); val durSec = queryDoubleProperty("duration", 102)
+                if (posSec != null || durSec != null) applyObservedTiming(posSec?.let { (it * 1_000.0).toLong().coerceAtLeast(0L) }, durSec?.let { (it * 1_000.0).toLong().coerceAtLeast(1_000L) })
             }
         }
     }
 
     private fun sendVol(c: AudioPlaybackTelemetry) = send(MpvIpcCommands.setVolume((c.volume * c.crossfadeGain * 100f).roundToInt()))
-
     private fun sendDsp(c: AudioPlaybackTelemetry, spd: Boolean = true) {
         if (spd) send(MpvIpcCommands.setSpeed(if (c.pureBypass) 1f else c.tuning.speed))
-        send(
-            MpvIpcCommands.setAudioFilter(
-                DesktopAudioFilterBuilder.buildFilterGraph(c.equaliser, PlaybackTuning(1f, c.tuning.semitones), c.pureBypass, c.vocalCut, c.crossfeed, c.autoEq),
-            ),
-        )
+        send(MpvIpcCommands.setAudioFilter(DesktopAudioFilterBuilder.buildFilterGraph(c.equaliser, PlaybackTuning(1f, c.tuning.semitones), c.pureBypass, c.vocalCut, c.crossfeed, c.autoEq)))
     }
 
     private fun ensureDaemon() {
-        val ready = if (isWindows) process?.isAlive == true else process?.isAlive == true && unixSocketPath != null && Files.exists(unixSocketPath)
+        val ready = process?.isAlive == true && (isWindows || (unixSocketPath != null && Files.exists(unixSocketPath)))
         if (ready) return
         teardownProcess()
         if (spawnSilentProcess(listOf(binary.executablePath, "--idle=yes", "--no-video", "--audio-display=no", "--really-quiet", "--input-ipc-server=$ipcEndpoint"), "Studio Clock", "mpv ipc failed")) {
@@ -666,47 +427,22 @@ class MpvIpcAudioBackend(
         }
     }
 
-    private fun send(line: String) {
-        if (!isWindows) {
-            val p = unixSocketPath ?: return
-            if (!Files.exists(p)) return
-            runCatching {
-                SocketChannel.open(StandardProtocolFamily.UNIX).use { ch ->
-                    ch.connect(UnixDomainSocketAddress.of(p))
-                    ch.write(ByteBuffer.wrap("$line\n".toByteArray(StandardCharsets.UTF_8)))
-                }
-            }
-        } else {
-            runCatching {
-                RandomAccessFile(ipcEndpoint, "rw").use { pipe ->
-                    pipe.write("$line\n".toByteArray(StandardCharsets.UTF_8))
-                }
-            }
-        }
-    }
+    private fun send(line: String) { ipcExchange(line, readResponse = false) }
+    private fun queryDoubleProperty(property: String, requestId: Int): Double? =
+        ipcExchange(MpvIpcCommands.getProperty(property, requestId), readResponse = true)?.lineSequence()?.firstNotNullOfOrNull { MpvIpcCommands.parsePropertyDouble(it, requestId) }
 
-    private fun queryDoubleProperty(property: String, requestId: Int): Double? {
-        val commandLine = "${MpvIpcCommands.getProperty(property, requestId)}\n"
-        return if (!isWindows) {
-            val p = unixSocketPath ?: return null
-            if (!Files.exists(p)) return null
+    private fun ipcExchange(line: String, readResponse: Boolean): String? {
+        val bytes = "$line\n".toByteArray(StandardCharsets.UTF_8)
+        return if (isWindows) {
+            runCatching { RandomAccessFile(ipcEndpoint, "rw").use { pipe -> pipe.write(bytes); if (readResponse) pipe.readLine() else null } }.getOrNull()
+        } else {
+            val p = unixSocketPath?.takeIf { Files.exists(it) } ?: return null
             runCatching {
                 SocketChannel.open(StandardProtocolFamily.UNIX).use { ch ->
-                    ch.connect(UnixDomainSocketAddress.of(p))
-                    ch.write(ByteBuffer.wrap(commandLine.toByteArray(StandardCharsets.UTF_8)))
-                    val buf = ByteBuffer.allocate(1024)
-                    val read = ch.read(buf)
-                    if (read <= 0) return null
-                    val responseText = String(buf.array(), 0, read, StandardCharsets.UTF_8)
-                    responseText.lineSequence().firstNotNullOfOrNull { line -> MpvIpcCommands.parsePropertyDouble(line, requestId) }
-                }
-            }.getOrNull()
-        } else {
-            runCatching {
-                RandomAccessFile(ipcEndpoint, "rw").use { pipe ->
-                    pipe.write(commandLine.toByteArray(StandardCharsets.UTF_8))
-                    val line = pipe.readLine() ?: return null
-                    MpvIpcCommands.parsePropertyDouble(line, requestId)
+                    ch.connect(UnixDomainSocketAddress.of(p)); ch.write(ByteBuffer.wrap(bytes))
+                    if (!readResponse) return null
+                    val buf = ByteBuffer.allocate(1024); val read = ch.read(buf)
+                    if (read <= 0) null else String(buf.array(), 0, read, StandardCharsets.UTF_8)
                 }
             }.getOrNull()
         }
@@ -716,16 +452,11 @@ class MpvIpcAudioBackend(
 object DesktopAutoMixMath {
     const val AUTOMIX_DEFAULT_WINDOW_MS = 6_000L
     fun equalPowerGains(progress: Float) = (progress.coerceIn(0f, 1f).toDouble() * (PI / 2.0)).let { cos(it).toFloat() to sin(it).toFloat() }
-    fun effectiveWindowMs(automix: Boolean, crossfadeSeconds: Int) = when {
-        crossfadeSeconds > 0 -> crossfadeSeconds * 1_000L
-        automix -> AUTOMIX_DEFAULT_WINDOW_MS
-        else -> 0L
-    }
+    fun effectiveWindowMs(automix: Boolean, crossfadeSeconds: Int) = when { crossfadeSeconds > 0 -> crossfadeSeconds * 1_000L; automix -> AUTOMIX_DEFAULT_WINDOW_MS; else -> 0L }
     fun estimateBpm(seed: Int) = 92 + (abs(seed) % 44)
     fun camelotForSeed(seed: Int) = "${1 + (abs(seed) % 12)}${if ((abs(seed) / 12) % 2 == 0) "A" else "B"}"
     fun harmonicDistance(a: String, b: String): Int {
-        val na = a.dropLast(1).toIntOrNull() ?: return 6
-        val nb = b.dropLast(1).toIntOrNull() ?: return 6
+        val na = a.dropLast(1).toIntOrNull() ?: return 6; val nb = b.dropLast(1).toIntOrNull() ?: return 6
         return minOf(abs(na - nb), 12 - abs(na - nb)) * 2 + if (a.lastOrNull() == b.lastOrNull()) 0 else 1
     }
     fun planBlend(outSeed: Int, inSeed: Int, windowMs: Long) = estimateBpm(inSeed).let { to ->
@@ -737,14 +468,10 @@ object DesktopSignalPathBuilder {
     private val LOSSLESS = setOf("FLAC", "ALAC", "WAV", "PCM")
     private fun StreamFormat?.codecRate() = (this?.codec?.takeIf { it.isNotBlank() } ?: "Opus") to (this?.bitrateKbps?.takeIf { it > 0 } ?: 160)
 
-    private fun badgesFor(
-        s: SitaraSettings,
-        t: PlaybackTuning,
-        blending: Boolean,
-        autoEq: AutoEqProfile,
-    ): List<String> {
-        if (s.pureBypass) return emptyList()
-        return buildList {
+    private fun badgesFor(s: SitaraSettings, t: PlaybackTuning, blending: Boolean, autoEq: AutoEqProfile): List<String> = if (s.pureBypass) {
+        emptyList()
+    } else {
+        buildList {
             val eq = s.equaliser
             if (eq.enabled && !eq.isFlat) add(eq.preset?.let { "EQ ${it.label}" } ?: "10-Band EQ")
             if (autoEq != AutoEqProfile.OFF) add("AutoEQ ${autoEq.shortLabel}")
@@ -753,11 +480,7 @@ object DesktopSignalPathBuilder {
             if (s.vocalCut > 0.02f) add("Sing ${(s.vocalCut * 100f).roundToInt()}%")
             if (s.crossfeed != CrossfeedMode.OFF) add("Crossfeed ${s.crossfeed.label}")
             if (s.normalisation) add("Loudness ${s.targetLufs.roundToInt()} LUFS")
-            when {
-                blending -> add("AutoMix Blend")
-                s.automix -> add("AutoMix")
-                s.crossfadeSeconds > 0 -> add("Crossfade ${s.crossfadeSeconds}s")
-            }
+            when { blending -> add("AutoMix Blend"); s.automix -> add("AutoMix"); s.crossfadeSeconds > 0 -> add("Crossfade ${s.crossfadeSeconds}s") }
             if (!t.isDefault) {
                 if (abs(t.speed - 1f) > 0.005f) add(fmt("Speed %.2gx", t.speed))
                 if (t.semitones != 0) add(fmt("Pitch %+d st", t.semitones))
@@ -765,20 +488,9 @@ object DesktopSignalPathBuilder {
         }
     }
 
-    fun build(
-        streamFormat: StreamFormat?,
-        backendKind: AudioBackendKind,
-        settings: SitaraSettings,
-        tuning: PlaybackTuning,
-        isBlending: Boolean = false,
-        camelotKey: String? = null,
-        osName: String = System.getProperty("os.name").orEmpty(),
-        autoEq: AutoEqProfile = AutoEqProfile.OFF,
-    ): AudioSignalPath {
-        val (codec, kbps) = streamFormat.codecRate()
-        val lossless = codec.uppercase(Locale.US) in LOSSLESS
-        val eq = settings.equaliser
-        val badges = badgesFor(settings, tuning, isBlending, autoEq)
+    fun build(streamFormat: StreamFormat?, backendKind: AudioBackendKind, settings: SitaraSettings, tuning: PlaybackTuning, isBlending: Boolean = false, camelotKey: String? = null, osName: String = System.getProperty("os.name").orEmpty(), autoEq: AutoEqProfile = AutoEqProfile.OFF): AudioSignalPath {
+        val (codec, kbps) = streamFormat.codecRate(); val lossless = codec.uppercase(Locale.US) in LOSSLESS
+        val eq = settings.equaliser; val badges = badgesFor(settings, tuning, isBlending, autoEq)
         val enh = !settings.pureBypass && ((eq.enabled && (!eq.isFlat || eq.spatialWidth > 0f || eq.bassWarmth > 0f)) || autoEq != AutoEqProfile.OFF || settings.vocalCut > 0.02f || settings.crossfeed != CrossfeedMode.OFF || isBlending)
         val dspOn = !settings.pureBypass && badges.isNotEmpty()
         val os = osName.lowercase(Locale.US)
@@ -798,11 +510,7 @@ object DesktopSignalPathBuilder {
             dspOn -> SignalNode(SignalNodeKind.DSP, "Sitara Audio DSP", "lavfi 32-bit float · ${badges.size} stage${if (badges.size == 1) "" else "s"}", if (enh) SignalNodeStatus.ENHANCED else SignalNodeStatus.PROCESSED, badges)
             else -> SignalNode(SignalNodeKind.DSP, "Sitara Audio DSP", "Unity gain · Flat pass-through", SignalNodeStatus.PURE, listOf("UNITY"))
         }
-        val verdict = when {
-            !settings.pureBypass && dspOn -> BitExactVerdict.DSP_ACTIVE
-            lossless -> BitExactVerdict.PURE_PASSTHROUGH
-            else -> BitExactVerdict.LOSSY_TRANSPORT
-        }
+        val verdict = when { !settings.pureBypass && dspOn -> BitExactVerdict.DSP_ACTIVE; lossless -> BitExactVerdict.PURE_PASSTHROUGH; else -> BitExactVerdict.LOSSY_TRANSPORT }
         val reason = when {
             settings.pureBypass && lossless -> "Pure Bypass engaged — lossless PCM untouched to $sinkTitle."
             settings.pureBypass -> "Pure Bypass engaged — zero Sitara DSP active ($codec $kbps kbps)."
@@ -818,15 +526,7 @@ object DesktopSignalPathBuilder {
                 dspNode,
                 SignalNode(SignalNodeKind.OUTPUT, sinkTitle, sinkDetail, if (settings.pureBypass || !dspOn) SignalNodeStatus.PURE else SignalNodeStatus.PROCESSED, listOf("OS SINK")),
             ),
-            verdict,
-            reason,
-            settings.pureBypass,
-            if (settings.pureBypass || !eq.enabled) 0f else eq.preampDb.toFloat(),
-            48_000,
-            2,
-            "32-bit float",
-            camelotKey,
-            SitaraNativeCore.backendLabel,
+            verdict, reason, settings.pureBypass, if (settings.pureBypass || !eq.enabled) 0f else eq.preampDb.toFloat(), 48_000, 2, "32-bit float", camelotKey, SitaraNativeCore.backendLabel,
         )
     }
 

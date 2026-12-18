@@ -1,4 +1,4 @@
-/* Sitara v4.0 NOVA: WebGL2 Velvet OKLCH & Warm Alabaster Ambient Shader Engine */
+/* Sitara v7.0.0: WebGL2 Carbon Studio & Archival Paper Ambient Shader Engine */
 (() => {
   "use strict";
 
@@ -57,11 +57,14 @@ void main(){
 
   class AmbientShaderEngine {
     constructor(canvas) {
-      Object.assign(this, { canvas, gl: null, ctx2d: null, program: null, vao: null, vbo: null, uniforms: {}, renderer: "Canvas 2D", currentColors: DEFAULT_PALETTE.map((c) => [...c]), fromColors: DEFAULT_PALETTE.map((c) => [...c]), targetColors: DEFAULT_PALETTE.map((c) => [...c]), lerpStartMs: 0, lerpDurationMs: 900, smoothedEnergy: 0, amoled: false, cinema: false, lightMode: false, reducedMotionQuery: window.matchMedia("(prefers-reduced-motion: reduce)") });
+      Object.assign(this, { canvas, gl: null, ctx2d: null, program: null, vao: null, vbo: null, uniforms: {}, renderer: "Canvas 2D", currentColors: DEFAULT_PALETTE.map((c) => [...c]), fromColors: DEFAULT_PALETTE.map((c) => [...c]), targetColors: DEFAULT_PALETTE.map((c) => [...c]), lerpStartMs: 0, lerpDurationMs: 900, smoothedEnergy: 0, amoled: false, cinema: false, lightMode: false, _dirty: true, reducedMotionQuery: window.matchMedia("(prefers-reduced-motion: reduce)") });
       this._initContext(); this.resize();
+      this._markDirty = () => { if (!document.hidden) this._dirty = true; };
+      document.addEventListener("visibilitychange", this._markDirty);
+      this.reducedMotionQuery.addEventListener?.("change", this._markDirty);
       if (canvas) {
         this._onLost = (e) => { e.preventDefault(); this.gl = this.program = this.vbo = this.vao = null; this.ctx2d = canvas.getContext("2d"); this.renderer = "Canvas 2D"; };
-        this._onRestored = () => { this._initContext(); this.resize(); };
+        this._onRestored = () => { this._initContext(); this.resize(); this._dirty = true; };
         canvas.addEventListener("webglcontextlost", this._onLost); canvas.addEventListener("webglcontextrestored", this._onRestored);
       }
     }
@@ -81,30 +84,45 @@ void main(){
       return true;
     }
     _initContext() { if (!this.canvas) return; try { if (this._initWebGL(true) || this._initWebGL(false)) return; } catch { /* 2D */ } this.gl = null; this.ctx2d = this.canvas.getContext("2d"); this.renderer = "Canvas 2D"; }
-    dispose() { if (this.canvas) { this.canvas.removeEventListener("webglcontextlost", this._onLost); this.canvas.removeEventListener("webglcontextrestored", this._onRestored); } try { if (this.gl) { this.isWebGL2 && this.vao && this.gl.deleteVertexArray(this.vao); this.vbo && this.gl.deleteBuffer(this.vbo); this.program && this.gl.deleteProgram(this.program); } } catch { /* Ignore */ } this.gl = this.ctx2d = this.program = this.vbo = this.vao = null; }
-    resize() { if (!this.canvas) return; const vw = Math.max(1, window.innerWidth || 640), vh = Math.max(1, window.innerHeight || 360), sc = Math.min(1, 640 / Math.max(vw, vh)), w = Math.max(160, Math.round(vw * sc)), h = Math.max(120, Math.round(vh * sc)); if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } this.gl?.viewport(0, 0, w, h); }
-    setPalette(colors, immediate = false) { const out = (Array.isArray(colors) ? colors : []).map(parseColorToRgb01); while (out.length < 4) out.push([...DEFAULT_PALETTE[out.length]]); const next = out.slice(0, 4); this.fromColors = (immediate ? next : this.currentColors).map((c) => [...c]); this.targetColors = next.map((c) => [...c]); if (immediate) { this.currentColors = next.map((c) => [...c]); this.lerpStartMs = 0; } else this.lerpStartMs = performance.now(); }
-    setAmoled(flag) { this.amoled = Boolean(flag); } setCinema(flag) { this.cinema = Boolean(flag); } setLightMode(flag) { this.lightMode = Boolean(flag); }
-    getRendererName() { return this.renderer; } getCurrentPaletteHex() { return this.currentColors.map(rgb01ToHex); }
+    dispose() { document.removeEventListener("visibilitychange", this._markDirty); this.reducedMotionQuery.removeEventListener?.("change", this._markDirty); if (this.canvas) { this.canvas.removeEventListener("webglcontextlost", this._onLost); this.canvas.removeEventListener("webglcontextrestored", this._onRestored); } try { if (this.gl) { this.isWebGL2 && this.vao && this.gl.deleteVertexArray(this.vao); this.vbo && this.gl.deleteBuffer(this.vbo); this.program && this.gl.deleteProgram(this.program); } } catch { /* Ignore */ } this.gl = this.ctx2d = this.program = this.vbo = this.vao = null; }
+    resize() { if (!this.canvas) return; const vw = Math.max(1, window.innerWidth || 640), vh = Math.max(1, window.innerHeight || 360), sc = Math.min(1, 640 / Math.max(vw, vh)), w = Math.max(160, Math.round(vw * sc)), h = Math.max(120, Math.round(vh * sc)); if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; this._dirty = true; } this.gl?.viewport(0, 0, w, h); }
+    setPalette(colors, immediate = false) { const out = (Array.isArray(colors) ? colors : []).map(parseColorToRgb01); while (out.length < 4) out.push([...DEFAULT_PALETTE[out.length]]); const next = out.slice(0, 4); this.fromColors = (immediate || this.reducedMotionQuery.matches ? next : this.currentColors).map((c) => [...c]); this.targetColors = next.map((c) => [...c]); this._dirty = true; if (immediate || this.reducedMotionQuery.matches) { this.currentColors = next.map((c) => [...c]); this.lerpStartMs = 0; } else this.lerpStartMs = performance.now(); }
+    setAmoled(flag) { const v = Boolean(flag); if (this.amoled !== v) { this.amoled = v; this._dirty = true; } }
+    setCinema(flag) { const v = Boolean(flag); if (this.cinema !== v) { this.cinema = v; this._dirty = true; } }
+    setLightMode(flag) { const v = Boolean(flag); if (this.lightMode !== v) { this.lightMode = v; this._dirty = true; } }
+    isPaused() { return Boolean(document.hidden || this.reducedMotionQuery.matches); }
+    getRendererName() { return this.renderer; }
+    getCurrentPaletteHex() { return this.currentColors.map(rgb01ToHex); }
     _render2d(t, en, red) {
       const ctx = this.ctx2d; if (!ctx || !this.canvas) return; const w = this.canvas.width, h = this.canvas.height, m = Math.max(w, h), tm = red ? 14.7 : t; ctx.globalCompositeOperation = "source-over";
       if (this.amoled) { ctx.fillStyle = this.lightMode ? "#fff" : "#000"; ctx.fillRect(0, 0, w, h); return; }
-      ctx.fillStyle = this.lightMode ? "#FAF9F7" : "#090A0D"; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = this.lightMode ? "multiply" : "screen";
+      ctx.fillStyle = this.lightMode ? "#F6F5F2" : "#08080A"; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = this.lightMode ? "multiply" : "screen";
       [[0.5 + Math.cos(tm * 0.173) * 0.34, 0.5 + Math.sin(tm * 0.112) * 0.32, 0.58 + en * 0.08, 0], [0.5 + Math.sin(tm * 0.141 + 2) * 0.36, 0.5 + Math.cos(tm * 0.162 + 1) * 0.32, 0.54 + en * 0.07, 1], [0.5 + Math.cos(tm * 0.124 + 4) * 0.34, 0.5 + Math.sin(tm * 0.193 + 3) * 0.34, 0.62, 2]].forEach(([px, py, r, i]) => {
         const g = ctx.createRadialGradient(w * px, h * py, 0, w * px, h * py, m * r); g.addColorStop(0, rgb01ToCss(this.currentColors[i], this.lightMode ? 0.08 : 0.32)); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
       });
       ctx.globalCompositeOperation = "source-over";
     }
-    render(nowMs, rawEnergy = 0) {
-      if (this.lerpStartMs) { const raw = clamp01((nowMs - this.lerpStartMs) / this.lerpDurationMs), ease = 1 - Math.pow(1 - raw, 3); for (let i = 0; i < 4; i += 1) for (let c = 0; c < 3; c += 1) this.currentColors[i][c] = this.fromColors[i][c] + (this.targetColors[i][c] - this.fromColors[i][c]) * ease; if (raw >= 1) this.lerpStartMs = 0; }
-      this.smoothedEnergy += (clamp01(rawEnergy) - this.smoothedEnergy) * 0.12; const red = this.reducedMotionQuery.matches ? 1 : 0, tSec = nowMs * 0.001;
-      if (!this.gl || !this.program) return this._render2d(tSec, this.smoothedEnergy, red > 0.5);
+    render(nowMs, rawEnergy = 0, force = false) {
+      if (document.hidden) return false;
+      const red = this.reducedMotionQuery.matches;
+      if (red) {
+        if (!force && !this._dirty) return false;
+        this.currentColors = this.targetColors.map((c) => [...c]); this.lerpStartMs = 0; this.smoothedEnergy = 0;
+      } else {
+        if (this.amoled && !force && !this._dirty) return false;
+        if (this.lerpStartMs) { const raw = clamp01((nowMs - this.lerpStartMs) / this.lerpDurationMs), ease = 1 - Math.pow(1 - raw, 3); for (let i = 0; i < 4; i += 1) for (let c = 0; c < 3; c += 1) this.currentColors[i][c] = this.fromColors[i][c] + (this.targetColors[i][c] - this.fromColors[i][c]) * ease; if (raw >= 1) this.lerpStartMs = 0; }
+        this.smoothedEnergy += (clamp01(rawEnergy) - this.smoothedEnergy) * 0.12;
+      }
+      this._dirty = false;
+      const tSec = nowMs * 0.001;
+      if (!this.gl || !this.program) { this._render2d(tSec, this.smoothedEnergy, red); return true; }
       const gl = this.gl, u = this.uniforms; gl.useProgram(this.program);
       gl.uniform2f(u.uResolution, this.canvas.width, this.canvas.height); gl.uniform1f(u.uTime, tSec); gl.uniform1f(u.uEnergy, this.smoothedEnergy);
-      gl.uniform1f(u.uReducedMotion, red); gl.uniform1f(u.uAmoled, this.amoled ? 1 : 0); gl.uniform1f(u.uCinema, this.cinema ? 1 : 0); gl.uniform1f(u.uLightMode, this.lightMode ? 1 : 0);
+      gl.uniform1f(u.uReducedMotion, red ? 1 : 0); gl.uniform1f(u.uAmoled, this.amoled ? 1 : 0); gl.uniform1f(u.uCinema, this.cinema ? 1 : 0); gl.uniform1f(u.uLightMode, this.lightMode ? 1 : 0);
       for (let i = 0; i < 4; i += 1) gl.uniform3fv(u[`uColor${i}`], this.currentColors[i]);
       if (this.isWebGL2 && this.vao) { gl.bindVertexArray(this.vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); }
       else { gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo); gl.enableVertexAttribArray(this.posLoc); gl.vertexAttribPointer(this.posLoc, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      return true;
     }
   }
   window.SitaraShader = { AmbientShaderEngine, extractPaletteFromPixels, extractPaletteFromUrl, parseColorToRgb01, rgb01ToHex, rgb01ToCss };

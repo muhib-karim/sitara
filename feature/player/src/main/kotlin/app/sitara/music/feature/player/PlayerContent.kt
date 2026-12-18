@@ -83,7 +83,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -101,6 +100,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -159,6 +159,10 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 private enum class PlayerModal { TUNING, SLEEP, MORE, EQUALISER, VOLUME, SIGNAL_PATH }
+private val EqTileShape = RoundedCornerShape(SitaraRadius.Tile)
+private val EqArtworkShape = RoundedCornerShape(SitaraRadius.Artwork)
+private val EqRefFractions = floatArrayOf(0.5f, 0f, -0.5f)
+private val EqFooterBands = intArrayOf(0, 3, 5, 7, 9)
 
 data class PlayerUiState(
     val track: Track? = null, val isPlaying: Boolean = false, val positionMs: Long = 0, val durationMs: Long = 0,
@@ -277,16 +281,8 @@ interface PlayerActions {
 @Composable private fun ArtworkStage(state: PlayerUiState, theme: ArtworkTheme, artworkModifier: Modifier, modifier: Modifier) {
     val track = state.track ?: return; val red = LocalReducedMotion.current; val wash = LocalArtworkWash.current; val energy = LocalAudioEnergy.current
     val tint = animateArtworkColor(theme.accent, "sleeve glow")
-    val spinDeg = if (state.playerArtStyle == PlayerArtStyle.VINYL && state.isPlaying && !red) {
-        rememberInfiniteTransition(label = "vinylSpin").animateFloat(0f, 360f, infiniteRepeatable(tween(8000, easing = LinearEasing), AnimRepeatMode.Restart), "vinylAngle").value
-    } else {
-        0f
-    }
-    val targetScale = when {
-        state.playerArtStyle == PlayerArtStyle.FLOATING_SLEEVE -> if (state.isPlaying) 0.94f else 0.88f
-        state.isPlaying -> 1f
-        else -> 0.90f
-    }
+    val spinDeg = if (state.playerArtStyle == PlayerArtStyle.VINYL && state.isPlaying && !red) rememberInfiniteTransition(label = "vinylSpin").animateFloat(0f, 360f, infiniteRepeatable(tween(8000, easing = LinearEasing), AnimRepeatMode.Restart), "vinylAngle").value else 0f
+    val targetScale = when { state.playerArtStyle == PlayerArtStyle.FLOATING_SLEEVE -> if (state.isPlaying) 0.94f else 0.88f; state.isPlaying -> 1f; else -> 0.90f }
     val scale by animateFloatAsState(targetScale, SitaraMotion.orReduced(red, spring(0.72f, 280f)), label = "artScale")
     val recoil = remember { Animatable(0f) }; LaunchedEffect(track.id, red) { if (!red) { recoil.snapTo(1f); recoil.animateTo(0f, spring(0.68f, 300f)) } else recoil.snapTo(0f) }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
@@ -295,17 +291,13 @@ interface PlayerActions {
             val r = recoil.value; val p = if (state.isPlaying && !red) energy().coerceIn(0f, 1f) * 0.014f else 0f
             val s = scale * (1f - 0.03f * r + p); scaleX = s; scaleY = s; rotationY = if (!red) 5.5f * r else 0f; cameraDistance = 14f * density
         }
-        when (state.playerArtStyle) {
-            PlayerArtStyle.VINYL -> Box(stageMod, contentAlignment = Alignment.Center) {
-                val discSize = boxSize * 0.92f
-                Box(Modifier.size(discSize).then(if (wash && !red) Modifier.artworkChromaticGlow(tint, 500.dp, 0.56f) else Modifier).graphicsLayer { rotationZ = spinDeg }, contentAlignment = Alignment.Center) {
+        if (state.playerArtStyle == PlayerArtStyle.VINYL) {
+            Box(stageMod, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(boxSize * 0.92f).then(if (wash && !red) Modifier.artworkChromaticGlow(tint, 500.dp, 0.56f) else Modifier).graphicsLayer { rotationZ = spinDeg }, contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
                         val c = Offset(size.width / 2f, size.height / 2f); val outer = size.minDimension / 2f
                         drawCircle(Brush.radialGradient(listOf(Color(0xFF1F222C), Color(0xFF0A0B0F)), c, outer), outer, c)
-                        for (g in 1..11) {
-                            val r = outer * (0.52f + g * 0.041f)
-                            if (r < outer * 0.98f) drawCircle(Color.White.copy(if (g % 3 == 0) 0.08f else 0.035f), r, c, style = Stroke(0.7.dp.toPx()))
-                        }
+                        for (g in 1..11) { val r = outer * (0.52f + g * 0.041f); if (r < outer * 0.98f) drawCircle(Color.White.copy(if (g % 3 == 0) 0.08f else 0.035f), r, c, style = Stroke(0.7.dp.toPx())) }
                         drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color.White.copy(0.20f), Color.Transparent)), 28f, 52f, false, Offset(outer * 0.22f, outer * 0.22f), Size(outer * 1.56f, outer * 1.56f), style = Stroke(outer * 0.34f))
                         drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color.White.copy(0.14f), Color.Transparent)), 208f, 52f, false, Offset(outer * 0.22f, outer * 0.22f), Size(outer * 1.56f, outer * 1.56f), style = Stroke(outer * 0.34f))
                         drawCircle(Color.White.copy(0.24f), outer - 0.5.dp.toPx(), c, style = Stroke(1.dp.toPx()))
@@ -314,19 +306,12 @@ interface PlayerActions {
                     Box(Modifier.size(12.dp).clip(CircleShape).background(Color(0xFF0B0C10)).border(1.dp, Color.White.copy(0.42f), CircleShape))
                 }
             }
-            PlayerArtStyle.FLOATING_SLEEVE -> {
-                val shape = RoundedCornerShape(SitaraRadius.Artwork)
-                val rim = Brush.linearGradient(0f to Color.White.copy(0.18f), 0.5f to Color.White.copy(0.06f), 1f to tint.copy(0.18f))
-                Box(stageMod.then(if (wash && !red) Modifier.artworkChromaticGlow(tint, SitaraRadius.Artwork, 0.55f) else Modifier).shadow(16.dp, shape, clip = false, ambientColor = Color.Black.copy(0.45f), spotColor = Color.Black.copy(0.55f)).clip(shape).border(0.5.dp, rim, shape)) {
-                    ArtworkImage(track.artwork, artworkModifier.fillMaxSize(), cornerRadius = SitaraRadius.Artwork)
-                }
-            }
-            PlayerArtStyle.FULL_BLEED -> {
-                val shape = RoundedCornerShape(SitaraRadius.Artwork)
-                Box(stageMod.then(if (wash && !red) Modifier.artworkChromaticGlow(tint, SitaraRadius.Artwork, 0.44f) else Modifier).shadow(14.dp, shape, clip = false, ambientColor = Color.Black.copy(0.42f), spotColor = Color.Black.copy(0.52f)).clip(shape).border(0.5.dp, Color.White.copy(0.08f), shape)) {
-                    ArtworkImage(track.artwork, artworkModifier.fillMaxSize(), cornerRadius = SitaraRadius.Artwork)
-                    Box(Modifier.fillMaxWidth().height(56.dp).align(Alignment.BottomCenter).background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(0.32f))))
-                }
+        } else {
+            val floating = state.playerArtStyle == PlayerArtStyle.FLOATING_SLEEVE
+            val borderModifier = if (floating) Modifier.border(0.5.dp, Brush.linearGradient(0f to Color.White.copy(0.18f), 0.5f to Color.White.copy(0.06f), 1f to tint.copy(0.18f)), EqArtworkShape) else Modifier.border(0.5.dp, Color.White.copy(0.08f), EqArtworkShape)
+            Box(stageMod.then(if (wash && !red) Modifier.artworkChromaticGlow(tint, SitaraRadius.Artwork, if (floating) 0.55f else 0.44f) else Modifier).shadow(if (floating) 16.dp else 14.dp, EqArtworkShape, clip = false, ambientColor = Color.Black.copy(if (floating) 0.45f else 0.42f), spotColor = Color.Black.copy(if (floating) 0.55f else 0.52f)).clip(EqArtworkShape).then(borderModifier)) {
+                ArtworkImage(track.artwork, artworkModifier.fillMaxSize(), cornerRadius = SitaraRadius.Artwork)
+                if (!floating) Box(Modifier.fillMaxWidth().height(56.dp).align(Alignment.BottomCenter).background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(0.32f))))
             }
         }
     }
@@ -373,20 +358,21 @@ interface PlayerActions {
 @Composable internal fun decibelLabel(db: Int) = when { db > 0 -> stringResource(R.string.player_db_boost, db); db < 0 -> stringResource(R.string.player_db_cut, -db); else -> stringResource(R.string.player_db_zero) }
 @Composable fun equaliserSummary(equaliser: EqualiserSettings, systemEqualiser: Boolean) = when { equaliser.systemActive(systemEqualiser) -> stringResource(R.string.player_phone_equaliser); !equaliser.enabled -> stringResource(R.string.player_state_off); else -> equaliser.preset?.displayName() ?: stringResource(R.string.player_custom) }
 
+@Composable internal fun RadioCheckRow(label: String, selected: Boolean, minHeight: Dp = 52.dp, onClick: () -> Unit) = MaterialTheme.colorScheme.let { c ->
+    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = minHeight).selectable(selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = SitaraSpacing.Gutter), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = c.onSurface, modifier = Modifier.weight(1f))
+        if (selected) Icon(SitaraIcons.Check, null, tint = c.primary)
+    }
+}
+
 @Composable fun EqualiserScreen(equaliser: EqualiserSettings, systemEqualiser: Boolean, onChange: (EqualiserSettings) -> Unit, onOpenSystemEqualiser: () -> Unit, onBack: () -> Unit, contentPadding: PaddingValues = PaddingValues(), autoEqProfile: String? = null, onAutoEqChange: (String?) -> Unit = {}) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).padding(bottom = 32.dp).testTag("equaliser-content")) { GlassIconButton(SitaraIcons.Back, stringResource(R.string.player_back), onBack, Modifier.padding(start = 12.dp, top = 0.dp)); LargeTitle(stringResource(R.string.player_equaliser)); EqualiserPanel(equaliser, systemEqualiser, onChange, onOpenSystemEqualiser, autoEqProfile = autoEqProfile, onAutoEqChange = onAutoEqChange) }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable fun EqualiserPanel(equaliser: EqualiserSettings, systemEqualiser: Boolean, onChange: (EqualiserSettings) -> Unit, onOpenSystemEqualiser: () -> Unit, modifier: Modifier = Modifier, crossfeed: CrossfeedMode = CrossfeedMode.OFF, onCrossfeed: (CrossfeedMode) -> Unit = {}, autoEqProfile: String? = null, onAutoEqChange: (String?) -> Unit = {}) {
     val activeAutoEq = AutoEqProfile.entries.firstOrNull { it.name == autoEqProfile }
     var pickingAutoEq by rememberSaveable { mutableStateOf(false) }
-    val summary = when {
-        !equaliser.enabled -> stringResource(R.string.player_equaliser_off_summary)
-        activeAutoEq != null -> activeAutoEq.label
-        else -> equaliser.preset?.displayName() ?: stringResource(R.string.player_custom)
-    }
-    val c = MaterialTheme.colorScheme; val dark = c.background.luminance() < 0.5f
-    val hairline = if (dark) SitaraColors.ObsidianHairline else SitaraColors.AlabasterHairline
+    val summary = when { !equaliser.enabled -> stringResource(R.string.player_equaliser_off_summary); activeAutoEq != null -> activeAutoEq.label; else -> equaliser.preset?.displayName() ?: stringResource(R.string.player_custom) }
+    val c = MaterialTheme.colorScheme; val dark = c.background.luminance() < 0.5f; val hairline = if (dark) SitaraColors.ObsidianHairline else SitaraColors.AlabasterHairline
     Column(modifier.fillMaxWidth().padding(horizontal = SitaraSpacing.Gutter)) {
         if (systemEqualiser) SwitchRow(stringResource(R.string.player_use_phone_equaliser), stringResource(R.string.player_use_phone_equaliser_summary), equaliser.useSystem) { onChange(equaliser.copy(useSystem = it)) }
         if (equaliser.systemActive(systemEqualiser)) {
@@ -396,16 +382,7 @@ interface PlayerActions {
             Row(Modifier.fillMaxWidth().horizontalFadeEdge(fadeLeft = false, fadeRight = true, edge = 32.dp).horizontalScroll(rememberScrollState()).padding(top = 2.dp, end = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 EqualiserPreset.entries.forEach { ChoicePill(it.displayName(), equaliser.enabled && activeAutoEq == null && equaliser.preset == it) { onAutoEqChange(null); onChange(equaliser.withPreset(it)) } }
             }
-            Row(
-                Modifier.padding(top = 4.dp).fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-                    .clip(RoundedCornerShape(SitaraRadius.Tile))
-                    .background(if (dark) SitaraColors.ObsidianElevated else Color.White)
-                    .border(0.5.dp, hairline, RoundedCornerShape(SitaraRadius.Tile))
-                    .clickable(role = Role.Button) { pickingAutoEq = true }
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            Row(Modifier.padding(top = 4.dp).fillMaxWidth().defaultMinSize(minHeight = 48.dp).clip(EqTileShape).background(if (dark) SitaraColors.ObsidianElevated else Color.White).border(0.5.dp, hairline, EqTileShape).clickable(role = Role.Button) { pickingAutoEq = true }.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.player_autoeq_profiles), style = MaterialTheme.typography.titleSmall, color = c.onSurface, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(activeAutoEq?.label ?: stringResource(R.string.player_state_off), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(SitaraIcons.ChevronRight, null, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp))
@@ -414,8 +391,7 @@ interface PlayerActions {
                 EqualiserResponseCurve(equaliser.bandsDb, equaliser.preampDb, equaliser.enabled, Modifier.padding(top = 4.dp))
                 val fontScale = LocalDensity.current.fontScale
                 BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    val unifiedRow = maxWidth >= 310.dp && fontScale < 1.5f
-                    val perRow = if (unifiedRow) EqualiserSettings.BAND_COUNT else EqualiserSettings.BAND_COUNT / 2
+                    val unifiedRow = maxWidth >= 310.dp && fontScale < 1.5f; val perRow = if (unifiedRow) EqualiserSettings.BAND_COUNT else EqualiserSettings.BAND_COUNT / 2
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         (0 until EqualiserSettings.BAND_COUNT).chunked(perRow).forEach { bands ->
                             Row(Modifier.fillMaxWidth()) {
@@ -450,16 +426,9 @@ interface PlayerActions {
         SitaraSheet({ pickingAutoEq = false }) { close ->
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
                 Text(stringResource(R.string.player_autoeq_profiles), style = MaterialTheme.typography.titleLarge, color = c.onSurface, modifier = Modifier.padding(horizontal = SitaraSpacing.Gutter, vertical = 8.dp))
-                Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).selectable(autoEqProfile == null, role = Role.RadioButton) { close { onAutoEqChange(null); onChange(equaliser.withPreset(EqualiserPreset.FLAT)) } }.padding(horizontal = SitaraSpacing.Gutter), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.player_state_off), style = MaterialTheme.typography.bodyLarge, color = c.onSurface, modifier = Modifier.weight(1f))
-                    if (autoEqProfile == null) Icon(SitaraIcons.Check, null, tint = c.primary)
-                }
+                RadioCheckRow(stringResource(R.string.player_state_off), autoEqProfile == null) { close { onAutoEqChange(null); onChange(equaliser.withPreset(EqualiserPreset.FLAT)) } }
                 AutoEqProfile.entries.forEach { prof ->
-                    val sel = autoEqProfile == prof.name
-                    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).selectable(sel, role = Role.RadioButton) { close { onAutoEqChange(prof.name); onChange(equaliser.copy(enabled = true, useSystem = false, bandsDb = prof.bandsDb, preampDb = prof.preampDb)) } }.padding(horizontal = SitaraSpacing.Gutter), verticalAlignment = Alignment.CenterVertically) {
-                        Text(prof.label, style = MaterialTheme.typography.bodyLarge, color = c.onSurface, modifier = Modifier.weight(1f))
-                        if (sel) Icon(SitaraIcons.Check, null, tint = c.primary)
-                    }
+                    RadioCheckRow(prof.label, autoEqProfile == prof.name) { close { onAutoEqChange(prof.name); onChange(equaliser.copy(enabled = true, useSystem = false, bandsDb = prof.bandsDb, preampDb = prof.preampDb)) } }
                 }
             }
         }
@@ -467,46 +436,31 @@ interface PlayerActions {
 }
 
 @Composable private fun EqualiserResponseCurve(bandsDb: List<Int>, preampDb: Int, enabled: Boolean, modifier: Modifier = Modifier) = MaterialTheme.colorScheme.let { c ->
-    val dark = c.background.luminance() < 0.5f; val shape = RoundedCornerShape(SitaraRadius.Tile); val accent = if (enabled) c.primary else c.onSurfaceVariant
+    val dark = c.background.luminance() < 0.5f; val accent = if (enabled) c.primary else c.onSurfaceVariant
     val hairline = if (dark) SitaraColors.ObsidianHairline else SitaraColors.AlabasterHairline
-    Column(modifier.fillMaxWidth().height(70.dp).clip(shape).background(if (dark) SitaraColors.ObsidianElevated else Color.White).border(0.5.dp, hairline, shape).padding(horizontal = 12.dp, vertical = 6.dp).clearAndSetSemantics {}) {
+    val curve = remember { Path() }; val fill = remember { Path() }
+    Column(modifier.fillMaxWidth().height(70.dp).clip(EqTileShape).background(if (dark) SitaraColors.ObsidianElevated else Color.White).border(0.5.dp, hairline, EqTileShape).padding(horizontal = 12.dp, vertical = 6.dp).clearAndSetSemantics {}) {
         Row(Modifier.weight(1f).fillMaxWidth()) {
             Box(Modifier.width(28.dp).fillMaxHeight(), Alignment.CenterStart) {
                 Text(stringResource(R.string.player_db_zero), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontFeatureSettings = "tnum"), color = c.onSurfaceVariant.copy(0.80f))
             }
             Canvas(Modifier.weight(1f).fillMaxHeight()) {
-                val maxDb = EqualiserSettings.MAX_GAIN_DB.toFloat().coerceAtLeast(1f)
-                val cy = size.height * 0.5f
+                val maxDb = EqualiserSettings.MAX_GAIN_DB.toFloat().coerceAtLeast(1f); val cy = size.height * 0.5f
                 fun yFor(db: Float): Float = cy - (db.coerceIn(-maxDb, maxDb) / maxDb) * (size.height * 0.44f)
-                listOf(maxDb * 0.5f, 0f, -maxDb * 0.5f).forEach { ref ->
-                    val y = yFor(ref)
-                    drawLine(c.onSurface.copy(if (ref == 0f) 0.24f else 0.08f), Offset(0f, y), Offset(size.width, y), if (ref == 0f) 0.9.dp.toPx() else 0.5.dp.toPx())
-                }
-                val pts = bandsDb.indices.map { i ->
-                    val x = if (bandsDb.size > 1) (i.toFloat() / (bandsDb.size - 1)) * size.width else size.width * 0.5f
-                    Offset(x, yFor(bandsDb[i].toFloat() + preampDb * 0.35f))
-                }
-                if (pts.isEmpty()) return@Canvas
+                for (r in EqRefFractions) { val y = yFor(maxDb * r); drawLine(c.onSurface.copy(if (r == 0f) 0.24f else 0.08f), Offset(0f, y), Offset(size.width, y), if (r == 0f) 0.9.dp.toPx() else 0.5.dp.toPx()) }
+                if (bandsDb.isEmpty()) return@Canvas
+                val pts = bandsDb.indices.map { i -> Offset(if (bandsDb.size > 1) (i.toFloat() / (bandsDb.size - 1)) * size.width else size.width * 0.5f, yFor(bandsDb[i].toFloat() + preampDb * 0.35f)) }
                 for (pt in pts) drawLine(c.onSurface.copy(0.06f), Offset(pt.x, 0f), Offset(pt.x, size.height), 0.5.dp.toPx())
-                val curve = Path().apply {
-                    moveTo(pts.first().x, pts.first().y)
-                    for (i in 0 until pts.lastIndex) {
-                        val p0 = pts[i]; val p1 = pts[i + 1]; val mx = (p0.x + p1.x) * 0.5f
-                        cubicTo(mx, p0.y, mx, p1.y, p1.x, p1.y)
-                    }
-                }
-                val fill = Path().apply {
-                    addPath(curve); lineTo(pts.last().x, cy); lineTo(pts.first().x, cy); close()
-                }
+                curve.reset(); curve.moveTo(pts.first().x, pts.first().y)
+                for (i in 0 until pts.lastIndex) { val p0 = pts[i]; val p1 = pts[i + 1]; val mx = (p0.x + p1.x) * 0.5f; curve.cubicTo(mx, p0.y, mx, p1.y, p1.x, p1.y) }
+                fill.reset(); fill.addPath(curve); fill.lineTo(pts.last().x, cy); fill.lineTo(pts.first().x, cy); fill.close()
                 drawPath(fill, Brush.verticalGradient(0f to accent.copy(0.18f), 1f to Color.Transparent))
                 drawPath(curve, accent, style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                pts.forEach { pt -> drawCircle(accent, 2.5.dp.toPx(), pt) }
+                for (pt in pts) drawCircle(accent, 2.5.dp.toPx(), pt)
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = 28.dp, top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(0, 3, 5, 7, 9).forEach { band ->
-                Text(bandShortLabel(band), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontFeatureSettings = "tnum"), color = c.onSurfaceVariant.copy(0.75f), maxLines = 1)
-            }
+            EqFooterBands.forEach { band -> Text(bandShortLabel(band), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontFeatureSettings = "tnum"), color = c.onSurfaceVariant.copy(0.75f), maxLines = 1) }
         }
     }
 }
@@ -524,22 +478,21 @@ interface PlayerActions {
 }
 
 @Composable private fun Fader(db: Int, onChange: (Int) -> Unit, label: String, vertical: Boolean, modifier: Modifier) = MaterialTheme.colorScheme.let { c ->
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl; val max = EqualiserSettings.MAX_GAIN_DB; val value = decibelLabel(db)
-    val dark = c.background.luminance() < 0.5f
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl; val max = EqualiserSettings.MAX_GAIN_DB; val value = decibelLabel(db); val dark = c.background.luminance() < 0.5f
     Box(modifier, Alignment.Center) {
         Slider(db.toFloat(), { it.roundToInt().let { p -> if (p != db) onChange(p) } }, (if (vertical) Modifier.fillMaxHeight().vertical() else Modifier.fillMaxWidth()).semantics { contentDescription = label; stateDescription = value }, valueRange = -max.toFloat()..max.toFloat(), steps = 2 * max - 1, colors = transparentSliderColors())
         Canvas(Modifier.matchParentSize()) {
             val ins = 12.dp.toPx(); val (low, high) = when { vertical -> Offset(size.width / 2f, size.height - ins) to Offset(size.width / 2f, ins); rtl -> Offset(size.width - ins, size.height / 2f) to Offset(ins, size.height / 2f); else -> Offset(ins, size.height / 2f) to Offset(size.width - ins, size.height / 2f) }
             val ctr = lerp(low, high, 0.5f); val thumb = lerp(low, high, (db + max) / (2f * max)); val across = if (vertical) Offset(5.dp.toPx(), 0f) else Offset(0f, 5.dp.toPx())
-            drawLine(c.onSurface.copy(0.14f), low, high, 3.dp.toPx(), StrokeCap.Round)
-            drawLine(c.onSurfaceVariant.copy(0.45f), ctr - across, ctr + across, 1.dp.toPx(), StrokeCap.Round)
+            drawLine(c.onSurface.copy(0.14f), low, high, 3.dp.toPx(), StrokeCap.Round); drawLine(c.onSurfaceVariant.copy(0.45f), ctr - across, ctr + across, 1.dp.toPx(), StrokeCap.Round)
             if (db != 0) drawLine(c.primary, ctr, thumb, 3.dp.toPx(), StrokeCap.Round)
             val kw = if (vertical) 16.dp.toPx() else 10.dp.toPx(); val kh = if (vertical) 10.dp.toPx() else 16.dp.toPx()
             val topLeft = Offset(thumb.x - kw * 0.5f, thumb.y - kh * 0.5f); val cr = CornerRadius(3.dp.toPx(), 3.dp.toPx())
             drawRoundRect(if (db != 0) c.primary else c.surfaceContainerHighest, topLeft, Size(kw, kh), cr)
             drawRoundRect(if (dark) Color.White.copy(0.24f) else Color.Black.copy(0.18f), topLeft, Size(kw, kh), cr, style = Stroke(0.6.dp.toPx()))
         }
-    } }
+    }
+}
 private fun Modifier.vertical() = graphicsLayer { rotationZ = 270f; transformOrigin = TransformOrigin(0f, 0f) }.layout { m, c -> val p = m.measure(Constraints(c.minHeight, c.maxHeight, c.minWidth, c.maxWidth)); layout(p.height, p.width) { p.place(-p.width, 0) } }
 @Composable private fun SwitchRow(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) =
     Row(Modifier.fillMaxWidth().heightIn(min = SitaraSpacing.TouchTarget).toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface); Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; SitaraSwitch(checked) }
@@ -560,7 +513,8 @@ internal fun speedLabel(speed: Float) = String.format(Locale.ROOT, "%.2f", speed
             FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { PillButton(stringResource(R.string.player_loop_set_a), onMarkA, primary = loopRange == null); PillButton(stringResource(R.string.player_loop_set_b), onMarkB, primary = false); if (loopRange != null) PillButton(stringResource(R.string.player_loop_clear), onClearLoop, primary = false) }
         }
         Text(stringResource(R.string.player_tuning_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
-    } }
+    }
+}
 
 @Composable internal fun SliderHeading(label: String, value: String, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f)); Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
 @Composable internal fun accentSlider() = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary)

@@ -2,24 +2,16 @@ package app.sitara.music.desktop
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asComposeShader
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlin.math.sin
-import org.jetbrains.skia.FilterTileMode
-import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 
@@ -53,15 +45,12 @@ object DesktopShaders {
     """
 
     private val meshEffect: RuntimeEffect? by lazy { runCatching { RuntimeEffect.makeForShader(ATMOSPHERIC_MESH_SKSL) }.getOrNull() }
-    private val blurCache = ConcurrentHashMap<Int, RenderEffect>()
 
     fun buildAtmosphericSkiaShader(width: Float, height: Float, timeSec: Float, energy: Float, dark: Boolean, intensity: Float, base: Color, c1: Color, c2: Color, c3: Color, c4: Color): org.jetbrains.skia.Shader? =
         meshEffect?.let { ef -> runCatching { RuntimeShaderBuilder(ef).apply { uniform("iResolution", width.coerceAtLeast(1f), height.coerceAtLeast(1f)); uniform("iTime", timeSec); uniform("iEnergy", energy.coerceIn(0f, 1f)); uniform("iDark", if (dark) 1f else 0f); uniform("iIntensity", intensity.coerceIn(0.35f, 2.20f)); listOf("uBase" to base, "uC1" to c1, "uC2" to c2, "uC3" to c3, "uC4" to c4).forEach { (k, c) -> uniform(k, c.red, c.green, c.blue, c.alpha) } }.makeShader() }.getOrNull() }
 
     fun buildAtmosphericShaderBrush(width: Float, height: Float, timeSec: Float, energy: Float, dark: Boolean, intensity: Float, base: Color, c1: Color, c2: Color, c3: Color, c4: Color): ShaderBrush? =
         buildAtmosphericSkiaShader(width, height, timeSec, energy, dark, intensity, base, c1, c2, c3, c4)?.let { runCatching { ShaderBrush(it.asComposeShader()) }.getOrNull() }
-
-    fun skiaBlurRenderEffect(sigmaPx: Float): RenderEffect? = sigmaPx.coerceIn(1f, 96f).roundToInt().let { q -> blurCache[q] ?: runCatching { ImageFilter.makeBlur(q.toFloat(), q.toFloat(), FilterTileMode.CLAMP).asComposeRenderEffect().also { blurCache[q] = it } }.getOrNull() }
 }
 
 @Composable
@@ -76,15 +65,4 @@ internal fun DrawScope.drawAtmosphericMeshFallback(baseColor: Color, primaryColo
     val blobs = listOf(Triple(Offset(w * (0.18f + 0.05f * cos(phase * 0.67f)), h * (0.20f + 0.04f * sin(phase * 0.59f))), 0.68f, primaryColor to 0.24f), Triple(Offset(w * (0.82f + 0.045f * sin(phase * 0.53f)), h * (0.26f + 0.05f * cos(phase * 0.47f))), 0.62f, secondaryColor to 0.20f), Triple(Offset(w * (0.46f + 0.05f * cos(phase * 0.41f + 1.3f)), h * (0.88f + 0.035f * sin(phase * 0.51f + 1.1f))), 0.56f, accentColor to 0.16f), Triple(Offset(w * (0.84f + 0.04f * cos(phase * 0.37f + 2.5f)), h * (0.77f + 0.04f * sin(phase * 0.43f + 2.2f))), 0.58f, tertiaryColor to 0.18f))
     blobs.forEach { (pt, rf, ca) -> val r = m * rf * pulse; val a = ((if (dark) ca.second else ca.second * 0.45f) * boost).coerceIn(0f, 0.64f); drawCircle(Brush.radialGradient(0f to ca.first.copy(alpha = a), 0.5f to ca.first.copy(alpha = a * 0.4f), 1f to Color.Transparent, center = pt, radius = r), r, pt) }
     if (dark) drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.14f), 1f to Color.Black.copy(alpha = 0.34f)))
-}
-
-@Composable
-fun OpticalGlassBackdropPlate(tint: Color, meshPrimary: Color, meshSecondary: Color, isDark: Boolean, isPureBlack: Boolean, blurSigmaPx: Float = 26f, modifier: Modifier = Modifier) {
-    if (isPureBlack) return
-    val blur = remember(blurSigmaPx) { DesktopShaders.skiaBlurRenderEffect(blurSigmaPx) }
-    Canvas(modifier.graphicsLayer { if (blur != null) renderEffect = blur }) {
-        val r = (max(size.width, size.height) * 0.65f).coerceAtLeast(1f)
-        fun bleed(fx: Float, fy: Float, rad: Float, c: Color, a: Float) = Offset(size.width * fx, size.height * fy).let { pt -> drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), Color.Transparent), pt, rad), rad, pt) }
-        bleed(0.18f, 0.12f, r, meshPrimary, if (isDark) 0.14f else 0.10f); bleed(0.86f, 0.90f, r * 0.9f, meshSecondary, if (isDark) 0.10f else 0.08f); drawRect(tint.copy(alpha = if (isDark) 0.20f else 0.24f))
-    }
 }
