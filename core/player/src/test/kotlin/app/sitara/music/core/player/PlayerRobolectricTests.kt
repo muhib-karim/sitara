@@ -230,6 +230,14 @@ class CrossfaderTest {
     }
     @Test fun `a cancelled scheduled callback cannot restart a transition`() { withBeats(); crossfader.automix = true; playTo(plan.fadeAtMs - 5_000); val stale = target.captured; crossfader.stop(); stale.handleMessage(0, null); scope.advanceTimeBy(500); scope.runCurrent(); verify(exactly = 0) { tail.play() }; verify(exactly = 0) { main.seekTo(any<Int>(), any<Long>()) } }
     @Test fun `shuffle and repeat changes cancel a transition`() { midBlend(); crossfader.onShuffleModeEnabledChanged(true); assertNothingLeftBehind() }
+    @Test fun `an incoming audio track startup stall never enters beat blend early`() {
+        equalTempoBeats(); advanceTransport = true; crossfader.automix = true; playTo(plan.fadeAtMs - 5_000)
+        every { tail.play() } answers { tailAnchorAt = scope.testScheduler.currentTime + 78L }
+        every { tail.currentPosition } answers { tailPosition + ((scope.testScheduler.currentTime - tailAnchorAt).coerceAtLeast(0) * tailSpeed).toLong() }
+        every { main.currentPosition } answers { position + (scope.testScheduler.currentTime - mainAnchorAt - if (currentItem == b) 100L else 0L).coerceAtLeast(0) }
+        val e = mutableListOf<Double>(); captureBeatPhaseErrors(e); blendFor(8_000, plan.fadeAtMs)
+        assertTrue("an audible beat blend occurred after warmup", e.isNotEmpty()); assertTrue("audible phase error was ${e.maxOrNull()} beats", e.all { it < 0.06 })
+    }
 }
 
 @OptIn(UnstableApi::class)
