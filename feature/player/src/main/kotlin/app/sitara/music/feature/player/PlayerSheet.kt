@@ -429,9 +429,9 @@ internal fun waveformBars(trackId: String?, count: Int = WAVEFORM_BARS): FloatAr
 @Composable fun AudioPipelineSheet(path: AudioSignalPath, onTogglePureBypass: () -> Unit, onOpenEqualiser: () -> Unit, onDismiss: () -> Unit) =
     SitaraSheet(onDismiss) { close -> AudioPipelineContent(path, onTogglePureBypass, { close(onOpenEqualiser) }) }
 
-@Composable private fun SignalBadgeChip(label: String, color: Color, fillAlpha: Float, borderAlpha: Float, hPad: Dp, vPad: Dp, fontWeight: FontWeight = FontWeight.Normal) =
+@Composable private fun SignalBadgeChip(label: String, color: Color, fillAlpha: Float, borderAlpha: Float, hPad: Dp, vPad: Dp, fontWeight: FontWeight? = null) =
     Box(Modifier.clip(CircleShape).background(color.copy(fillAlpha)).border(0.5.dp, color.copy(borderAlpha), CircleShape).padding(horizontal = hPad, vertical = vPad)) {
-        Text(label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = fontWeight), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = fontWeight?.let { MaterialTheme.typography.labelSmall.copy(fontWeight = it) } ?: MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 
 @OptIn(ExperimentalLayoutApi::class)

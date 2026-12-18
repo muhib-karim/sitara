@@ -67,8 +67,10 @@ actor LyricsAndSponsorClient {
         let key = "\(queries[0].0.lowercased())|\(queries[0].1.lowercased())|\(Int(durationSec.rounded()))"
         if let cached = lyricsCache[key] { return cached }
         for (t, a) in queries {
-            if let hit = await fetchLrclibGet(title: t, artist: a, durationSec: durationSec)
-                ?? fetchLrclibSearch(title: t, artist: a, durationSec: durationSec) {
+            if let hit = await fetchLrclibGet(title: t, artist: a, durationSec: durationSec) {
+                lyricsCache.set(hit, forKey: key); return hit
+            }
+            if let hit = await fetchLrclibSearch(title: t, artist: a, durationSec: durationSec) {
                 lyricsCache.set(hit, forKey: key); return hit
             }
         }

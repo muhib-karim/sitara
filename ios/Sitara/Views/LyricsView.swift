@@ -75,7 +75,7 @@ struct LyricsView: View {
         let translit = store.transliterationEnabled ? store.transliterated(line) : ""
 
         Button { store.seek(to: line.startSec) } label: {
-            HStack(alignment: .stretch, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
                 if !isOpposite {
                     Capsule().fill(isActive ? tokens.signalGold : .clear).frame(width: 2)
                 }
@@ -106,6 +106,7 @@ struct LyricsView: View {
                     Capsule().fill(isActive ? tokens.signalGold : .clear).frame(width: 2)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10).padding(.vertical, 8).frame(minHeight: 44)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(isActive ? tokens.elevatedSurface.opacity(0.45) : .clear))
