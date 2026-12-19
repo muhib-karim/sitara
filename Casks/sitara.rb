@@ -5,7 +5,7 @@ cask "sitara" do
   url "https://github.com/muhib-karim/sitara/releases/download/v#{version}/Sitara-#{version}.dmg",
       verified: "github.com/muhib-karim/sitara/"
   name "Sitara"
-  desc "Open-source music studio with bundled mpv audio, Rust DSP, AutoEQ, and 6-script karaoke"
+  desc "Open-source music studio with bundled static ffmpeg + Rust DSP, AutoEQ, and 6-script karaoke"
   homepage "https://muhib-karim.github.io/sitara/"
 
   livecheck do

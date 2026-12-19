@@ -45,7 +45,7 @@
   const DOWNLOADS = [
     ["ios", "iOS & iPadOS", "iOS 17.0+ · Unsigned arm64 IPA (Metal + Rust XCFramework) via AltStore / SideStore.", "Download iOS IPA", `${REL}/Sitara-v8.1.0-unsigned.ipa`, "AltStore Feed", "altstore.json"],
     ["android", "Android & Android TV", "API 26+ · Signed & F-Droid-reproducible 16KB-aligned APK for phone, tablet, Auto & TV.", "Download Signed APK", `${REL}/sitara-v8.1.0.apk`, "Obtainium JSON", "obtainium.json"],
-    ["macos", "macOS", "DMG installer with bundled standalone mpv (Homebrew Tap ready) & portable ARM64 JAR.", "Download macOS DMG", `${REL}/Sitara-8.1.0.dmg`, "macOS JAR", `${REL}/Sitara-macos-arm64-8.1.0.jar`],
+    ["macos", "macOS", "DMG installer with bundled static ffmpeg + Rust DSP (Homebrew Tap ready) & portable ARM64 JAR.", "Download macOS DMG", `${REL}/Sitara-8.1.0.dmg`, "macOS JAR", `${REL}/Sitara-macos-arm64-8.1.0.jar`],
     ["windows", "Windows", "x86_64 MSI installer with bundled mpv.exe (Winget manifest) & portable JAR.", "Download Windows MSI", `${REL}/Sitara-8.1.0.msi`, "Windows JAR", `${REL}/Sitara-windows-x64-8.1.0.jar`],
     ["linux", "Linux", "amd64 DEB with bundled static ffmpeg + Rust DSP (Recommends: mpv) & Flatpak manifest.", "Download Linux DEB", `${REL}/sitara_8.1.0_amd64.deb`, "Linux JAR", `${REL}/Sitara-linux-x64-8.1.0.jar`],
     ["web", "Web Studio & Smart TV", "Zero-install offline PWA (SW v14, 256 KB WASM) and 10-foot D-Pad TV stage.", "Launch Web Studio", "studio/", "Launch Smart TV", "tv/"],

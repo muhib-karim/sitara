@@ -16,7 +16,14 @@ OTOOL_DEP_RE = re.compile(r"^\s+([^\s]+)\s+\(compatibility version", re.MULTILIN
 
 
 def run(cmd: list[str], check: bool = True) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(cmd, check=check, capture_output=True, text=True)
+    res = subprocess.run(cmd, check=False, capture_output=True, text=True)
+    if check and res.returncode != 0:
+        if res.stdout:
+            print(res.stdout, file=sys.stderr, end="")
+        if res.stderr:
+            print(res.stderr, file=sys.stderr, end="")
+        raise subprocess.CalledProcessError(res.returncode, cmd, output=res.stdout, stderr=res.stderr)
+    return res
 
 
 def list_deps(binary: Path) -> list[str]:

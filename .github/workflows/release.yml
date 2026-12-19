@@ -147,17 +147,29 @@ jobs:
           ls -lh desktop/resources/linux/bin/ffmpeg
           ldd desktop/resources/linux/bin/ffmpeg || true
           python3 tools/field_test.py desktop --binary desktop/resources/linux/bin/ffmpeg --null-audio
-      - name: Bundle standalone macOS mpv (dylibbundler + codesign) & smoke-test
+      - name: Bundle standalone macOS static ffmpeg (arm64) & smoke-test
         if: matrix.label == 'macos'
         shell: bash
         run: |
           set -euo pipefail
-          brew list mpv >/dev/null 2>&1 || brew install mpv
-          brew list dylibbundler >/dev/null 2>&1 || brew install dylibbundler
-          python3 tools/bundle_macos_mpv.py \
-            --mpv "$(brew --prefix)/bin/mpv" \
-            --out desktop/resources/macos
-          python3 tools/field_test.py desktop --binary desktop/resources/macos/bin/mpv --null-audio
+          mkdir -p desktop/resources/macos/bin /tmp/ffmpeg-dl
+          curl -fsSL -o /tmp/ffmpeg-dl/ffmpeg.zip \
+            "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/ffmpeg.zip"
+          unzip -qo /tmp/ffmpeg-dl/ffmpeg.zip -d /tmp/ffmpeg-dl
+          cp /tmp/ffmpeg-dl/ffmpeg desktop/resources/macos/bin/ffmpeg
+          chmod 755 desktop/resources/macos/bin/ffmpeg
+          rm -rf /tmp/ffmpeg-dl
+          codesign --force --sign - desktop/resources/macos/bin/ffmpeg
+          otool -L desktop/resources/macos/bin/ffmpeg
+          python3 - <<'PY'
+          import subprocess
+          out = subprocess.check_output(["otool", "-L", "desktop/resources/macos/bin/ffmpeg"], text=True)
+          bad = [l.strip() for l in out.splitlines()[1:] if l.strip() and not l.strip().startswith(("/usr/lib/", "/System/Library/"))]
+          assert not bad, f"Unexpected non-system dylibs: {bad}"
+          print("MACOS_FFMPEG_OTOOL_CLEAN")
+          PY
+          desktop/resources/macos/bin/ffmpeg -version | head -2
+          python3 tools/field_test.py desktop --binary desktop/resources/macos/bin/ffmpeg --null-audio
       - name: Bundle standalone Windows mpv.exe & smoke-test
         if: matrix.label == 'windows'
         shell: bash
@@ -202,9 +214,16 @@ jobs:
             for deb in dist-desktop/*.deb; do
               work=$(mktemp -d)
               dpkg-deb -R "$deb" "$work"
-              if ! grep -q '^Recommends:' "$work/DEBIAN/control"; then
-                echo "Recommends: mpv" >> "$work/DEBIAN/control"
-              fi
+              python3 - "$work/DEBIAN/control" <<'PY'
+          import sys
+          p = sys.argv[1]
+          lines = open(p, encoding="utf-8").read().splitlines()
+          while lines and not lines[-1].strip():
+              lines.pop()
+          if not any(l.startswith("Recommends:") for l in lines):
+              lines.append("Recommends: mpv")
+          open(p, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+          PY
               dpkg-deb -b "$work" "$deb"
               rm -rf "$work"
               dpkg-deb -I "$deb" | grep -E 'Package:|Version:|Recommends:'

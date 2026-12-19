@@ -2,7 +2,7 @@ Sitara Desktop Bundled Audio Notice
 ==================================
 
 Release installers package a standalone native audio binary into this directory
-(`bin/mpv` on macOS, `bin/mpv.exe` on Windows, or static `bin/ffmpeg` on Linux)
+(`bin/mpv.exe` on Windows, or static `bin/ffmpeg` on macOS and Linux)
 so Sitara plays audio out of the box without requiring system PATH setup.
 
 - Source & license: GNU General Public License v3.0 or later (see LICENSE).

@@ -9,7 +9,7 @@ This document summarizes what is active today in Sitara's GitHub Actions release
 | **Android APK (`.apk`)** | **Signed** (APK Signature Scheme v2/v3 via repo secrets `SIGNING_KEYSTORE_B64`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`, `SIGNING_STORE_PASSWORD`) & **F-Droid reproducible** (`dependenciesInfo.includeInApk = false`, no `0x504b4453` block) | `python3 tools/field_test.py apk-audit sitara-v8.1.0.apk --require-signed` |
 | **SLSA Build Provenance** | **Active** — keyless Sigstore attestations via `actions/attest-build-provenance@v2` for Android, iOS, Desktop, and SDK archives | `gh attestation verify <file> --repo muhib-karim/sitara` |
 | **SHA-256 Checksums** | **Active** — `SHA256SUMS`, `SHA256SUMS.ios`, `SHA256SUMS.desktop-{linux,macos,windows}` | `sha256sum -c SHA256SUMS*` |
-| **macOS Bundled `mpv`** | **Ad-hoc signed** (`codesign --force --sign -`) with all Homebrew `.dylib`s relocated to `@executable_path/../lib/` | `python3 tools/bundle_macos_mpv.py` |
+| **macOS Bundled `ffmpeg`** | **Ad-hoc signed** (`codesign --force --sign -`) static arm64 Mach-O with zero non-system dylibs (verified via `otool -L`) | `otool -L` / `codesign --verify` |
 
 ## Opt-In Paid Certificates (Auto-Activated When Secrets Are Added)
 
