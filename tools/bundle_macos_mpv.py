@@ -95,12 +95,16 @@ def main(argv: list[str] | None = None) -> int:
     shutil.copy2(src_mpv, dst_mpv)
     os.chmod(dst_mpv, 0o755)
 
-    run([
+    bundler_cmd = [
         "dylibbundler", "-of", "-b",
         "-x", str(dst_mpv),
         "-d", str(lib_dir),
         "-p", "@executable_path/../lib/",
-    ])
+    ]
+    brew_lib = src_mpv.parent.parent / "lib"
+    if brew_lib.is_dir():
+        bundler_cmd.extend(["-s", str(brew_lib)])
+    run(bundler_cmd)
     fix_remaining_non_system(dst_mpv, lib_dir)
     verify_clean(dst_mpv, lib_dir)
     codesign_tree(dst_mpv, lib_dir, args.sign_identity)

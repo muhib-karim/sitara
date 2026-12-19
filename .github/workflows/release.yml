@@ -95,14 +95,17 @@ jobs:
           - os: ubuntu-latest
             task: packageDeb
             glob: "desktop/build/compose/binaries/main/deb/*.deb"
+            ext: deb
             label: linux
           - os: macos-latest
             task: packageDmg
             glob: "desktop/build/compose/binaries/main/dmg/*.dmg"
+            ext: dmg
             label: macos
           - os: windows-latest
             task: packageMsi
             glob: "desktop/build/compose/binaries/main/msi/*.msi"
+            ext: msi
             label: windows
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -252,23 +255,25 @@ jobs:
           }
           $wi = New-Object -ComObject WindowsInstaller.Installer
           $db = $wi.OpenDatabase($msi.FullName, 0)
-          $view = $db.OpenView("SELECT `Value` FROM `Property` WHERE `Property` = 'ProductCode'")
+          $view = $db.OpenView('SELECT `Value` FROM `Property` WHERE `Property` = ''ProductCode''')
           $view.Execute()
           $rec = $view.Fetch()
           $pc = $rec.StringData(1)
-          $uview = $db.OpenView("SELECT `Value` FROM `Property` WHERE `Property` = 'UpgradeCode'")
+          $view.Close()
+          $uview = $db.OpenView('SELECT `Value` FROM `Property` WHERE `Property` = ''UpgradeCode''')
           $uview.Execute()
           $urec = $uview.Fetch()
           $uc = $urec.StringData(1)
+          $uview.Close()
+          [System.Runtime.InteropServices.Marshal]::ReleaseComObject($db) | Out-Null
+          [System.Runtime.InteropServices.Marshal]::ReleaseComObject($wi) | Out-Null
           "ProductCode=$pc`nUpgradeCode=$uc`nFile=$($msi.Name)" | Out-File -FilePath dist-desktop\MSI_METADATA.txt -Encoding utf8
           Get-Content dist-desktop\MSI_METADATA.txt
       - name: Attest Desktop artifacts provenance (SLSA)
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
-            dist-desktop/*.deb
-            dist-desktop/*.dmg
-            dist-desktop/*.msi
+            dist-desktop/*.${{ matrix.ext }}
             dist-desktop/*.jar
       - name: Upload desktop assets & checksums to release
         shell: bash
@@ -276,7 +281,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          (cd dist-desktop && sha256sum *.deb *.dmg *.msi *.jar 2>/dev/null > "SHA256SUMS.desktop-${{ matrix.label }}")
+          shopt -s nullglob
+          (cd dist-desktop && sha256sum *.${{ matrix.ext }} *.jar > "SHA256SUMS.desktop-${{ matrix.label }}")
           gh release upload "$GITHUB_REF_NAME" dist-desktop/* --clobber
 
   release-ios:

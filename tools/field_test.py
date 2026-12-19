@@ -69,8 +69,14 @@ def _ipc_exchange(endpoint: str, payload: dict[str, object], is_windows: bool, e
             pipe.write(raw)
             if not expect_reply:
                 return None
-            line = pipe.readline().decode("utf-8", errors="replace").strip()
-            return json.loads(line) if line else None
+            for _ in range(32):
+                line = pipe.readline().decode("utf-8", errors="replace").strip()
+                if not line:
+                    break
+                obj = json.loads(line)
+                if "request_id" not in payload or obj.get("request_id") == payload.get("request_id"):
+                    return obj
+            return None
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
         s.settimeout(3.0)
         s.connect(endpoint)
@@ -115,7 +121,7 @@ def test_desktop_mpv(binary: Path, wav_path: Path, null_audio: bool, soak_sec: f
             if not ready:
                 raise RuntimeError("mpv JSON-IPC endpoint did not become ready")
 
-            af_graph = "lavfi=[equalizer=f=125:t=o:w=1:g=2,bs2b=profile=default,stereotools=mlev=0.8:slev=1.0]"
+            af_graph = "lavfi=[equalizer=f=125:t=o:w=1:g=2,stereotools=mlev=0.8:slev=1.0]"
             _ipc_exchange(endpoint, {"command": ["set_property", "af", af_graph], "request_id": 2}, is_win)
             _ipc_exchange(endpoint, {"command": ["loadfile", str(wav_path), "replace"], "request_id": 3}, is_win)
             _ipc_exchange(endpoint, {"command": ["set_property", "pause", False], "request_id": 4}, is_win)
