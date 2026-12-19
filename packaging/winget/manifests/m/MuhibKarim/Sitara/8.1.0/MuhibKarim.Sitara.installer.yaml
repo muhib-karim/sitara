@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+
+PackageIdentifier: MuhibKarim.Sitara
+PackageVersion: 8.1.0
+InstallerType: msi
+Scope: machine
+UpgradeBehavior: install
+ProductCode: '{00000000-0000-0000-0000-000000000000}'
+AppsAndFeaturesEntries:
+  - ProductCode: '{00000000-0000-0000-0000-000000000000}'
+    UpgradeCode: '{7A4E6B20-9C3D-4F1A-8E52-6B91C0D4E8A1}'
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-8.1.0.msi
+    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+ManifestType: installer
+ManifestVersion: 1.9.0

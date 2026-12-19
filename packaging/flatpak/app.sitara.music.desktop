@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sitara
+GenericName=Music Studio
+Comment=Open-source music studio with Rust DSP, AutoEQ, and 6-script karaoke
+Exec=sitara
+Icon=app.sitara.music
+Terminal=false
+Categories=AudioVideo;Audio;Music;Player;
+StartupWMClass=Sitara

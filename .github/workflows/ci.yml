@@ -51,8 +51,24 @@ jobs:
           node --check site/studio/poster.js
           node --check site/studio/studio.js
           node --check site/studio/sw.js
-          node -e "const m = JSON.parse(require('fs').readFileSync('site/studio/manifest.webmanifest','utf8')); if (!m.name || !m.start_url) process.exit(1);"
+          node -e "const fs=require('fs'); const m = JSON.parse(fs.readFileSync('site/studio/manifest.webmanifest','utf8')); if (!m.name || !m.start_url) process.exit(1); const o = JSON.parse(fs.readFileSync('site/obtainium.json','utf8')); if (!o.id || !o.url) process.exit(1);"
           SITARA_FORCE_JS=1 node rust/sitara-core/bench/bench_parity.mjs
+
+  packaging:
+    name: Packaging & tool tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install manifest validators
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ruby-full desktop-file-utils appstream
+      - name: Validate packaging manifests & run Python tool unit tests
+        run: |
+          python3 -m unittest discover -s tools -p 'test_*.py'
+          python3 tools/update_packaging.py --validate
+          ruby -c Casks/sitara.rb
+          desktop-file-validate packaging/flatpak/app.sitara.music.desktop
+          appstreamcli validate --no-net packaging/flatpak/app.sitara.music.metainfo.xml
 
   desktop:
     name: Desktop multiplatform build & tests
@@ -67,8 +83,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: ${{ env.GRADLE_VERSION }}
-      - name: Desktop compile & unit tests
-        run: gradle :desktop:test :desktop:packageUberJarForCurrentOS --stacktrace
+      - name: Install mpv & ffmpeg for live native audio verification
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mpv ffmpeg
+      - name: Desktop compile, unit tests & live audio smoke test
+        run: |
+          gradle :desktop:test :desktop:packageUberJarForCurrentOS --stacktrace
+          python3 tools/field_test.py desktop --null-audio
       - name: Upload Desktop portable JAR
         uses: actions/upload-artifact@v5
         with:

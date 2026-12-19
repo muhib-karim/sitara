@@ -6,6 +6,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -46,22 +48,33 @@ jobs:
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_SHARED_SECRET: ${{ secrets.LASTFM_SHARED_SECRET }}
         run: gradle :app:assembleRelease --stacktrace
-      - name: Package Rust WASM, native JNI/C-ABI bundle & checksums
+      - name: Package Rust WASM, native JNI/C-ABI bundle, audit APK & checksums
         run: |
           mkdir -p dist
           apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
           cp "$apk" "dist/sitara-${GITHUB_REF_NAME}.apk"
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            python3 tools/field_test.py apk-audit "dist/sitara-${GITHUB_REF_NAME}.apk" --require-signed
+          else
+            python3 tools/field_test.py apk-audit "dist/sitara-${GITHUB_REF_NAME}.apk"
+          fi
           tar -czf "dist/sitara-core-wasm-${GITHUB_REF_NAME}.tar.gz" -C site/studio/pkg .
           tar -czf "dist/sitara-core-native-${GITHUB_REF_NAME}.tar.gz" \
             app/src/main/jniLibs desktop/src/main/resources/native rust/sitara-core/include
           (cd dist && sha256sum sitara-* > SHA256SUMS)
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-            echo "Signed release build." > notes.md
+            echo "**Signed & F-Droid-reproducible Android APK** (APK Signature Scheme v2/v3, Google \`DependencyInfoBlock\` excluded). iOS \`.ipa\` is distributed unsigned for AltStore / SideStore." > notes.md
           else
             echo "**Unsigned APK & IPA:** signing secrets/provisioning certificates are not configured on CI, so mobile packages are distributed unsigned alongside checksums." > notes.md
           fi
           echo "" >> notes.md
-          echo "Verify all downloads with \`sha256sum -c SHA256SUMS\` (plus platform \`.ios\` / \`.desktop-*\` checksums)." >> notes.md
+          echo "Verify integrity with \`sha256sum -c SHA256SUMS*\` and provenance with \`gh attestation verify <file> --repo ${{ github.repository }}\`." >> notes.md
+      - name: Attest Android & core SDK provenance (SLSA)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/sitara-*.apk
+            dist/sitara-core-*.tar.gz
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,17 +95,20 @@ jobs:
           - os: ubuntu-latest
             task: packageDeb
             glob: "desktop/build/compose/binaries/main/deb/*.deb"
+            ext: deb
             label: linux
           - os: macos-latest
             task: packageDmg
             glob: "desktop/build/compose/binaries/main/dmg/*.dmg"
+            ext: dmg
             label: macos
           - os: windows-latest
             task: packageMsi
             glob: "desktop/build/compose/binaries/main/msi/*.msi"
+            ext: msi
             label: windows
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -116,21 +132,158 @@ jobs:
             *) echo "Skipping unknown host $(uname -s)-$(uname -m)"; exit 0 ;;
           esac
           if [ -f "$src" ]; then mkdir -p "$(dirname "$dst")"; cp "$src" "$dst"; fi
+      - name: Bundle standalone Linux static ffmpeg & smoke-test
+        if: matrix.label == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p desktop/resources/linux/bin /tmp/ffmpeg-dl
+          curl -fsSL -o /tmp/ffmpeg-dl/ffmpeg.tar.xz \
+            "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz"
+          tar -xJf /tmp/ffmpeg-dl/ffmpeg.tar.xz -C /tmp/ffmpeg-dl
+          cp /tmp/ffmpeg-dl/ffmpeg-*/bin/ffmpeg desktop/resources/linux/bin/ffmpeg
+          chmod 755 desktop/resources/linux/bin/ffmpeg
+          rm -rf /tmp/ffmpeg-dl
+          ls -lh desktop/resources/linux/bin/ffmpeg
+          ldd desktop/resources/linux/bin/ffmpeg || true
+          python3 tools/field_test.py desktop --binary desktop/resources/linux/bin/ffmpeg --null-audio
+      - name: Bundle standalone macOS mpv (dylibbundler + codesign) & smoke-test
+        if: matrix.label == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew list mpv >/dev/null 2>&1 || brew install mpv
+          brew list dylibbundler >/dev/null 2>&1 || brew install dylibbundler
+          python3 tools/bundle_macos_mpv.py \
+            --mpv "$(brew --prefix)/bin/mpv" \
+            --out desktop/resources/macos
+          python3 tools/field_test.py desktop --binary desktop/resources/macos/bin/mpv --null-audio
+      - name: Bundle standalone Windows mpv.exe & smoke-test
+        if: matrix.label == 'windows'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p desktop/resources/windows/bin /tmp/mpv-dl
+          URL=$(python - <<'PY'
+          import json, os, re, urllib.request
+          headers = {"Accept": "application/vnd.github+json", "User-Agent": "sitara-release"}
+          tok = os.environ.get("GH_TOKEN")
+          if tok:
+              headers["Authorization"] = f"Bearer {tok}"
+          req = urllib.request.Request("https://api.github.com/repos/zhongfly/mpv-winbuild/releases/latest", headers=headers)
+          with urllib.request.urlopen(req, timeout=30) as r:
+              data = json.loads(r.read().decode("utf-8"))
+          assets = [a for a in data.get("assets", []) if re.match(r"^mpv-x86_64-\d{8}-git-[0-9a-f]+\.7z$", a["name"])]
+          assert assets, f"No standard mpv-x86_64 7z asset found in {[a['name'] for a in data.get('assets', [])]}"
+          print(assets[0]["browser_download_url"])
+          PY
+          )
+          curl -fsSL -o /tmp/mpv-dl/mpv.7z "$URL"
+          7z x /tmp/mpv-dl/mpv.7z -o/tmp/mpv-dl/extracted -y >/dev/null
+          cp /tmp/mpv-dl/extracted/mpv.exe desktop/resources/windows/bin/mpv.exe
+          cp /tmp/mpv-dl/extracted/*.dll desktop/resources/windows/bin/ 2>/dev/null || true
+          rm -rf /tmp/mpv-dl
+          ls -lh desktop/resources/windows/bin/mpv.exe
+          desktop/resources/windows/bin/mpv.exe --no-config --version
+          python tools/field_test.py desktop --binary desktop/resources/windows/bin/mpv.exe --null-audio
       - name: Package desktop installer
         run: gradle :desktop:${{ matrix.task }} :desktop:packageUberJarForCurrentOS --stacktrace
+      - name: Stage desktop artifacts & patch Linux DEB Recommends
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          mkdir -p dist-desktop
+          files=(${{ matrix.glob }} desktop/build/compose/jars/*.jar)
+          cp "${files[@]}" dist-desktop/
+          if [ "${{ matrix.label }}" = "linux" ]; then
+            for deb in dist-desktop/*.deb; do
+              work=$(mktemp -d)
+              dpkg-deb -R "$deb" "$work"
+              if ! grep -q '^Recommends:' "$work/DEBIAN/control"; then
+                echo "Recommends: mpv" >> "$work/DEBIAN/control"
+              fi
+              dpkg-deb -b "$work" "$deb"
+              rm -rf "$work"
+              dpkg-deb -I "$deb" | grep -E 'Package:|Version:|Recommends:'
+            done
+          fi
+      - name: Optional macOS Developer ID signing & notarization
+        if: matrix.label == 'macos'
+        env:
+          APPLE_CERTIFICATE_P12_B64: ${{ secrets.APPLE_CERTIFICATE_P12_B64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE_P12_B64" ] || [ -z "$APPLE_ID" ]; then
+            echo "macOS Developer ID secrets not configured; keeping ad-hoc signed bundle."
+            exit 0
+          fi
+          KC="$RUNNER_TEMP/build.keychain-db"
+          echo "$APPLE_CERTIFICATE_P12_B64" | base64 -d > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "ci-temp" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "ci-temp" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security list-keychains -d user -s "$KC"
+          for dmg in dist-desktop/*.dmg; do
+            codesign --force --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$dmg"
+            xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+            xcrun stapler staple "$dmg"
+          done
+      - name: Optional Windows Authenticode signing & MSI ProductCode export
+        if: matrix.label == 'windows'
+        shell: pwsh
+        env:
+          WINDOWS_CERT_P12_B64: ${{ secrets.WINDOWS_CERT_P12_B64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          $msi = Get-ChildItem dist-desktop\*.msi | Select-Object -First 1
+          if (-not $msi) { throw "No MSI produced" }
+          if ($env:WINDOWS_CERT_P12_B64) {
+            $pfx = "$env:RUNNER_TEMP\codesign.pfx"
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_P12_B64))
+            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+            & $signtool.FullName sign /f $pfx /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $msi.FullName
+          } else {
+            Write-Host "Windows Authenticode secrets not configured; leaving MSI unsigned."
+          }
+          $wi = New-Object -ComObject WindowsInstaller.Installer
+          $db = $wi.OpenDatabase($msi.FullName, 0)
+          $view = $db.OpenView('SELECT `Value` FROM `Property` WHERE `Property` = ''ProductCode''')
+          $view.Execute()
+          $rec = $view.Fetch()
+          $pc = $rec.StringData(1)
+          $view.Close()
+          $uview = $db.OpenView('SELECT `Value` FROM `Property` WHERE `Property` = ''UpgradeCode''')
+          $uview.Execute()
+          $urec = $uview.Fetch()
+          $uc = $urec.StringData(1)
+          $uview.Close()
+          [System.Runtime.InteropServices.Marshal]::ReleaseComObject($db) | Out-Null
+          [System.Runtime.InteropServices.Marshal]::ReleaseComObject($wi) | Out-Null
+          "ProductCode=$pc`nUpgradeCode=$uc`nFile=$($msi.Name)" | Out-File -FilePath dist-desktop\MSI_METADATA.txt -Encoding utf8
+          Get-Content dist-desktop\MSI_METADATA.txt
+      - name: Attest Desktop artifacts provenance (SLSA)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist-desktop/*.${{ matrix.ext }}
+            dist-desktop/*.jar
       - name: Upload desktop assets & checksums to release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           shopt -s nullglob
-          files=(${{ matrix.glob }} desktop/build/compose/jars/*.jar)
-          if [ ${#files[@]} -gt 0 ]; then
-            mkdir -p dist-desktop
-            cp "${files[@]}" dist-desktop/
-            (cd dist-desktop && sha256sum * > "SHA256SUMS.desktop-${{ matrix.label }}")
-            gh release upload "$GITHUB_REF_NAME" dist-desktop/* --clobber
-          fi
+          (cd dist-desktop && sha256sum *.${{ matrix.ext }} *.jar > "SHA256SUMS.desktop-${{ matrix.label }}")
+          gh release upload "$GITHUB_REF_NAME" dist-desktop/* --clobber
 
   release-ios:
     name: iOS & iPadOS (.ipa + Rust XCFramework)
@@ -163,6 +316,12 @@ jobs:
           (cd dist-ios && zip -qry "Sitara-${GITHUB_REF_NAME}-unsigned.ipa" Payload)
           tar -czf "dist-ios/sitara-core-ios-xcframework-${GITHUB_REF_NAME}.tar.gz" -C ios/Frameworks SitaraCore.xcframework
           (cd dist-ios && shasum -a 256 "Sitara-${GITHUB_REF_NAME}-unsigned.ipa" "sitara-core-ios-xcframework-${GITHUB_REF_NAME}.tar.gz" > SHA256SUMS.ios)
+      - name: Attest iOS artifacts provenance (SLSA)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist-ios/Sitara-*.ipa
+            dist-ios/sitara-core-ios-xcframework-*.tar.gz
       - name: Upload iOS assets to release
         env:
           GH_TOKEN: ${{ github.token }}

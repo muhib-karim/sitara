@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 520" width="1600" height="520" role="img" aria-labelledby="sitara-v7-banner-dark-title">
-  <title id="sitara-v7-banner-dark-title">Sitara v8.0.0 · Reference Sound Across Eight Platforms</title>
+  <title id="sitara-v7-banner-dark-title">Sitara v8.1.0 · Reference Sound Across Eight Platforms</title>
   <defs>
     <radialGradient id="s7d-glow" cx="78%" cy="46%" r="54%">
       <stop offset="0%" stop-color="#F6CA70" stop-opacity="0.11"/>
@@ -34,7 +34,7 @@
     <g transform="translate(60 4)">
       <rect width="268" height="36" rx="18" fill="#181A1F" stroke="#2B2E36" stroke-width="1"/>
       <circle cx="19" cy="18" r="4.5" fill="#22C58B"/>
-      <text x="34" y="22.5" font-family="'JetBrains Mono', 'Inter', monospace" font-size="13" font-weight="600" fill="#F5F5F7">Sitara v8.0.0 · GNU GPL-3.0</text>
+      <text x="34" y="22.5" font-family="'JetBrains Mono', 'Inter', monospace" font-size="13" font-weight="600" fill="#F5F5F7">Sitara v8.1.0 · GNU GPL-3.0</text>
     </g>
 
     <text x="0" y="108" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.5" fill="#F5F5F7">Reference sound.</text>
@@ -111,7 +111,7 @@
       <path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z" fill="#F6CA70"/>
       <circle cx="54" cy="54" r="8" fill="#F5F5F7"/>
     </g>
-    <text x="94" y="192" text-anchor="middle" font-family="'Inter', sans-serif" font-size="13.5" font-weight="700" fill="#F5F5F7">Sitara iOS 8.0</text>
+    <text x="94" y="192" text-anchor="middle" font-family="'Inter', sans-serif" font-size="13.5" font-weight="700" fill="#F5F5F7">Sitara iOS 8.1</text>
     <text x="94" y="210" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10.5" fill="#22C58B">SitaraCoreFFI · Metal</text>
     <rect x="30" y="226" width="128" height="4" rx="2" fill="#1F2229"/>
     <rect x="30" y="226" width="76" height="4" rx="2" fill="#F6CA70"/>

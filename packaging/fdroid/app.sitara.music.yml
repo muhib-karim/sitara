@@ -1,0 +1,39 @@
+Categories:
+  - Multimedia
+License: GPL-3.0-or-later
+AuthorName: Muhib Karim
+SourceCode: https://github.com/muhib-karim/sitara
+IssueTracker: https://github.com/muhib-karim/sitara/issues
+Changelog: https://github.com/muhib-karim/sitara/blob/main/CHANGELOG.md
+WebSite: https://muhib-karim.github.io/sitara/
+
+AutoName: Sitara
+Summary: Reference music studio with Rust DSP, AutoEQ & 6-script karaoke
+Description: |-
+  Sitara is an open-source music studio featuring a 5-node Signal Path inspector
+  with 1-tap Pure Direct bypass, 10-band EQ plus AutoEQ headphone targets,
+  Sitara Sing vocal reduction, Bauer bs2b crossfeed, Camelot DJ AutoMix,
+  privacy-preserving SponsorBlock skipping, offline 6-script karaoke
+  transliteration via Rust JNI, adaptive tablet & Android TV Leanback UIs, and
+  zero telemetry under GNU GPL-3.0-or-later.
+
+RepoType: git
+Repo: https://github.com/muhib-karim/sitara.git
+Binaries: https://github.com/muhib-karim/sitara/releases/download/v%v/sitara-v%v.apk
+
+Builds:
+  - versionName: 8.1.0
+    versionCode: 81
+    commit: v8.1.0
+    subdir: app
+    gradle:
+      - yes
+    prebuild:
+      - sed -i -e '/dependenciesInfo/!b;n;n;c\        includeInApk = false\n        includeInBundle = false' build.gradle.kts
+    output: build/outputs/apk/release/app-release-unsigned.apk
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+UpdateCheckData: ^v([0-9]+\.[0-9]+\.[0-9]+)$
+CurrentVersion: 8.1.0
+CurrentVersionCode: 81

@@ -184,7 +184,7 @@ class DesktopStoreTest {
         assertEquals(1, reloaded.playlists.size); assertEquals("Late Studio", reloaded.playlists.first().name); assertEquals(tracks.map { it.id }, reloaded.playlists.first().tracks.map { it.id }); assertEquals(listOf("Starlit", "Lumen Drift"), reloaded.recentSearches)
         assertEquals(1, reloaded.playHistory.size); assertEquals(180_000L, reloaded.playHistory.first().listenedMs); assertTrue(reloaded.settings.pureBlack); assertEquals(AccentColor.TEAL, reloaded.settings.accent); assertEquals(SurfaceTone.COOL, reloaded.settings.surfaceTone)
         assertEquals(EqualiserPreset.BASS_BOOST.bandsDb, reloaded.settings.equaliser.bandsDb); assertEquals(-500L, reloaded.settings.lyricsOffsetMs); assertFalse(reloaded.transliterationEnabled); assertEquals(DesktopLanguage.BENGALI.code, reloaded.languageCode)
-        assertEquals(0.62f, reloaded.volume, 0.001f); assertEquals(AutoEqProfile.HD650, reloaded.autoEqProfile); assertFalse(reloaded.sponsorBlockEnabled); assertTrue(reloaded.discordRpcEnabled); assertEquals("8.0.0", DesktopStore.APP_VERSION)
+        assertEquals(0.62f, reloaded.volume, 0.001f); assertEquals(AutoEqProfile.HD650, reloaded.autoEqProfile); assertFalse(reloaded.sponsorBlockEnabled); assertTrue(reloaded.discordRpcEnabled); assertEquals("8.1.0", DesktopStore.APP_VERSION)
         assertNotNull(reloaded.savedQueue); assertEquals(1, reloaded.savedQueue?.currentIndex); assertEquals(45_000L, reloaded.savedQueue?.positionMs); assertEquals(RepeatMode.ALL, reloaded.savedQueue?.repeatMode); assertEquals(listOf(2, 0, 1), reloaded.savedQueue?.unshuffledOrder)
     }
     @Test fun `corrupt or truncated state file falls back cleanly to defaults`(@TempDir tempDir: Path) {
@@ -256,5 +256,56 @@ class DesktopV5FeaturesTest {
             assertFalse(controller.state.value.isTvModeOpen); controller.setCinemaStageOpen(true); assertTrue(controller.state.value.isCinemaStageOpen); controller.toggleTvMode(); assertTrue(controller.state.value.isTvModeOpen); assertFalse(controller.state.value.isCinemaStageOpen); controller.setTvModeOpen(false); assertFalse(controller.state.value.isTvModeOpen)
             var nav = TvNavState(section = TvSection.HOME, zone = TvFocusZone.ALBUMS, albumIndex = 0); nav = nav.moveRight(5); assertEquals(1, nav.albumIndex); nav = nav.moveLeft(); assertEquals(0, nav.albumIndex); nav = nav.moveLeft(); assertEquals(TvFocusZone.NAV, nav.zone); nav = nav.moveDown(5, 8); assertEquals(TvSection.NOW_PLAYING, nav.section); nav = nav.moveRight(5); assertEquals(TvFocusZone.TRANSPORT, nav.zone)
         }
+    }
+    @Test fun `DesktopBinaryLocator prioritizes bundled mpv and ffmpeg over system PATH`(@TempDir tempDir: Path) {
+        val sysDir = Files.createDirectories(tempDir.resolve("sys"))
+        val resDir = Files.createDirectories(tempDir.resolve("resources"))
+        val binDir = Files.createDirectories(resDir.resolve("bin"))
+        val sysMpv = Files.writeString(sysDir.resolve("mpv"), "#!/bin/sh\n").apply { toFile().setExecutable(true, false) }
+        val bundledFfmpeg = Files.writeString(binDir.resolve("ffmpeg"), "#!/bin/sh\n").apply { toFile().setExecutable(true, false) }
+        val foundFfmpeg = DesktopBinaryLocator.detect(osName = "Linux", pathEnv = sysDir.toString(), resourcesDir = resDir.toString(), bundledBinOverride = null)
+        assertNotNull(foundFfmpeg)
+        assertEquals(AudioBackendKind.FFMPEG, foundFfmpeg!!.kind)
+        assertTrue(foundFfmpeg.bundled)
+        assertEquals(bundledFfmpeg.toAbsolutePath().toString(), foundFfmpeg.executablePath)
+        val bundledMpv = Files.writeString(binDir.resolve("mpv"), "#!/bin/sh\n").apply { toFile().setExecutable(true, false) }
+        val foundMpv = DesktopBinaryLocator.detect(osName = "Linux", pathEnv = sysDir.toString(), resourcesDir = resDir.toString(), bundledBinOverride = null)
+        assertEquals(AudioBackendKind.MPV, foundMpv?.kind)
+        assertEquals(bundledMpv.toAbsolutePath().toString(), foundMpv?.executablePath)
+        assertTrue(Files.exists(sysMpv))
+        val winDir = Files.createDirectories(tempDir.resolve("win"))
+        val winMpv = Files.writeString(winDir.resolve("mpv.exe"), "MZ").apply { toFile().setExecutable(true, false) }
+        val foundWin = DesktopBinaryLocator.detect(osName = "Windows 11", pathEnv = "", resourcesDir = null, bundledBinOverride = winDir.toString())
+        assertEquals(AudioBackendKind.MPV, foundWin?.kind)
+        assertTrue(foundWin?.bundled == true)
+        assertEquals(winMpv.toAbsolutePath().toString(), foundWin?.executablePath)
+    }
+    @Test fun `buildFfmpegPcmCommand and FfmpegJavaSoundAudioBackend process PCM blocks cleanly`() {
+        val bin = NativeMediaBinary(AudioBackendKind.FFMPEG, "/opt/bin/ffmpeg", bundled = true)
+        val cmd = DesktopAudioFilterBuilder.buildFfmpegPcmCommand(bin, "https://example.com/a.opus", 12_500L, PlaybackTuning(speed = 1.25f, semitones = 2), pureBypass = false)
+        assertTrue(cmd.containsAll(listOf("-ss", "12.500", "-i", "https://example.com/a.opus", "-f", "s16le", "-ac", "2", "-ar", "48000", "pipe:1")))
+        assertTrue(cmd.any { it.contains("atempo=") && it.contains("asetrate=") })
+        val pureCmd = DesktopAudioFilterBuilder.buildFfmpegPcmCommand(bin, "https://example.com/a.opus", 0L, PlaybackTuning(speed = 1.5f, semitones = 3), pureBypass = true)
+        assertFalse(pureCmd.contains("-af"))
+        val path = DesktopSignalPathBuilder.build(StreamFormat("FLAC", 920), AudioBackendKind.FFMPEG, SitaraSettings(), PlaybackTuning())
+        assertTrue(path.nodes.any { it.detail.contains("Rust JNI StudioDspChain") })
+        fun makeStereoBlock(sample: Short, frames: Int = 64): ByteArray = ByteArray(frames * 4).also { buf ->
+            val v = sample.toInt()
+            for (i in 0 until frames * 2) {
+                buf[i * 2] = (v and 0xFF).toByte()
+                buf[i * 2 + 1] = ((v ushr 8) and 0xFF).toByte()
+            }
+        }
+        val pureBuf = makeStereoBlock(10_000)
+        FfmpegJavaSoundAudioBackend.processPcmBlock(pureBuf, pureBuf.size, AudioPlaybackTelemetry(volume = 1f, pureBypass = true))
+        val pureSample = ((pureBuf[1].toInt() shl 8) or (pureBuf[0].toInt() and 0xFF))
+        assertTrue(pureSample in 9_990..10_005, "Expected near-unity pure sample, got $pureSample")
+        val halfBuf = makeStereoBlock(10_000)
+        FfmpegJavaSoundAudioBackend.processPcmBlock(halfBuf, halfBuf.size, AudioPlaybackTelemetry(volume = 0.5f, pureBypass = true))
+        val halfSample = ((halfBuf[1].toInt() shl 8) or (halfBuf[0].toInt() and 0xFF))
+        assertTrue(halfSample in 4_950..5_050, "Expected half-volume sample, got $halfSample")
+        val muteBuf = makeStereoBlock(10_000)
+        FfmpegJavaSoundAudioBackend.processPcmBlock(muteBuf, muteBuf.size, AudioPlaybackTelemetry(volume = 1f, muted = true))
+        assertTrue(muteBuf.all { it == 0.toByte() })
     }
 }

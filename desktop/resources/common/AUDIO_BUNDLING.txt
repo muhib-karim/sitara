@@ -1,0 +1,12 @@
+Sitara Desktop Bundled Audio Notice
+==================================
+
+Release installers package a standalone native audio binary into this directory
+(`bin/mpv` on macOS, `bin/mpv.exe` on Windows, or static `bin/ffmpeg` on Linux)
+so Sitara plays audio out of the box without requiring system PATH setup.
+
+- Source & license: GNU General Public License v3.0 or later (see LICENSE).
+- Sitara also supports user-installed system `mpv`, `ffplay`, or `vlc` on PATH.
+- When using bundled `ffmpeg`, Sitara decodes 48 kHz stereo PCM and applies
+  its 10-band EQ, AutoEQ, Sitara Sing vocal reduction, Bauer crossfeed, and
+  spectrum analysis natively through `rust/sitara-core` (JNI).

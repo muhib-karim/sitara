@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" width="1600" height="760" role="img" aria-labelledby="sitara-v7-bench-title">
-  <title id="sitara-v7-bench-title">Sitara v8.0.0 Measured Speedups and Full-Codebase Lean Compaction</title>
+  <title id="sitara-v7-bench-title">Sitara v8.1.0 Measured Speedups and Full-Codebase Lean Compaction</title>
   <rect width="1600" height="760" fill="#0E0F12"/>
 
   <g transform="translate(80 64)">
-    <text x="0" y="0" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600" fill="#F6CA70">Measured on Colab Xeon &amp; GitHub Actions · Binaryen v134 wasm-opt -O4 SIMD · Sitara v8.0.0</text>
+    <text x="0" y="0" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600" fill="#F6CA70">Measured on Colab Xeon &amp; GitHub Actions · Binaryen v134 wasm-opt -O4 SIMD · Sitara v8.1.0</text>
     <text x="0" y="42" font-family="'Inter', -apple-system, sans-serif" font-size="35" font-weight="800" letter-spacing="-0.8" fill="#F5F5F7">Measured Speedups &amp; Full-Codebase Lean Compaction (−52.1%)</text>
     <line x1="0" y1="68" x2="1440" y2="68" stroke="#2B2E36" stroke-width="1"/>
   </g>
@@ -26,7 +26,7 @@
       <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#F6CA70">4,781× faster</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
       <rect x="0" y="28" width="629" height="10" rx="5" fill="#F6CA70"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Linear scan: 10,473 µs/op  ·  v8.0 CSR WASM: 2.19 µs/op (PARITY_OK)</text>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Linear scan: 10,473 µs/op  ·  v8.1 CSR WASM: 2.19 µs/op (PARITY_OK)</text>
     </g>
 
     <!-- Row 2: 4512x -> log10 = 3.654 / 4.0 = 91.4% -> 625px -->
@@ -35,7 +35,7 @@
       <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#F6CA70">4,512× faster</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
       <rect x="0" y="28" width="625" height="10" rx="5" fill="#F6CA70"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Pure JS linear: 15,971 µs/op  ·  v8.0 CSR WASM: 3.54 µs/op</text>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Pure JS linear: 15,971 µs/op  ·  v8.1 CSR WASM: 3.54 µs/op</text>
     </g>
 
     <!-- Row 3: 20.9x -> log10 = 1.320 / 4.0 = 33.0% -> 226px -->
@@ -44,7 +44,7 @@
       <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">20.9× faster</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
       <rect x="0" y="28" width="226" height="10" rx="5" fill="#22C58B"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Pure JS: 547.0 µs/op  ·  v8.0 WASM: 26.23 µs/op (&lt;100 µs gate PASS)</text>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Pure JS: 547.0 µs/op  ·  v8.1 WASM: 26.23 µs/op (&lt;100 µs gate PASS)</text>
     </g>
 
     <!-- Row 4: 2.38x -> floor 102px for readability -->
@@ -53,7 +53,7 @@
       <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">2.38× vs JS</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
       <rect x="0" y="28" width="102" height="10" rx="5" fill="#22C58B"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">v8.0 WASM: 215.17 µs/op  ·  N/2 real-FFT + precomputed Goertzel chroma</text>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">v8.1 WASM: 215.17 µs/op  ·  N/2 real-FFT + precomputed Goertzel chroma</text>
     </g>
 
     <!-- Row 5: 2.10x -> floor 92px for readability -->
@@ -62,7 +62,7 @@
       <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">2.10× vs JS</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
       <rect x="0" y="28" width="92" height="10" rx="5" fill="#22C58B"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">v8.0 WASM: 307.50 µs/op  ·  262,573 B WASM (−17.2% vs 317,250 B)</text>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">v8.1 WASM: 307.50 µs/op  ·  262,573 B WASM (−17.2% vs 317,250 B)</text>
     </g>
   </g>
 

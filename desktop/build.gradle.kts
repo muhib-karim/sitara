@@ -49,11 +49,14 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Sitara"
-            packageVersion = "8.0.0"
-            description = "Sitara Multi-Platform Music Player"
+            packageVersion = "8.1.0"
+            description = "Sitara Multi-Platform Music Studio"
             vendor = "Sitara Open Source"
+            copyright = "© 2026 Sitara Contributors (GPL-3.0-or-later)"
             licenseFile.set(rootProject.file("LICENSE"))
+            appResourcesRootDir.set(project.layout.projectDirectory.dir("resources"))
             modules(
+                "java.desktop",
                 "java.instrument",
                 "java.logging",
                 "java.naming",
@@ -61,6 +64,26 @@ compose.desktop {
                 "jdk.crypto.ec",
                 "jdk.unsupported",
             )
+            macOS {
+                bundleID = "app.sitara.music.desktop"
+                appCategory = "public.app-category.music"
+                iconFile.set(project.file("src/main/resources/icons/sitara.icns"))
+            }
+            windows {
+                menuGroup = "Sitara"
+                perUserInstall = false
+                shortcut = true
+                dirChooser = true
+                upgradeUuid = "7a4e6b20-9c3d-4f1a-8e52-6b91c0d4e8a1"
+                iconFile.set(project.file("src/main/resources/icons/sitara.ico"))
+            }
+            linux {
+                packageName = "sitara"
+                debMaintainer = "Muhib Karim <62206502+muhib-karim@users.noreply.github.com>"
+                menuGroup = "AudioVideo;Audio;Player;"
+                appCategory = "AudioVideo"
+                iconFile.set(project.file("src/main/resources/icons/sitara.png"))
+            }
         }
     }
 }

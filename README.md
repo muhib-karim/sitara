@@ -3,18 +3,18 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/banner-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/banner-light.png">
-  <img src="docs/assets/brand/banner.png" alt="Sitara v8.0.0: Reference sound across eight platforms" width="100%">
+  <img src="docs/assets/brand/banner.png" alt="Sitara v8.1.0: Reference sound across eight platforms" width="100%">
 </picture>
 
 <!-- vet-brand-kit:start -->
 <p align="center">
-  <img src="docs/assets/brand/logo.svg" alt="Sitara v8.0.0 Carbon Studio split-orbital mark" width="76" height="76">
+  <img src="docs/assets/brand/logo.svg" alt="Sitara v8.1.0 Carbon Studio split-orbital mark" width="76" height="76">
 </p>
 
 <p align="center">
   <a href="https://muhib-karim.github.io/sitara/"><img src="docs/assets/brand/btn-site.svg" alt="Live Showcase"></a>
   <a href="https://muhib-karim.github.io/sitara/studio/"><img src="docs/assets/brand/btn-studio.svg" alt="Launch Web Studio"></a>
-  <a href="#install"><img src="docs/assets/brand/btn-quickstart.svg" alt="Download v8.0"></a>
+  <a href="#install"><img src="docs/assets/brand/btn-quickstart.svg" alt="Download v8.1"></a>
   <a href="#features"><img src="docs/assets/brand/btn-features.svg" alt="Features"></a>
 </p>
 <!-- vet-brand-kit:end -->
@@ -32,12 +32,12 @@
 **An open-source, eight-surface music studio for Native iOS & iPadOS, Android Phone/Tablet/Auto, Android TV Leanback, Desktop (macOS, Windows, Linux + Big-Picture TV Mode), WebGL2 Web Studio PWA, and Smart TV Web (`site/tv/`) — unified in Carbon Studio & Archival Gallery Paper (`DESIGN.md`), compacted `−52.1%` (`68,509 → 32,789` LOC), and powered by `rust/sitara-core` across C-ABI, JNI, and `256 KB` Binaryen v134 SIMD128 WASM.**
 
 <p align="center">
-  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.0.0/sitara-v8.0.0.apk"><img src="https://img.shields.io/badge/Android_APK-v8.0.0-0E0F12?style=flat-square&logo=android&logoColor=22C58B" alt="Download Android APK"></a>
-  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.0.0/Sitara-v8.0.0-unsigned.ipa"><img src="https://img.shields.io/badge/iOS_IPA-v8.0.0-0E0F12?style=flat-square&logo=apple&logoColor=F5F5F7" alt="Download iOS IPA"></a>
+  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/sitara-v8.1.0.apk"><img src="https://img.shields.io/badge/Android_APK-v8.1.0-0E0F12?style=flat-square&logo=android&logoColor=22C58B" alt="Download Android APK"></a>
+  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-v8.1.0-unsigned.ipa"><img src="https://img.shields.io/badge/iOS_IPA-v8.1.0-0E0F12?style=flat-square&logo=apple&logoColor=F5F5F7" alt="Download iOS IPA"></a>
   <a href="https://muhib-karim.github.io/sitara/altstore.json"><img src="https://img.shields.io/badge/AltStore-Source-F6CA70?style=flat-square&labelColor=0E0F12" alt="AltStore iOS Source"></a>
-  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.0.0/Sitara-8.0.0.dmg"><img src="https://img.shields.io/badge/macOS-DMG-0E0F12?style=flat-square&logo=apple&logoColor=F5F5F7" alt="Download macOS DMG"></a>
-  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.0.0/Sitara-8.0.0.msi"><img src="https://img.shields.io/badge/Windows-MSI-0E0F12?style=flat-square&logo=windows&logoColor=5FA8F5" alt="Download Windows MSI"></a>
-  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.0.0/sitara_8.0.0_amd64.deb"><img src="https://img.shields.io/badge/Linux-DEB-0E0F12?style=flat-square&logo=linux&logoColor=F6CA70" alt="Download Linux DEB"></a>
+  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-8.1.0.dmg"><img src="https://img.shields.io/badge/macOS-DMG-0E0F12?style=flat-square&logo=apple&logoColor=F5F5F7" alt="Download macOS DMG"></a>
+  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-8.1.0.msi"><img src="https://img.shields.io/badge/Windows-MSI-0E0F12?style=flat-square&logo=windows&logoColor=5FA8F5" alt="Download Windows MSI"></a>
+  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/sitara_8.1.0_amd64.deb"><img src="https://img.shields.io/badge/Linux-DEB-0E0F12?style=flat-square&logo=linux&logoColor=F6CA70" alt="Download Linux DEB"></a>
   <a href="https://muhib-karim.github.io/sitara/studio/"><img src="https://img.shields.io/badge/Web_Studio-PWA-22C58B?style=flat-square&labelColor=0E0F12" alt="Open Web Studio PWA"></a>
   <a href="https://muhib-karim.github.io/sitara/tv/"><img src="https://img.shields.io/badge/Smart_TV-10--Foot-F6CA70?style=flat-square&labelColor=0E0F12" alt="Open Smart TV Web App"></a>
 </p>
@@ -46,7 +46,7 @@
 [Web Studio PWA](https://muhib-karim.github.io/sitara/studio/) ·
 [Smart TV Web App](https://muhib-karim.github.io/sitara/tv/) ·
 [AltStore iOS Source](https://muhib-karim.github.io/sitara/altstore.json) ·
-[v8.0.0 Report](docs/reports/REPORT_v800_PERF_LEAN.md) ·
+[v8.1.0 Report](docs/reports/REPORT_v800_PERF_LEAN.md) ·
 [v7.0.0 Report](docs/reports/REPORT_v700.md) ·
 [Releases](https://github.com/muhib-karim/sitara/releases) ·
 [Architecture](docs/ARCHITECTURE.md) ·
@@ -60,7 +60,7 @@
 
 <!-- vet-poster:start -->
 <p align="center">
-  <img src="docs/assets/brand/poster.png" alt="Sitara v8.0.0 Eight-Surface Architecture Poster" width="100%">
+  <img src="docs/assets/brand/poster.png" alt="Sitara v8.1.0 Eight-Surface Architecture Poster" width="100%">
 </p>
 <!-- vet-poster:end -->
 
@@ -72,19 +72,19 @@
 | **Android Phone · Tablet · Auto · Widget** | Kotlin 2.4 · Jetpack Compose · Media3 1.10 · 16KB-aligned JNI · AGSL | **Carbon Studio** dark & **Archival Gallery Paper** light with Starlight Gold accents, API 33+ AGSL shaders, adaptive tablet navigation rail, USB DAC/LDAC telemetry, **AutoEQ**, **SponsorBlock**, **Camelot DJ**, **A–B Loop**, Signal Path + Pure Bypass, Poster Studio, Sonic DNA, Glance widget (`500 ms`), AutoMix warmup alignment (`0.0292` beat error), cold start `1,470 ms`, `204/204` Roborazzi baselines, full EN & বাংলা UI. |
 | **Android TV Leanback** | Compose UI · `SitaraTvActivity` & `SitaraTvShell` | Native `1920x1080` D-Pad spatial focus engine, featured hero stage, crisp carousels, Search/Library/Connect rail views, and living-room 10-foot Cinema Lyrics stage. |
 | **Desktop & Big-Picture TV Mode** *(macOS · Windows · Linux)* | Compose Multiplatform (`:desktop`) · Skiko SkSL · Rust JNI · `mpv` IPC | Native 3-pane Carbon Studio workstation (**`1,803` Kotlin LOC**, `−65.8%` compacted; `DesktopTvMode` 10-foot UI), `mpv` JSON-IPC (Unix socket + Windows named pipe) with fallback, **`10/10`** Desktop UX journeys (`0` findings, `Rust Native SIMD`), **AutoEQ**, **Discord Rich Presence**, **SponsorBlock**, Signal Path + Pure Bypass, pure-Skia Poster & Taste DNA exporter. |
-| **Homepage, WebGL2 Studio PWA & Smart TV Web** | WebGL2 `#version 300 es` · **`256 KB`** Binaryen 134 WASM · **`684 KB`** WOFF2 · Web Audio | Carbon Studio Homepage (`site/`, interactive listening stage + OS-aware Download Hub), zero-install PWA (`site/studio/`, **`sitara-studio-v13`**) with visibility/reduced-motion loop pausing, DOM-aligned EQ curve, `WasmLibraryIndex`, `WasmStudioDspChain`, **SponsorBlock** scrubber ticks, BroadcastChannel Jam, Poster Studio, plus **`site/tv/`** (`1920x1080` D-Pad & Gamepad TV Web App). |
+| **Homepage, WebGL2 Studio PWA & Smart TV Web** | WebGL2 `#version 300 es` · **`256 KB`** Binaryen 134 WASM · **`684 KB`** WOFF2 · Web Audio | Carbon Studio Homepage (`site/`, interactive listening stage + OS-aware Download Hub), zero-install PWA (`site/studio/`, **`sitara-studio-v14`**) with visibility/reduced-motion loop pausing, DOM-aligned EQ curve, `WasmLibraryIndex`, `WasmStudioDspChain`, **SponsorBlock** scrubber ticks, BroadcastChannel Jam, Poster Studio, plus **`site/tv/`** (`1920x1080` D-Pad & Gamepad TV Web App). |
 
 ---
 
 ## Performance, Optimization & Code Discipline
 
-**Sitara v8.0.0** pairs **Fast Anything** Rust/WASM SIMD128 kernels (const lookup tables, zero-copy `&[u8]` parsers, flat CSR trigram index arrays, stack buckets, sparse EQ bitmasks, Binaryen v134 `-O4 --enable-simd`) with **full-codebase lean compaction** (`68,509 → 32,789` editable LOC, **`−52.1%`** across `353 → 168` files) and zero feature, baseline, or test loss:
+**Sitara v8.1.0** pairs **Fast Anything** Rust/WASM SIMD128 kernels (const lookup tables, zero-copy `&[u8]` parsers, flat CSR trigram index arrays, stack buckets, sparse EQ bitmasks, Binaryen v134 `-O4 --enable-simd`) with **full-codebase lean compaction** (`68,509 → 32,789` editable LOC, **`−52.1%`** across `353 → 168` files) and zero feature, baseline, or test loss:
 
 <p align="center">
-  <img src="docs/assets/brand/benchmarks.png" alt="Sitara v8.0.0 Measured Speedups and Full-Codebase Lean Compaction" width="100%">
+  <img src="docs/assets/brand/benchmarks.png" alt="Sitara v8.1.0 Measured Speedups and Full-Codebase Lean Compaction" width="100%">
 </p>
 
-| Cloud Benchmark (`bench_parity.mjs` · Colab Xeon / Binaryen 134) | Before / Baseline | Sitara v8.0.0 (`wasm-node` / SIMD128) | Result |
+| Cloud Benchmark (`bench_parity.mjs` · Colab Xeon / Binaryen 134) | Before / Baseline | Sitara v8.1.0 (`wasm-node` / SIMD128) | Result |
 | --- | --- | --- | --- |
 | **100,000-Track Library Index Search** (`CSR` 3-gram WASM) | `10,473 µs` *(linear scan)* | **`2.19 µs/op`** | **`4,781×` faster** |
 | **10,000-Track Fuzzy Library Search** (`CSR` 3-gram WASM) | `15,971 µs` *(pure JS linear)* | **`3.54 µs/op`** | **`4,512×` faster** |
@@ -95,7 +95,7 @@
 | **Web Fonts (`site/assets/fonts/`)** | `2,053,748 B` *(6 TTF)* | **`699,980 B`** *(6 WOFF2)* | **`−65.9%` font weight** |
 | **Android Release Gate (`Device screens` API 34)** | `2,282 ms` / `195` / `260` ms | **`1,470 ms` cold · `150 ms` p90 Home/Lib** | **AutoMix `0.0292` beat** |
 
-| Codebase Layer (v8.0.0 Full Lean Compaction) | Baseline (`d08782b`) | Sitara v8.0.0 | Reduction |
+| Codebase Layer (v8.1.0 Full Lean Compaction) | Baseline (`d08782b`) | Sitara v8.1.0 | Reduction |
 | --- | ---: | ---: | ---: |
 | **Kotlin Test Suites** (`169 → 39` files) | `23,640` LOC | **`6,455` LOC** *(all `1,474` `@Test`s + `204` PNGs)* | **`−72.7%`** |
 | **Autonomous UX Agents** (`7` files) | `3,596` LOC | **`1,161` LOC** *(`80/80` journeys, `0` findings)* | **`−67.7%`** |
@@ -109,7 +109,7 @@
 
 ### Competitive Matrix
 
-| Capability | Sitara v8.0.0 | BitChord | Metrolist | Meld | Spotify / Apple / Tidal |
+| Capability | Sitara v8.1.0 | BitChord | Metrolist | Meld | Spotify / Apple / Tidal |
 | --- | :---: | :---: | :---: | :---: | :---: |
 | **Platform & TV Reach** | **iOS & iPadOS · Android · Tablet · Auto · Android TV · Desktop (macOS/Win/Linux + TV) · WebGL2 PWA · Smart TV** | Android · Android TV *(GPL-3.0)* | Android · iOS · Desktop *(GPL-3.0)* | Android · iOS · Desktop *(GPL-3.0)* | Closed native & TV apps *(no open PWA)* |
 | **DSP Transparency & Pure Bypass** | **Signal Path + −14 LUFS + 1-tap Pure Direct** | ~ | — | — | Opaque / OS dependent |
@@ -221,14 +221,14 @@ See [DESIGN.md](DESIGN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [d
 
 | Platform | Package / Distribution | Link / Verification |
 | --- | --- | --- |
-| **iOS & iPadOS (17.0+)** | `Sitara-v8.0.0-unsigned.ipa` · AltStore / SideStore feed | [Direct IPA](https://github.com/muhib-karim/sitara/releases/download/v8.0.0/Sitara-v8.0.0-unsigned.ipa) · [AltStore Source](https://muhib-karim.github.io/sitara/altstore.json) · `SHA256SUMS.ios` |
-| **Android & Android TV (8.0+ / API 26+)** | `sitara-v8.0.0.apk` *(with 16KB-aligned `arm64-v8a` & `x86_64` JNI)* | [Direct APK](https://github.com/muhib-karim/sitara/releases/download/v8.0.0/sitara-v8.0.0.apk) · Obtainium (`https://github.com/muhib-karim/sitara`) · `SHA256SUMS` |
-| **Linux (x86_64 / arm64)** | `sitara_8.0.0_amd64.deb` + `Sitara-linux-x64-8.0.0.jar` | [Direct DEB](https://github.com/muhib-karim/sitara/releases/download/v8.0.0/sitara_8.0.0_amd64.deb) · [JAR](https://github.com/muhib-karim/sitara/releases/download/v8.0.0/Sitara-linux-x64-8.0.0.jar) · `SHA256SUMS.desktop-linux` |
-| **macOS** | `Sitara-8.0.0.dmg` + `Sitara-macos-arm64-8.0.0.jar` | [Direct DMG](https://github.com/muhib-karim/sitara/releases/download/v8.0.0/Sitara-8.0.0.dmg) · [JAR](https://github.com/muhib-karim/sitara/releases/download/v8.0.0/Sitara-macos-arm64-8.0.0.jar) · `SHA256SUMS.desktop-macos` |
-| **Windows (x86_64)** | `Sitara-8.0.0.msi` + `Sitara-windows-x64-8.0.0.jar` | [Direct MSI](https://github.com/muhib-karim/sitara/releases/download/v8.0.0/Sitara-8.0.0.msi) · [JAR](https://github.com/muhib-karim/sitara/releases/download/v8.0.0/Sitara-windows-x64-8.0.0.jar) · `SHA256SUMS.desktop-windows` |
-| **Web Studio PWA** *(Browser / iOS Safari)* | Instant offline PWA (`sitara-studio-v13` SW) | [muhib-karim.github.io/sitara/studio/](https://muhib-karim.github.io/sitara/studio/) |
+| **iOS & iPadOS (17.0+)** | `Sitara-v8.1.0-unsigned.ipa` · AltStore / SideStore feed | [Direct IPA](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-v8.1.0-unsigned.ipa) · [AltStore Source](https://muhib-karim.github.io/sitara/altstore.json) · `SHA256SUMS.ios` |
+| **Android & Android TV (8.0+ / API 26+)** | `sitara-v8.1.0.apk` *(with 16KB-aligned `arm64-v8a` & `x86_64` JNI)* | [Direct APK](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/sitara-v8.1.0.apk) · Obtainium (`https://github.com/muhib-karim/sitara`) · `SHA256SUMS` |
+| **Linux (x86_64 / arm64)** | `sitara_8.1.0_amd64.deb` + `Sitara-linux-x64-8.1.0.jar` | [Direct DEB](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/sitara_8.1.0_amd64.deb) · [JAR](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-linux-x64-8.1.0.jar) · `SHA256SUMS.desktop-linux` |
+| **macOS** | `Sitara-8.1.0.dmg` + `Sitara-macos-arm64-8.1.0.jar` | [Direct DMG](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-8.1.0.dmg) · [JAR](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-macos-arm64-8.1.0.jar) · `SHA256SUMS.desktop-macos` |
+| **Windows (x86_64)** | `Sitara-8.1.0.msi` + `Sitara-windows-x64-8.1.0.jar` | [Direct MSI](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-8.1.0.msi) · [JAR](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-windows-x64-8.1.0.jar) · `SHA256SUMS.desktop-windows` |
+| **Web Studio PWA** *(Browser / iOS Safari)* | Instant offline PWA (`sitara-studio-v14` SW) | [muhib-karim.github.io/sitara/studio/](https://muhib-karim.github.io/sitara/studio/) |
 | **Smart TV 10-Foot Web** | Instant D-Pad & Gamepad TV stage | [muhib-karim.github.io/sitara/tv/](https://muhib-karim.github.io/sitara/tv/) |
-| **Developer Native / SDK Artifacts** | `sitara-core-ios-xcframework-v8.0.0.tar.gz`, `sitara-core-native-v8.0.0.tar.gz`, `sitara-core-wasm-v8.0.0.tar.gz` | [Releases (`v8.0.0`)](https://github.com/muhib-karim/sitara/releases/latest) · `sha256sum -c SHA256SUMS*` |
+| **Developer Native / SDK Artifacts** | `sitara-core-ios-xcframework-v8.1.0.tar.gz`, `sitara-core-native-v8.1.0.tar.gz`, `sitara-core-wasm-v8.1.0.tar.gz` | [Releases (`v8.1.0`)](https://github.com/muhib-karim/sitara/releases/latest) · `sha256sum -c SHA256SUMS*` |
 
 <a id="features"></a>
 

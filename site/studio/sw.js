@@ -1,5 +1,5 @@
 /* Sitara Web Studio Service Worker */
-const CACHE_NAME = "sitara-studio-v13";
+const CACHE_NAME = "sitara-studio-v14";
 const ASSETS = [
   "./", "./index.html", "../glass.css", "./studio.css", "../shared.js",
   "./pkg/sitara_core.js", "./pkg/sitara_core_bg.wasm", "./sitara-core-bridge.js",
