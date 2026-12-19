@@ -10,7 +10,7 @@ const TRACK_CONTENT_ALLOW = [
   "After", "Rain", "Canal", "Quartet", "Late", "September", "Srabon", "Ensemble", "Padma", "Tapes", "Noor", "Old", "City", "Courtyard",
   "Haru", "Takahashi", "Chuo", "Line", "Studies", "Minho", "Park", "Taebaek", "Ridge", "Elena", "Voronova", "Baltic", "Horizon", "Analog",
   "Tape", "Study", "Klaus", "Richter", "Frankfurt", "Works", "Glass", "Pavilion", "Claire", "Delacroix", "Pavillon", "Verre", "Saltwater",
-  "Radio", "Tide", "Copper", "North", "Atlantic", "Cedar", "Brass", "Kamal", "Strings", "Acoustic", "Sessions", "English", "v7.0.0",
+  "Radio", "Tide", "Copper", "North", "Atlantic", "Cedar", "Brass", "Kamal", "Strings", "Acoustic", "Sessions", "English", "v7.0.0", "v8.0.0",
   "GPL", "GPL-3.0", "GNU", "Rust", "Core", "Barshar", "Chithi",
 ];
 

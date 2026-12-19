@@ -2,10 +2,10 @@
 <html lang="en" data-theme="dark" data-palette="sitara" data-material="liquid">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#0E0F12">
-  <meta name="description" content="Sitara v7.0.0 delivers bit-transparent playback, headphone-calibrated AutoEQ, six-script offline karaoke, and Rust acceleration across iOS, iPadOS, Android, Android TV, Desktop, Web Studio, and Smart TV.">
-  <title>Sitara v7.0.0 · Reference Sound. Eight Platforms.</title>
+  <meta name="description" content="Sitara v8.0.0 delivers bit-transparent playback, headphone-calibrated AutoEQ, six-script offline karaoke, and Rust acceleration across iOS, iPadOS, Android, Android TV, Desktop, Web Studio, and Smart TV.">
+  <title>Sitara v8.0.0 · Reference Sound. Eight Platforms.</title>
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg"><link rel="canonical" href="https://muhib-karim.github.io/sitara/">
-  <meta property="og:type" content="website"><meta property="og:title" content="Sitara v7.0.0 · Reference Sound. Eight Platforms.">
+  <meta property="og:type" content="website"><meta property="og:title" content="Sitara v8.0.0 · Reference Sound. Eight Platforms.">
   <meta property="og:description" content="Bit-transparent playback, headphone-calibrated AutoEQ, six-script offline karaoke, and Rust C-ABI/JNI/WASM acceleration across eight platforms.">
   <meta property="og:url" content="https://muhib-karim.github.io/sitara/"><meta property="og:image" content="https://muhib-karim.github.io/sitara/assets/brand/banner.png">
   <meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="glass.css"><link rel="stylesheet" href="styles.css">
@@ -14,7 +14,7 @@
   <canvas id="hero-shader-canvas" class="ambient-shader-canvas" aria-hidden="true"></canvas>
   <header id="site-header" class="site-header"><div class="site-header__inner">
     <a class="brand" href="#top" aria-label="Sitara home"><svg class="brand__mark" viewBox="20 20 68 68" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M 27.22,63.75 A 28.50,28.50 0 0,1 71.55,31.54 L 65.70,39.03 A 19.00,19.00 0 0,0 36.15,60.50 Z"/><path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z"/><circle cx="54" cy="54" r="8"/></svg><span class="brand__name">Sitara</span></a>
-    <nav id="primary-nav" class="site-nav" aria-label="Primary navigation"><a href="#screens">Screens</a><a href="studio/">Studio</a><a href="#lyrics-demo">Karaoke</a><a href="#platforms">Devices</a><a href="#compare">Compare</a></nav>
+    <nav id="primary-nav" class="site-nav" aria-label="Primary navigation"><a href="#screens">Screens</a><a href="#downloads">Downloads</a><a href="studio/">Studio</a><a href="#lyrics-demo">Karaoke</a><a href="#platforms">Devices</a><a href="#compare">Compare</a></nav>
     <div class="site-header__actions">
       <button id="home-theme-toggle" class="icon-btn" type="button" aria-label="Switch to light appearance" title="Toggle theme"><svg class="icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.3M19.2 12h2.3M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg><svg class="icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M20.3 14.4A8.2 8.2 0 0 1 9.6 3.7a8.5 8.5 0 1 0 10.7 10.7z"/></svg></button>
       <a class="nav-pill-cta nav-cta" href="studio/">Open Studio</a>
@@ -25,17 +25,17 @@
   <main id="top">
     <section class="hero wrap">
       <div class="hero__intro">
-        <span class="hero__eyebrow mono"><span class="hero__eyebrow-dot" aria-hidden="true"></span>Sitara v7.0.0 · Eight platforms · GNU GPL-3.0</span>
+        <span class="hero__eyebrow mono"><span class="hero__eyebrow-dot" aria-hidden="true"></span>Sitara v8.0.0 · Eight platforms · GNU GPL-3.0</span>
         <h1 id="hero-title" class="hero__title">Reference sound. Eight platforms.</h1>
         <p class="hero__sub">Bit-transparent playback, headphone-calibrated AutoEQ, six-script offline karaoke, and Rust C-ABI / JNI / WASM speed across iOS, Android, Desktop, Web, and TV.</p>
-        <div class="hero__actions"><a class="btn-primary" href="studio/">Open Web Studio</a><div class="hero__links"><a class="inline-link" href="tv/">Smart TV Mode</a><a class="inline-link" href="altstore.json" target="_blank" rel="noopener noreferrer">AltStore iOS Feed</a><a class="inline-link" href="https://github.com/muhib-karim/sitara/releases/latest" target="_blank" rel="noopener noreferrer">Download v7.0.0</a></div></div>
+        <div class="hero__actions"><a class="btn-primary" href="studio/">Open Web Studio</a><a class="btn-glass" href="#downloads">Download v8.0.0</a><div class="hero__links"><a class="inline-link" href="tv/">Smart TV Mode</a><a class="inline-link" href="altstore.json" target="_blank" rel="noopener noreferrer">AltStore iOS Feed</a><a class="inline-link" href="https://github.com/muhib-karim/sitara" target="_blank" rel="noopener noreferrer">GitHub Repo</a></div></div>
       </div>
 
       <section class="workbench" aria-label="Interactive listening stage">
         <div id="panel-playing" class="wb-panel wb-panel--playing">
           <div class="stage-player">
             <div class="stage-head">
-              <div id="stage-cover-wrap" class="stage-cover-wrap"><img id="stage-cover-img" class="stage-cover-img" src="assets/covers/cover_01.jpg" alt="After Rain on Canal St. album cover" width="160" height="160"><canvas id="hero-canvas" class="stage-cover-canvas" width="224" height="224" aria-hidden="true" hidden></canvas></div>
+              <div id="stage-cover-wrap" class="stage-cover-wrap"><img id="stage-cover-img" class="stage-cover-img" src="assets/covers/cover_01.jpg" alt="After Rain on Canal St. album cover" width="160" height="160" fetchpriority="high"><canvas id="hero-canvas" class="stage-cover-canvas" width="224" height="224" aria-hidden="true" hidden></canvas></div>
               <div class="stage-meta"><h2 id="stage-title" class="stage-title">After Rain on Canal St.</h2><p id="stage-artist" class="stage-artist">Canal Quartet · Late September</p><button id="hero-signal-pill" class="stage-mono-link mono" type="button" title="Inspect signal path"><span class="stage-mono-dot" id="hero-signal-dot" aria-hidden="true"></span><span id="hero-signal-pill-text">48 kHz · 32-BIT · DSP</span></button></div>
             </div>
             <div class="stage-scrubber-box">
@@ -76,6 +76,15 @@
       <div id="shots-rail" class="shots-rail" tabindex="0" aria-label="Sitara screens gallery"></div>
     </section>
 
+    <section id="downloads" class="section wrap">
+      <div class="section__head">
+        <div><h2 class="section__title">Download Sitara v8.0.0.</h2><p class="section__lead">Verified native installers, portable JARs, unsigned iOS builds with AltStore feed, and instant web apps from one release pipeline.</p></div>
+        <div class="section__tools"><span id="downloads-os-hint" class="dl-hint mono">All 8 surfaces · GPL-3.0</span><a class="btn-glass btn-glass--sm" href="https://github.com/muhib-karim/sitara/releases/tag/v8.0.0" target="_blank" rel="noopener noreferrer">All v8.0.0 Releases</a></div>
+      </div>
+      <div id="download-grid" class="dl-grid"></div>
+      <div id="dl-sdk-bar" class="dl-sdk-bar" aria-label="Checksums and developer SDK bundles"></div>
+    </section>
+
     <section id="console" class="section wrap">
       <div class="section__head"><div><h2 class="section__title">Precision audio console.</h2><p class="section__lead">Ten-band constant-Q biquad filtering paired with measured AutoEQ headphone targets and one-click Pure Direct bypass.</p></div><div class="section__tools"><label class="ios-switch"><input id="console-pure-toggle" type="checkbox"><span class="ios-switch__track" aria-hidden="true"></span><span>Pure Direct</span></label><button id="console-reset" class="btn-glass btn-glass--sm" type="button">Reset Flat</button></div></div>
       <div class="console-surface"><div class="console-bar"><div class="console-selects"><label class="eq-field"><span>Curve Preset</span><select id="console-preset" class="studio-select"></select></label><label class="eq-field"><span>Headphone Target</span><select id="console-autoeq" class="studio-select"></select></label></div><span id="console-eq-readout" class="eq-readout mono">Flat · 0.0 dB</span></div><canvas id="console-eq-curve" class="console-eq-curve" width="1040" height="220" aria-label="220px logarithmic frequency response curve"></canvas><div id="console-eq-bands" class="eq-faders"></div></div>
@@ -96,20 +105,22 @@
         <div id="platform-visual" class="platform-visual"></div>
       </div>
       <dl id="craft-ledger" class="craft-ledger"></dl>
+      <figure class="visual-plate"><img src="assets/brand/poster.png" alt="Sitara v8.0.0 Eight-Surface Architecture Poster" width="1600" height="1240" loading="lazy" decoding="async"><figcaption class="visual-plate__cap"><span>Sitara v8.0.0 eight-surface blueprint · C-ABI, JNI &amp; 256 KB SIMD128 WASM</span><a class="inline-link" href="assets/brand/poster.png" target="_blank" rel="noopener noreferrer">Open full poster</a></figcaption></figure>
     </section>
 
     <section id="benchmarks" class="section wrap">
-      <div class="section__head"><div><h2 class="section__title">Verified speed &amp; code discipline.</h2><p class="section__lead">Profiled on cloud x86_64 compute with Binaryen v134 SIMD128 WASM (<code>wasm-opt -O4</code>) and Ponytail deduplication across Swift, Kotlin, Rust, and Web.</p></div></div>
+      <div class="section__head"><div><h2 class="section__title">Verified speed &amp; lean compaction.</h2><p class="section__lead">Profiled on Colab Xeon &amp; GitHub Actions with <code>262,573 B</code> Binaryen v134 SIMD128 WASM (<code>wasm-opt -O4</code>) and <strong>−52.1%</strong> full-codebase compaction (<code>68,509 → 32,789</code> LOC).</p></div></div>
       <div id="bench-ledger" class="bench-ledger"></div>
+      <figure class="visual-plate"><img src="assets/brand/benchmarks.png" alt="Sitara v8.0.0 Measured Speedups and Full-Codebase Lean Compaction chart" width="1600" height="760" loading="lazy" decoding="async"><figcaption class="visual-plate__cap"><span>Measured speedups &amp; full-codebase compaction · 1,474 Kotlin @Tests · 80/80 UX journeys</span><a class="inline-link" href="assets/brand/benchmarks.png" target="_blank" rel="noopener noreferrer">Open full chart</a></figcaption></figure>
     </section>
 
     <section id="compare" class="section wrap">
-      <div class="section__head"><div><h2 class="section__title">How Sitara v7.0.0 compares.</h2><p class="section__lead">Audited transparently against BitChord, Metrolist, Meld, SimpMusic, Kreate, Spotify, Tidal, and Apple Music.</p></div></div>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Feature comparison matrix"><table class="compare-table"><thead><tr><th>Capability</th><th class="is-sitara">Sitara v7.0.0</th><th>BitChord</th><th>Metrolist</th><th>Meld</th><th>SimpMusic</th><th>Kreate</th><th>Spotify</th><th>Tidal</th><th>Apple Music</th></tr></thead><tbody id="compare-tbody"></tbody></table></div>
+      <div class="section__head"><div><h2 class="section__title">How Sitara v8.0.0 compares.</h2><p class="section__lead">Audited transparently against BitChord, Metrolist, Meld, SimpMusic, Kreate, Spotify, Tidal, and Apple Music.</p></div></div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Feature comparison matrix"><table class="compare-table"><thead><tr><th scope="col">Capability</th><th scope="col" class="is-sitara">Sitara v8.0.0</th><th scope="col">BitChord</th><th scope="col">Metrolist</th><th scope="col">Meld</th><th scope="col">SimpMusic</th><th scope="col">Kreate</th><th scope="col">Spotify</th><th scope="col">Tidal</th><th scope="col">Apple Music</th></tr></thead><tbody id="compare-tbody"></tbody></table></div>
     </section>
   </main>
 
-  <footer class="site-footer wrap"><div class="site-footer__left"><span>Sitara v7.0.0 · GNU GPL-3.0 Open Source</span><span class="footer-note">Local FLAC/ALAC lossless · Standard AAC/Opus YouTube streams</span></div><div class="site-footer__links"><a href="studio/">Web Studio</a><a href="tv/">Smart TV</a><a href="altstore.json" target="_blank" rel="noopener noreferrer">AltStore Feed</a><a href="https://github.com/muhib-karim/sitara" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://github.com/muhib-karim/sitara/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a><a href="https://buymeacoffee.com/muhib.karim" target="_blank" rel="noopener noreferrer">Support Sitara</a></div></footer>
+  <footer class="site-footer wrap"><div class="site-footer__left"><span>Sitara v8.0.0 · GNU GPL-3.0 Open Source</span><span class="footer-note">Local FLAC/ALAC lossless · Standard AAC/Opus YouTube streams</span></div><div class="site-footer__links"><a href="#downloads">Downloads</a><a href="studio/">Web Studio</a><a href="tv/">Smart TV</a><a href="altstore.json" target="_blank" rel="noopener noreferrer">AltStore Feed</a><a href="https://github.com/muhib-karim/sitara" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://github.com/muhib-karim/sitara/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a><a href="https://buymeacoffee.com/muhib.karim" target="_blank" rel="noopener noreferrer">Support Sitara</a></div></footer>
   <script src="studio/sitara-core-bridge.js"></script><script src="shared.js"></script><script src="studio/shader.js"></script><script src="app.js"></script>
 </body>
 </html>

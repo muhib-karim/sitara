@@ -254,7 +254,7 @@ enum S {
         "backup_title": ("Library backup (JSON v2)", "লাইব্রেরি ব্যাকআপ (JSON)"), "backup_sub": ("Export or restore likes, playlists, history, and settings.", "পছন্দ, প্লেলিস্ট, ইতিহাস ও সেটিংস এক্সপোর্ট বা রিস্টোর করুন।"),
         "backup_export": ("Export JSON", "ব্যাকআপ এক্সপোর্ট"), "backup_import": ("Restore JSON", "ব্যাকআপ ইমপোর্ট"), "backup_exported": ("Exported v2 JSON", "ব্যাকআপ JSON প্রস্তুত"),
         "share": ("Share", "শেয়ার"), "backup_restored": ("Backup restored cleanly.", "ব্যাকআপ সফলভাবে রিস্টোর হয়েছে।"), "backup_invalid": ("Invalid or unsupported backup file.", "ব্যাকআপ ফাইলটি সঠিক নয়।"),
-        "about_sitara": ("Sitara v7.0.0", "সিতারা v7.0.0"), "license_notice": ("Open source under GNU GPL-3.0 · Zero cloud telemetry · Rust Core DSP.", "GNU GPL-3.0 মুক্ত উৎস · কোনো ক্লাউড ট্র্যাকিং নেই · Rust Core DSP।"),
+        "about_sitara": ("Sitara v8.0.0", "সিতারা v8.0.0"), "license_notice": ("Open source under GNU GPL-3.0 · Zero cloud telemetry · Rust Core DSP.", "GNU GPL-3.0 মুক্ত উৎস · কোনো ক্লাউড ট্র্যাকিং নেই · Rust Core DSP।"),
         "status_sponsor_skipped": ("Skipped segment via SponsorBlock", "SponsorBlock অংশ বাদ দেওয়া হয়েছে"),
         "status_pure_on": ("Pure Direct enabled", "পিওর ডাইরেক্ট চালু হয়েছে"), "status_pure_off": ("Studio DSP enabled", "স্টুডিও DSP চালু হয়েছে"),
         "status_eq_reset": ("Equalizer reset to flat", "ইকুয়ালাইজার ফ্ল্যাট করা হয়েছে"), "status_lyrics_loaded": ("Synced lyrics updated", "সিঙ্কড লিরিকস যুক্ত হয়েছে"),

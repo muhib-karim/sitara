@@ -184,7 +184,7 @@ class DesktopStoreTest {
         assertEquals(1, reloaded.playlists.size); assertEquals("Late Studio", reloaded.playlists.first().name); assertEquals(tracks.map { it.id }, reloaded.playlists.first().tracks.map { it.id }); assertEquals(listOf("Starlit", "Lumen Drift"), reloaded.recentSearches)
         assertEquals(1, reloaded.playHistory.size); assertEquals(180_000L, reloaded.playHistory.first().listenedMs); assertTrue(reloaded.settings.pureBlack); assertEquals(AccentColor.TEAL, reloaded.settings.accent); assertEquals(SurfaceTone.COOL, reloaded.settings.surfaceTone)
         assertEquals(EqualiserPreset.BASS_BOOST.bandsDb, reloaded.settings.equaliser.bandsDb); assertEquals(-500L, reloaded.settings.lyricsOffsetMs); assertFalse(reloaded.transliterationEnabled); assertEquals(DesktopLanguage.BENGALI.code, reloaded.languageCode)
-        assertEquals(0.62f, reloaded.volume, 0.001f); assertEquals(AutoEqProfile.HD650, reloaded.autoEqProfile); assertFalse(reloaded.sponsorBlockEnabled); assertTrue(reloaded.discordRpcEnabled); assertEquals("7.0.0", DesktopStore.APP_VERSION)
+        assertEquals(0.62f, reloaded.volume, 0.001f); assertEquals(AutoEqProfile.HD650, reloaded.autoEqProfile); assertFalse(reloaded.sponsorBlockEnabled); assertTrue(reloaded.discordRpcEnabled); assertEquals("8.0.0", DesktopStore.APP_VERSION)
         assertNotNull(reloaded.savedQueue); assertEquals(1, reloaded.savedQueue?.currentIndex); assertEquals(45_000L, reloaded.savedQueue?.positionMs); assertEquals(RepeatMode.ALL, reloaded.savedQueue?.repeatMode); assertEquals(listOf(2, 0, 1), reloaded.savedQueue?.unshuffledOrder)
     }
     @Test fun `corrupt or truncated state file falls back cleanly to defaults`(@TempDir tempDir: Path) {

@@ -1,6 +1,6 @@
-# Performance & Architecture Compaction Report (`perf/lean-fast-core`)
+# Performance & Architecture Compaction Report — Sitara v8.0.0 (`perf/lean-fast-core`)
 
-Date: 2026-12-18. Baseline: `d08782b` (`main` / `v7.0.0`). Goal: maximize speed, efficiency, and architectural clarity while cutting total editable codebase LOC by more than 50% (`68,509 -> 32,789` lines, **`−52.1%`** across `353 -> 168` files) with zero feature loss, zero test reduction, and zero visual regressions.
+Date: 2026-12-19. Baseline: `d08782b` (`main` / `v7.0.0`). Goal: ship **Sitara v8.0.0** across all 8 platforms with maximum speed, efficiency, refreshed Brand Kit & interactive Multi-Platform Download Hub, and >50% editable codebase reduction (`68,509 -> 32,789` lines before final `site/` Download Hub polish, `0` feature loss, `0` test reduction, `0` visual regressions).
 
 ## Editable Codebase Compaction Summary
 

@@ -4,6 +4,22 @@ All notable changes to Sitara are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.0.0] - 2026-12-19
+
+**Sitara v8.0.0** — full-codebase lean compaction (**`−52.1%`**, `68,509 → 32,789` editable LOC across `353 → 168` files) with 100% feature, baseline, and test parity across all 8 platforms, `256 KB` Binaryen v134 SIMD128 WASM, `WOFF2` webfont delivery (`−65.9%`), live **Multi-Platform Download Hub** on GitHub Pages, refreshed `v8.0.0` adaptive Brand Kit, and AutoMix / PlaylistImports reliability fixes.
+
+### Added & Elevated
+
+- **Interactive Multi-Platform Download Hub (`site/index.html`, `site/styles.css`, `site/app.js`)**: Added OS-aware `#downloads` grid (iOS IPA + AltStore feed, Android APK, macOS DMG/JAR, Windows MSI/JAR, Linux DEB/JAR, Web Studio PWA & Smart TV Web), checksum & native SDK bar, framed `poster.png` and `benchmarks.png` visual showcase plates, `fetchpriority="high"` LCP cover optimization, `loading="lazy"` gallery assets, and `scope="col"`/`scope="row"` table semantics.
+- **Brand Kit v8.0.0 (`docs/assets/brand/`, `.github/assets/`)**: Re-rendered 2× HiDPI adaptive dark/light banners (`3200x1040`), eight-surface architecture poster (`3200x2480`), measured speedup & lean-compaction chart (`3200x1520`), and `Download v8.0` CTA pill using real Inter, DejaVu Sans Mono, and Noto Sans Bengali webfonts.
+- **GitHub Pages & AltStore v8.0.0 Feed**: Bumped `site/studio/sw.js` to `sitara-studio-v13`, added `8.0.0` (`buildVersion: "80"`) entry to `site/altstore.json`, and synced all 8 platform versions (`versionCode = 80` / `versionName = "8.0.0"`, `MARKETING_VERSION = 8.0.0`, `packageVersion = "8.0.0"`, `rust/sitara-core 8.0.0`).
+
+### Changed, Optimized & Fixed
+
+- **52.1% Lean Codebase Compaction (`docs/reports/REPORT_v800_PERF_LEAN.md`)**: Compacted Kotlin tests (`−72.7%`), UX agents (`−67.7%`), Desktop (`−65.8%`), iOS (`−59.6%`), Python tools (`−58.8%`), Web (`−43.2%`), Rust (`−40.9%`), and Kotlin prod (`−23.3%`) while preserving `1,474` Kotlin `@Test`s, `204/204` Roborazzi PNG baselines, `43/43` Python tests, `14/14` `SitaraCoreTests`, and `80/80` cross-surface UX journeys.
+- **WASM & Webfont Efficiency**: Stripped `serde`/`serde_json` from WASM build (`317,250 B → 262,573 B`, **`−17.2%`**) and converted 6 Inter TTFs to WOFF2 (`2,053,748 B → 699,980 B`, **`−65.9%`**).
+- **Android Reliability & CI Hardening**: Fixed `Crossfader.handOver` / `readyPlan` incoming item seek and initial `AudioTrack` warmup lag (`AutoMix max_phase_error = 0.0292`), restored `LibraryScreenKt` facade filename for release baseline profiles (`cold_start_ms = 1,470 ms`), guarded `PlaylistImports.cancel()` against late calls after `Phase.Done`, fixed Swift 5.9 type-check/autoclosure expressions in `SitaraEngine.swift`, and added Robolectric GCS mirror + M2 cache in `.github/workflows/ci.yml`.
+
 ## [7.0.0] - 2026-12-18
 
 **Sitara v7.0.0** — expands to an **eight-surface open-source music studio** by launching the **Native iOS & iPadOS Flagship App** (`ios/`, `app.sitara.music`, `version 7.0.0` build `70`) alongside **Fast Anything** Rust/WASM kernel optimization, **Ponytail** cross-stack code minimalism (`−37.5%` LOC across audited Rust/Swift/Kotlin/JS modules), canonical **`DESIGN.md`** Carbon Studio & Archival Gallery Paper unification, and multi-platform release checksums & AltStore distribution.

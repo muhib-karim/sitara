@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" width="1600" height="760" role="img" aria-labelledby="sitara-v7-bench-title">
-  <title id="sitara-v7-bench-title">Sitara v7.0 Fast Anything Speedups and Ponytail Code Discipline</title>
+  <title id="sitara-v7-bench-title">Sitara v8.0.0 Measured Speedups and Full-Codebase Lean Compaction</title>
   <rect width="1600" height="760" fill="#0E0F12"/>
 
   <g transform="translate(80 64)">
-    <text x="0" y="0" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600" fill="#F6CA70">Measured in Colab cloud (Intel Xeon @ 2.20 GHz · Binaryen v134 wasm-opt -O4 SIMD · fast-anything v1.8.1)</text>
-    <text x="0" y="42" font-family="'Inter', -apple-system, sans-serif" font-size="36" font-weight="800" letter-spacing="-0.8" fill="#F5F5F7">Fast Anything Speedups &amp; Ponytail LOC Reduction</text>
+    <text x="0" y="0" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600" fill="#F6CA70">Measured on Colab Xeon &amp; GitHub Actions · Binaryen v134 wasm-opt -O4 SIMD · Sitara v8.0.0</text>
+    <text x="0" y="42" font-family="'Inter', -apple-system, sans-serif" font-size="35" font-weight="800" letter-spacing="-0.8" fill="#F5F5F7">Measured Speedups &amp; Full-Codebase Lean Compaction (−52.1%)</text>
     <line x1="0" y1="68" x2="1440" y2="68" stroke="#2B2E36" stroke-width="1"/>
   </g>
 
@@ -20,93 +20,93 @@
     </g>
     <line x1="28" y1="62" x2="712" y2="62" stroke="#2B2E36" stroke-width="1"/>
 
-    <!-- Row 1: 7203.55x -> log10 = 3.858 / 4.0 = 96.4% -> 659px -->
+    <!-- Row 1: 4781x -> log10 = 3.680 / 4.0 = 92.0% -> 629px -->
     <g transform="translate(28 90)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">10k Fuzzy Library Search (JS → Rust CSR WASM)</text>
-      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#F6CA70">7,203.55× faster</text>
-      <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
-      <rect x="0" y="28" width="659" height="10" rx="5" fill="#F6CA70"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Before (JS linear): 42,428.43 µs/op  ·  After (v7 WASM): 5.89 µs/op (v6 WASM: 6.72 µs)</text>
-    </g>
-
-    <!-- Row 2: 3030.61x -> log10 = 3.482 / 4.0 = 87.0% -> 595px -->
-    <g transform="translate(28 176)">
       <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">100k Library Index Search (Linear → 3-Gram CSR)</text>
-      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#F6CA70">3,030.61× faster</text>
+      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#F6CA70">4,781× faster</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
-      <rect x="0" y="28" width="595" height="10" rx="5" fill="#F6CA70"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Before (Linear): 19,526.85 µs/op  ·  After (v7 WASM): 6.44 µs/op (v6 WASM: 7.50 µs)</text>
+      <rect x="0" y="28" width="629" height="10" rx="5" fill="#F6CA70"/>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Linear scan: 10,473 µs/op  ·  v8.0 CSR WASM: 2.19 µs/op (PARITY_OK)</text>
     </g>
 
-    <!-- Row 3: 34.9x -> log10 = 1.543 / 4.0 = 38.6% -> 264px -->
+    <!-- Row 2: 4512x -> log10 = 3.654 / 4.0 = 91.4% -> 625px -->
+    <g transform="translate(28 176)">
+      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">10k Fuzzy Library Search (JS → Rust CSR WASM)</text>
+      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#F6CA70">4,512× faster</text>
+      <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
+      <rect x="0" y="28" width="625" height="10" rx="5" fill="#F6CA70"/>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Pure JS linear: 15,971 µs/op  ·  v8.0 CSR WASM: 3.54 µs/op</text>
+    </g>
+
+    <!-- Row 3: 20.9x -> log10 = 1.320 / 4.0 = 33.0% -> 226px -->
     <g transform="translate(28 262)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">48×48 OKLCH Palette Extraction (Const LUT + 1-NR cbrt)</text>
-      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">34.9× vs JS · 3.3× v6</text>
+      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">48×48 OKLCH Palette Extraction (Const LUT + 1-NR)</text>
+      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">20.9× faster</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
-      <rect x="0" y="28" width="264" height="10" rx="5" fill="#22C58B"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">JS: 1,283.83 µs  ·  v6 WASM: 122.13 µs (&gt;100µs limit)  ·  v7 WASM: 36.81 µs (PASS)</text>
+      <rect x="0" y="28" width="226" height="10" rx="5" fill="#22C58B"/>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Pure JS: 547.0 µs/op  ·  v8.0 WASM: 26.23 µs/op (&lt;100 µs gate PASS)</text>
     </g>
 
-    <!-- Row 4: 1.98x -> log10(1.98) ~ 0.297 + small floor for legibility -> 96px -->
+    <!-- Row 4: 2.38x -> floor 102px for readability -->
     <g transform="translate(28 348)">
       <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">32×256-pt Radix-2 FFT + LUFS + Beat Flux</text>
-      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">1.98× vs JS</text>
+      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">2.38× vs JS</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
-      <rect x="0" y="28" width="96" height="10" rx="5" fill="#22C58B"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">JS DSP: 1,309.25 µs  ·  v7 WASM: 659.88 µs/op  ·  Active-Line O(log N): 0.24 µs JS / 0.45 µs WASM</text>
+      <rect x="0" y="28" width="102" height="10" rx="5" fill="#22C58B"/>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">v8.0 WASM: 215.17 µs/op  ·  N/2 real-FFT + precomputed Goertzel chroma</text>
     </g>
 
-    <!-- Row 5: 1.81x -> 84px -->
+    <!-- Row 5: 2.10x -> floor 92px for readability -->
     <g transform="translate(28 434)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">TTML 200-Line Syllable Parse (Zero-Copy Byte Scan)</text>
-      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">1.81× vs v6 · 1.50× JS</text>
+      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">TTML 200-Line Syllable Parse (Zero-Copy Scan)</text>
+      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">2.10× vs JS</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
-      <rect x="0" y="28" width="84" height="10" rx="5" fill="#22C58B"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">v6 WASM: 1,232.89 µs  ·  Legacy JS: 1,025.40 µs  ·  After v7 WASM: 682.58 µs/op</text>
+      <rect x="0" y="28" width="92" height="10" rx="5" fill="#22C58B"/>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">v8.0 WASM: 307.50 µs/op  ·  262,573 B WASM (−17.2% vs 317,250 B)</text>
     </g>
   </g>
 
-  <!-- Right Panel: Ponytail LOC Reductions -->
+  <!-- Right Panel: Full-Codebase Lean Compaction -->
   <g transform="translate(852 162)">
     <rect width="668" height="516" rx="18" fill="#131417" stroke="#2B2E36" stroke-width="1.2"/>
-    <text x="28" y="42" font-family="'Inter', sans-serif" font-size="19" font-weight="700" fill="#F5F5F7">Ponytail Code Minimalism (−37.5% LOC)</text>
+    <text x="28" y="42" font-family="'Inter', sans-serif" font-size="19" font-weight="700" fill="#F5F5F7">Full-Codebase Lean Compaction (−52.1% LOC)</text>
     <line x1="28" y1="62" x2="640" y2="62" stroke="#2B2E36" stroke-width="1"/>
 
     <g transform="translate(28 92)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">iOS &amp; iPadOS Swift App (19 Swift files)</text>
-      <text x="612" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#F6CA70">10,567 → 5,407 (−48.8%)</text>
+      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">Kotlin Test Suites (169 → 39 files)</text>
+      <text x="612" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="13.5" font-weight="700" fill="#F6CA70">23,640 → 6,455 (−72.7%)</text>
       <rect x="0" y="28" width="612" height="12" rx="6" fill="#1F2229"/>
-      <rect x="0" y="28" width="313" height="12" rx="6" fill="#F6CA70"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Zero-alloc 15 Hz CoreAudio tap · Unified CarbonTheme primitives</text>
+      <rect x="0" y="28" width="167" height="12" rx="6" fill="#F6CA70"/>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">All 1,474 @Tests &amp; 204 Roborazzi PNGs intact</text>
     </g>
 
     <g transform="translate(28 182)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">Desktop, Android TV &amp; Player (18 Kotlin files)</text>
-      <text x="612" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">11,334 → 7,756 (−31.6%)</text>
+      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">UX Agents &amp; Python Tools (15 files)</text>
+      <text x="612" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="13.5" font-weight="700" fill="#22C58B">4,682 → 1,608 (−65.7%)</text>
       <rect x="0" y="28" width="612" height="12" rx="6" fill="#1F2229"/>
-      <rect x="0" y="28" width="419" height="12" rx="6" fill="#22C58B"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">SitaraTvShell −55.2% · Desktop −30.7% · Zero ktlint violations</text>
+      <rect x="0" y="28" width="210" height="12" rx="6" fill="#22C58B"/>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">80/80 cross-surface journeys · 43/43 Python tests</text>
     </g>
 
     <g transform="translate(28 272)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">Web Studio &amp; Smart TV JS (4 core JS modules)</text>
-      <text x="612" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#F6CA70">2,123 → 1,344 (−36.7%)</text>
+      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">Desktop &amp; Native iOS (38 → 15 files)</text>
+      <text x="612" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="13.5" font-weight="700" fill="#F6CA70">11,848 → 4,464 (−62.3%)</text>
       <rect x="0" y="28" width="612" height="12" rx="6" fill="#1F2229"/>
-      <rect x="0" y="28" width="387" height="12" rx="6" fill="#F6CA70"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">tv.js −63.3% · poster.js −44.8% · visibility/reduced-motion pauses</text>
+      <rect x="0" y="28" width="231" height="12" rx="6" fill="#F6CA70"/>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Desktop −65.8% · iOS −59.6% · 0 ktlint/Swift errors</text>
     </g>
 
     <g transform="translate(28 362)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">Rust Acceleration Core (8 src/*.rs modules)</text>
-      <text x="612" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">6,355 → 4,480 (−29.5%)</text>
+      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">Web, Rust &amp; Kotlin Prod (97 → 65 files)</text>
+      <text x="612" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="13.5" font-weight="700" fill="#22C58B">25,933 → 17,845 (−31.2%)</text>
       <rect x="0" y="28" width="612" height="12" rx="6" fill="#1F2229"/>
-      <rect x="0" y="28" width="431" height="12" rx="6" fill="#22C58B"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">translit.rs −48.4% · dsp.rs −47.7% · 100% C-ABI/JNI/WASM parity</text>
+      <rect x="0" y="28" width="421" height="12" rx="6" fill="#22C58B"/>
+      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Web −43.2% · Rust −40.9% · WASM −17.2% · WOFF2 −66%</text>
     </g>
 
     <line x1="28" y1="436" x2="640" y2="436" stroke="#2B2E36" stroke-width="1"/>
-    <text x="28" y="472" font-family="'Inter', sans-serif" font-size="17" font-weight="700" fill="#F5F5F7">Total Audited Modules: <tspan fill="#F6CA70">30,379 → 18,987 LOC (−11,392 lines)</tspan></text>
+    <text x="28" y="472" font-family="'Inter', sans-serif" font-size="16" font-weight="700" fill="#F5F5F7">Total: <tspan fill="#F6CA70">68,509 → 32,789 LOC (−52.1% · 353 → 168 files)</tspan></text>
   </g>
 
-  <text x="800" y="724" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="13" fill="#8B919E">Verified on Colab x86_64 · cargo test 17/17 + wasm 18/18 PASS · bench_parity.mjs PARITY_OK · OpenJDK 21 JNIProbe OK</text>
+  <text x="800" y="724" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="12.5" fill="#8B919E">Cloud-verified on Colab &amp; GitHub Actions · 25/25 CI &amp; UX Checks · 80/80 Journeys · Cold Start 1,470 ms · AutoMix 0.0292 beat</text>
 </svg>

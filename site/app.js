@@ -33,13 +33,35 @@
     ["Photographic Sleeve Fidelity", "Real album covers anchor OKLCH atmosphere extraction without synthetic glow mud in light mode."],
     ["Honest Audio Telemetry", "Displays exact container, sample rate, DSP route, and limiter headroom without upscaling myths."],
   ];
+  const REL = "https://github.com/muhib-karim/sitara/releases/download/v8.0.0";
+  const DL_ICONS = {
+    ios: "M15 2H9a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2Zm-3 17h.01",
+    android: "M7 10v7a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-7M5 10h14M8.5 7 7 4.5M15.5 7 17 4.5",
+    macos: "M4 6h16v10H4zM8 20h8M12 16v4",
+    windows: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+    linux: "M4 5h16v14H4zM8 10l2.5 2L8 14M13 14h3",
+    web: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18",
+  };
+  const DOWNLOADS = [
+    ["ios", "iOS & iPadOS", "iOS 17.0+ · Unsigned arm64 IPA with Metal shaders & Rust XCFramework.", "Download iOS IPA", `${REL}/Sitara-v8.0.0-unsigned.ipa`, "AltStore Feed", "altstore.json"],
+    ["android", "Android & Android TV", "API 26+ · 16KB-aligned arm64-v8a / x86_64 JNI APK for phone, tablet, Auto & TV.", "Download Android APK", `${REL}/sitara-v8.0.0.apk`, "All Releases", "https://github.com/muhib-karim/sitara/releases/latest"],
+    ["macos", "macOS", "Native DMG installer & portable ARM64 JAR with SkSL Metal & Big-Picture TV.", "Download macOS DMG", `${REL}/Sitara-8.0.0.dmg`, "macOS JAR", `${REL}/Sitara-macos-arm64-8.0.0.jar`],
+    ["windows", "Windows", "x86_64 MSI installer & portable JAR with named-pipe mpv IPC & Discord RPC.", "Download Windows MSI", `${REL}/Sitara-8.0.0.msi`, "Windows JAR", `${REL}/Sitara-windows-x64-8.0.0.jar`],
+    ["linux", "Linux", "amd64 DEB package & portable x64 JAR with Rust SIMD JNI acceleration.", "Download Linux DEB", `${REL}/sitara_8.0.0_amd64.deb`, "Linux JAR", `${REL}/Sitara-linux-x64-8.0.0.jar`],
+    ["web", "Web Studio & Smart TV", "Zero-install offline PWA (SW v13, 256 KB WASM) and 10-foot D-Pad TV stage.", "Launch Web Studio", "studio/", "Launch Smart TV", "tv/"],
+  ];
+  const SDK_LINKS = [
+    ["SHA256SUMS", `${REL}/SHA256SUMS`], ["SHA256SUMS.ios", `${REL}/SHA256SUMS.ios`],
+    ["WASM Core", `${REL}/sitara-core-wasm-v8.0.0.tar.gz`], ["Native JNI/C-ABI", `${REL}/sitara-core-native-v8.0.0.tar.gz`],
+    ["iOS XCFramework", `${REL}/sitara-core-ios-xcframework-v8.0.0.tar.gz`],
+  ];
   const BENCHMARKS = [
-    ["10k Fuzzy Library Search", "4,512×", "15,971 µs pure JS -> 3.54 µs Rust CSR WASM (Colab Xeon)"],
-    ["100k Index 3-Gram Search", "4,781×", "10,473 µs linear -> 2.19 µs Rust CSR WASM (PARITY_OK)"],
+    ["100k Index 3-Gram Search", "4,781×", "10,473 µs linear → 2.19 µs Rust CSR WASM (PARITY_OK)"],
+    ["10k Fuzzy Library Search", "4,512×", "15,971 µs pure JS → 3.54 µs Rust CSR WASM"],
     ["48×48 OKLCH Palette Pass", "26.23 µs", "20.9× faster than JS (547.0 µs) via sRGB linear LUT"],
-    ["TTML 200-Line Parser", "307.50 µs", "Zero-copy `<` scan & streaming unpack (2.10× faster than JS)"],
-    ["32×256 FFT + LUFS + Beat", "215.17 µs", "N/2 real-FFT + precomputed Goertzel chroma (2.38× vs JS)"],
-    ["SIMD128 WASM Payload", "262,573 B", "Binaryen v134 -O4 SIMD (−17.2% vs 317,250 B baseline)"],
+    ["32×256 FFT + LUFS + Beat", "215.17 µs", "N/2 real-FFT + Goertzel chroma (2.38× vs JS)"],
+    ["SIMD128 WASM Payload", "262,573 B", "Binaryen v134 -O4 SIMD (−17.2% vs 317,250 B)"],
+    ["Full-Codebase Compaction", "−52.1%", "68,509 → 32,789 LOC across 353 → 168 files"],
   ];
   const COMPARE_ROWS = [
     ["Platforms", "iOS & iPadOS (.ipa + AltStore), Android, Tablet & Auto, Android TV, Desktop (macOS/Win/Linux + TV), Web PWA, Smart TV Web", "Android, Android TV", "Android, iOS (.ipa), Desktop", "Android, iOS (.ipa), Desktop", "Android, iOS (.ipa), Desktop", "Android", "All major", "All major", "All major"],
@@ -119,7 +141,7 @@
   }
   const renderShots = () => $("shots-rail")?.replaceChildren(...SHOTS.map((sh) => {
     const src = state.shotTheme === "light" ? sh.light : sh.dark;
-    const card = el("article", { class: `shot-card ${sh.wide === "phone" ? "shot-card--phone" : sh.wide === "tablet" ? "shot-card--tablet" : "shot-card--wide"}` }, el("div", { class: "shot-card__media" }, el("img", { src, alt: `${sh.title} screen preview`, decoding: "async", onError: shotFallback(src) })), el("div", { class: "shot-card__meta" }, el("span", { class: "shot-card__title", text: sh.title }), el("span", { class: "shot-card__kind", text: sh.kind })));
+    const card = el("article", { class: `shot-card ${sh.wide === "phone" ? "shot-card--phone" : sh.wide === "tablet" ? "shot-card--tablet" : "shot-card--wide"}` }, el("div", { class: "shot-card__media" }, el("img", { src, alt: `${sh.title} screen preview`, loading: "lazy", decoding: "async", onError: shotFallback(src) })), el("div", { class: "shot-card__meta" }, el("span", { class: "shot-card__title", text: sh.title }), el("span", { class: "shot-card__kind", text: sh.kind })));
     return sh.href ? el("a", { href: sh.href, class: "shot-card-link" }, card) : card;
   }));
   function loadDemoScript(idx) {
@@ -180,11 +202,46 @@
   const onBandInput = (i, v) => { state.eqPreset = "custom"; state.eqBands[i] = v; syncEqInputs(); applyEqAudio(); };
   buildEqBands("stage-eq-bands", { col: "eq-fader-col", db: "eq-fader-db tabular", dbId: "hero-db", wrap: "eq-fader-wrap", inId: "hero-eq", hz: "eq-fader-hz tabular" }, state.eqBands, onBandInput);
   buildEqBands("console-eq-bands", { col: "eq-fader-col", db: "eq-fader-db tabular", dbId: "con-db", wrap: "eq-fader-wrap", inId: "con-eq", hz: "eq-fader-hz tabular" }, state.eqBands, onBandInput);
+  function detectOsKey() {
+    const ua = navigator.userAgent || "";
+    if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
+    if (/Android/i.test(ua)) return "android";
+    if (/Win/i.test(ua)) return "windows";
+    if (/Mac/i.test(ua)) return "macos";
+    if (/Linux/i.test(ua)) return "linux";
+    return "web";
+  }
+  function dlIcon(key) {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("width", "18"); s.setAttribute("height", "18");
+    s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "1.8");
+    s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round"); s.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", DL_ICONS[key] || DL_ICONS.web); s.appendChild(p); return s;
+  }
+  function dlLink(label, href, cls) {
+    const a = el("a", { class: `dl-btn ${cls}`, href, text: label });
+    if (href.startsWith("http")) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+    return a;
+  }
+  function renderDownloads() {
+    const osKey = detectOsKey(), hit = DOWNLOADS.find((d) => d[0] === osKey);
+    if (hit) setText("downloads-os-hint", `Recommended for ${hit[1]}`);
+    $("download-grid")?.replaceChildren(...DOWNLOADS.map(([k, title, desc, pLabel, pHref, sLabel, sHref]) => el("article", { class: `dl-card${k === osKey ? " is-recommended" : ""}` },
+      el("div", { class: "dl-card__head" }, el("div", { class: "dl-card__id" }, el("span", { class: "dl-card__icon" }, dlIcon(k)), el("h3", { class: "dl-card__title", text: title })), k === osKey ? el("span", { class: "dl-card__badge mono", text: "This device" }) : null),
+      el("p", { class: "dl-card__desc", text: desc }),
+      el("footer", { class: "dl-card__actions" }, dlLink(pLabel, pHref, "dl-btn--primary"), dlLink(sLabel, sHref, "dl-btn--secondary")),
+    )));
+    $("dl-sdk-bar")?.replaceChildren(
+      el("div", { class: "dl-sdk-links" }, ...SDK_LINKS.map(([lbl, href]) => el("a", { href, target: "_blank", rel: "noopener noreferrer", text: lbl }))),
+      el("code", { class: "dl-sdk-cmd mono", text: "sha256sum -c SHA256SUMS" }),
+    );
+  }
   $("craft-ledger")?.replaceChildren(...CRAFT.map(([t, c]) => el("div", { class: "craft-row" }, el("dt", { text: t }), el("dd", { text: c }))));
   $("bench-ledger")?.replaceChildren(...BENCHMARKS.map(([l, v, m]) => el("div", { class: "bench-item" }, el("div", { class: "bench-item__label", text: l }), el("div", { class: "bench-item__val" }, el("strong", { text: v })), el("div", { class: "bench-item__meta", text: m }))));
-  $("compare-tbody")?.replaceChildren(...COMPARE_ROWS.map((r) => el("tr", {}, ...r.map((cell, i) => el(i === 0 ? "th" : "td", { class: i === 1 ? "is-sitara" : "", text: cell })))));
+  $("compare-tbody")?.replaceChildren(...COMPARE_ROWS.map((r) => el("tr", {}, ...r.map((cell, i) => el(i === 0 ? "th" : "td", i === 0 ? { scope: "row", text: cell } : { class: i === 1 ? "is-sitara" : "", text: cell })))));
+  document.querySelectorAll(".visual-plate img").forEach((im) => im.addEventListener("error", shotFallback(im.getAttribute("src") || "")));
   window.addEventListener("resize", () => { shaderEngine?.resize(); drawAllEqCurves(); });
-  renderShots(); loadTrack(0, 13.5); syncEqInputs(); applyEqAudio(); loadDemoScript(0); renderPlatform("android");
+  renderShots(); renderDownloads(); loadTrack(0, 13.5); syncEqInputs(); applyEqAudio(); loadDemoScript(0); renderPlatform("android");
   window.SitaraCore?.initWasm?.().then(() => { renderSignalPanel(); loadDemoScript(state.demoScriptIdx); }).catch(() => {});
   shaderEngine?.render(performance.now(), 0.14); loop.wake();
 })();

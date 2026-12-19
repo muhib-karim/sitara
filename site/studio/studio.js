@@ -1,4 +1,4 @@
-/* Sitara Web Studio v7.0.0 Runtime: Carbon Studio Workbench, Hardware EQ, Auto-Collapsing Drawer & Cinema */
+/* Sitara Web Studio v8.0.0 Runtime: Carbon Studio Workbench, Hardware EQ, Auto-Collapsing Drawer & Cinema */
 (() => {
   "use strict";
   const S = window.SitaraShared;
@@ -279,7 +279,7 @@
 
   function exportSitaraBackup() {
     const pal = PALETTES.find((p) => p.id === state.palette) || PALETTES[0], now = Date.now(), toJson = (tr) => ({ id: tr.id, title: tr.title, artist: tr.artist, album: tr.album || "", durationMs: Math.round((tr.durationSec || 0) * 1000), artworkColors: [16395592, 4854316] });
-    const doc = { format: "sitara-backup", schemaVersion: 2, appVersion: "7.0.0-web", createdAt: now, liked: [...state.likedIds].map((id) => ({ track: toJson(getTrackById(id)), likedAt: now })), playlists: state.playlists.map((pl) => ({ name: pl.name, createdAt: now, updatedAt: now, songs: pl.trackIds.map((id) => ({ track: toJson(getTrackById(id)), addedAt: now })) })), history: state.history.map((h) => ({ track: toJson(getTrackById(h.trackId)), playedAt: h.playedAt, listenedMs: 30000 })), settings: { dark_mode: state.theme === "light" ? "LIGHT" : "DARK", pure_black: String(state.material === "oled"), accent: pal.accent, surface_tone: pal.tone, equaliser_on: String(state.eqEnabled), equaliser_bands: state.eqBands.join(","), equaliser_preamp: String(state.eqPreamp), lyrics_offset_ms: String(state.lyricsOffsetMs) } };
+    const doc = { format: "sitara-backup", schemaVersion: 2, appVersion: "8.0.0-web", createdAt: now, liked: [...state.likedIds].map((id) => ({ track: toJson(getTrackById(id)), likedAt: now })), playlists: state.playlists.map((pl) => ({ name: pl.name, createdAt: now, updatedAt: now, songs: pl.trackIds.map((id) => ({ track: toJson(getTrackById(id)), addedAt: now })) })), history: state.history.map((h) => ({ track: toJson(getTrackById(h.trackId)), playedAt: h.playedAt, listenedMs: 30000 })), settings: { dark_mode: state.theme === "light" ? "LIGHT" : "DARK", pure_black: String(state.material === "oled"), accent: pal.accent, surface_tone: pal.tone, equaliser_on: String(state.eqEnabled), equaliser_bands: state.eqBands.join(","), equaliser_preamp: String(state.eqPreamp), lyrics_offset_ms: String(state.lyricsOffsetMs) } };
     const url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" })); el("a", { href: url, download: `sitara-backup-${new Date().toISOString().slice(0, 10)}.json` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000); setText("backup-status", `Exported ${doc.liked.length} likes and ${doc.playlists.length} playlists.`);
   }

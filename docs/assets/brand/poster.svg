@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1240" width="1600" height="1240" role="img" aria-labelledby="sitara-v7-poster-title">
-  <title id="sitara-v7-poster-title">Sitara v7.0 Eight-Surface Multi-Platform Architecture</title>
+  <title id="sitara-v7-poster-title">Sitara v8.0.0 Eight-Surface Multi-Platform Architecture</title>
   <rect width="1600" height="1240" fill="#0E0F12"/>
 
   <!-- Header -->
@@ -10,7 +10,7 @@
       <path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z" fill="#F6CA70"/>
       <circle cx="54" cy="54" r="8" fill="#F5F5F7"/>
     </g>
-    <text x="72" y="24" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600" fill="#F6CA70">Architecture · Sitara v7.0.0 · Carbon Studio</text>
+    <text x="72" y="24" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600" fill="#F6CA70">Architecture · Sitara v8.0.0 · Carbon Studio</text>
     <text x="72" y="58" font-family="'Inter', -apple-system, sans-serif" font-size="36" font-weight="800" letter-spacing="-0.8" fill="#F5F5F7">Eight Surfaces. One Acoustic Engine.</text>
     <text x="1440" y="38" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="13" fill="#22C58B">Pure Direct · GNU GPL-3.0</text>
   </g>
@@ -19,62 +19,62 @@
   <!-- Row 1: Shared Rust Acceleration Core (1px vertical hairlines instead of nested boxes) -->
   <g transform="translate(80 182)">
     <rect width="1440" height="236" rx="18" fill="#131417" stroke="#2B2E36" stroke-width="1.2"/>
-    <text x="32" y="42" font-family="'JetBrains Mono', monospace" font-size="12.5" font-weight="600" fill="#F6CA70">Tier 01 · Shared Native &amp; WebAssembly Core (rust/sitara-core · 4,480 src LOC)</text>
-    <text x="1408" y="42" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="12.5" fill="#22C58B">C-ABI (.xcframework) · JNI (.so/.dylib/.dll) · Binaryen 134 SIMD128 WASM (317,250 B)</text>
+    <text x="32" y="42" font-family="'JetBrains Mono', monospace" font-size="12.5" font-weight="600" fill="#F6CA70">Tier 01 · Shared Native &amp; WebAssembly Core (rust/sitara-core · 3,861 LOC)</text>
+    <text x="1408" y="42" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="12.5" fill="#22C58B">C-ABI (.xcframework) · JNI (.so/.dylib/.dll) · Binaryen 134 SIMD128 WASM (262,573 B)</text>
     <line x1="32" y1="62" x2="1408" y2="62" stroke="#2B2E36" stroke-width="1"/>
 
     <g transform="translate(32 82)" font-family="'Inter', sans-serif">
       <text x="8" y="30" font-size="17" font-weight="700" fill="#F5F5F7">StudioDspChain &amp; FFT</text>
       <text x="8" y="58" font-size="13" fill="#A1A6B3">Sparse active-band mask biquad EQ</text>
       <text x="8" y="79" font-size="13" fill="#A1A6B3">120 Hz mono bass · BS2B crossfeed</text>
-      <text x="8" y="109" font-family="'JetBrains Mono', monospace" font-size="12" fill="#22C58B">659.88 µs FFT+LUFS · Pure bypass path</text>
+      <text x="8" y="109" font-family="'JetBrains Mono', monospace" font-size="11.5" fill="#22C58B">215.17 µs FFT+LUFS (2.38× JS) · Bypass</text>
 
       <line x1="336" y1="8" x2="336" y2="122" stroke="#2B2E36" stroke-width="1"/>
       <text x="360" y="30" font-size="17" font-weight="700" fill="#F5F5F7">Flat CSR 3-Gram Search</text>
       <text x="360" y="58" font-size="13" fill="#A1A6B3">Single UTF-8 arena + trigram CSR offsets</text>
       <text x="360" y="79" font-size="13" fill="#A1A6B3">Branchless partial top-K selection</text>
-      <text x="360" y="109" font-family="'JetBrains Mono', monospace" font-size="12" fill="#F6CA70">5.89 µs (10k · 7,203×) · 6.44 µs (100k)</text>
+      <text x="360" y="109" font-family="'JetBrains Mono', monospace" font-size="11.5" fill="#F6CA70">3.54 µs (10k · 4,512×) · 2.19 µs (100k)</text>
 
       <line x1="688" y1="8" x2="688" y2="122" stroke="#2B2E36" stroke-width="1"/>
       <text x="712" y="30" font-size="17" font-weight="700" fill="#F5F5F7">OKLCH Palette Engine</text>
       <text x="712" y="58" font-size="13" fill="#A1A6B3">256-entry const linear LUT + 1-NR cbrt</text>
       <text x="712" y="79" font-size="13" fill="#A1A6B3">Stack buckets + WCAG 4.5:1 AA guard</text>
-      <text x="712" y="109" font-family="'JetBrains Mono', monospace" font-size="12" fill="#22C58B">36.81 µs (48×48 pass · 34.9× faster)</text>
+      <text x="712" y="109" font-family="'JetBrains Mono', monospace" font-size="11.5" fill="#22C58B">26.23 µs (48×48 pass · 20.9× faster)</text>
 
       <line x1="1040" y1="8" x2="1040" y2="122" stroke="#2B2E36" stroke-width="1"/>
       <text x="1064" y="30" font-size="17" font-weight="700" fill="#F5F5F7">6-Script Lyrics &amp; Translit</text>
       <text x="1064" y="58" font-size="13" fill="#A1A6B3">Bangla · Hindi · Urdu RTL · Japanese · KO · RU</text>
       <text x="1064" y="79" font-size="13" fill="#A1A6B3">Zero-copy byte LRC/TTML + binary search</text>
-      <text x="1064" y="109" font-family="'JetBrains Mono', monospace" font-size="12" fill="#F6CA70">TTML 682.58 µs · Bangla line 6.28 µs</text>
+      <text x="1064" y="109" font-family="'JetBrains Mono', monospace" font-size="11.5" fill="#F6CA70">TTML 307.50 µs (2.10× JS) · O(log N)</text>
     </g>
   </g>
 
   <!-- Row 2: Native Mobile & Tablet (iOS, iPadOS, Android) -->
   <g transform="translate(80 446)">
     <rect width="704" height="314" rx="18" fill="#131417" stroke="#2B2E36" stroke-width="1.2"/>
-    <text x="32" y="42" font-family="'JetBrains Mono', monospace" font-size="12.5" font-weight="600" fill="#F6CA70">Tier 02A · Native iOS &amp; iPadOS (5,407 Swift LOC)</text>
+    <text x="32" y="42" font-family="'JetBrains Mono', monospace" font-size="12.5" font-weight="600" fill="#F6CA70">Tier 02A · Native iOS &amp; iPadOS (2,661 LOC · −59.6%)</text>
     <line x1="32" y1="62" x2="672" y2="62" stroke="#2B2E36" stroke-width="1"/>
     <g transform="translate(32 84)" font-family="'Inter', sans-serif">
-      <text x="0" y="24" font-size="22" font-weight="700" fill="#F5F5F7">Sitara iOS 7.0 (.ipa + AltStore)</text>
+      <text x="0" y="24" font-size="22" font-weight="700" fill="#F5F5F7">Sitara iOS 8.0 (.ipa + AltStore)</text>
       <text x="0" y="54" font-size="14" fill="#A1A6B3">SwiftUI + Metal AtmosphereShader + zero-alloc 15 Hz AVAudioEngine tap</text>
       <text x="0" y="78" font-size="14" fill="#A1A6B3">SitaraCore.xcframework (arm64 device + arm64 simulator) via SitaraCoreFFI</text>
       <line x1="0" y1="104" x2="640" y2="104" stroke="#2B2E36" stroke-width="1"/>
       <text x="0" y="134" font-size="15" font-weight="600" fill="#F5F5F7">Surfaces: iPhone Floating Dock &amp; iPad Landscape NavigationSplitView</text>
       <text x="0" y="160" font-size="13.5" fill="#A1A6B3">10-band EQ · AutoEQ · SponsorBlock · Backup v2 · 4-style ImageRenderer posters</text>
-      <text x="0" y="198" font-family="'JetBrains Mono', monospace" font-size="12.5" fill="#22C58B">14/14 SitaraCoreTests · 152 EN/BN strings · CarbonToggleRow 44pt a11y</text>
+      <text x="0" y="198" font-family="'JetBrains Mono', monospace" font-size="12" fill="#22C58B">14/14 SitaraCoreTests · 153 EN/BN strings · 7/7 UX journeys</text>
     </g>
 
     <rect x="736" y="0" width="704" height="314" rx="18" fill="#131417" stroke="#2B2E36" stroke-width="1.2"/>
     <text x="768" y="42" font-family="'JetBrains Mono', monospace" font-size="12.5" font-weight="600" fill="#F6CA70">Tier 02B · Android Phone, Tablet &amp; Auto</text>
     <line x1="768" y1="62" x2="1408" y2="62" stroke="#2B2E36" stroke-width="1"/>
     <g transform="translate(768 84)" font-family="'Inter', sans-serif">
-      <text x="0" y="24" font-size="22" font-weight="700" fill="#F5F5F7">Sitara Android 7.0 (.apk · versionCode 70)</text>
+      <text x="0" y="24" font-size="22" font-weight="700" fill="#F5F5F7">Sitara Android 8.0 (.apk · versionCode 80)</text>
       <text x="0" y="54" font-size="14" fill="#A1A6B3">Kotlin + Jetpack Compose + Media3 ExoPlayer + API 33+ AGSL LiquidGlassShader</text>
       <text x="0" y="78" font-size="14" fill="#A1A6B3">16KB-aligned arm64-v8a / x86_64 + armeabi-v7a JNI native audio pipeline</text>
       <line x1="0" y1="104" x2="640" y2="104" stroke="#2B2E36" stroke-width="1"/>
       <text x="0" y="134" font-size="15" font-weight="600" fill="#F5F5F7">SoundAudioProcessor · SitaraConnect LAN · Adaptive Rail · Room v9</text>
-      <text x="0" y="160" font-size="13.5" fill="#A1A6B3">204 Roborazzi pixel baselines · NewPipeExtractor + LRCLIB/TTML concurrent stack</text>
-      <text x="0" y="198" font-family="'JetBrains Mono', monospace" font-size="12.5" fill="#22C58B">Kotlin fallback + Rust JNI parity · Contrast AA &gt;= 4.5:1</text>
+      <text x="0" y="160" font-size="13.5" fill="#A1A6B3">AutoMix warmup alignment · NewPipeExtractor + LRCLIB/TTML concurrent stack</text>
+      <text x="0" y="198" font-family="'JetBrains Mono', monospace" font-size="12" fill="#22C58B">204/204 Roborazzi · AutoMix 0.0292 beat · Cold start 1,470 ms</text>
     </g>
   </g>
 
@@ -87,8 +87,8 @@
       <text x="0" y="22" font-size="20" font-weight="700" fill="#F5F5F7">macOS · Windows · Linux (.dmg/.msi/.deb)</text>
       <text x="0" y="54" font-size="13.5" fill="#A1A6B3">Compose Multiplatform + Skiko SkSL optics</text>
       <text x="0" y="78" font-size="13.5" fill="#A1A6B3">mpv Unix socket &amp; Windows named-pipe IPC</text>
-      <text x="0" y="102" font-size="13.5" fill="#A1A6B3">Big-Picture TV Mode · Discord RPC · Poster export</text>
-      <text x="0" y="158" font-family="'JetBrains Mono', monospace" font-size="12" fill="#22C58B">5,184 Kotlin LOC (−30.7%) · 7 HiDPI renders</text>
+      <text x="0" y="102" font-size="13.5" fill="#A1A6B3">Big-Picture TV Mode · Discord RPC · .jar builds</text>
+      <text x="0" y="158" font-family="'JetBrains Mono', monospace" font-size="11.5" fill="#22C58B">1,803 Kotlin LOC (−65.8%) · 10/10 UX · SIMD</text>
     </g>
 
     <rect x="490" y="0" width="460" height="312" rx="18" fill="#131417" stroke="#2B2E36" stroke-width="1.2"/>
@@ -99,7 +99,7 @@
       <text x="0" y="54" font-size="13.5" fill="#A1A6B3">1080p/4K 5% overscan-safe stage &amp; D-Pad engine</text>
       <text x="0" y="78" font-size="13.5" fill="#A1A6B3">MediaKeys + HTML5 Gamepad + LAN PIN control</text>
       <text x="0" y="102" font-size="13.5" fill="#A1A6B3">Starlight Gold focus rings &amp; 44px sofa karaoke</text>
-      <text x="0" y="158" font-family="'JetBrains Mono', monospace" font-size="12" fill="#22C58B">SitaraTvShell −55.2% · tv.js −63.3% LOC</text>
+      <text x="0" y="158" font-family="'JetBrains Mono', monospace" font-size="11.5" fill="#22C58B">5% overscan-safe · D-Pad + Gamepad + PIN</text>
     </g>
 
     <rect x="980" y="0" width="460" height="312" rx="18" fill="#131417" stroke="#2B2E36" stroke-width="1.2"/>
@@ -109,10 +109,10 @@
       <text x="0" y="22" font-size="20" font-weight="700" fill="#F5F5F7">Homepage &amp; Offline Installable Studio</text>
       <text x="0" y="54" font-size="13.5" fill="#A1A6B3">WebAudio 10-band EQ + Bauer crossfeed + Sing</text>
       <text x="0" y="78" font-size="13.5" fill="#A1A6B3">Canvas 2D Poster Studio · Ctrl+K Command Bar</text>
-      <text x="0" y="102" font-size="13.5" fill="#A1A6B3">Visibility/reduced-motion loop pause · SW v11+</text>
-      <text x="0" y="158" font-family="'JetBrains Mono', monospace" font-size="12" fill="#22C58B">317 KB Binaryen 134 WASM + 100% JS parity</text>
+      <text x="0" y="102" font-size="13.5" fill="#A1A6B3">Visibility/reduced-motion loop pause · SW v13</text>
+      <text x="0" y="158" font-family="'JetBrains Mono', monospace" font-size="11.5" fill="#22C58B">256 KB WASM · 684 KB WOFF2 (−66%) · PWA</text>
     </g>
   </g>
 
-  <text x="800" y="1174" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="13.5" fill="#8B919E">GNU GPL-3.0 · Zero cloud telemetry · Cloud-verified on Colab &amp; GitHub Actions · github.com/muhib-karim/sitara</text>
+  <text x="800" y="1174" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="12.5" fill="#8B919E">GNU GPL-3.0 · 68,509 → 32,789 LOC (−52.1%) · 1,474 Kotlin @Tests · 80/80 Cross-Surface UX Journeys · github.com/muhib-karim/sitara</text>
 </svg>
