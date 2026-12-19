@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -178,102 +179,38 @@ enum class TvDestination(@param:StringRes val labelRes: Int, val icon: ImageVect
     NOW_PLAYING(R.string.tv_nav_now_playing, SitaraIcons.Cinema),
     CONNECT(R.string.tv_nav_connect, SitaraIcons.Phone),
 }
-
 enum class TvKeyAction { TOGGLE_PLAY_PAUSE, PLAY, PAUSE, NEXT, PREVIOUS, BACK }
 
-fun nextTvDestination(current: TvDestination, step: Int = 1): TvDestination =
-    TvDestination.entries[Math.floorMod(current.ordinal + step, TvDestination.entries.size)]
-
-fun tvKeyActionFor(key: Key): TvKeyAction? = when (key) {
-    Key.MediaPlayPause -> TvKeyAction.TOGGLE_PLAY_PAUSE
-    Key.MediaPlay -> TvKeyAction.PLAY
-    Key.MediaPause -> TvKeyAction.PAUSE
-    Key.MediaNext -> TvKeyAction.NEXT
-    Key.MediaPrevious -> TvKeyAction.PREVIOUS
-    Key.Back, Key.Escape -> TvKeyAction.BACK
-    else -> null
-}
-
+fun nextTvDestination(current: TvDestination, step: Int = 1): TvDestination = TvDestination.entries[Math.floorMod(current.ordinal + step, TvDestination.entries.size)]
+fun tvKeyActionFor(key: Key): TvKeyAction? = when (key) { Key.MediaPlayPause -> TvKeyAction.TOGGLE_PLAY_PAUSE; Key.MediaPlay -> TvKeyAction.PLAY; Key.MediaPause -> TvKeyAction.PAUSE; Key.MediaNext -> TvKeyAction.NEXT; Key.MediaPrevious -> TvKeyAction.PREVIOUS; Key.Back, Key.Escape -> TvKeyAction.BACK; else -> null }
 internal fun dispatchTvKeyAction(action: TvKeyAction, isPlaying: Boolean, actions: PlayerActions, onBack: () -> Boolean): Boolean = when (action) {
-    TvKeyAction.TOGGLE_PLAY_PAUSE -> { actions.togglePlay(); true }
-    TvKeyAction.PLAY -> { if (!isPlaying) actions.togglePlay(); true }
-    TvKeyAction.PAUSE -> { if (isPlaying) actions.togglePlay(); true }
-    TvKeyAction.NEXT -> { actions.next(); true }
-    TvKeyAction.PREVIOUS -> { actions.previous(); true }
-    TvKeyAction.BACK -> onBack()
+    TvKeyAction.TOGGLE_PLAY_PAUSE -> { actions.togglePlay(); true }; TvKeyAction.PLAY -> { if (!isPlaying) actions.togglePlay(); true }; TvKeyAction.PAUSE -> { if (isPlaying) actions.togglePlay(); true }
+    TvKeyAction.NEXT -> { actions.next(); true }; TvKeyAction.PREVIOUS -> { actions.previous(); true }; TvKeyAction.BACK -> onBack()
 }
 
 internal enum class HeroEyebrow { FEATURED, NOW_PLAYING }
 internal data class TvHeroModel(val eyebrow: HeroEyebrow, val title: String, val subtitle: String, val artwork: Artwork, val tracks: List<Track>, val detailRoute: DetailRoute? = null, val isActiveTrack: Boolean = false)
 
 internal sealed interface TvShelfItem {
-    val id: String
-    val title: String
-    val subtitle: String
-    val artwork: Artwork
-    val round: Boolean get() = false
-
-    data class Song(val track: Track, val queue: List<Track>, val index: Int) : TvShelfItem {
-        override val id: String get() = "song-${track.id}"
-        override val title: String get() = track.title
-        override val subtitle: String get() = track.artist
-        override val artwork: Artwork get() = track.artwork
-    }
-
-    data class AlbumCard(val album: Album) : TvShelfItem {
-        override val id: String get() = "album-${album.id}"
-        override val title: String get() = album.title
-        override val subtitle: String get() = album.byline
-        override val artwork: Artwork get() = album.artwork
-    }
-
-    data class PlaylistCard(val playlist: Playlist) : TvShelfItem {
-        override val id: String get() = "playlist-${playlist.id}"
-        override val title: String get() = playlist.title
-        override val subtitle: String get() = playlist.curator
-        override val artwork: Artwork get() = playlist.artwork
-    }
-
-    data class ArtistCard(val artist: Artist) : TvShelfItem {
-        override val id: String get() = "artist-${artist.id}"
-        override val title: String get() = artist.name
-        override val subtitle: String get() = ""
-        override val artwork: Artwork get() = artist.artwork
-        override val round: Boolean get() = true
-    }
-
-    data class OwnPlaylist(val summary: PlaylistSummary) : TvShelfItem {
-        override val id: String get() = "own-${summary.id}"
-        override val title: String get() = summary.name
-        override val subtitle: String get() = ""
-        override val artwork: Artwork get() = summary.artwork ?: EmptyCollectionArtwork
-    }
+    val id: String; val title: String; val subtitle: String; val artwork: Artwork; val round: Boolean get() = false
+    data class Song(val track: Track, val queue: List<Track>, val index: Int) : TvShelfItem { override val id get() = "song-${track.id}"; override val title get() = track.title; override val subtitle get() = track.artist; override val artwork get() = track.artwork }
+    data class AlbumCard(val album: Album) : TvShelfItem { override val id get() = "album-${album.id}"; override val title get() = album.title; override val subtitle get() = album.byline; override val artwork get() = album.artwork }
+    data class PlaylistCard(val playlist: Playlist) : TvShelfItem { override val id get() = "playlist-${playlist.id}"; override val title get() = playlist.title; override val subtitle get() = playlist.curator; override val artwork get() = playlist.artwork }
+    data class ArtistCard(val artist: Artist) : TvShelfItem { override val id get() = "artist-${artist.id}"; override val title get() = artist.name; override val subtitle get() = ""; override val artwork get() = artist.artwork; override val round get() = true }
+    data class OwnPlaylist(val summary: PlaylistSummary) : TvShelfItem { override val id get() = "own-${summary.id}"; override val title get() = summary.name; override val subtitle get() = ""; override val artwork get() = summary.artwork ?: EmptyCollectionArtwork }
 }
 
 internal data class TvShelf(val key: String, @param:StringRes val titleRes: Int? = null, val titleText: String? = null, val items: List<TvShelfItem>)
 
-internal fun resolveAmbientArtwork(focusedArtwork: Artwork?, playingTrack: Track?, home: HomeFeed): Artwork =
-    focusedArtwork ?: playingTrack?.artwork ?: spotlightArtwork(home) ?: DefaultTvArtwork
+internal fun resolveAmbientArtwork(focusedArtwork: Artwork?, playingTrack: Track?, home: HomeFeed): Artwork = focusedArtwork ?: playingTrack?.artwork ?: spotlightArtwork(home) ?: DefaultTvArtwork
 
-private fun spotlightArtwork(home: HomeFeed): Artwork? {
-    val first = (home.online.feed as? FeedState.Ready)?.shelves?.asSequence()?.flatMap { it.items.asSequence() }?.firstOrNull()
-    return when (first) {
-        is HomeItem.AlbumCard -> first.album.artwork
-        is HomeItem.PlaylistCard -> first.playlist.artwork
-        is HomeItem.Song -> first.track.artwork
-        is HomeItem.ArtistCard -> first.artist.artwork
-        null -> home.recent.firstOrNull()?.artwork ?: when (val s = home.jumpBackIn.firstOrNull()) {
-            is SavedCollection.SavedAlbum -> s.album.artwork
-            is SavedCollection.OwnPlaylist -> s.playlist.artwork
-            null -> home.fromLikes.firstOrNull()?.artwork
-        }
-    }
+private fun spotlightArtwork(home: HomeFeed): Artwork? = when (val first = (home.online.feed as? FeedState.Ready)?.shelves?.asSequence()?.flatMap { it.items.asSequence() }?.firstOrNull()) {
+    is HomeItem.AlbumCard -> first.album.artwork; is HomeItem.PlaylistCard -> first.playlist.artwork; is HomeItem.Song -> first.track.artwork; is HomeItem.ArtistCard -> first.artist.artwork
+    null -> home.recent.firstOrNull()?.artwork ?: when (val s = home.jumpBackIn.firstOrNull()) { is SavedCollection.SavedAlbum -> s.album.artwork; is SavedCollection.OwnPlaylist -> s.playlist.artwork; null -> home.fromLikes.firstOrNull()?.artwork }
 }
 
 internal fun buildTvHomeShelves(home: HomeFeed): List<TvShelf> = buildList {
-    val online = (home.online.feed as? FeedState.Ready)?.shelves.orEmpty().sortedBy { s ->
-        when { s.title.equals("New releases", true) -> 0; s.title.equals("Mixed for you", true) -> 1; s.title.equals("Quick picks", true) -> 2; else -> 3 }
-    }
+    val online = (home.online.feed as? FeedState.Ready)?.shelves.orEmpty().sortedBy { s -> when { s.title.equals("New releases", true) -> 0; s.title.equals("Mixed for you", true) -> 1; s.title.equals("Quick picks", true) -> 2; else -> 3 } }
     online.forEachIndexed { idx, shelf -> shelf.toTvItems().takeIf { it.isNotEmpty() }?.let { add(TvShelf("online-$idx-${shelf.title}", titleText = shelf.title, items = it)) } }
     if (home.recent.isNotEmpty()) add(TvShelf("recent", titleRes = R.string.tv_home_listen_again, items = home.recent.mapIndexed { i, t -> TvShelfItem.Song(t, home.recent, i) }))
     if (home.jumpBackIn.isNotEmpty()) add(TvShelf("jump", titleRes = R.string.tv_home_jump_back_in, items = home.jumpBackIn.map { when (it) { is SavedCollection.SavedAlbum -> TvShelfItem.AlbumCard(it.album); is SavedCollection.OwnPlaylist -> TvShelfItem.OwnPlaylist(it.playlist) } }))
@@ -288,117 +225,56 @@ private fun HomeShelf.toTvItems(): List<TvShelfItem> {
 internal fun resolveHeroModel(focusedItem: TvShelfItem?, player: PlayerUiState, home: HomeFeed, shelves: List<TvShelf>): TvHeroModel? {
     focusedItem?.let { item ->
         return when (item) {
-            is TvShelfItem.Song -> TvHeroModel(HeroEyebrow.FEATURED, item.track.title, listOf(item.track.artist, item.track.album).filter { it.isNotBlank() }.joinToString(" · "), item.artwork, item.queue.drop(item.index).ifEmpty { listOf(item.track) })
+            is TvShelfItem.Song -> TvHeroModel(HeroEyebrow.FEATURED, item.track.title, joinedMeta(item.track), item.artwork, item.queue.drop(item.index).ifEmpty { listOf(item.track) })
             is TvShelfItem.AlbumCard -> TvHeroModel(HeroEyebrow.FEATURED, item.album.title, item.album.byline, item.artwork, item.album.tracks, DetailRoute.Album(item.album.id))
             is TvShelfItem.PlaylistCard -> TvHeroModel(HeroEyebrow.FEATURED, item.playlist.title, item.playlist.curator.ifBlank { item.playlist.description }, item.artwork, item.playlist.tracks, DetailRoute.Playlist(item.playlist.id))
             is TvShelfItem.ArtistCard -> TvHeroModel(HeroEyebrow.FEATURED, item.artist.name, "", item.artwork, emptyList(), DetailRoute.Artist(item.artist.id))
             is TvShelfItem.OwnPlaylist -> TvHeroModel(HeroEyebrow.FEATURED, item.summary.name, "", item.artwork, emptyList(), DetailRoute.UserPlaylist(item.summary.id))
         }
     }
-    player.track?.let { t -> return TvHeroModel(HeroEyebrow.NOW_PLAYING, t.title, listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), t.artwork, listOf(t) + player.upNext, isActiveTrack = true) }
+    player.track?.let { t -> return TvHeroModel(HeroEyebrow.NOW_PLAYING, t.title, joinedMeta(t), t.artwork, listOf(t) + player.upNext, isActiveTrack = true) }
     val lead = shelves.asSequence().flatMap { it.items.asSequence() }.firstOrNull { it is TvShelfItem.AlbumCard || it is TvShelfItem.PlaylistCard } ?: shelves.firstOrNull()?.items?.firstOrNull()
     return lead?.let { resolveHeroModel(it, PlayerUiState(), home, emptyList()) }
 }
 
-private enum class TvLibrarySection(@param:StringRes val labelRes: Int) {
-    LIKED(R.string.tv_library_liked),
-    RECENT(R.string.tv_library_recent),
-    PLAYLISTS(R.string.tv_library_playlists),
-    ALBUMS(R.string.tv_library_albums),
-    ARTISTS(R.string.tv_library_artists),
-}
-
-@Composable
-private fun rememberTvFocusScale(focused: Boolean, target: Float, stiffness: Float = 360f, label: String): Float =
-    animateFloatAsState(if (focused) target else 1.0f, SitaraMotion.orReduced(LocalReducedMotion.current, spring(0.76f, stiffness)), label = label).value
-
-@Composable
-private fun TvHeading(@StringRes res: Int, modifier: Modifier = Modifier) =
-    Text(stringResource(res), color = TvFocusRing, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold), modifier = modifier.semantics { heading() })
+private fun joinedMeta(t: Track) = listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · ")
+private enum class TvLibrarySection(@param:StringRes val labelRes: Int) { LIKED(R.string.tv_library_liked), RECENT(R.string.tv_library_recent), PLAYLISTS(R.string.tv_library_playlists), ALBUMS(R.string.tv_library_albums), ARTISTS(R.string.tv_library_artists) }
+@Composable private fun rememberTvFocusScale(focused: Boolean, target: Float, stiffness: Float = 360f, label: String): Float = animateFloatAsState(if (focused) target else 1.0f, SitaraMotion.orReduced(LocalReducedMotion.current, spring(0.76f, stiffness)), label = label).value
+@Composable private fun TvHeading(@StringRes res: Int, modifier: Modifier = Modifier) = Text(stringResource(res), color = TvFocusRing, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold), modifier = modifier.semantics { heading() })
+private fun Modifier.tvFocusSurface(shape: Shape, bg: Color, bw: Dp, bc: Color, scale: Float, onFocus: (Boolean) -> Unit, role: Role, onClick: () -> Unit) =
+    graphicsLayer { scaleX = scale; scaleY = scale }.clip(shape).background(bg).border(bw, bc, shape).onFocusChanged { onFocus(it.isFocused) }.clickable(role = role, onClick = onClick)
 
 @Composable
 fun SitaraTvShell(
-    settings: SitaraSettings,
-    home: HomeFeed,
-    library: LibraryState,
-    query: String,
-    searchFilter: SearchFilter,
-    search: SearchState,
-    player: PlayerUiState,
-    actions: PlayerActions,
-    details: DetailPages,
-    onQueryChange: (String) -> Unit,
-    onSearchFilterChange: (SearchFilter) -> Unit,
-    onRetrySearch: () -> Unit,
-    onPlay: (List<Track>, Int) -> Unit,
-    onShuffle: (List<Track>) -> Unit,
-    onSettingsChange: (SitaraSettings) -> Unit,
-    initialDestination: TvDestination = TvDestination.HOME,
-    homeActions: HomeActions = HomeActions.None,
-    savedIds: SavedIds = SavedIds(),
-    searchLanding: SearchLanding = SearchLanding(),
-    searchActions: SearchActions = SearchActions.None,
-    connectStatus: ConnectStatus = ConnectStatus.Off,
+    settings: SitaraSettings, home: HomeFeed, library: LibraryState, query: String, searchFilter: SearchFilter, search: SearchState,
+    player: PlayerUiState, actions: PlayerActions, details: DetailPages, onQueryChange: (String) -> Unit, onSearchFilterChange: (SearchFilter) -> Unit,
+    onRetrySearch: () -> Unit, onPlay: (List<Track>, Int) -> Unit, onShuffle: (List<Track>) -> Unit, onSettingsChange: (SitaraSettings) -> Unit,
+    initialDestination: TvDestination = TvDestination.HOME, homeActions: HomeActions = HomeActions.None, savedIds: SavedIds = SavedIds(),
+    searchLanding: SearchLanding = SearchLanding(), searchActions: SearchActions = SearchActions.None, connectStatus: ConnectStatus = ConnectStatus.Off,
 ) {
-    var destination by rememberSaveable { mutableStateOf(initialDestination) }
-    var detailRoute by remember { mutableStateOf<DetailRoute?>(null) }
-    var focusedItem by remember { mutableStateOf<TvShelfItem?>(null) }
-    var focusedArtwork by remember { mutableStateOf<Artwork?>(null) }
-
-    val handleBack: () -> Boolean = {
-        when {
-            detailRoute != null -> { detailRoute = null; true }
-            destination != TvDestination.HOME -> { destination = TvDestination.HOME; true }
-            else -> false
-        }
-    }
+    var destination by rememberSaveable { mutableStateOf(initialDestination) }; var detailRoute by remember { mutableStateOf<DetailRoute?>(null) }
+    var focusedItem by remember { mutableStateOf<TvShelfItem?>(null) }; var focusedArtwork by remember { mutableStateOf<Artwork?>(null) }
+    val handleBack: () -> Boolean = { when { detailRoute != null -> { detailRoute = null; true }; destination != TvDestination.HOME -> { destination = TvDestination.HOME; true }; else -> false } }
     BackHandler(enabled = detailRoute != null || destination != TvDestination.HOME) { handleBack() }
-
     val ambientArtwork = remember(focusedArtwork, player.track, home) { resolveAmbientArtwork(focusedArtwork, player.track, home) }
     SitaraTheme(settings.copy(darkMode = DarkMode.DARK), nowPlaying = ambientArtwork, dark = true) {
-        val look = rememberCoverLook(ambientArtwork)
-        val theme = rememberArtworkTheme(ambientArtwork, dark = true, look = look)
-        val cinemaMode = destination == TvDestination.NOW_PLAYING && detailRoute == null
-        Box(
-            Modifier.fillMaxSize().background(TvCanvasColor).onPreviewKeyEvent { ev ->
-                if (ev.type != KeyEventType.KeyUp) return@onPreviewKeyEvent false
-                tvKeyActionFor(ev.key)?.let { dispatchTvKeyAction(it, player.isPlaying, actions, handleBack) } ?: false
-            },
-        ) {
+        val look = rememberCoverLook(ambientArtwork); val theme = rememberArtworkTheme(ambientArtwork, dark = true, look = look); val cinemaMode = destination == TvDestination.NOW_PLAYING && detailRoute == null
+        Box(Modifier.fillMaxSize().background(TvCanvasColor).onPreviewKeyEvent { ev -> if (ev.type != KeyEventType.KeyUp) false else tvKeyActionFor(ev.key)?.let { dispatchTvKeyAction(it, player.isPlaying, actions, handleBack) } ?: false }) {
             ArtworkBackdrop(ambientArtwork, Modifier.fillMaxSize(), look, theme, ambientCanvas = settings.ambientCanvas && cinemaMode, isPlaying = player.isPlaying, showOrbitalRing = false)
             Box(Modifier.fillMaxSize().background(TvCanvasColor.copy(alpha = if (cinemaMode) 0.38f else 0.72f)))
             Row(Modifier.fillMaxSize()) {
-                TvNavigationRail(destination, player, connectStatus is ConnectStatus.Running) { dest ->
-                    detailRoute = null; if (dest != TvDestination.HOME) focusedItem = null; destination = dest
-                }
+                TvNavigationRail(destination, player, connectStatus is ConnectStatus.Running) { dest -> detailRoute = null; if (dest != TvDestination.HOME) focusedItem = null; destination = dest }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     val activeDetail = detailRoute
                     if (activeDetail != null) {
                         TvDetailView(activeDetail, details, { detailRoute = null }, onPlay, onShuffle)
                     } else {
                         when (destination) {
-                            TvDestination.HOME -> TvHomeScreen(
-                                home, player, homeActions, focusedItem,
-                                onFocusItem = { focusedItem = it; focusedArtwork = it.artwork },
-                                onOpenItem = { item ->
-                                    when (item) {
-                                        is TvShelfItem.Song -> { onPlay(item.queue, item.index); destination = TvDestination.NOW_PLAYING }
-                                        is TvShelfItem.AlbumCard -> detailRoute = DetailRoute.Album(item.album.id)
-                                        is TvShelfItem.PlaylistCard -> detailRoute = DetailRoute.Playlist(item.playlist.id)
-                                        is TvShelfItem.ArtistCard -> detailRoute = DetailRoute.Artist(item.artist.id)
-                                        is TvShelfItem.OwnPlaylist -> detailRoute = DetailRoute.UserPlaylist(item.summary.id)
-                                    }
-                                },
-                                onPlayHero = { hero ->
-                                    when {
-                                        hero.isActiveTrack -> { if (!player.isPlaying) actions.togglePlay(); destination = TvDestination.NOW_PLAYING }
-                                        hero.tracks.isNotEmpty() -> { onPlay(hero.tracks, 0); destination = TvDestination.NOW_PLAYING }
-                                        hero.detailRoute != null -> detailRoute = hero.detailRoute
-                                    }
-                                },
-                                onShuffleHero = { hero -> if (hero.tracks.isNotEmpty()) onShuffle(hero.tracks); destination = TvDestination.NOW_PLAYING },
-                                onOpenCinema = { destination = TvDestination.NOW_PLAYING },
-                            )
+                            TvDestination.HOME -> TvHomeScreen(home, player, homeActions, focusedItem, { focusedItem = it; focusedArtwork = it.artwork }, { item ->
+                                when (item) { is TvShelfItem.Song -> { onPlay(item.queue, item.index); destination = TvDestination.NOW_PLAYING }; is TvShelfItem.AlbumCard -> detailRoute = DetailRoute.Album(item.album.id); is TvShelfItem.PlaylistCard -> detailRoute = DetailRoute.Playlist(item.playlist.id); is TvShelfItem.ArtistCard -> detailRoute = DetailRoute.Artist(item.artist.id); is TvShelfItem.OwnPlaylist -> detailRoute = DetailRoute.UserPlaylist(item.summary.id) }
+                            }, { hero ->
+                                when { hero.isActiveTrack -> { if (!player.isPlaying) actions.togglePlay(); destination = TvDestination.NOW_PLAYING }; hero.tracks.isNotEmpty() -> { onPlay(hero.tracks, 0); destination = TvDestination.NOW_PLAYING }; hero.detailRoute != null -> detailRoute = hero.detailRoute }
+                            }, { hero -> if (hero.tracks.isNotEmpty()) onShuffle(hero.tracks); destination = TvDestination.NOW_PLAYING }, { destination = TvDestination.NOW_PLAYING })
                             TvDestination.SEARCH -> TvSearchScreen(query, searchFilter, search, searchLanding, onQueryChange, onSearchFilterChange, onRetrySearch, searchActions, { focusedArtwork = it }, { t, i -> onPlay(t, i); destination = TvDestination.NOW_PLAYING }, { detailRoute = it })
                             TvDestination.LIBRARY -> TvLibraryScreen(library, { focusedArtwork = it }, { t, i -> onPlay(t, i); destination = TvDestination.NOW_PLAYING }, { detailRoute = it })
                             TvDestination.NOW_PLAYING -> TvNowPlayingCinemaStage(player, actions) { destination = TvDestination.HOME }
@@ -412,43 +288,28 @@ fun SitaraTvShell(
 }
 
 @Composable
-private fun TvNavigationRail(selected: TvDestination, player: PlayerUiState, connectRunning: Boolean, onSelect: (TvDestination) -> Unit) {
-    Row(Modifier.fillMaxHeight().testTag("tv-navigation-rail")) {
-        Column(Modifier.width(TvRailWidth).fillMaxHeight().background(TvRailSurface).padding(horizontal = 16.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(painterResource(R.drawable.ic_launcher_foreground), null, tint = TvFocusRing, modifier = Modifier.size(34.dp))
-                Column {
-                    Text(stringResource(R.string.app_name), color = TvFocusRing, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp), maxLines = 1)
-                    Text(stringResource(R.string.tv_edition_badge), color = TvFocusRing.copy(0.54f), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.6.sp), maxLines = 1)
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            TvDestination.entries.forEach { dest ->
-                TvNavItem(dest, dest == selected, (dest == TvDestination.NOW_PLAYING && player.isPlaying) || (dest == TvDestination.CONNECT && connectRunning)) { onSelect(dest) }
-            }
-            Spacer(Modifier.weight(1f))
-            if (selected != TvDestination.NOW_PLAYING) TvRailNowPlayingBadge(player.track, player.isPlaying) { onSelect(TvDestination.NOW_PLAYING) }
+private fun TvNavigationRail(selected: TvDestination, player: PlayerUiState, connectRunning: Boolean, onSelect: (TvDestination) -> Unit) = Row(Modifier.fillMaxHeight().testTag("tv-navigation-rail")) {
+    Column(Modifier.width(TvRailWidth).fillMaxHeight().background(TvRailSurface).padding(horizontal = 16.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(painterResource(R.drawable.ic_launcher_foreground), null, tint = TvFocusRing, modifier = Modifier.size(34.dp))
+            Column { Text(stringResource(R.string.app_name), color = TvFocusRing, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp), maxLines = 1); Text(stringResource(R.string.tv_edition_badge), color = TvFocusRing.copy(0.54f), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.6.sp), maxLines = 1) }
         }
-        Box(Modifier.width(0.75.dp).fillMaxHeight().background(Color.White.copy(0.08f)))
+        Spacer(Modifier.height(10.dp))
+        TvDestination.entries.forEach { dest -> TvNavItem(dest, dest == selected, (dest == TvDestination.NOW_PLAYING && player.isPlaying) || (dest == TvDestination.CONNECT && connectRunning)) { onSelect(dest) } }
+        Spacer(Modifier.weight(1f))
+        if (selected != TvDestination.NOW_PLAYING) TvRailNowPlayingBadge(player.track, player.isPlaying) { onSelect(TvDestination.NOW_PLAYING) }
     }
+    Box(Modifier.width(0.75.dp).fillMaxHeight().background(Color.White.copy(0.08f)))
 }
 
 @Composable
 private fun TvNavItem(destination: TvDestination, isSelected: Boolean, liveIndicator: Boolean, onClick: () -> Unit) {
-    val reduced = LocalReducedMotion.current
-    var focused by remember { mutableStateOf(false) }
+    val reduced = LocalReducedMotion.current; var focused by remember { mutableStateOf(false) }
     val scale = rememberTvFocusScale(focused, 1.03f, 360f, "tvNavScale")
     val bgColor by animateColorAsState(when { focused -> TvFocusRing; isSelected -> Color(0xFF222226); else -> Color.Transparent }, SitaraMotion.orReduced(reduced, SitaraMotion.fade(150)), label = "tvNavBg")
     val fgColor = if (focused) SitaraColors.Obsidian else Color.White.copy(if (isSelected) 0.96f else 0.70f)
     val ringColor = when { focused -> TvFocusRing; isSelected -> Color.White.copy(0.14f); else -> Color.White.copy(0f) }
-
-    Row(
-        Modifier.fillMaxWidth().height(44.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(TvShape12).background(bgColor)
-            .border(when { focused -> 2.dp; isSelected -> 0.75.dp; else -> 0.dp }, ringColor, TvShape12)
-            .onFocusChanged { focused = it.isFocused }.clickable(role = Role.Tab, onClick = onClick)
-            .semantics { selected = isSelected }.testTag("tv-nav-${destination.name.lowercase()}").padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    Row(Modifier.fillMaxWidth().height(44.dp).tvFocusSurface(TvShape12, bgColor, when { focused -> 2.dp; isSelected -> 0.75.dp; else -> 0.dp }, ringColor, scale, { focused = it }, Role.Tab, onClick).semantics { selected = isSelected }.testTag("tv-nav-${destination.name.lowercase()}").padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(destination.icon, null, tint = fgColor, modifier = Modifier.size(18.dp))
         Text(stringResource(destination.labelRes), color = fgColor, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (isSelected || focused) FontWeight.Bold else FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (liveIndicator) Box(Modifier.size(7.dp).clip(CircleShape).background(if (focused) SitaraColors.SaffronInk else SitaraColors.DspGold))
@@ -457,19 +318,9 @@ private fun TvNavItem(destination: TvDestination, isSelected: Boolean, liveIndic
 
 @Composable
 private fun TvRailNowPlayingBadge(track: Track?, isPlaying: Boolean, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val scale = rememberTvFocusScale(focused, 1.04f, 360f, "tvBadgeScale")
-    Row(
-        Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.clip(TvShape14).background(Color.White.copy(if (focused) 0.14f else 0.06f))
-            .border(if (focused) 2.dp else 0.75.dp, if (focused) TvFocusRing else Color.White.copy(0.10f), TvShape14)
-            .onFocusChanged { focused = it.isFocused }.clickable(role = Role.Button, onClick = onClick).testTag("tv-rail-now-playing").padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (track != null) {
-            ArtworkImage(track.artwork, Modifier.size(36.dp), cornerRadius = 8.dp)
-        } else {
-            Box(Modifier.size(36.dp).clip(TvShape8).background(Color.White.copy(0.08f)), Alignment.Center) { Icon(SitaraIcons.Cinema, null, tint = TvFocusRing.copy(0.7f), modifier = Modifier.size(18.dp)) }
-        }
+    var focused by remember { mutableStateOf(false) }; val scale = rememberTvFocusScale(focused, 1.04f, 360f, "tvBadgeScale")
+    Row(Modifier.fillMaxWidth().tvFocusSurface(TvShape14, Color.White.copy(if (focused) 0.14f else 0.06f), if (focused) 2.dp else 0.75.dp, if (focused) TvFocusRing else Color.White.copy(0.10f), scale, { focused = it }, Role.Button, onClick).testTag("tv-rail-now-playing").padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (track != null) ArtworkImage(track.artwork, Modifier.size(36.dp), cornerRadius = 8.dp) else Box(Modifier.size(36.dp).clip(TvShape8).background(Color.White.copy(0.08f)), Alignment.Center) { Icon(SitaraIcons.Cinema, null, tint = TvFocusRing.copy(0.7f), modifier = Modifier.size(18.dp)) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(track?.title ?: stringResource(R.string.tv_rail_now_playing_idle), color = TvFocusRing, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track?.artist ?: stringResource(R.string.tv_rail_choose_track), color = if (isPlaying) SitaraColors.DspGold else TvFocusRing.copy(0.56f), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -479,23 +330,13 @@ private fun TvRailNowPlayingBadge(track: Track?, isPlaying: Boolean, onClick: ()
 
 @Composable
 private fun TvHomeScreen(home: HomeFeed, player: PlayerUiState, homeActions: HomeActions, focusedItem: TvShelfItem?, onFocusItem: (TvShelfItem) -> Unit, onOpenItem: (TvShelfItem) -> Unit, onPlayHero: (TvHeroModel) -> Unit, onShuffleHero: (TvHeroModel) -> Unit, onOpenCinema: () -> Unit) {
-    val shelves = remember(home) { buildTvHomeShelves(home) }
-    val hero = remember(focusedItem, player.track, player.upNext, home, shelves) { resolveHeroModel(focusedItem, player, home, shelves) }
+    val shelves = remember(home) { buildTvHomeShelves(home) }; val hero = remember(focusedItem, player.track, player.upNext, home, shelves) { resolveHeroModel(focusedItem, player, home, shelves) }
     LazyColumn(Modifier.fillMaxSize().testTag("tv-home-list"), contentPadding = PaddingValues(top = 24.dp, bottom = 52.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        if (hero != null) {
-            item(key = "hero-stage") {
-                TvHeroStage(hero, player.isPlaying, focusedItem == null, { onPlayHero(hero) }, { if (hero.isActiveTrack) onOpenCinema() else onShuffleHero(hero) }, Modifier.padding(horizontal = 36.dp))
-            }
-        }
+        if (hero != null) item(key = "hero-stage") { TvHeroStage(hero, player.isPlaying, focusedItem == null, { onPlayHero(hero) }, { if (hero.isActiveTrack) onOpenCinema() else onShuffleHero(hero) }, Modifier.padding(horizontal = 36.dp)) }
         if (home.online.feed == FeedState.Loading && shelves.isEmpty()) {
             item(key = "loading") { Text(stringResource(R.string.tv_home_loading), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 32.dp)) }
         } else if (home.online.feed == FeedState.Failed && shelves.isEmpty()) {
-            item(key = "offline") {
-                Column(Modifier.padding(horizontal = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.tv_home_offline), color = TvFocusRing, style = MaterialTheme.typography.titleLarge)
-                    TvPillButton(stringResource(R.string.tv_retry), homeActions::retryHome, primary = true)
-                }
-            }
+            item(key = "offline") { Column(Modifier.padding(horizontal = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(stringResource(R.string.tv_home_offline), color = TvFocusRing, style = MaterialTheme.typography.titleLarge); TvPillButton(stringResource(R.string.tv_retry), homeActions::retryHome, primary = true) } }
         }
         items(shelves, key = { it.key }) { TvCarouselSection(it, onFocusItem, onOpenItem) }
     }
@@ -508,18 +349,13 @@ private fun TvHeroStage(hero: TvHeroModel, isPlaying: Boolean, heroFocused: Bool
     val gradientColors = remember(hero.artwork) { hero.artwork.colors.map(::Color).let { if (it.size >= 2) it else it + SitaraColors.Obsidian } }
     Box(modifier.fillMaxWidth().height(210.dp).clip(TvShape20).background(Brush.linearGradient(gradientColors)).border(0.8.dp, Color.White.copy(0.14f), TvShape20).testTag("tv-hero-stage")) {
         if (hero.artwork.imageUrl != null) AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        Box(
-            Modifier.fillMaxSize()
-                .background(Brush.horizontalGradient(0f to Color(0xF508090C), 0.45f to Color(0xCC08090C), 0.76f to Color(0x5508090C), 1f to Color(0x2808090C)))
-                .background(Brush.verticalGradient(0f to Color.Transparent, 0.65f to Color(0x4408090C), 1f to Color(0xBF08090C))),
-        )
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF508090C), 0.45f to Color(0xCC08090C), 0.76f to Color(0x5508090C), 1f to Color(0x2808090C))).background(Brush.verticalGradient(0f to Color.Transparent, 0.65f to Color(0x4408090C), 1f to Color(0xBF08090C))))
         Column(Modifier.align(Alignment.CenterStart).widthIn(max = 460.dp).padding(horizontal = 28.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(if (hero.eyebrow == HeroEyebrow.NOW_PLAYING) R.string.tv_hero_now_playing else R.string.tv_hero_featured).uppercase(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold))
             Text(hero.title, color = TvFocusRing, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = InterDisplay, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (hero.subtitle.isNotBlank()) Text(hero.subtitle, color = Color.White.copy(0.76f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
-            val heroPlayFocus = remember { FocusRequester() }
-            LaunchedEffect(Unit) { runCatching { heroPlayFocus.requestFocus() } }
+            val heroPlayFocus = remember { FocusRequester() }; LaunchedEffect(Unit) { runCatching { heroPlayFocus.requestFocus() } }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 TvPillButton(stringResource(if (hero.isActiveTrack && !isPlaying) R.string.tv_hero_resume else R.string.tv_hero_play), onPlay, Modifier.focusRequester(heroPlayFocus), SitaraIcons.Play, primary = true, defaultFocused = heroFocused, testTag = "tv-hero-play")
                 TvPillButton(stringResource(if (hero.isActiveTrack) R.string.tv_hero_open_cinema else R.string.tv_hero_shuffle), onSecondary, icon = if (hero.isActiveTrack) SitaraIcons.Cinema else SitaraIcons.Shuffle, primary = false)
@@ -529,42 +365,22 @@ private fun TvHeroStage(hero: TvHeroModel, isPlaying: Boolean, heroFocused: Bool
 }
 
 @Composable
-private fun TvCarouselSection(shelf: TvShelf, onFocusItem: (TvShelfItem) -> Unit, onOpenItem: (TvShelfItem) -> Unit) {
-    val headingText = shelf.titleRes?.let { stringResource(it) } ?: shelf.titleText.orEmpty()
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(headingText, color = TvFocusRing, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp), modifier = Modifier.padding(horizontal = 36.dp).semantics { heading() })
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(start = 36.dp, end = 44.dp, top = 8.dp, bottom = 12.dp), modifier = Modifier.fillMaxWidth()) {
-            items(shelf.items, key = { it.id }) { item ->
-                val subtitle = when (item) {
-                    is TvShelfItem.ArtistCard -> stringResource(R.string.tv_artist_subtitle)
-                    is TvShelfItem.OwnPlaylist -> pluralStringResource(R.plurals.tv_songs_count, item.summary.songCount, item.summary.songCount)
-                    is TvShelfItem.PlaylistCard -> item.subtitle.ifBlank { stringResource(R.string.tv_playlist_subtitle) }
-                    else -> item.subtitle
-                }
-                TvCard(item.title, subtitle, item.artwork, { onOpenItem(item) }, round = item.round, onFocused = { onFocusItem(item) })
-            }
+private fun TvCarouselSection(shelf: TvShelf, onFocusItem: (TvShelfItem) -> Unit, onOpenItem: (TvShelfItem) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(shelf.titleRes?.let { stringResource(it) } ?: shelf.titleText.orEmpty(), color = TvFocusRing, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp), modifier = Modifier.padding(horizontal = 36.dp).semantics { heading() })
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(start = 36.dp, end = 44.dp, top = 8.dp, bottom = 12.dp), modifier = Modifier.fillMaxWidth()) {
+        items(shelf.items, key = { it.id }) { item ->
+            val sub = when (item) { is TvShelfItem.ArtistCard -> stringResource(R.string.tv_artist_subtitle); is TvShelfItem.OwnPlaylist -> pluralStringResource(R.plurals.tv_songs_count, item.summary.songCount, item.summary.songCount); is TvShelfItem.PlaylistCard -> item.subtitle.ifBlank { stringResource(R.string.tv_playlist_subtitle) }; else -> item.subtitle }
+            TvCard(item.title, sub, item.artwork, { onOpenItem(item) }, round = item.round, onFocused = { onFocusItem(item) })
         }
     }
 }
 
 @Composable
 fun TvCard(title: String, subtitle: String, artwork: Artwork, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = TvCardWidth, round: Boolean = false, testTag: String? = null, onFocused: (() -> Unit)? = null) {
-    var focused by remember { mutableStateOf(false) }
-    val scale = rememberTvFocusScale(focused, 1.07f, 340f, "tvCardScale")
-    val interactionSource = remember { MutableInteractionSource() }
-    val cornerRadius = if (round) size / 2 else 14.dp
-    val shape = if (round) CircleShape else TvShape14
-
-    Column(
-        modifier.width(size).zIndex(if (focused) 1f else 0f).then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused?.invoke() }
-            .clickable(interactionSource, null, role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {},
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(Modifier.size(size).then(if (focused) Modifier.shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black) else Modifier).clip(shape).border(if (focused) 2.dp else 0.75.dp, if (focused) TvFocusRing else Color.White.copy(0.10f), shape)) {
-            ArtworkImage(artwork, Modifier.fillMaxSize(), cornerRadius = cornerRadius)
-        }
+    var focused by remember { mutableStateOf(false) }; val scale = rememberTvFocusScale(focused, 1.07f, 340f, "tvCardScale")
+    val interactionSource = remember { MutableInteractionSource() }; val cornerRadius = if (round) size / 2 else 14.dp; val shape = if (round) CircleShape else TvShape14
+    Column(modifier.width(size).zIndex(if (focused) 1f else 0f).then(if (testTag != null) Modifier.testTag(testTag) else Modifier).graphicsLayer { scaleX = scale; scaleY = scale }.onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused?.invoke() }.clickable(interactionSource, null, role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(size).then(if (focused) Modifier.shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black) else Modifier).clip(shape).border(if (focused) 2.dp else 0.75.dp, if (focused) TvFocusRing else Color.White.copy(0.10f), shape)) { ArtworkImage(artwork, Modifier.fillMaxSize(), cornerRadius = cornerRadius) }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = if (focused) TvFocusRing else Color.White.copy(0.90f), style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) Text(subtitle, color = if (focused) Color.White.copy(0.76f) else SitaraColors.StageSecondary.copy(0.72f), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -574,37 +390,21 @@ fun TvCard(title: String, subtitle: String, artwork: Artwork, onClick: () -> Uni
 
 @Composable
 private fun TvPillButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, primary: Boolean = true, defaultFocused: Boolean = false, testTag: String? = null) {
-    var focused by remember { mutableStateOf(false) }; val showFocus = focused || defaultFocused
-    val scale = rememberTvFocusScale(showFocus, 1.06f, 360f, "tvPillScale")
-    val bg = when { primary -> TvFocusRing; showFocus -> Color.White.copy(0.18f); else -> Color(0xAA141720) }
-    val fg = if (primary) SitaraColors.Obsidian else TvFocusRing
-    val ringColor = when { showFocus && primary -> SitaraColors.DspGold; showFocus -> TvFocusRing; primary -> Color.Transparent; else -> Color.White.copy(0.18f) }
-
-    Row(
-        modifier.height(40.dp).then(if (testTag != null) Modifier.testTag(testTag) else Modifier).graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(CircleShape).background(bg).border(if (showFocus) 2.5.dp else 0.75.dp, ringColor, CircleShape)
-            .onFocusChanged { focused = it.isFocused }.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
-        Text(label, color = fg, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+    var focused by remember { mutableStateOf(false) }; val showFocus = focused || defaultFocused; val scale = rememberTvFocusScale(showFocus, 1.06f, 360f, "tvPillScale")
+    val bg = when { primary -> TvFocusRing; showFocus -> Color.White.copy(0.18f); else -> Color(0xAA141720) }; val fg = if (primary) SitaraColors.Obsidian else TvFocusRing
+    val ring = when { showFocus && primary -> SitaraColors.DspGold; showFocus -> TvFocusRing; primary -> Color.Transparent; else -> Color.White.copy(0.18f) }
+    Row(modifier.height(40.dp).then(if (testTag != null) Modifier.testTag(testTag) else Modifier).tvFocusSurface(CircleShape, bg, if (showFocus) 2.5.dp else 0.75.dp, ring, scale, { focused = it }, Role.Button, onClick).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp)); Text(label, color = fg, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), maxLines = 1)
     }
 }
 
 @Composable
 private fun TvIconControlButton(icon: ImageVector, description: String, onClick: () -> Unit, primary: Boolean = false, active: Boolean = false, badge: String? = null, buttonSize: Dp = 42.dp, iconSize: Dp = 19.dp, modifier: Modifier = Modifier) {
-    var focused by remember { mutableStateOf(false) }
-    val scale = rememberTvFocusScale(focused, 1.10f, 360f, "tvIconScale")
+    var focused by remember { mutableStateOf(false) }; val scale = rememberTvFocusScale(focused, 1.10f, 360f, "tvIconScale")
     val bg = when { primary -> TvFocusRing; focused -> Color.White.copy(0.20f); active -> MaterialTheme.colorScheme.primary.copy(0.22f); else -> Color.White.copy(0.08f) }
     val tint = when { primary -> SitaraColors.Obsidian; active -> MaterialTheme.colorScheme.primary; else -> TvFocusRing }
     val border = when { focused && primary -> SitaraColors.DspGold; focused -> TvFocusRing; active -> MaterialTheme.colorScheme.primary.copy(0.55f); else -> Color.White.copy(0.14f) }
-
-    Box(
-        modifier.size(buttonSize).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape).background(bg)
-            .border(if (focused) 2.dp else 0.75.dp, border, CircleShape).onFocusChanged { focused = it.isFocused }
-            .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier.size(buttonSize).tvFocusSurface(CircleShape, bg, if (focused) 2.dp else 0.75.dp, border, scale, { focused = it }, Role.Button, onClick).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(iconSize))
         if (badge != null) Text(badge, color = tint, style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.ExtraBold), modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp))
     }
@@ -624,14 +424,10 @@ private fun TvNowPlayingCinemaStage(state: PlayerUiState, actions: PlayerActions
     }
     val reduced = LocalReducedMotion.current; val look = rememberCoverLook(track.artwork); val theme = rememberArtworkTheme(track.artwork, dark = true, look = look); val accent = Color(theme.accent)
     val telemetry = state.signalPath?.let { stringResource(R.string.tv_signal_format, it.sampleRateHz / 1000, it.bitDepthLabel.uppercase()) } ?: stringResource(R.string.tv_signal_default)
-
     Row(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 20.dp).testTag("tv-cinema-stage"), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(0.47f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             BoxWithConstraints(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
-                val artSize = minOf(340.dp, maxWidth, maxHeight)
-                Box(Modifier.size(artSize).shadow(24.dp, TvShape20, ambientColor = Color.Black, spotColor = Color.Black).then(if (!reduced) Modifier.artworkChromaticGlow(accent, 20.dp, 0.44f) else Modifier).clip(TvShape20).border(0.8.dp, Color.White.copy(0.18f), TvShape20)) {
-                    ArtworkImage(track.artwork, Modifier.fillMaxSize(), cornerRadius = 20.dp)
-                }
+                Box(Modifier.size(minOf(340.dp, maxWidth, maxHeight)).shadow(24.dp, TvShape20, ambientColor = Color.Black, spotColor = Color.Black).then(if (!reduced) Modifier.artworkChromaticGlow(accent, 20.dp, 0.44f) else Modifier).clip(TvShape20).border(0.8.dp, Color.White.copy(0.18f), TvShape20)) { ArtworkImage(track.artwork, Modifier.fillMaxSize(), cornerRadius = 20.dp) }
             }
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth().widthIn(max = 360.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -639,16 +435,13 @@ private fun TvNowPlayingCinemaStage(state: PlayerUiState, actions: PlayerActions
                     Text(track.title, color = TvFocusRing, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(track.artist, color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        Box(Modifier.clip(CircleShape).background(Color.White.copy(0.10f)).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                            Text(telemetry, color = if (state.pureBypass) SitaraColors.PureEmerald else MaterialTheme.colorScheme.primary, style = TabularMonoStyle.copy(fontSize = 10.sp), maxLines = 1)
-                        }
+                        Box(Modifier.clip(CircleShape).background(Color.White.copy(0.10f)).padding(horizontal = 8.dp, vertical = 2.dp)) { Text(telemetry, color = if (state.pureBypass) SitaraColors.PureEmerald else MaterialTheme.colorScheme.primary, style = TabularMonoStyle.copy(fontSize = 10.sp), maxLines = 1) }
                     }
                 }
                 TvIconControlButton(if (state.liked) SitaraIcons.HeartFilled else SitaraIcons.Heart, stringResource(if (state.liked) R.string.tv_transport_unlike else R.string.tv_transport_like), actions::toggleLike, active = state.liked, buttonSize = 38.dp, iconSize = 17.dp)
             }
             Spacer(Modifier.height(10.dp)); TvProgressRow(state.positionMs, state.durationMs, Modifier.fillMaxWidth().widthIn(max = 360.dp)); Spacer(Modifier.height(10.dp))
-            val cinemaPlayFocus = remember { FocusRequester() }
-            LaunchedEffect(Unit) { runCatching { cinemaPlayFocus.requestFocus() } }
+            val cinemaPlayFocus = remember { FocusRequester() }; LaunchedEffect(Unit) { runCatching { cinemaPlayFocus.requestFocus() } }
             Row(Modifier.fillMaxWidth().widthIn(max = 360.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                 TvIconControlButton(SitaraIcons.Shuffle, stringResource(R.string.tv_transport_shuffle), actions::toggleShuffle, active = state.shuffled, buttonSize = 38.dp, iconSize = 16.dp)
                 TvIconControlButton(SitaraIcons.Previous, stringResource(R.string.tv_transport_previous), actions::previous, buttonSize = 42.dp, iconSize = 19.dp)
@@ -665,9 +458,7 @@ private fun TvNowPlayingCinemaStage(state: PlayerUiState, actions: PlayerActions
 private fun TvProgressRow(positionMs: Long, durationMs: Long, modifier: Modifier = Modifier) {
     val fraction = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(0.18f))) {
-            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(CircleShape).background(TvFocusRing))
-        }
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(0.18f))) { Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(CircleShape).background(TvFocusRing)) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatDuration(positionMs), color = Color.White.copy(0.68f), style = TabularMonoStyle.copy(fontSize = 11.sp))
             Text(formatDuration(durationMs), color = Color.White.copy(0.68f), style = TabularMonoStyle.copy(fontSize = 11.sp))
@@ -676,47 +467,26 @@ private fun TvProgressRow(positionMs: Long, durationMs: Long, modifier: Modifier
 }
 
 @Composable
-private fun TvKaraokeLyricsColumn(lyricsState: LyricsState, positionMs: Long, offsetMs: Long, onSeek: (Long) -> Unit, onRetry: () -> Unit) {
-    when (lyricsState) {
-        LyricsState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) { Text(stringResource(R.string.tv_cinema_lyrics_loading), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.titleLarge) }
-        LyricsState.NotFound, LyricsState.Failed -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.Start) {
-            Text(stringResource(R.string.tv_cinema_lyrics_empty), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.titleLarge)
-            if (lyricsState == LyricsState.Failed) { Spacer(Modifier.height(14.dp)); TvPillButton(stringResource(R.string.tv_retry), onRetry, primary = false) }
-        }
-        is LyricsState.Found -> TvKaraokeLinesList(lyricsState.lyrics, positionMs, offsetMs, onSeek)
-    }
+private fun TvKaraokeLyricsColumn(lyricsState: LyricsState, positionMs: Long, offsetMs: Long, onSeek: (Long) -> Unit, onRetry: () -> Unit) = when (lyricsState) {
+    LyricsState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) { Text(stringResource(R.string.tv_cinema_lyrics_loading), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.titleLarge) }
+    LyricsState.NotFound, LyricsState.Failed -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.Start) { Text(stringResource(R.string.tv_cinema_lyrics_empty), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.titleLarge); if (lyricsState == LyricsState.Failed) { Spacer(Modifier.height(14.dp)); TvPillButton(stringResource(R.string.tv_retry), onRetry, primary = false) } }
+    is LyricsState.Found -> TvKaraokeLinesList(lyricsState.lyrics, positionMs, offsetMs, onSeek)
 }
 
 @Composable
 private fun TvKaraokeLinesList(lyrics: Lyrics, positionMs: Long, offsetMs: Long, onSeek: (Long) -> Unit) {
-    val reduced = LocalReducedMotion.current
-    val adjPos = LyricsCursor.offsetPosition(positionMs, offsetMs)
+    val reduced = LocalReducedMotion.current; val adjPos = LyricsCursor.offsetPosition(positionMs, offsetMs)
     val activeIdx = remember(lyrics, adjPos) { LyricsCursor.activeLineIndex(lyrics, adjPos) }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (activeIdx - 1).coerceAtLeast(0))
-    LaunchedEffect(activeIdx, lyrics.lines.size, reduced) {
-        if (activeIdx in lyrics.lines.indices) {
-            val target = (activeIdx - 1).coerceAtLeast(0)
-            if (reduced) listState.scrollToItem(target) else listState.animateScrollToItem(target)
-        }
-    }
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent { drawContent(); drawRect(TvLyricsFadeBrush, blendMode = BlendMode.DstIn) }.testTag("tv-karaoke-lyrics"),
-        contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp, end = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
+    LaunchedEffect(activeIdx, lyrics.lines.size, reduced) { if (activeIdx in lyrics.lines.indices) { val target = (activeIdx - 1).coerceAtLeast(0); if (reduced) listState.scrollToItem(target) else listState.animateScrollToItem(target) } }
+    LazyColumn(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent { drawContent(); drawRect(TvLyricsFadeBrush, blendMode = BlendMode.DstIn) }.testTag("tv-karaoke-lyrics"), state = listState, contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         itemsIndexed(lyrics.lines, key = { i, line -> "$i-${line.startMs}" }) { idx, line ->
             val active = lyrics.synced && idx == activeIdx; val bg = line.voice == LyricVoice.BACKGROUND
             val dist = if (lyrics.synced && activeIdx >= 0) abs(idx - activeIdx) else 1
             val alpha = when { !lyrics.synced -> 0.86f; active -> 1f; dist == 1 -> 0.56f; else -> 0.44f }
-            val fontSize = when { bg -> 22.sp; active -> 36.sp; else -> 26.sp }
-            val lineHeight = when { bg -> 30.sp; active -> 44.sp; else -> 34.sp }
             var focused by remember { mutableStateOf(false) }
-            Column(
-                Modifier.fillMaxWidth().clip(TvShape12).then(if (focused) Modifier.background(Color.White.copy(0.08f)).border(1.5.dp, TvFocusRing, TvShape12) else Modifier)
-                    .onFocusChanged { focused = it.isFocused }.clickable(enabled = lyrics.synced) { onSeek(LyricsCursor.seekPosition(line.startMs, offsetMs)) }.padding(horizontal = 10.dp, vertical = 4.dp),
-            ) {
-                val style = TextStyle(fontFamily = InterDisplay, fontSize = fontSize, lineHeight = lineHeight, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Bold, fontStyle = if (bg) FontStyle.Italic else FontStyle.Normal, letterSpacing = if (active) (-0.7).sp else (-0.3).sp, textDirection = TextDirection.Content, shadow = null)
+            Column(Modifier.fillMaxWidth().clip(TvShape12).then(if (focused) Modifier.background(Color.White.copy(0.08f)).border(1.5.dp, TvFocusRing, TvShape12) else Modifier).onFocusChanged { focused = it.isFocused }.clickable(enabled = lyrics.synced) { onSeek(LyricsCursor.seekPosition(line.startMs, offsetMs)) }.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                val style = TextStyle(fontFamily = InterDisplay, fontSize = when { bg -> 22.sp; active -> 36.sp; else -> 26.sp }, lineHeight = when { bg -> 30.sp; active -> 44.sp; else -> 34.sp }, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Bold, fontStyle = if (bg) FontStyle.Italic else FontStyle.Normal, letterSpacing = if (active) (-0.7).sp else (-0.3).sp, textDirection = TextDirection.Content, shadow = null)
                 if (active && line.isWordSynced) {
                     Text(buildTvKaraokeLine(line, adjPos), style = style, modifier = Modifier.fillMaxWidth())
                 } else {
@@ -724,9 +494,7 @@ private fun TvKaraokeLinesList(lyrics: Lyrics, positionMs: Long, offsetMs: Long,
                 }
             }
         }
-        lyrics.source?.takeIf { it.isNotBlank() }?.let { src ->
-            item(key = "credit") { Text(stringResource(R.string.tv_cinema_lyrics_credit, src), color = SitaraColors.StageSecondary.copy(0.68f), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) }
-        }
+        lyrics.source?.takeIf { it.isNotBlank() }?.let { src -> item(key = "credit") { Text(stringResource(R.string.tv_cinema_lyrics_credit, src), color = SitaraColors.StageSecondary.copy(0.68f), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) } }
     }
 }
 
@@ -742,64 +510,35 @@ private fun buildTvKaraokeLine(line: LyricsLine, adjPos: Long): AnnotatedString 
 }
 
 private fun <T> LazyListScope.tvSearchShelf(prefix: String, @StringRes headingRes: Int, items: List<T>, key: (T) -> Any, title: (T) -> String, subtitle: @Composable (T) -> String, artwork: (T) -> Artwork, round: Boolean = false, onFocusArtwork: (Artwork) -> Unit, onClick: (Int, T) -> Unit) {
-    if (items.isEmpty()) return
-    item(key = "$prefix-h") { Text(stringResource(headingRes), color = TvFocusRing, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) }
-    item(key = "$prefix-row") {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            itemsIndexed(items, key = { _, item -> key(item) }) { idx, item ->
-                val art = artwork(item)
-                TvCard(title(item), subtitle(item), art, { onClick(idx, item) }, round = round, onFocused = { onFocusArtwork(art) })
-            }
-        }
-    }
+    if (items.isEmpty()) return; item(key = "$prefix-h") { Text(stringResource(headingRes), color = TvFocusRing, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) }
+    item(key = "$prefix-row") { LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) { itemsIndexed(items, key = { _, item -> key(item) }) { idx, item -> val art = artwork(item); TvCard(title(item), subtitle(item), art, { onClick(idx, item) }, round = round, onFocused = { onFocusArtwork(art) }) } } }
 }
 
 @Composable
 private fun TvSearchScreen(query: String, filter: SearchFilter, state: SearchState, landing: SearchLanding, onQueryChange: (String) -> Unit, onFilterChange: (SearchFilter) -> Unit, onRetry: () -> Unit, searchActions: SearchActions, onFocusArtwork: (Artwork) -> Unit, onPlay: (List<Track>, Int) -> Unit, onOpenDetail: (DetailRoute) -> Unit) {
-    val focus = LocalFocusManager.current; val kb = LocalSoftwareKeyboardController.current
-    val submit = { q: String -> kb?.hide(); focus.clearFocus(); if (q.isNotBlank()) searchActions.saveSearch(q.trim()) }
-
+    val focus = LocalFocusManager.current; val kb = LocalSoftwareKeyboardController.current; val submit = { q: String -> kb?.hide(); focus.clearFocus(); if (q.isNotBlank()) searchActions.saveSearch(q.trim()) }
     LazyColumn(Modifier.fillMaxSize().testTag("tv-search"), contentPadding = PaddingValues(horizontal = 32.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item(key = "header") { TvHeading(R.string.tv_search_title) }
         item(key = "search-bar") { TvSearchInputBar(query, onQueryChange) { submit(query) } }
         if (query.isBlank()) {
             if (landing.recent.isNotEmpty()) {
                 item(key = "recent-header") { Text(stringResource(R.string.tv_search_recent), color = TvFocusRing, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) }
-                item(key = "recent-row") {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(landing.recent.take(8), key = { it }) { item -> TvPillButton(item, { onQueryChange(item); submit(item) }, primary = false) }
-                    }
-                }
+                item(key = "recent-row") { LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(landing.recent.take(8), key = { it }) { item -> TvPillButton(item, { onQueryChange(item); submit(item) }, primary = false) } } }
             }
             val moods = (landing.moods as? MoodsState.Ready)?.sections?.flatMap { it.moods }.orEmpty()
             if (moods.isNotEmpty()) {
                 item(key = "moods-header") { Text(stringResource(R.string.tv_search_moods), color = TvFocusRing, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) }
-                items(moods.chunked(4), key = { it.first().params }) { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        row.forEach { mood -> TvMoodTile(mood, { onOpenDetail(DetailRoute.Mood(mood.params, mood.title)) }, Modifier.weight(1f)) }
-                        repeat((4 - row.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
+                items(moods.chunked(4), key = { it.first().params }) { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) { row.forEach { mood -> TvMoodTile(mood, { onOpenDetail(DetailRoute.Mood(mood.params, mood.title)) }, Modifier.weight(1f)) }; repeat((4 - row.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) } } }
             }
         } else {
-            item(key = "filters") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(SearchFilter.entries, key = { it.name }) { f -> TvPillButton(f.displayName(), { onFilterChange(f) }, primary = f == filter) }
-                }
-            }
+            item(key = "filters") { LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(SearchFilter.entries, key = { it.name }) { f -> TvPillButton(f.displayName(), { onFilterChange(f) }, primary = f == filter) } } }
             when (state) {
                 is SearchState.Loading, SearchState.Idle -> item(key = "searching") { Text(stringResource(R.string.tv_search_searching), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyLarge) }
-                is SearchState.Failed -> item(key = "failed") {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.tv_search_failed), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyLarge)
-                        TvPillButton(stringResource(R.string.tv_retry), onRetry)
-                    }
-                }
-                is SearchState.Loaded -> {
-                    val res = state.results
-                    if (res.isEmpty) {
-                        item(key = "empty") { Text(stringResource(R.string.tv_search_empty, res.query), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyLarge) }
-                    } else {
+                is SearchState.Failed -> item(key = "failed") { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(stringResource(R.string.tv_search_failed), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyLarge); TvPillButton(stringResource(R.string.tv_retry), onRetry) } }
+                is SearchState.Loaded -> if (state.results.isEmpty) {
+                    item(key = "empty") { Text(stringResource(R.string.tv_search_empty, state.results.query), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyLarge) }
+                } else {
+                    state.results.let { res ->
                         tvSearchShelf("tracks", R.string.tv_search_results_songs, res.tracks, { it.id }, { it.title }, { it.artist }, { it.artwork }, onFocusArtwork = onFocusArtwork) { idx, _ -> searchActions.saveSearch(query.trim()); onPlay(res.tracks, idx) }
                         tvSearchShelf("albums", R.string.tv_search_results_albums, res.albums, { it.id }, { it.title }, { it.byline }, { it.artwork }, onFocusArtwork = onFocusArtwork) { _, a -> onOpenDetail(DetailRoute.Album(a.id)) }
                         tvSearchShelf("artists", R.string.tv_search_results_artists, res.artists, { it.id }, { it.name }, { stringResource(R.string.tv_artist_subtitle) }, { it.artwork }, round = true, onFocusArtwork = onFocusArtwork) { _, a -> onOpenDetail(DetailRoute.Artist(a.id)) }
@@ -814,39 +553,18 @@ private fun TvSearchScreen(query: String, filter: SearchFilter, state: SearchSta
 @Composable
 private fun TvSearchInputBar(query: String, onQueryChange: (String) -> Unit, onSearch: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().height(52.dp).clip(TvShape14).background(Color.White.copy(if (focused) 0.14f else 0.08f))
-            .border(if (focused) 2.dp else 0.75.dp, if (focused) TvFocusRing else Color.White.copy(0.16f), TvShape14).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Row(Modifier.fillMaxWidth().height(52.dp).clip(TvShape14).background(Color.White.copy(if (focused) 0.14f else 0.08f)).border(if (focused) 2.dp else 0.75.dp, if (focused) TvFocusRing else Color.White.copy(0.16f), TvShape14).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(SitaraIcons.Search, null, tint = TvFocusRing.copy(0.8f), modifier = Modifier.size(20.dp))
-        BasicTextField(
-            value = query, onValueChange = onQueryChange, singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = TvFocusRing),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-            modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { ev ->
-                if (ev.type == KeyEventType.KeyUp && (ev.key == Key.Enter || ev.key == Key.NumPadEnter)) { onSearch(); true } else false
-            },
-            decorationBox = { inner -> Box { if (query.isEmpty()) Text(stringResource(R.string.tv_search_hint), color = SitaraColors.StageSecondary.copy(0.7f), style = MaterialTheme.typography.bodyLarge); inner() } },
-        )
+        BasicTextField(query, onQueryChange, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = TvFocusRing), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch() }), modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { ev -> if (ev.type == KeyEventType.KeyUp && (ev.key == Key.Enter || ev.key == Key.NumPadEnter)) { onSearch(); true } else false }, decorationBox = { inner -> Box { if (query.isEmpty()) Text(stringResource(R.string.tv_search_hint), color = SitaraColors.StageSecondary.copy(0.7f), style = MaterialTheme.typography.bodyLarge); inner() } })
         if (query.isNotEmpty()) TvPillButton(stringResource(R.string.tv_search_clear), { onQueryChange("") }, primary = false)
     }
 }
 
 @Composable
 private fun TvMoodTile(mood: Mood, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    var focused by remember { mutableStateOf(false) }
-    val scale = rememberTvFocusScale(focused, 1.05f, 340f, "tvMoodScale")
+    var focused by remember { mutableStateOf(false) }; val scale = rememberTvFocusScale(focused, 1.05f, 340f, "tvMoodScale")
     val base = Color(mood.colorArgb or 0xFF000000.toInt()); val ink = Color(ArtworkPalette.inkOn(mood.colorArgb or 0xFF000000.toInt()))
-    Box(
-        modifier.height(74.dp).zIndex(if (focused) 1f else 0f).graphicsLayer { scaleX = scale; scaleY = scale }.clip(TvShape14)
-            .background(Brush.verticalGradient(listOf(lerp(base, Color.White, 0.12f), base)))
-            .border(if (focused) 2.dp else 0.75.dp, if (focused) TvFocusRing else Color.White.copy(0.18f), TvShape14)
-            .onFocusChanged { focused = it.isFocused }.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        contentAlignment = Alignment.BottomStart,
-    ) {
+    Box(modifier.height(74.dp).zIndex(if (focused) 1f else 0f).graphicsLayer { scaleX = scale; scaleY = scale }.clip(TvShape14).background(Brush.verticalGradient(listOf(lerp(base, Color.White, 0.12f), base))).border(if (focused) 2.dp else 0.75.dp, if (focused) TvFocusRing else Color.White.copy(0.18f), TvShape14).onFocusChanged { focused = it.isFocused }.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.BottomStart) {
         Text(mood.title, color = ink, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -856,18 +574,13 @@ private fun TvLibraryScreen(state: LibraryState, onFocusArtwork: (Artwork) -> Un
     var section by rememberSaveable { mutableStateOf(TvLibrarySection.LIKED) }
     Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 24.dp).testTag("tv-library"), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         TvHeading(R.string.tv_library_title)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(TvLibrarySection.entries, key = { it.name }) { s -> TvPillButton(stringResource(s.labelRes), { section = s }, primary = s == section) }
-        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(TvLibrarySection.entries, key = { it.name }) { s -> TvPillButton(stringResource(s.labelRes), { section = s }, primary = s == section) } }
         when (state) {
             LibraryState.Loading -> Text(stringResource(R.string.tv_library_loading), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyLarge)
             LibraryState.Failed -> Text(stringResource(R.string.tv_library_failed), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyLarge)
             is LibraryState.Ready -> {
                 val lib = state.library
-                val empty = when (section) {
-                    TvLibrarySection.LIKED -> lib.liked.isEmpty(); TvLibrarySection.RECENT -> lib.recent.isEmpty()
-                    TvLibrarySection.PLAYLISTS -> lib.playlists.isEmpty(); TvLibrarySection.ALBUMS -> lib.albums.isEmpty(); TvLibrarySection.ARTISTS -> lib.artists.isEmpty()
-                }
+                val empty = when (section) { TvLibrarySection.LIKED -> lib.liked.isEmpty(); TvLibrarySection.RECENT -> lib.recent.isEmpty(); TvLibrarySection.PLAYLISTS -> lib.playlists.isEmpty(); TvLibrarySection.ALBUMS -> lib.albums.isEmpty(); TvLibrarySection.ARTISTS -> lib.artists.isEmpty() }
                 if (empty) {
                     Text(stringResource(R.string.tv_library_empty), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyLarge)
                 } else {
@@ -887,52 +600,30 @@ private fun TvLibraryScreen(state: LibraryState, onFocusArtwork: (Artwork) -> Un
 }
 
 @Composable
-private fun TvConnectScreen(enabled: Boolean, status: ConnectStatus, onToggle: () -> Unit) {
+private fun TvConnectScreen(enabled: Boolean, status: ConnectStatus, onToggle: () -> Unit) =
     Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 32.dp).testTag("tv-connect"), horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            TvHeading(R.string.tv_connect_title)
-            Text(stringResource(R.string.tv_connect_subtitle), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyLarge)
-            val (statusText, statusColor) = when {
-                !enabled || status is ConnectStatus.Off -> stringResource(R.string.tv_connect_status_off) to SitaraColors.StageSecondary
-                status is ConnectStatus.Running -> stringResource(R.string.tv_connect_status_running) to SitaraColors.PureEmerald
-                status is ConnectStatus.Failed -> stringResource(R.string.tv_connect_status_failed) to MaterialTheme.colorScheme.error
-                else -> stringResource(R.string.tv_connect_status_starting) to MaterialTheme.colorScheme.primary
-            }
-            Row(Modifier.clip(CircleShape).background(Color.White.copy(0.08f)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor)); Text(statusText, color = TvFocusRing, style = MaterialTheme.typography.labelLarge)
-            }
-            if (status is ConnectStatus.Running) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    TvConnectReadoutCard(stringResource(R.string.tv_connect_url_label), status.url, Modifier.weight(1.3f))
-                    TvConnectReadoutCard(stringResource(R.string.tv_connect_pin_label), status.pin.chunked(3).joinToString(" "), Modifier.weight(0.7f))
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-            TvPillButton(stringResource(if (enabled) R.string.tv_connect_disable else R.string.tv_connect_enable), onToggle, icon = SitaraIcons.Phone, primary = !enabled)
+            TvHeading(R.string.tv_connect_title); Text(stringResource(R.string.tv_connect_subtitle), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyLarge)
+            val (statusText, statusColor) = when { !enabled || status is ConnectStatus.Off -> stringResource(R.string.tv_connect_status_off) to SitaraColors.StageSecondary; status is ConnectStatus.Running -> stringResource(R.string.tv_connect_status_running) to SitaraColors.PureEmerald; status is ConnectStatus.Failed -> stringResource(R.string.tv_connect_status_failed) to MaterialTheme.colorScheme.error; else -> stringResource(R.string.tv_connect_status_starting) to MaterialTheme.colorScheme.primary }
+            Row(Modifier.clip(CircleShape).background(Color.White.copy(0.08f)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor)); Text(statusText, color = TvFocusRing, style = MaterialTheme.typography.labelLarge) }
+            if (status is ConnectStatus.Running) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) { TvConnectReadoutCard(stringResource(R.string.tv_connect_url_label), status.url, Modifier.weight(1.3f)); TvConnectReadoutCard(stringResource(R.string.tv_connect_pin_label), status.pin.chunked(3).joinToString(" "), Modifier.weight(0.7f)) }
+            Spacer(Modifier.height(4.dp)); TvPillButton(stringResource(if (enabled) R.string.tv_connect_disable else R.string.tv_connect_enable), onToggle, icon = SitaraIcons.Phone, primary = !enabled)
         }
         Box(Modifier.size(280.dp), contentAlignment = Alignment.Center) {
             if (status is ConnectStatus.Running) {
-                Column(Modifier.fillMaxSize().clip(TvShape24).background(Color.White).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    QrCodeImage(status.url, Modifier.size(196.dp)); Spacer(Modifier.height(10.dp))
-                    Text(stringResource(R.string.tv_connect_scan_hint), color = Color(0xFF1A1C22), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
-                }
+                Column(Modifier.fillMaxSize().clip(TvShape24).background(Color.White).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { QrCodeImage(status.url, Modifier.size(196.dp)); Spacer(Modifier.height(10.dp)); Text(stringResource(R.string.tv_connect_scan_hint), color = Color(0xFF1A1C22), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2) }
             } else {
-                Column(Modifier.fillMaxSize().clip(TvShape24).background(Color.White.copy(0.05f)).border(0.8.dp, Color.White.copy(0.12f), TvShape24).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Icon(SitaraIcons.Phone, null, tint = TvFocusRing.copy(0.65f), modifier = Modifier.size(48.dp)); Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.tv_connect_scan_hint), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-                }
+                Column(Modifier.fillMaxSize().clip(TvShape24).background(Color.White.copy(0.05f)).border(0.8.dp, Color.White.copy(0.12f), TvShape24).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Icon(SitaraIcons.Phone, null, tint = TvFocusRing.copy(0.65f), modifier = Modifier.size(48.dp)); Spacer(Modifier.height(12.dp)); Text(stringResource(R.string.tv_connect_scan_hint), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center) }
             }
         }
     }
-}
 
 @Composable
-private fun TvConnectReadoutCard(label: String, value: String, modifier: Modifier = Modifier) {
+private fun TvConnectReadoutCard(label: String, value: String, modifier: Modifier = Modifier) =
     Column(modifier.clip(TvShape14).background(Color.White.copy(0.07f)).border(0.75.dp, Color.White.copy(0.12f), TvShape14).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label.uppercase(), color = SitaraColors.StageSecondary.copy(0.75f), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp))
         Text(value, color = TvFocusRing, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-}
 
 @Composable
 private fun TvDetailView(route: DetailRoute, details: DetailPages, onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit, onShuffle: (List<Track>) -> Unit) {
@@ -941,10 +632,7 @@ private fun TvDetailView(route: DetailRoute, details: DetailPages, onBack: () ->
         TvPillButton(stringResource(R.string.tv_back), onBack, icon = SitaraIcons.Back, primary = false); Spacer(Modifier.height(16.dp))
         when (state) {
             DetailState.Loading -> Text(stringResource(R.string.tv_library_loading), color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyLarge)
-            DetailState.Failed, DetailState.Gone -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.tv_home_offline), color = TvFocusRing, style = MaterialTheme.typography.titleLarge)
-                TvPillButton(stringResource(R.string.tv_retry), { details.retry(route) })
-            }
+            DetailState.Failed, DetailState.Gone -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(stringResource(R.string.tv_home_offline), color = TvFocusRing, style = MaterialTheme.typography.titleLarge); TvPillButton(stringResource(R.string.tv_retry), { details.retry(route) }) }
             is DetailState.AlbumReady -> TvTrackCollectionDetail(state.album.title, state.album.byline, state.album.artwork, state.album.tracks, onPlay, onShuffle)
             is DetailState.PlaylistReady -> TvTrackCollectionDetail(state.playlist.title, state.playlist.curator, state.playlist.artwork, state.playlist.tracks, onPlay, onShuffle)
             is DetailState.ArtistReady -> TvTrackCollectionDetail(state.page.artist.name, stringResource(R.string.tv_artist_subtitle), state.page.artist.artwork, state.page.topSongs, onPlay, onShuffle)
@@ -955,40 +643,24 @@ private fun TvDetailView(route: DetailRoute, details: DetailPages, onBack: () ->
 }
 
 @Composable
-private fun TvTrackCollectionDetail(title: String, subtitle: String, artwork: Artwork, tracks: List<Track>, onPlay: (List<Track>, Int) -> Unit, onShuffle: (List<Track>) -> Unit) {
+private fun TvTrackCollectionDetail(title: String, subtitle: String, artwork: Artwork, tracks: List<Track>, onPlay: (List<Track>, Int) -> Unit, onShuffle: (List<Track>) -> Unit) =
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(Modifier.width(240.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ArtworkImage(artwork, Modifier.size(220.dp), cornerRadius = 18.dp)
             Text(title, color = TvFocusRing, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) Text(subtitle, color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (tracks.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TvPillButton(stringResource(R.string.tv_play_all), { onPlay(tracks, 0) }, icon = SitaraIcons.Play)
-                    TvIconControlButton(SitaraIcons.Shuffle, stringResource(R.string.tv_hero_shuffle), { onShuffle(tracks) })
-                }
-            }
+            if (tracks.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { TvPillButton(stringResource(R.string.tv_play_all), { onPlay(tracks, 0) }, icon = SitaraIcons.Play); TvIconControlButton(SitaraIcons.Shuffle, stringResource(R.string.tv_hero_shuffle), { onShuffle(tracks) }) }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            itemsIndexed(tracks, key = { idx, t -> "$idx-${t.id}" }) { idx, track -> TvDetailTrackRow(track, idx) { onPlay(tracks, idx) } }
-        }
+        LazyColumn(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) { itemsIndexed(tracks, key = { idx, t -> "$idx-${t.id}" }) { idx, track -> TvDetailTrackRow(track, idx) { onPlay(tracks, idx) } } }
     }
-}
 
 @Composable
 private fun TvDetailTrackRow(track: Track, index: Int, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().clip(TvShape12).background(Color.White.copy(if (focused) 0.14f else 0.04f))
-            .border(if (focused) 2.dp else 0.dp, if (focused) TvFocusRing else Color.Transparent, TvShape12)
-            .onFocusChanged { focused = it.isFocused }.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Row(Modifier.fillMaxWidth().clip(TvShape12).background(Color.White.copy(if (focused) 0.14f else 0.04f)).border(if (focused) 2.dp else 0.dp, if (focused) TvFocusRing else Color.Transparent, TvShape12).onFocusChanged { focused = it.isFocused }.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("${index + 1}", color = SitaraColors.StageSecondary, style = TabularMonoStyle, modifier = Modifier.width(24.dp))
         ArtworkImage(track.artwork, Modifier.size(42.dp), cornerRadius = 8.dp)
-        Column(Modifier.weight(1f)) {
-            Text(track.title, color = TvFocusRing, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        Column(Modifier.weight(1f)) { Text(track.title, color = TvFocusRing, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(track.artist, color = SitaraColors.StageSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Text(formatDuration(track.durationMs), color = SitaraColors.StageSecondary, style = TabularMonoStyle)
     }
 }

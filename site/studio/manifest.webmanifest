@@ -1,7 +1,7 @@
 {
-  "name": "Sitara v7.0.0 Studio",
+  "name": "Sitara v8.0.0 Studio",
   "short_name": "Sitara",
-  "description": "Sitara v7.0.0 installable studio with 10-band Web Audio EQ, AutoEQ headphone profiles, Rust WASM search & karaoke, SponsorBlock timelines, and LAN Jam.",
+  "description": "Sitara v8.0.0 installable studio with 10-band Web Audio EQ, AutoEQ headphone profiles, Rust WASM search & karaoke, SponsorBlock timelines, and LAN Jam.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

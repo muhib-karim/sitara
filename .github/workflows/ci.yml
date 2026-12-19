@@ -109,7 +109,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Cache Robolectric runtime artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ runner.os }}-robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: ${{ runner.os }}-robolectric-
       - name: Unit tests
+        env:
+          JAVA_TOOL_OPTIONS: "-Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2 -Drobolectric.dependency.repo.id=mavenCentral"
         run: gradle test --continue --stacktrace
       - name: Upload Room schema
         # KSP exports it while compiling :core:data; this is where a new schema version is picked up for review.
@@ -128,6 +136,8 @@ jobs:
       - name: Screenshot tests
         # Compares against the committed baselines in app/src/test/screenshots and fails on any mismatch.
         # Refresh baselines with the "Record screenshots" workflow, review them, then commit.
+        env:
+          JAVA_TOOL_OPTIONS: "-Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2 -Drobolectric.dependency.repo.id=mavenCentral"
         run: gradle :app:verifyRoborazziDebug --stacktrace
       - name: Assemble debug APK
         run: gradle :app:assembleDebug --stacktrace

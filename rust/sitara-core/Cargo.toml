@@ -1,6 +1,6 @@
 [package]
 name = "sitara-core"
-version = "7.0.0"
+version = "8.0.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "High-performance Rust DSP, LRC/TTML synced lyrics, and fuzzy library search engine for Sitara (C-ABI + WebAssembly)"
@@ -11,12 +11,10 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 
 [features]
 default = []
-wasm = ["dep:wasm-bindgen", "dep:serde", "dep:serde_json"]
+wasm = ["dep:wasm-bindgen"]
 
 [dependencies]
 wasm-bindgen = { version = "0.2", optional = true }
-serde = { version = "1.0", features = ["derive"], optional = true }
-serde_json = { version = "1.0", optional = true }
 
 [profile.release]
 opt-level = 3

@@ -25,6 +25,7 @@ dependencies {
     api(project(":source:api"))
     implementation(libs.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.nanojson)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
 

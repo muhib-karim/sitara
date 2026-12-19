@@ -1,7 +1,6 @@
-/* Sitara Web Studio v7.0.0 Runtime: Carbon Studio Workbench, Hardware EQ, Auto-Collapsing Drawer & Cinema */
+/* Sitara Web Studio v8.0.0 Runtime: Carbon Studio Workbench, Hardware EQ, Auto-Collapsing Drawer & Cinema */
 (() => {
   "use strict";
-
   const S = window.SitaraShared;
   const { $, $$, el, setText, setHidden, toggleCls, setVal, setChk, readJson, writeJson, bindClicks, bindChanges, bindRanges, renderSeg, fillSelect, buildEqBands, getAutoEq, combineEqBands, applyEqFilters, formatSrTag, renderSponsorBands, coverBg, buildAlbumCard, syncPlayBtns, syncScrubbers, createJamChannel, createRenderLoop, renderSignalList, drawLogEqCurve, formatTime, isReducedMotion, PALETTES, EQ_PRESETS, AUTOEQ_PROFILES, isRtlText, trackHasNonLatin, transliterateText, camelotDistance, coverSrc } = S;
   const core = window.SitaraCore || null, dspEngine = core?.createDspEngine?.(256, 24) || null;
@@ -12,7 +11,7 @@
   if (sprite) {
     const p = (d, sw = 1.85) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
     sprite.innerHTML = [
-      ["brand", `<path d="M 27.22,63.75 A 28.50,28.50 0 0,1 71.55,31.54 L 65.70,39.03 A 19.00,19.00 0 0,0 36.15,60.50 Z" fill="currentColor"/><path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z" fill="currentColor"/><circle cx="54" cy="54" r="8" fill="currentColor"/>`, "20 20 68 68"],
+      ["brand", `<path d="M27.22 63.75A28.5 28.5 0 0 1 71.55 31.54L65.7 39.03A19 19 0 0 0 36.15 60.5ZM80.78 44.25A28.5 28.5 0 0 1 36.45 76.46L42.3 68.97A19 19 0 0 0 71.85 47.5Z" fill="currentColor"/><circle cx="54" cy="54" r="8" fill="currentColor"/>`, "20 20 68 68"],
       ["search", `<circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.9"/>${p("M19.5 19.5l-3.6-3.6", 1.9)}`],
       ["home", p("M3.5 10.5 12 3.8l8.5 6.7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z", 1.8)],
       ["stage", `<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.2 8.7a.7.7 0 0 1 1-.6l5.2 3.3a.7.7 0 0 1 0 1.2l-5.2 3.3a.7.7 0 0 1-1-.6V8.7z" fill="currentColor"/>`],
@@ -36,27 +35,8 @@
     ].map(([id, body, vb]) => `<symbol id="i-${id}" viewBox="${vb || "0 0 24 24"}">${body}</symbol>`).join("");
   }
 
-  const EN_I18N = {}, BN_I18N = Object.fromEntries((
-    "navHome:হোম|navHomeShort:হোম|navStage:এখন চলছে|navStageShort:চলছে|navLibrary:লাইব্রেরি|navEq:ইকুয়ালাইজার|navEqShort:ইকিউ|navConnect:সেটিংস|navSettingsShort:সেটিংস|"
-    + "sideSignal:সিগন্যাল পথ|sidePoster:পোস্টার স্টুডিও|sideDna:টেস্ট ডিএনএ|sideTv:স্মার্ট টিভি মোড|"
-    + "playlistsTitle:প্লেলিস্ট|addFiles:অডিও যোগ করুন|cinemaBtn:সিনেমা|cinemaBtnFull:সিনেমা মোড|drawerBtn:লিরিকস|ambientVisLabel:ভিজ্যুয়ালাইজার|visOff:বন্ধ|visOrbital:কক্ষপথ|visBars:স্পেকট্রাম|"
-    + "speedLabel:গতি|sleepLabel:স্লিপ টাইমার|automixLabel:অটোমিক্স|sponsorSkip:SponsorBlock স্কিপ|sleepExtend:+৫ মিনিট টাইমার|addToPlaylist:প্লেলিস্টে যোগ|posterModalTitle:লিরিকস পোস্টার স্টুডিও|dnaReplay:টেস্ট ডিএনএ রিপ্লে|"
-    + "featuredSession:নির্বাচিত সেশন|playSession:এখনই শুনুন|openStage:লিসেনিং রুম খুলুন|editorialAlbums:নির্বাচিত অ্যালবাম|quickQueueHeading:কুইক পিকস|importLocalShort:ফাইল বেছে নিন|"
-    + "dropTitle:অডিও বা LRC ফাইল এখানে ছাড়ুন|dropSub:সব অডিও ব্রাউজারে চলে।|chooseFiles:ফাইল বেছে নিন|libAll:সব গান|libLiked:পছন্দ|libLocal:লোকাল|libPlaylists:প্লেলিস্ট|newPlaylist:নতুন প্লেলিস্ট|"
-    + "pureNotice:পিওর ডাইরেক্ট চালু আছে। ইকিউ, AutoEQ, ভোকাল কাট, ক্রসফিড, স্পেশাল ও লিমিটার বাইপাস করা হয়েছে।|enableDsp:DSP চালু করুন|"
-    + "eqPresetLabel:প্রিসেট|eqAutoeqLabel:AutoEQ টার্গেট|eqEnable:১০-ব্যান্ড ইকিউ|dspSpatial:স্পেশাল|dspWarmth:উষ্ণতা|eqLimiter:লিমিটার|dspPureDirect:পিওর ডাইরেক্ট|preampLabel:প্রিঅ্যাম্প|resetBtn:ফ্ল্যাট|"
-    + "connectHeading:Sitara Connect রিমোট|connectDesc:একই ওয়াই-ফাইয়ে ৬-সংখ্যার পিন দিয়ে নিয়ন্ত্রণ করুন।|connectUrlLabel:হোস্ট ঠিকানা|connectPinLabel:৬-সংখ্যার পিন|connectBtn:সংযুক্ত করুন|disconnectBtn:বিচ্ছিন্ন করুন|connectIdle:লোকাল ইঞ্জিন সক্রিয়।|"
-    + "jamHeading:LAN জ্যাম সেশন|jamDesc:একই নেটওয়ার্কে ট্যাব, স্টুডিও বা স্মার্ট টিভির মধ্যে কিউ ও প্লেব্যাক সিঙ্ক করুন।|jamRoomCode:রুম কোড|jamHost:হোস্ট করুন|jamJoin:যোগ দিন|jamLeave:বের হন|jamIdle:জ্যাম নিষ্ক্রিয়।|"
-    + "backupHeading:লাইব্রেরি ব্যাকআপ (JSON)|backupDesc:ব্যাকআপ এক্সপোর্ট ও রিস্টোর করুন।|exportBackup:ব্যাকআপ এক্সপোর্ট|importBackup:ব্যাকআপ রিস্টোর|"
-    + "appearHeading:থিম, ম্যাটেরিয়াল ও ভাষা|appearDesc:থিম, ম্যাটেরিয়াল, প্যালেট ও ভাষা বেছে নিন।|themeDark:কার্বন ডার্ক|themeLight:আর্কাইভাল পেপার|matGlass:অপটিক্যাল গ্লাস|matMinimal:স্টুডিও মিনিমাল|matOled:পিওর OLED|"
-    + "tabLyrics:লিরিকস|tabQueue:পরবর্তী গান|tabSing:সিং ও ডিজে|translitToggle:অফলাইন লিপ্যন্তর|lrclibBtn:LRCLIB আনুন|shareLyricsPoster:লিরিকস পোস্টার শেয়ার|timingLabel:টাইমিং|shuffleRemaining:এলোমেলো|"
-    + "singHeading:Sitara সিং ভোকাল ফেডার|singDesc:১৮০ Hz-এর নিচের বেজ অটুট রেখে ভোকাল কমায়।|abLoopHeading:A–B প্র্যাকটিস লুপ|abSetA:বিন্দু A|abSetB:বিন্দু B|abClear:মুছুন|crossfeedHeading:ক্রসফিড|xfOff:বন্ধ|xfNatural:ন্যাচারাল|xfStudio:স্টুডিও|xfOpen:ওপেন|"
-    + "harmonicHeading:হ্যারমনিক মিক্স|harmonicSort:হ্যারমনিক ক্রম|pureBypassTitle:পিওর ডাইরেক্ট বাইপাস|pureBypassSub:ইকিউ, AutoEQ, ভোকাল কাট, ক্রসফিড, স্পেশাল ও লিমিটার বাইপাস করে।|"
-    + "posterModalSub:১০৮০×১৩৫০ বা ১০৮০×১৯২০ PNG কার্ড এক্সপোর্ট করুন।|posterStyleLabel:কার্ড ধরন|posterFormatLabel:আকার|posterLinesLabel:১ থেকে ৪টি লাইন বাছুন|includeTranslit:লিপ্যন্তর দেখান|posterDownload:PNG ডাউনলোড|"
-    + "dnaModalTitle:জিরো-ক্লাউড টেস্ট ডিএনএ|dnaTopTracks:শীর্ষ গান|dnaCircadian:শোনার সময় ও ইকিউ|dnaExport:৯:১৬ কার্ড এক্সপোর্ট|dnaReset:ইতিহাস মুছুন|cmdFoot:স্পেস প্লে · S শাফল · R রিপিট · L লিরিকস · E ইকিউ · C সিনেমা · P পিওর|posterShort:পোস্টার|exitBtn:বন্ধ"
-  ).split("|").map((p) => { const i = p.indexOf(":"); return [p.slice(0, i), p.slice(i + 1)]; }));
-  const tStr = (k) => (state.lang === "bn" ? BN_I18N[k] : EN_I18N[k]) || EN_I18N[k] || k;
-  const L = (en, bn) => (state.lang === "bn" ? bn : en);
+  const EN_I18N = {}, BN_I18N = Object.fromEntries(("navHome:হোম|navHomeShort:হোম|navStage:এখন চলছে|navStageShort:চলছে|navLibrary:লাইব্রেরি|navEq:ইকুয়ালাইজার|navEqShort:ইকিউ|navConnect:সেটিংস|navSettingsShort:সেটিংস|sideSignal:সিগন্যাল পথ|sidePoster:পোস্টার স্টুডিও|sideDna:টেস্ট ডিএনএ|sideTv:স্মার্ট টিভি মোড|playlistsTitle:প্লেলিস্ট|addFiles:অডিও যোগ করুন|cinemaBtn:সিনেমা|cinemaBtnFull:সিনেমা মোড|drawerBtn:লিরিকস|ambientVisLabel:ভিজ্যুয়ালাইজার|visOff:বন্ধ|visOrbital:কক্ষপথ|visBars:স্পেকট্রাম|speedLabel:গতি|sleepLabel:স্লিপ টাইমার|automixLabel:অটোমিক্স|sponsorSkip:SponsorBlock স্কিপ|sleepExtend:+৫ মিনিট টাইমার|addToPlaylist:প্লেলিস্টে যোগ|posterModalTitle:লিরিকস পোস্টার স্টুডিও|dnaReplay:টেস্ট ডিএনএ রিপ্লে|featuredSession:নির্বাচিত সেশন|playSession:এখনই শুনুন|openStage:লিসেনিং রুম খুলুন|editorialAlbums:নির্বাচিত অ্যালবাম|quickQueueHeading:কুইক পিকস|importLocalShort:ফাইল বেছে নিন|dropTitle:অডিও বা LRC ফাইল এখানে ছাড়ুন|dropSub:সব অডিও ব্রাউজারে চলে।|chooseFiles:ফাইল বেছে নিন|libAll:সব গান|libLiked:পছন্দ|libLocal:লোকাল|libPlaylists:প্লেলিস্ট|newPlaylist:নতুন প্লেলিস্ট|pureNotice:পিওর ডাইরেক্ট চালু আছে। ইকিউ, AutoEQ, ভোকাল কাট, ক্রসফিড, স্পেশাল ও লিমিটার বাইপাস করা হয়েছে।|enableDsp:DSP চালু করুন|eqPresetLabel:প্রিসেট|eqAutoeqLabel:AutoEQ টার্গেট|eqEnable:১০-ব্যান্ড ইকিউ|dspSpatial:স্পেশাল|dspWarmth:উষ্ণতা|eqLimiter:লিমিটার|dspPureDirect:পিওর ডাইরেক্ট|preampLabel:প্রিঅ্যাম্প|resetBtn:ফ্ল্যাট|connectHeading:Sitara Connect রিমোট|connectDesc:একই ওয়াই-ফাইয়ে ৬-সংখ্যার পিন দিয়ে নিয়ন্ত্রণ করুন।|connectUrlLabel:হোস্ট ঠিকানা|connectPinLabel:৬-সংখ্যার পিন|connectBtn:সংযুক্ত করুন|disconnectBtn:বিচ্ছিন্ন করুন|connectIdle:লোকাল ইঞ্জিন সক্রিয়।|jamHeading:LAN জ্যাম সেশন|jamDesc:একই নেটওয়ার্কে ট্যাব, স্টুডিও বা স্মার্ট টিভির মধ্যে কিউ ও প্লেব্যাক সিঙ্ক করুন।|jamRoomCode:রুম কোড|jamHost:হোস্ট করুন|jamJoin:যোগ দিন|jamLeave:বের হন|jamIdle:জ্যাম নিষ্ক্রিয়।|backupHeading:লাইব্রেরি ব্যাকআপ (JSON)|backupDesc:ব্যাকআপ এক্সপোর্ট ও রিস্টোর করুন।|exportBackup:ব্যাকআপ এক্সপোর্ট|importBackup:ব্যাকআপ রিস্টোর|appearHeading:থিম, ম্যাটেরিয়াল ও ভাষা|appearDesc:থিম, ম্যাটেরিয়াল, প্যালেট ও ভাষা বেছে নিন।|themeDark:কার্বন ডার্ক|themeLight:আর্কাইভাল পেপার|matGlass:অপটিক্যাল গ্লাস|matMinimal:স্টুডিও মিনিমাল|matOled:পিওর OLED|tabLyrics:লিরিকস|tabQueue:পরবর্তী গান|tabSing:সিং ও ডিজে|translitToggle:অফলাইন লিপ্যন্তর|lrclibBtn:LRCLIB আনুন|shareLyricsPoster:লিরিকস পোস্টার শেয়ার|timingLabel:টাইমিং|shuffleRemaining:এলোমেলো|singHeading:Sitara সিং ভোকাল ফেডার|singDesc:১৮০ Hz-এর নিচের বেজ অটুট রেখে ভোকাল কমায়।|abLoopHeading:A–B প্র্যাকটিস লুপ|abSetA:বিন্দু A|abSetB:বিন্দু B|abClear:মুছুন|crossfeedHeading:ক্রসফিড|xfOff:বন্ধ|xfNatural:ন্যাচারাল|xfStudio:স্টুডিও|xfOpen:ওপেন|harmonicHeading:হ্যারমনিক মিক্স|harmonicSort:হ্যারমনিক ক্রম|pureBypassTitle:পিওর ডাইরেক্ট বাইপাস|pureBypassSub:ইকিউ, AutoEQ, ভোকাল কাট, ক্রসফিড, স্পেশাল ও লিমিটার বাইপাস করে।|posterModalSub:১০৮০×১৩৫০ বা ১০৮০×১৯২০ PNG কার্ড এক্সপোর্ট করুন।|posterStyleLabel:কার্ড ধরন|posterFormatLabel:আকার|posterLinesLabel:১ থেকে ৪টি লাইন বাছুন|includeTranslit:লিপ্যন্তর দেখান|posterDownload:PNG ডাউনলোড|dnaModalTitle:জিরো-ক্লাউড টেস্ট ডিএনএ|dnaTopTracks:শীর্ষ গান|dnaCircadian:শোনার সময় ও ইকিউ|dnaExport:৯:১৬ কার্ড এক্সপোর্ট|dnaReset:ইতিহাস মুছুন|cmdFoot:স্পেস প্লে · S শাফল · R রিপিট · L লিরিকস · E ইকিউ · C সিনেমা · P পিওর|posterShort:পোস্টার|exitBtn:বন্ধ").split("|").map((p) => { const i = p.indexOf(":"); return [p.slice(0, i), p.slice(i + 1)]; }));
+  const tStr = (k) => (state.lang === "bn" ? BN_I18N[k] : EN_I18N[k]) || EN_I18N[k] || k, L = (en, bn) => (state.lang === "bn" ? bn : en), mapIds = (ids, fn) => ids.map((id) => [id, fn]);
 
   function parseId3v2(buffer) {
     const view = new DataView(buffer), b = new Uint8Array(buffer), meta = { title: "", artist: "", album: "", coverUrl: null };
@@ -68,7 +48,7 @@
       const sz = ver === 4 ? ss(off + 4) : view.getUint32(off + 4, false); if (sz <= 0 || off + 10 + sz > limit) break;
       const p = b.slice(off + 10, off + 10 + sz);
       if (tags[id]) meta[tags[id]] = dec(p.slice(1), p[0]);
-      else if (id === "APIC" && !meta.coverUrl && p.length > 16) { let i = 1, mime = ""; while (i < p.length && p[i] !== 0) mime += String.fromCharCode(p[i++]); i += 2; if (p[0] === 1 || p[0] === 2) { while (i + 1 < p.length && (p[i] || p[i + 1])) i += 2; i += 2; } else { while (i < p.length && p[i] !== 0) i += 1; i += 1; } if (i < p.length) meta.coverUrl = URL.createObjectURL(new Blob([p.slice(i)], { type: mime || "image/jpeg" })); }
+      else if (id === "APIC" && !meta.coverUrl && p.length > 16) { let i = 1, mime = ""; while (i < p.length && p[i]) mime += String.fromCharCode(p[i++]); i += 2; if (p[0] === 1 || p[0] === 2) { while (i + 1 < p.length && (p[i] || p[i + 1])) i += 2; i += 2; } else { while (i < p.length && p[i]) i += 1; i += 1; } if (i < p.length) meta.coverUrl = URL.createObjectURL(new Blob([p.slice(i)], { type: mime || "image/jpeg" })); }
       off += 10 + sz;
     }
     return meta;
@@ -78,13 +58,11 @@
   const state = {
     lang: "en", theme: "dark", material: "glass", palette: "sitara", view: "home", visMode: "off", drawerTab: "lyrics",
     drawerOpen: window.innerWidth > 1120, drawerPrefWide: window.innerWidth > 1120, tracks: initialTracks, queue: initialTracks.map((t) => t.id), currentIdx: 0,
-    likedIds: new Set(["showcase-canal", "showcase-shinya"]),
-    playlists: [{ id: "pl-night", name: "Late Night", trackIds: ["showcase-canal", "showcase-shinya", "showcase-pavilion"] }, { id: "pl-monsoon", name: "Padma & Courtyard", trackIds: ["showcase-meghla", "showcase-lahore", "showcase-cedar"] }],
+    likedIds: new Set(["showcase-canal", "showcase-shinya"]), playlists: [{ id: "pl-night", name: "Late Night", trackIds: ["showcase-canal", "showcase-shinya", "showcase-pavilion"] }, { id: "pl-monsoon", name: "Padma & Courtyard", trackIds: ["showcase-meghla", "showcase-lahore", "showcase-cedar"] }],
     activePlaylistId: "pl-night", libFilter: "all", libQuery: "", history: [], isPlaying: false, positionSec: 0, shuffle: false, repeat: "off",
     speed: 1.0, volume: 0.8, muted: false, preMuteVolume: 0.8, pureBypass: false, spatialEnabled: false, warmthEnabled: false, vocalCut: 0,
     crossfeed: "off", loopA: null, loopB: null, automixSec: 6, eqEnabled: true, eqLimiter: true, eqBands: new Array(10).fill(0), eqPreamp: 0,
-    eqPresetId: "flat", autoEqId: "off", sponsorBlockEnabled: true, lyricsOffsetMs: 0, showTranslit: true, sleepMode: "0", sleepEndAt: 0,
-    connect: { active: false, url: "", pin: "", pollId: null },
+    eqPresetId: "flat", autoEqId: "off", sponsorBlockEnabled: true, lyricsOffsetMs: 0, showTranslit: true, sleepMode: "0", sleepEndAt: 0, connect: { active: false, url: "", pin: "", pollId: null },
   };
   const emptyDna = () => ({ isDemo: false, tracks: {}, buckets: { dawn: 0, day: 0, dusk: 0, midnight: 0 }, pureSeconds: 0, dspSeconds: 0, eqSamples: { bass: 0, mid: 0, treble: 0, count: 0 } });
   let tasteDna = { isDemo: true, tracks: Object.fromEntries(initialTracks.map((tr, i) => [tr.id, { title: tr.title, artist: tr.artist, lang: tr.lang, plays: [31, 24, 18, 21, 16, 12, 11, 9, 8, 7][i] || 8, seconds: [7440, 5880, 4120, 5400, 3980, 3120, 2640, 2340, 2100, 1800][i] || 1800 }])), buckets: { dawn: 12, day: 28, dusk: 44, midnight: 58 }, pureSeconds: 15840, dspSeconds: 19080, eqSamples: { bass: 2.4, mid: 1.1, treble: 1.6, count: 24 } };
@@ -96,9 +74,8 @@
       if (s.lang === "en" || s.lang === "bn") state.lang = s.lang; if (s.theme === "dark" || s.theme === "light") state.theme = s.theme;
       if (["glass", "minimal", "oled"].includes(s.material)) state.material = s.material; else if (s.amoled === true) state.material = "oled";
       if (["off", "natural", "studio", "open"].includes(s.crossfeed)) state.crossfeed = s.crossfeed; if (PALETTES.some((p) => p.id === s.palette)) state.palette = s.palette;
-      if (AUTOEQ_PROFILES?.some((a) => a.id === s.autoEqId)) state.autoEqId = s.autoEqId;
-      if (Array.isArray(s.likedIds)) state.likedIds = new Set(s.likedIds); if (Array.isArray(s.playlists) && s.playlists.length) state.playlists = s.playlists;
-      if (Array.isArray(s.eqBands) && s.eqBands.length === 10) state.eqBands = s.eqBands;
+      if (AUTOEQ_PROFILES?.some((a) => a.id === s.autoEqId)) state.autoEqId = s.autoEqId; if (Array.isArray(s.likedIds)) state.likedIds = new Set(s.likedIds);
+      if (Array.isArray(s.playlists) && s.playlists.length) state.playlists = s.playlists; if (Array.isArray(s.eqBands) && s.eqBands.length === 10) state.eqBands = s.eqBands;
       P_BOOLS.forEach((k) => { if (typeof s[k] === "boolean") state[k] = s[k]; }); P_NUMS.forEach((k) => { if (typeof s[k] === "number") state[k] = s[k]; });
     }
     const d = readJson(DNA_KEY); if (d?.tracks && d?.buckets) tasteDna = d;
@@ -107,7 +84,7 @@
 
   let dnaAccumSec = 0;
   function recordDnaPlay(tr) { if (!tr) return; if (tasteDna.isDemo) tasteDna = emptyDna(); const e = getDnaEntry(tr, 0); e.title = tr.title; e.artist = tr.artist; e.plays += 1; const h = new Date().getHours(); tasteDna.buckets[h >= 5 && h < 11 ? "dawn" : h >= 11 && h < 17 ? "day" : h >= 17 && h < 22 ? "dusk" : "midnight"] += 1; saveTasteDna(); }
-  function recordDnaListenTick(tr, dt) { if (!tr || dt <= 0 || (dnaAccumSec += dt) < 2) return; const chunk = dnaAccumSec; dnaAccumSec = 0; if (tasteDna.isDemo) return; getDnaEntry(tr, 1).seconds += chunk; if (state.pureBypass) tasteDna.pureSeconds += chunk; else tasteDna.dspSeconds += chunk; const avg = (a, b, c) => (state.eqBands[a] + state.eqBands[b] + state.eqBands[c]) / 3; tasteDna.eqSamples.bass += avg(0, 1, 2); tasteDna.eqSamples.mid += avg(4, 5, 6); tasteDna.eqSamples.treble += avg(7, 8, 9); tasteDna.eqSamples.count += 1; saveTasteDna(); }
+  function recordDnaListenTick(tr, dt) { if (!tr || dt <= 0 || (dnaAccumSec += dt) < 2) return; const chunk = dnaAccumSec; dnaAccumSec = 0; if (tasteDna.isDemo) return; getDnaEntry(tr, 1).seconds += chunk; tasteDna[state.pureBypass ? "pureSeconds" : "dspSeconds"] += chunk; const avg = (a, b, c) => (state.eqBands[a] + state.eqBands[b] + state.eqBands[c]) / 3; tasteDna.eqSamples.bass += avg(0, 1, 2); tasteDna.eqSamples.mid += avg(4, 5, 6); tasteDna.eqSamples.treble += avg(7, 8, 9); tasteDna.eqSamples.count += 1; saveTasteDna(); }
   function computeTasteDnaReport() {
     const entries = Object.values(tasteDna.tracks || {}).sort((a, b) => b.plays - a.plays || b.seconds - a.seconds), b = tasteDna.buckets || { dawn: 0, day: 0, dusk: 0, midnight: 0 };
     const topB = Object.keys(b).reduce((best, k) => (b[k] > b[best] ? k : best), "midnight"), chrono = { dawn: "Dawn · 05:00-10:00", day: "Daylight · 11:00-16:00", dusk: "Golden-Hour · 17:00-21:00", midnight: "Nocturnal · 22:00-02:00" };
@@ -116,30 +93,30 @@
     return { isDemo: Boolean(tasteDna.isDemo), chronotype: chrono[topB], buckets: b, purePct, scriptCount: Math.max(1, langs.size), totalPlays: entries.reduce((s, e) => s + (e.plays || 0), 0), totalMinutes: Math.max(1, Math.round(entries.reduce((s, e) => s + (e.seconds || 0), 0) / 60)), topTracks: entries.slice(0, 4), bassPct: pct(ab), midPct: pct(am), treblePct: pct(at), eqBiasLabel: purePct >= 65 ? "Pure Bit-Clean" : ab >= 2.2 ? "Warm Sub-Bass" : am >= 2 ? "Vocal Clarity" : at >= 2 ? "Crisp Air" : "Balanced Studio", archetype: purePct >= 65 ? "Velvet Audiophile" : langs.size >= 3 ? "Orbital Polyglot" : ab >= 2.5 ? "Bassline Architect" : topB === "dawn" ? "Sunrise Horizon" : topB === "dusk" ? "Monsoon Dreamer" : "Midnight Alchemist", auraColors: currentTrack()?.mesh || ["#2A211E", "#BC866E", "#141213", "#08080A"] };
   }
 
-  /* ---- WebGL2 Shader & Dual-Deck Web Audio DSP ---- */
   const shaderEngine = $("shader-canvas") && window.SitaraShader ? new window.SitaraShader.AmbientShaderEngine($("shader-canvas")) : null;
   const visCanvas = $("studio-visualizer"), visCtx = visCanvas?.getContext("2d"), coverCanvas = $("stage-cover-canvas"), coverCtx = coverCanvas?.getContext("2d"), cinemaCoverCanvas = $("cinema-cover-canvas"), cinemaCoverCtx = cinemaCoverCanvas?.getContext("2d");
   const drawCover = (c, ctx, tr, energy) => { if (ctx && c && !coverSrc(tr)) S.drawProceduralCover(ctx, 0, 0, c.width, tr.palette, energy, isReducedMotion() ? 0 : performance.now() * 0.0003, tr.coverStyle ?? tr.id); };
   const audioDecks = [$("local-audio-a"), $("local-audio-b")], XF_GAINS = { off: 0, natural: 0.22, studio: 0.34, open: 0.14 };
-  const dsp = { ctx: null, mediaSources: [null, null], deckGains: [null, null], activeDeck: 0, bus: null, pureGain: null, dspSendGain: null, preamp: null, filters: [], singMidDry: null, singMidBass: null, singMidUpper: null, xfDryL: null, xfDryR: null, xfWetL: null, xfWetR: null, spatialDry: null, spatialWet: null, warmthDry: null, warmthWet: null, limiter: null, masterGain: null, sleepGain: null, analyser: null, freqData: null, pcmBuf: null, lastTick: 0, lastStep: 0, stepIdx: 0, mix: { active: false, startMs: 0, durationMs: 6000, fromDeck: 0, toDeck: 1, fromTrack: null, fromStepIdx: 0, fromLastStep: 0, toTrack: null, progress: 0 } };
+  const dsp = { ctx: null, deckGains: [null, null], activeDeck: 0, bus: null, lastTick: 0, lastStep: 0, stepIdx: 0, mix: { active: false, startMs: 0, durationMs: 6000, fromDeck: 0, toDeck: 1, fromTrack: null, fromStepIdx: 0, fromLastStep: 0, toTrack: null, progress: 0 } };
 
   function initDsp() {
     if (dsp.ctx) return; const AudioCtx = window.AudioContext || window.webkitAudioContext; if (!AudioCtx) return;
-    const ctx = new AudioCtx(), bus = ctx.createGain(), masterGain = ctx.createGain(), sleepGain = ctx.createGain(), bq = (t, f, q = 0.707, gain = 0) => { const n = ctx.createBiquadFilter(); n.type = t; n.frequency.value = f; n.Q.value = q; n.gain.value = gain; return n; };
+    const ctx = new AudioCtx(), bus = ctx.createGain(), masterGain = ctx.createGain(), sleepGain = ctx.createGain();
+    const cfgBq = (t, f, q = 0.707, gain = 0) => { const n = ctx.createBiquadFilter(); n.type = t; n.frequency.value = f; n.Q.value = q; n.gain.value = gain; return n; };
     masterGain.gain.value = state.muted ? 0 : state.volume;
     const { g, pureGain, dspSendGain, preamp, filters, limiter, analyser, eqTail } = S.createDspCore(ctx, bus, masterGain, state.eqBands, state.pureBypass, 256, -2);
     const wirePar = (src, wetFn) => { const dry = g(), wet = g(), merge = g(); src.connect(dry).connect(merge); wetFn(src).connect(wet).connect(merge); return { dry, wet, merge }; };
-    const gA = g(), gB = g(0); gA.connect(bus); gB.connect(bus); audioDecks.forEach((d, i) => { try { if (d) (dsp.mediaSources[i] = ctx.createMediaElementSource(d)).connect(i ? gB : gA); } catch { /* Connected */ } });
+    const gA = g(), gB = g(0); gA.connect(bus); gB.connect(bus); audioDecks.forEach((d, i) => { try { if (d) ctx.createMediaElementSource(d).connect(i ? gB : gA); } catch { /* Connected */ } });
     const singSplit = ctx.createChannelSplitter(2), singMerge = ctx.createChannelMerger(2), midSum = g(), sideSum = g(), midOut = g(), singMidDry = g(1), singMidBass = g(0), singMidUpper = g(0);
     eqTail.connect(singSplit); singSplit.connect(g(0.5), 0).connect(midSum); singSplit.connect(g(0.5), 1).connect(midSum); singSplit.connect(g(0.5), 0).connect(sideSum); singSplit.connect(g(-0.5), 1).connect(sideSum);
-    midSum.connect(singMidDry).connect(midOut); midSum.connect(bq("lowpass", 180)).connect(singMidBass).connect(midOut); midSum.connect(bq("highpass", 180)).connect(bq("peaking", 1100, 0.5, -30)).connect(singMidUpper).connect(midOut);
+    midSum.connect(singMidDry).connect(midOut); midSum.connect(cfgBq("lowpass", 180)).connect(singMidBass).connect(midOut); midSum.connect(cfgBq("highpass", 180)).connect(cfgBq("peaking", 1100, 0.5, -30)).connect(singMidUpper).connect(midOut);
     midOut.connect(singMerge, 0, 0); midOut.connect(singMerge, 0, 1); sideSum.connect(singMerge, 0, 0); sideSum.connect(g(-1)).connect(singMerge, 0, 1);
     const xfSplit = ctx.createChannelSplitter(2), xfMerge = ctx.createChannelMerger(2), xfDryL = g(1), xfDryR = g(1), xfWetL = g(0), xfWetR = g(0), xfDelL = ctx.createDelay(0.01), xfDelR = ctx.createDelay(0.01);
     xfDelL.delayTime.value = xfDelR.delayTime.value = 0.0003; singMerge.connect(xfSplit); xfSplit.connect(xfDryL, 0).connect(xfMerge, 0, 0); xfSplit.connect(xfDryR, 1).connect(xfMerge, 0, 1);
-    xfSplit.connect(xfDelL, 0).connect(bq("lowpass", 700)).connect(xfWetL).connect(xfMerge, 0, 1); xfSplit.connect(xfDelR, 1).connect(bq("lowpass", 700)).connect(xfWetR).connect(xfMerge, 0, 0);
+    xfSplit.connect(xfDelL, 0).connect(cfgBq("lowpass", 700)).connect(xfWetL).connect(xfMerge, 0, 1); xfSplit.connect(xfDelR, 1).connect(cfgBq("lowpass", 700)).connect(xfWetR).connect(xfMerge, 0, 0);
     const spatialDelay = ctx.createDelay(0.1), warmthShaper = ctx.createWaveShaper(), curve = new Float32Array(512);
     spatialDelay.delayTime.value = 0.017; for (let i = 0; i < 512; i += 1) curve[i] = Math.tanh(((i * 2) / 512 - 1) * 1.65) / Math.tanh(1.65); warmthShaper.curve = curve; warmthShaper.oversample = "2x";
-    const sp = wirePar(xfMerge, (s) => s.connect(spatialDelay).connect(bq("highshelf", 3200, 0.7, 3))), wm = wirePar(sp.merge, (s) => s.connect(warmthShaper).connect(bq("lowshelf", 220, 0.7, 2.6)));
+    const sp = wirePar(xfMerge, (s) => s.connect(spatialDelay).connect(cfgBq("highshelf", 3200, 0.7, 3))), wm = wirePar(sp.merge, (s) => s.connect(warmthShaper).connect(cfgBq("lowshelf", 220, 0.7, 2.6)));
     wm.merge.connect(limiter).connect(masterGain).connect(sleepGain).connect(analyser).connect(ctx.destination);
     Object.assign(dsp, { ctx, deckGains: [gA, gB], bus, pureGain, dspSendGain, preamp, filters, singMidDry, singMidBass, singMidUpper, xfDryL, xfDryR, xfWetL, xfWetR, spatialDry: sp.dry, spatialWet: sp.wet, warmthDry: wm.dry, warmthWet: wm.wet, limiter, masterGain, sleepGain, analyser, freqData: new Uint8Array(analyser.frequencyBinCount), pcmBuf: new Float32Array(analyser.fftSize) });
     applyDspSettings();
@@ -163,8 +140,9 @@
     }
     updateSignalIndicators(); drawEqCurve();
   }
+  const commitDsp = (sync = false) => { if (sync) syncEqUI(); applyDspSettings(); savePersistedState(); };
+  const setLook = (k, v) => { state[k] = v; savePersistedState(); applyTheme(); };
 
-  /* ---- Track Helpers, Modals, AutoMix & Playback ---- */
   const trackMap = new Map(); let trackMapLen = -1;
   const getTrackById = (id) => { if (trackMapLen !== state.tracks.length) { trackMap.clear(); state.tracks.forEach((t) => trackMap.set(t.id, t)); trackMapLen = state.tracks.length; } return trackMap.get(id) || state.tracks[0]; };
   const currentTrack = () => getTrackById(state.queue[state.currentIdx] || state.queue[0]), activeAudioEl = () => audioDecks[dsp.activeDeck] || audioDecks[0];
@@ -193,7 +171,7 @@
     state.currentIdx = nextIdx; state.loopA = state.loopB = null; const toTrack = currentTrack(); dsp.activeDeck = toDeck; state.positionSec = 0; dsp.stepIdx = 0;
     mountDeck(audioDecks[toDeck], toTrack, true); setDeckGains(fromDeck, 1, toDeck, 0, 0);
     dsp.mix = { active: true, startMs: performance.now(), durationMs: Math.max(2000, state.automixSec * 1000), fromDeck, toDeck, fromTrack, fromStepIdx: oldStep, fromLastStep: 0, toTrack, progress: 0 };
-    state.isPlaying = true; state.history = [{ trackId: toTrack.id, playedAt: Date.now() }, ...state.history].slice(0, 60); recordDnaPlay(toTrack); S.applyTrackAtmosphere(toTrack, shaderEngine); refreshTrackView(); syncAutomixUI(); loop.wake();
+    state.isPlaying = true; shaderEngine?.setPlaying(true); state.history = [{ trackId: toTrack.id, playedAt: Date.now() }, ...state.history].slice(0, 60); recordDnaPlay(toTrack); S.applyTrackAtmosphere(toTrack, shaderEngine); refreshTrackView(); syncAutomixUI(); loop.wake();
   }
   function tickAutomix(nowMs) {
     if (!dsp.mix.active) return; const p = Math.max(0, Math.min(1, (nowMs - dsp.mix.startMs) / dsp.mix.durationMs)), fTr = dsp.mix.fromTrack;
@@ -209,28 +187,22 @@
   const jam = { ch: null, role: "idle", room: "" };
   const leaveJam = () => { jam.ch?.close?.(); jam.ch = null; jam.role = "idle"; jam.room = ""; setHidden("btn-jam-leave", true); setText("jam-status", tStr("jamIdle")); };
   function startJam(role) {
-    leaveJam();
-    const room = ($("jam-room-input")?.value || "SITARA-ROOM").trim() || "SITARA-ROOM";
-    jam.role = role; jam.room = room;
-    jam.ch = createJamChannel({
-      room, role, getState: () => ({ trackId: currentTrack().id, isPlaying: state.isPlaying, positionSec: state.positionSec }),
-      onSync: (d) => {
-        if (d.trackId && currentTrack().id !== d.trackId) { const qi = state.queue.indexOf(d.trackId); if (qi !== -1) { state.currentIdx = qi; loadCurrentTrack(Boolean(d.isPlaying), d.positionSec || 0); } }
-        if (typeof d.isPlaying === "boolean" && d.isPlaying !== state.isPlaying) { state.isPlaying = d.isPlaying; syncPlayButtons(); loop.wake(); }
-        if (typeof d.positionSec === "number" && Math.abs(state.positionSec - d.positionSec) > 1.2) seekTo(d.positionSec);
-      },
-    });
+    leaveJam(); const room = ($("jam-room-input")?.value || "SITARA-ROOM").trim() || "SITARA-ROOM"; jam.role = role; jam.room = room;
+    jam.ch = createJamChannel({ room, role, getState: () => ({ trackId: currentTrack().id, isPlaying: state.isPlaying, positionSec: state.positionSec }), onSync: (d) => {
+      if (d.trackId && currentTrack().id !== d.trackId) { const qi = state.queue.indexOf(d.trackId); if (qi !== -1) { state.currentIdx = qi; loadCurrentTrack(Boolean(d.isPlaying), d.positionSec || 0); } }
+      if (typeof d.isPlaying === "boolean" && d.isPlaying !== state.isPlaying) { state.isPlaying = d.isPlaying; syncPlayButtons(); loop.wake(); }
+      if (typeof d.positionSec === "number" && Math.abs(state.positionSec - d.positionSec) > 1.2) seekTo(d.positionSec);
+    } });
     if (!jam.ch) return setText("jam-status", "BroadcastChannel unavailable in this browser.");
-    setHidden("btn-jam-leave", false);
-    setText("jam-status", role === "host" ? `Hosting Jam "${room}". Open another tab or Smart TV and click Join.` : `Joined Jam "${room}", listening for host updates.`);
+    setHidden("btn-jam-leave", false); setText("jam-status", role === "host" ? `Hosting Jam "${room}". Open another tab or Smart TV and click Join.` : `Joined Jam "${room}", listening for host updates.`);
   }
 
-  const refreshTrackView = () => { updateNowPlayingUI(); updateSignalIndicators(); renderLyricsUI(); renderQueueUI(); renderAlbumShelf(); renderTrackLists(); renderSingPanel(); syncPlayButtons(); };
+  const refreshTrackView = (membershipChanged = false) => { updateNowPlayingUI(); updateSignalIndicators(); renderLyricsUI(); renderQueueUI(); if (membershipChanged || !$("stage-track-list")?.children.length) { renderAlbumShelf(); renderTrackLists(); } else syncTrackRowStates(); renderSingPanel(); syncPlayButtons(); };
   function loadCurrentTrack(autoPlay = false, initialPos = 0, immediatePal = false) {
     if (dsp.mix.active) finishAutomixTransition(); state.loopA = state.loopB = null; skippedSegKeys.clear();
     const track = currentTrack(), otherIdx = dsp.activeDeck ? 0 : 1; state.positionSec = initialPos; dsp.stepIdx = 0;
     clearDeckEl(audioDecks[otherIdx]); setDeckGains(dsp.activeDeck, 1, otherIdx, 0, 0.015); mountDeck(activeAudioEl(), track, autoPlay); state.isPlaying = Boolean(autoPlay);
-    if (autoPlay) { state.history = [{ trackId: track.id, playedAt: Date.now() }, ...state.history].slice(0, 60); recordDnaPlay(track); }
+    shaderEngine?.setPlaying(state.isPlaying); if (autoPlay) { state.history = [{ trackId: track.id, playedAt: Date.now() }, ...state.history].slice(0, 60); recordDnaPlay(track); }
     S.applyTrackAtmosphere(track, shaderEngine, immediatePal); refreshTrackView(); jam.ch?.broadcast(); loop.wake();
   }
   const playTrackById = (id, allowMix = false) => { let qi = state.queue.indexOf(id); if (qi === -1) qi = state.queue.push(id) - 1; if (allowMix && state.automixSec > 0 && state.isPlaying && qi !== state.currentIdx && !dsp.mix.active) startEqualPowerCrossfade(qi); else { state.currentIdx = qi; loadCurrentTrack(true); } };
@@ -241,14 +213,15 @@
     const tr = currentTrack(), d = activeAudioEl();
     if (tr.source === "file" && d) { if (d.paused) { await d.play().catch(() => {}); state.isPlaying = true; recordDnaPlay(tr); } else { d.pause(); state.isPlaying = false; } }
     else { state.isPlaying = !state.isPlaying; dsp.lastTick = performance.now(); dsp.lastStep = 0; if (state.isPlaying) recordDnaPlay(tr); }
-    updateSignalIndicators(); syncPlayButtons(); jam.ch?.broadcast(); loop.wake();
+    updateSignalIndicators(); shaderEngine?.setPlaying(state.isPlaying); syncPlayButtons(); jam.ch?.broadcast(); loop.wake();
   }
   const resolveNextIndex = (fromEnded) => (state.shuffle && state.queue.length > 1 ? (() => { let n = state.currentIdx; while (n === state.currentIdx) n = Math.floor(Math.random() * state.queue.length); return n; })() : (state.currentIdx + 1 >= state.queue.length ? (state.repeat === "all" || !fromEnded ? 0 : -1) : state.currentIdx + 1));
+  const stopPlayback = () => { state.isPlaying = false; shaderEngine?.setPlaying(false); loop.wake(); return syncPlayButtons(); };
   function playNext(fromEnded = false) {
     if (state.connect.active) return sendCmd("next");
-    if (fromEnded && state.sleepMode === "end") { state.isPlaying = false; state.sleepMode = "0"; setVal("select-sleep", "0"); updateSleepUI(); loop.wake(); return syncPlayButtons(); }
+    if (fromEnded && state.sleepMode === "end") { state.sleepMode = "0"; setVal("select-sleep", "0"); updateSleepUI(); return stopPlayback(); }
     if (fromEnded && state.repeat === "one") { seekTo(0); if (currentTrack().source === "file") activeAudioEl()?.play().catch(() => {}); return; }
-    const ni = resolveNextIndex(fromEnded); if (ni === -1) { state.isPlaying = false; loop.wake(); return syncPlayButtons(); }
+    const ni = resolveNextIndex(fromEnded); if (ni === -1) return stopPlayback();
     if (state.automixSec > 0 && state.isPlaying && state.queue.length > 1 && !dsp.mix.active) return startEqualPowerCrossfade(ni);
     state.currentIdx = ni; loadCurrentTrack(true);
   }
@@ -267,7 +240,7 @@
   }
   function tickSleepTimer() {
     if (state.sleepMode === "0" || state.sleepMode === "end" || !state.sleepEndAt) return; const remMs = state.sleepEndAt - Date.now();
-    if (remMs <= 0) { state.sleepMode = "0"; state.sleepEndAt = 0; setVal("select-sleep", "0"); if (state.isPlaying) { if (currentTrack().source === "file") activeAudioEl()?.pause(); state.isPlaying = false; syncPlayButtons(); } if (dsp.ctx && dsp.sleepGain) dsp.sleepGain.gain.setTargetAtTime(1, dsp.ctx.currentTime, 0.1); loop.wake(); return updateSleepUI(); }
+    if (remMs <= 0) { state.sleepMode = "0"; state.sleepEndAt = 0; setVal("select-sleep", "0"); if (state.isPlaying) { if (currentTrack().source === "file") activeAudioEl()?.pause(); stopPlayback(); } if (dsp.ctx && dsp.sleepGain) dsp.sleepGain.gain.setTargetAtTime(1, dsp.ctx.currentTime, 0.1); return updateSleepUI(); }
     if (remMs <= 8000 && dsp.ctx && dsp.sleepGain) dsp.sleepGain.gain.setTargetAtTime(Math.max(0.0001, remMs / 8000), dsp.ctx.currentTime, 0.06); updateSleepUI();
   }
 
@@ -286,7 +259,8 @@
       const byBase = new Map(); state.tracks.forEach((tr) => { if (tr.fileNameKey) byBase.set(tr.fileNameKey, tr); if (tr.title) byBase.set(tr.title.toLowerCase(), tr); });
       for (const f of lrcFiles) { const parsed = core ? (/\.ttml$/i.test(f.name) ? core.parseTtml(await f.text(), transliterateText) : core.parseLrc(await f.text(), transliterateText, 0)) : []; if (parsed.length) { const tgt = byBase.get(f.name.replace(/\.(lrc|ttml)$/i, "").toLowerCase()) || currentTrack(); tgt.lyrics = parsed; tgt.rtl = parsed.some((l) => isRtlText(l.text)); tgt.lyricsSource = `Loaded from ${f.name}`; } }
     }
-    if (firstIdx !== -1) { rebuildTrackSearchIndex(); state.currentIdx = firstIdx; loadCurrentTrack(true); } else { rebuildTrackSearchIndex(); renderLyricsUI(); renderAlbumShelf(); renderTrackLists(); renderQueueUI(); }
+    rebuildTrackSearchIndex();
+    if (firstIdx !== -1) { state.currentIdx = firstIdx; loadCurrentTrack(true); } else { renderLyricsUI(); renderAlbumShelf(); renderTrackLists(); renderQueueUI(); }
   }
   [$("dropzone"), $("workspace")].forEach((z) => { z?.addEventListener("dragover", (e) => { e.preventDefault(); toggleCls("dropzone", "is-dragover", true); }); z?.addEventListener("dragleave", () => toggleCls("dropzone", "is-dragover", false)); z?.addEventListener("drop", (e) => { e.preventDefault(); toggleCls("dropzone", "is-dragover", false); if (e.dataTransfer?.files.length) handleFiles(e.dataTransfer.files); }); });
 
@@ -305,7 +279,7 @@
 
   function exportSitaraBackup() {
     const pal = PALETTES.find((p) => p.id === state.palette) || PALETTES[0], now = Date.now(), toJson = (tr) => ({ id: tr.id, title: tr.title, artist: tr.artist, album: tr.album || "", durationMs: Math.round((tr.durationSec || 0) * 1000), artworkColors: [16395592, 4854316] });
-    const doc = { format: "sitara-backup", schemaVersion: 2, appVersion: "7.0.0-web", createdAt: now, liked: [...state.likedIds].map((id) => ({ track: toJson(getTrackById(id)), likedAt: now })), playlists: state.playlists.map((pl) => ({ name: pl.name, createdAt: now, updatedAt: now, songs: pl.trackIds.map((id) => ({ track: toJson(getTrackById(id)), addedAt: now })) })), history: state.history.map((h) => ({ track: toJson(getTrackById(h.trackId)), playedAt: h.playedAt, listenedMs: 30000 })), settings: { dark_mode: state.theme === "light" ? "LIGHT" : "DARK", pure_black: String(state.material === "oled"), accent: pal.accent, surface_tone: pal.tone, equaliser_on: String(state.eqEnabled), equaliser_bands: state.eqBands.join(","), equaliser_preamp: String(state.eqPreamp), lyrics_offset_ms: String(state.lyricsOffsetMs) } };
+    const doc = { format: "sitara-backup", schemaVersion: 2, appVersion: "8.0.0-web", createdAt: now, liked: [...state.likedIds].map((id) => ({ track: toJson(getTrackById(id)), likedAt: now })), playlists: state.playlists.map((pl) => ({ name: pl.name, createdAt: now, updatedAt: now, songs: pl.trackIds.map((id) => ({ track: toJson(getTrackById(id)), addedAt: now })) })), history: state.history.map((h) => ({ track: toJson(getTrackById(h.trackId)), playedAt: h.playedAt, listenedMs: 30000 })), settings: { dark_mode: state.theme === "light" ? "LIGHT" : "DARK", pure_black: String(state.material === "oled"), accent: pal.accent, surface_tone: pal.tone, equaliser_on: String(state.eqEnabled), equaliser_bands: state.eqBands.join(","), equaliser_preamp: String(state.eqPreamp), lyrics_offset_ms: String(state.lyricsOffsetMs) } };
     const url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" })); el("a", { href: url, download: `sitara-backup-${new Date().toISOString().slice(0, 10)}.json` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000); setText("backup-status", `Exported ${doc.liked.length} likes and ${doc.playlists.length} playlists.`);
   }
@@ -351,15 +325,13 @@
     } catch (err) { setText("connect-status", `Connect failed (${err.message}).`); }
   });
 
-  /* ---- Signal Path, Poster, Taste DNA, Drawer, Sing & DJ, Theme ---- */
   function renderSignalPathModal() {
     const tr = currentTrack(), sr = dsp.ctx ? dsp.ctx.sampleRate : 48000, pure = state.pureBypass, m = dspEngine?.metrics() || [0, 0, 0, 0, -18, 0];
     const cam = (dspEngine && dspEngine.bpm() > 0 ? dspEngine.camelot_key() : tr.camelot) || "8A", backend = core?.getBackend() === "wasm-web" ? L("Rust WASM SIMD128", "রাস্ট WASM SIMD128") : L("Pure-JS Parity", "JS প্যারিটি");
     setText("signal-modal-telemetry", `${backend} · ${sr.toLocaleString()} Hz · ${(m[4] || -18).toFixed(1)} LUFS · ${cam}`);
     setChk("toggle-pure-bypass", pure); ["pure-bypass-bar", "signal-verdict", "photon-bus"].forEach((id) => toggleCls(id, "is-pure", pure));
     setText("signal-verdict-text", pure ? L(`Pure Direct path: ${tr.formatLabel || "OPUS 160K"} routed straight to output.`, `পিওর ডাইরেক্ট পথ: ${tr.formatLabel || "OPUS 160K"} সরাসরি আউটপুটে যাচ্ছে।`) : L(`Studio DSP active: 32-bit float chain at ${sr.toLocaleString()} Hz.`, `স্টুডিও DSP সক্রিয়: ${sr.toLocaleString()} Hz-এ ৩২-বিট ফ্লোট চেইন।`));
-    const preset = EQ_PRESETS.find((p) => p.id === state.eqPresetId), singXf = state.vocalCut > 0 || state.crossfeed !== "off", ae = getAutoEq(state.autoEqId);
-    const stOn = L("ACTIVE", "সক্রিয়"), stOff = L("BYPASSED", "বন্ধ"), stPure = L("PURE", "পিওর"), byp = L("Bypassed", "বাইপাসড");
+    const preset = EQ_PRESETS.find((p) => p.id === state.eqPresetId), singXf = state.vocalCut > 0 || state.crossfeed !== "off", ae = getAutoEq(state.autoEqId), stOn = L("ACTIVE", "সক্রিয়"), stOff = L("BYPASSED", "বন্ধ"), stPure = L("PURE", "পিওর"), byp = L("Bypassed", "বাইপাসড");
     renderSignalList("signal-nodes", [
       [L("1. Source stream", "১. সোর্স স্ট্রিম"), `${tr.title} · ${tr.codecDetail || "32-bit Float"}`, tr.formatLabel || "OPUS 160K", pure ? "pure" : "active"],
       [L("2. AutoEQ target", "২. AutoEQ টার্গেট"), pure ? byp : ae.id === "off" ? L("Off (Direct response)", "বন্ধ") : ae.label, pure || ae.id === "off" ? stOff : stOn, pure || ae.id === "off" ? "bypassed" : "active"],
@@ -369,10 +341,9 @@
       [L("6. Audio destination", "৬. অডিও আউটপুট"), `${sr.toLocaleString()} Hz · ${(dspEngine?.true_peak_db() ?? -1.2).toFixed(1)} dB · ${cam}`, pure ? stPure : stOn, pure ? "pure" : "active"],
     ]);
   }
-  const openSignalPathModal = () => openModal("signal-modal", renderSignalPathModal), setPureBypass = (on) => { state.pureBypass = Boolean(on); applyDspSettings(); savePersistedState(); };
+  const openSignalPathModal = () => openModal("signal-modal", renderSignalPathModal), setPureBypass = (on) => { state.pureBypass = Boolean(on); commitDsp(); };
 
-  const posterState = { style: "glass", ratio: "4:5", selectedIndices: [0, 1], showRom: true, coverImg: null };
-  const getActiveLyricIndex = (tr) => (tr?.lyrics?.length && core ? Math.max(0, core.findActiveLyricIndex(tr.lyrics, state.positionSec + state.lyricsOffsetMs / 1000)) : 0);
+  const posterState = { style: "glass", ratio: "4:5", selectedIndices: [0, 1], showRom: true, coverImg: null }, getActiveLyricIndex = (tr) => (tr?.lyrics?.length && core ? Math.max(0, core.findActiveLyricIndex(tr.lyrics, state.positionSec + state.lyricsOffsetMs / 1000)) : 0);
   function buildPosterPayload() {
     const tr = currentTrack(), lyrics = tr.lyrics?.length ? tr.lyrics : [{ t: 0, text: `${tr.title} · ${tr.artist}`, rom: "" }];
     const chosen = posterState.selectedIndices.filter((i) => i >= 0 && i < lyrics.length).sort((a, b) => a - b).slice(0, 4).map((i) => ({ text: lyrics[i].text, rom: trackHasNonLatin(tr) ? (lyrics[i].rom || transliterateText(lyrics[i].text)) : "" }));
@@ -413,13 +384,8 @@
     if (v === "eq") drawEqCurve();
   }
   $$("[data-view]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
-  setDrawerOpen(state.drawerOpen);
-  let lastWide = window.innerWidth > 1120;
-  window.addEventListener("resize", () => {
-    shaderEngine?.resize(); const wide = window.innerWidth > 1120;
-    if (wide !== lastWide) { lastWide = wide; if (state.view === "eq" || state.view === "connect") setDrawerOpen(false); else setDrawerOpen(wide ? state.drawerPrefWide : false); }
-    if (state.view === "eq") drawEqCurve(); loop.wake();
-  });
+  setDrawerOpen(state.drawerOpen); let lastWide = window.innerWidth > 1120;
+  window.addEventListener("resize", () => { shaderEngine?.resize(); const wide = window.innerWidth > 1120; if (wide !== lastWide) { lastWide = wide; setDrawerOpen(state.view === "eq" || state.view === "connect" ? false : (wide ? state.drawerPrefWide : false)); } if (state.view === "eq") drawEqCurve(); loop.wake(); });
 
   fillSelect("select-speed", [[0.75, "0.75x"], [0.85, "0.85x"], [1, "1.0x"], [1.25, "1.25x"], [1.5, "1.5x"]], 1);
   fillSelect("select-automix", [[0, "Off"], [4, "4 sec"], [6, "6 sec"], [8, "8 sec"]], state.automixSec);
@@ -429,12 +395,12 @@
 
   const syncLibTabs = renderSeg("library-tabs", [["all", "All tracks", "libAll"], ["liked", "Liked", "libLiked"], ["local", "Local files", "libLocal"], ["playlist", "Playlists", "libPlaylists"]], "lib-filter", "all", "tab", (f) => { state.libFilter = f; renderTrackLists(); renderPlaylistsSidebar(); });
   const syncVisBtns = renderSeg("vis-mode-seg", [["off", "Off", "visOff"], ["orbital", "Orbital", "visOrbital"], ["bars", "Spectrum", "visBars"]], "vis-mode", "off", "radio", (m) => { state.visMode = m; toggleCls("studio-visualizer", "is-active", m !== "off"); if (m === "off" && visCtx) visCtx.clearRect(0, 0, visCanvas.width, visCanvas.height); loop.wake(); });
-  const syncThemeBtns = renderSeg("theme-seg", [["dark", "Carbon Dark", "themeDark"], ["light", "Archival Paper", "themeLight"]], "set-theme", state.theme, "radio", (t) => { state.theme = t; savePersistedState(); applyTheme(); });
-  const syncMaterialBtns = renderSeg("material-seg", [["glass", "Optical Glass", "matGlass"], ["minimal", "Studio Minimal", "matMinimal"], ["oled", "Pure OLED", "matOled"]], "set-material", state.material, "radio", (m) => { state.material = m; savePersistedState(); applyTheme(); });
-  const syncLangBtns = renderSeg("lang-seg", [["en", "English"], ["bn", "বাংলা", 0, "bn"]], "set-lang", state.lang, "radio", (l) => { state.lang = l; savePersistedState(); applyTheme(); });
+  const syncThemeBtns = renderSeg("theme-seg", [["dark", "Carbon Dark", "themeDark"], ["light", "Archival Paper", "themeLight"]], "set-theme", state.theme, "radio", (t) => setLook("theme", t));
+  const syncMaterialBtns = renderSeg("material-seg", [["glass", "Optical Glass", "matGlass"], ["minimal", "Studio Minimal", "matMinimal"], ["oled", "Pure OLED", "matOled"]], "set-material", state.material, "radio", (m) => setLook("material", m));
+  const syncLangBtns = renderSeg("lang-seg", [["en", "English"], ["bn", "বাংলা", 0, "bn"]], "set-lang", state.lang, "radio", (l) => setLook("lang", l));
   const applyDrawerTab = (tab) => { state.drawerTab = tab; closeAllPopovers(); ["lyrics", "queue", "sing"].forEach((id) => setHidden(`dpanel-${id}`, id !== tab)); setHidden("lyrics-more-anchor", tab !== "lyrics"); if (tab === "sing") renderSingPanel(); };
   const syncDrawerTabs = renderSeg("drawer-tabs-seg", [["lyrics", "Lyrics", "tabLyrics"], ["queue", "Up next", "tabQueue"], ["sing", "Sing & DJ", "tabSing"]], "drawer-tab", "lyrics", "tab", applyDrawerTab), setDrawerTab = (t) => { syncDrawerTabs(t); applyDrawerTab(t); };
-  const syncCrossfeedBtns = renderSeg("crossfeed-seg", [["off", "Off", "xfOff"], ["natural", "Natural", "xfNatural"], ["studio", "Studio", "xfStudio"], ["open", "Open", "xfOpen"]], "crossfeed", state.crossfeed, "radio", (c) => { state.crossfeed = c; savePersistedState(); applyDspSettings(); renderSingPanel(); });
+  const syncCrossfeedBtns = renderSeg("crossfeed-seg", [["off", "Off", "xfOff"], ["natural", "Natural", "xfNatural"], ["studio", "Studio", "xfStudio"], ["open", "Open", "xfOpen"]], "crossfeed", state.crossfeed, "radio", (c) => { state.crossfeed = c; commitDsp(); renderSingPanel(); });
   renderSeg("poster-style-picker", [["glass", "Liquid Glass"], ["vinyl", "Vinyl"], ["editorial", "Editorial"], ["neon", "Neon mesh"]], "poster-style", "glass", "radio", (v) => { posterState.style = v; refreshPosterPreview(); });
   renderSeg("poster-ratio-picker", [["4:5", "4:5 Feed"], ["9:16", "9:16 Story"]], "poster-ratio", "4:5", "radio", (v) => { posterState.ratio = v; refreshPosterPreview(); });
   $$("[data-i18n]").forEach((n) => { EN_I18N[n.dataset.i18n] ||= n.textContent; });
@@ -446,8 +412,8 @@
   }
   function renderSingPanel() {
     const tr = currentTrack(), cam = tr.camelot || "8A", tail = state.queue.slice(state.currentIdx + 1).map(getTrackById);
-    setText("sing-vocal-val", `${state.vocalCut}%`); setVal("sing-vocal-slider", state.vocalCut);
-    setText("crossfeed-val", state.crossfeed[0].toUpperCase() + state.crossfeed.slice(1)); syncCrossfeedBtns(state.crossfeed); syncAbLoopUI(); setText("sing-camelot-badge", `${cam} · ${tr.bpm || 118} BPM`);
+    setText("sing-vocal-val", `${state.vocalCut}%`); setVal("sing-vocal-slider", state.vocalCut); setText("crossfeed-val", state.crossfeed[0].toUpperCase() + state.crossfeed.slice(1));
+    syncCrossfeedBtns(state.crossfeed); syncAbLoopUI(); setText("sing-camelot-badge", `${cam} · ${tr.bpm || 118} BPM`);
     $("sing-harmonic-list")?.replaceChildren(...(tail.length ? tail.slice(0, 5).map((nt) => { const d = camelotDistance(cam, nt.camelot || "8A"); return el("div", { class: "harmonic-row" }, el("span", { text: nt.title }), el("span", { class: "harmonic-badge tabular", text: `${nt.camelot || "8A"} · ${d <= 1 ? "Match" : `Δ${d}`}` })); }) : [el("p", { class: "panel-note", text: "Queue another track for harmonic match." })]));
   }
   function applyTheme() {
@@ -455,18 +421,17 @@
     shaderEngine?.setLightMode(state.theme === "light"); shaderEngine?.setAmoled(state.material === "oled"); S.applyTrackAtmosphere(currentTrack(), shaderEngine, true);
     $("meta-theme-color")?.setAttribute("content", state.material === "oled" && state.theme !== "light" ? "#000000" : state.theme === "light" ? "#F6F5F2" : "#08080A");
     syncThemeBtns(state.theme); syncMaterialBtns(state.material); syncLangBtns(state.lang); $$("[data-i18n]").forEach((n) => { n.textContent = tStr(n.dataset.i18n); });
-    $("studio-palettes")?.replaceChildren(...PALETTES.map((p) => el("button", { type: "button", class: `pal-choice${p.id === state.palette ? " is-active" : ""}`, attrs: { role: "radio", "aria-checked": p.id === state.palette }, onClick: () => { state.palette = p.id; savePersistedState(); applyTheme(); } }, el("span", { class: "pal-dot", style: { background: p.swatch } }), el("span", { text: L(p.en, p.bn) }))));
+    $("studio-palettes")?.replaceChildren(...PALETTES.map((p) => el("button", { type: "button", class: `pal-choice${p.id === state.palette ? " is-active" : ""}`, attrs: { role: "radio", "aria-checked": p.id === state.palette }, onClick: () => setLook("palette", p.id) }, el("span", { class: "pal-dot", style: { background: p.swatch } }), el("span", { text: L(p.en, p.bn) }))));
     fillSelect("eq-preset-select", [...EQ_PRESETS.map((p) => [p.id, L(p.en, p.bn)]), ["custom", L("Custom", "কাস্টম")]], state.eqPresetId);
     renderAlbumShelf(); renderTrackLists(); renderSingPanel(); if (!$("signal-modal")?.hidden) renderSignalPathModal(); setView(state.view); drawEqCurve(); loop.wake();
   }
-
   function updateNowPlayingUI() {
     const tr = currentTrack(), liked = state.likedIds.has(tr.id), sub = `${tr.artist} · ${tr.album}`, cUrl = coverSrc(tr), hasImg = Boolean(cUrl), lb = $("btn-stage-like");
     ["now-title", "dock-title", "cinema-title", "home-hero-title"].forEach((id) => setText(id, tr.title));
     setText("now-artist", sub); setText("home-hero-sub", sub); setText("dock-artist", tr.artist); setText("cinema-artist", sub); setText("cinema-caption", sub);
     if (lb) { lb.setAttribute("aria-pressed", String(liked)); lb.setAttribute("aria-label", liked ? "Unlike" : "Like"); }
     [["stage-cover-img", "stage-cover-canvas"], ["cinema-cover-img", "cinema-cover-canvas"]].forEach(([iId, cId]) => { const im = $(iId); if (im) { if (hasImg) im.src = cUrl; im.hidden = !hasImg; } setHidden(cId, hasImg); });
-    if (hasImg) { if ($("home-hero-art")) $("home-hero-art").src = cUrl; if ($("home-hero-bg")) $("home-hero-bg").src = cUrl; }
+    if (hasImg) ["home-hero-art", "home-hero-bg"].forEach((id) => { if ($(id)) $(id).src = cUrl; });
     if ($("dock-thumb")) $("dock-thumb").style.backgroundImage = coverBg(tr);
     if (!hasImg) { drawCover(coverCanvas, coverCtx, tr, 0); drawCover(cinemaCoverCanvas, cinemaCoverCtx, tr, 0); }
     renderSponsorBands(["stage-mobile-sb-layer", "dock-sb-layer", "cinema-sb-layer"], tr.sponsorSegments, tr.durationSec, state.sponsorBlockEnabled);
@@ -477,18 +442,18 @@
 
   const lyricsSlots = [{ id: "drawer-lyrics-list", cls: "d-lyric", host: null, rows: [], lastActive: -1 }, { id: "cinema-lines", cls: "c-line", host: null, rows: [], lastActive: -1 }]; let lastInlineKey = "";
   function renderLyricsUI() {
-    const tr = currentTrack(), hasNonLatin = trackHasNonLatin(tr);
-    setText("lyrics-status", tr.lyricsSource || "No lyrics"); setHidden("lyrics-translit-row", !hasNonLatin); setChk("lyrics-translit", hasNonLatin ? state.showTranslit : false); lastInlineKey = "";
+    const tr = currentTrack(), hasNL = trackHasNonLatin(tr);
+    setText("lyrics-status", tr.lyricsSource || "No lyrics"); setHidden("lyrics-translit-row", !hasNL); setChk("lyrics-translit", hasNL ? state.showTranslit : false); lastInlineKey = "";
     if (tr.lyrics?.length && core) core.attachLyricsIndex(tr.lyrics);
-    for (const slot of lyricsSlots) { slot.host = $(slot.id); S.buildLyricRows(slot, tr, slot.cls, hasNonLatin && state.showTranslit, transliterateText, (ln) => seekTo(Math.max(0, ln.t - state.lyricsOffsetMs / 1000 + 0.05)), "Fetch LRCLIB or drop an .lrc/.ttml file."); }
+    for (const slot of lyricsSlots) { slot.host = $(slot.id); S.buildLyricRows(slot, tr, slot.cls, hasNL && state.showTranslit, transliterateText, (ln) => seekTo(Math.max(0, ln.t - state.lyricsOffsetMs / 1000 + 0.05)), "Fetch LRCLIB or drop an .lrc/.ttml file."); }
     highlightActiveLyrics(true);
   }
   function highlightActiveLyrics(immediate = false) {
     const tr = currentTrack(); if (!tr.lyrics?.length) { setText("inline-lyric-text", "Drop an .lrc/.ttml file or fetch LRCLIB"); return setHidden("inline-lyric-rom", true); }
-    const hasNonLatin = trackHasNonLatin(tr);
+    const hasNL = trackHasNonLatin(tr);
     S.stepLyricSlots(lyricsSlots, tr, state.positionSec + state.lyricsOffsetMs / 1000, immediate, 0.38, -1, 0.06, (ai, c) => {
       const key = `${tr.id}:${ai}:${state.showTranslit ? 1 : 0}`; if (key === lastInlineKey) return;
-      lastInlineKey = key; const rom = hasNonLatin && state.showTranslit ? (c.rom || transliterateText(c.text)) : "";
+      lastInlineKey = key; const rom = hasNL && state.showTranslit ? (c.rom || transliterateText(c.text)) : "";
       setText("inline-lyric-text", c.text); if (rom) { setText("inline-lyric-rom", rom); setHidden("inline-lyric-rom", false); } else setHidden("inline-lyric-rom", true);
     });
   }
@@ -503,13 +468,18 @@
     const shelf = $("stage-album-shelf"); if (!shelf) return;
     const seen = new Set(), albums = state.tracks.filter((tr) => { const k = `${tr.album}::${tr.artist}`; return !seen.has(k) && seen.add(k); });
     setText("album-shelf-count", L(`${albums.length} releases`, `${albums.length}টি অ্যালবাম`));
-    shelf.replaceChildren(...albums.map((tr) => buildAlbumCard(tr, "album-card", { lazy: true, current: tr.album === currentTrack().album, onClick: () => playTrackById(tr.id, true) })));
+    shelf.replaceChildren(...albums.map((tr) => buildAlbumCard(tr, "album-card", { lazy: true, current: tr.album === currentTrack().album, dataset: { album: tr.album || "" }, onClick: () => playTrackById(tr.id, true) })));
+  }
+  function syncTrackRowStates() {
+    const cur = currentTrack(), curId = cur.id, curAlb = cur.album || "";
+    $$("#stage-album-shelf .album-card").forEach((c) => c.classList.toggle("is-current", (c.dataset.album || "") === curAlb));
+    $$("#stage-track-list .track-row, #library-track-list .track-row").forEach((row) => { const tid = row.dataset.trackId; row.classList.toggle("is-current", tid === curId); row.querySelector("[data-like-btn]")?.setAttribute("aria-pressed", String(state.likedIds.has(tid))); });
   }
   function buildTrackRow(tr) {
     const liked = state.likedIds.has(tr.id), cUrl = coverSrc(tr), art = el("div", { class: "track-row__art" }, cUrl ? el("img", { src: cUrl, alt: "" }) : null);
     if (!cUrl) art.style.backgroundImage = coverBg(tr);
     const addBtn = el("button", { type: "button", class: "row-icon-btn", html: PLUS_SVG, attrs: { "aria-label": L(`Add ${tr.title} to playlist`, `${tr.title} প্লেলিস্টে যোগ করুন`) }, onClick: (e) => { e.stopPropagation(); addTrackToActivePlaylist(tr.id); addBtn.classList.add("is-done"); addBtn.innerHTML = CHECK_SVG; setTimeout(() => { addBtn.classList.remove("is-done"); addBtn.innerHTML = PLUS_SVG; }, 1100); } });
-    return el("div", { class: `track-row${currentTrack().id === tr.id ? " is-current" : ""}`, onClick: () => playTrackById(tr.id, true) }, art, el("div", { class: "track-row__info" }, el("div", { class: "track-row__title", text: tr.title }), el("div", { class: "track-row__sub", text: `${tr.artist} · ${tr.album}` })), el("span", { class: "track-row__dur mono", text: tr.durationSec ? formatTime(tr.durationSec) : "--:--" }), el("div", { class: "track-row__actions" }, el("button", { type: "button", class: "row-icon-btn", html: HEART_SVG, attrs: { "aria-pressed": liked, "aria-label": liked ? L(`Unlike ${tr.title}`, `${tr.title} পছন্দ থেকে সরান`) : L(`Like ${tr.title}`, `${tr.title} পছন্দ করুন`) }, onClick: (e) => { e.stopPropagation(); toggleLike(tr.id); } }), addBtn));
+    return el("div", { class: `track-row${currentTrack().id === tr.id ? " is-current" : ""}`, dataset: { trackId: tr.id }, onClick: () => playTrackById(tr.id, true) }, art, el("div", { class: "track-row__info" }, el("div", { class: "track-row__title", text: tr.title }), el("div", { class: "track-row__sub", text: `${tr.artist} · ${tr.album}` })), el("span", { class: "track-row__dur mono", text: tr.durationSec ? formatTime(tr.durationSec) : "--:--" }), el("div", { class: "track-row__actions" }, el("button", { type: "button", class: "row-icon-btn", html: HEART_SVG, dataset: { likeBtn: "1" }, attrs: { "aria-pressed": liked, "aria-label": liked ? L(`Unlike ${tr.title}`, `${tr.title} পছন্দ থেকে সরান`) : L(`Like ${tr.title}`, `${tr.title} পছন্দ করুন`) }, onClick: (e) => { e.stopPropagation(); toggleLike(tr.id); } }), addBtn));
   }
   function renderTrackLists(libOnly = false) {
     if (!libOnly) $("stage-track-list")?.replaceChildren(...state.tracks.map(buildTrackRow));
@@ -524,28 +494,24 @@
     lh.replaceChildren(...(list.length ? list.map(buildTrackRow) : [el("p", { class: "panel-note", text: "No matching tracks yet." })]));
   }
   const renderPlaylistsSidebar = () => $("sidebar-playlists")?.replaceChildren(...state.playlists.map((pl) => el("li", null, el("button", { type: "button", class: pl.id === state.activePlaylistId && state.libFilter === "playlist" ? "is-active" : "", onClick: () => { state.activePlaylistId = pl.id; state.libFilter = "playlist"; setView("library"); syncLibTabs("playlist"); renderTrackLists(); renderPlaylistsSidebar(); } }, el("span", { text: pl.name }), el("span", { class: "playlist-nav__count", text: String(pl.trackIds.length) })))));
-  const toggleLike = (id) => { if (state.connect.active) return sendCmd("toggle_like"); if (state.likedIds.has(id)) state.likedIds.delete(id); else state.likedIds.add(id); savePersistedState(); updateNowPlayingUI(); renderTrackLists(); };
+  const toggleLike = (id) => { if (state.connect.active) return sendCmd("toggle_like"); if (state.likedIds.has(id)) state.likedIds.delete(id); else state.likedIds.add(id); savePersistedState(); updateNowPlayingUI(); if (state.libFilter === "liked") renderTrackLists(true); else syncTrackRowStates(); };
 
-  const applyEqPreset = (p) => { state.eqEnabled = true; state.eqPresetId = p.id; state.eqBands = [...p.bands]; state.eqPreamp = -Math.max(0, ...p.bands); syncEqUI(); applyDspSettings(); savePersistedState(); };
-  buildEqBands("eq-faders", { col: "eq-fader-col", db: "eq-fader-db tabular", dbId: "eq-db", wrap: "eq-fader-wrap", inId: "eq-slider", hz: "eq-fader-hz tabular" }, state.eqBands, (i, v) => { state.eqEnabled = true; state.eqPresetId = "custom"; state.eqBands[i] = v; syncEqUI(); applyDspSettings(); savePersistedState(); });
+  const applyEqPreset = (p) => { state.eqEnabled = true; state.eqPresetId = p.id; state.eqBands = [...p.bands]; state.eqPreamp = -Math.max(0, ...p.bands); commitDsp(true); };
+  buildEqBands("eq-faders", { col: "eq-fader-col", db: "eq-fader-db tabular", dbId: "eq-db", wrap: "eq-fader-wrap", inId: "eq-slider", hz: "eq-fader-hz tabular" }, state.eqBands, (i, v) => { state.eqEnabled = true; state.eqPresetId = "custom"; state.eqBands[i] = v; commitDsp(true); });
   function syncEqUI() {
     [["eq-enabled", state.eqEnabled], ["dsp-spatial", state.spatialEnabled], ["dsp-warmth", state.warmthEnabled], ["eq-limiter", state.eqLimiter], ["eq-pure-toggle", state.pureBypass], ["toggle-sponsorblock", state.sponsorBlockEnabled]].forEach(([id, v]) => setChk(id, v));
     setVal("eq-preset-select", state.eqPresetId); setVal("eq-autoeq", state.autoEqId); setVal("eq-preamp-slider", state.eqPreamp); setText("eq-preamp-val", `${state.eqPreamp > 0 ? "+" : ""}${state.eqPreamp} dB`);
-    state.eqBands.forEach((v, i) => { setVal(`eq-slider-${i}`, v); setText(`eq-db-${i}`, v > 0 ? `+${v}` : String(v)); });
-    drawEqCurve();
+    state.eqBands.forEach((v, i) => { setVal(`eq-slider-${i}`, v); setText(`eq-db-${i}`, v > 0 ? `+${v}` : String(v)); }); drawEqCurve();
   }
   const drawEqCurve = () => drawLogEqCurve($("eq-curve-canvas"), combineEqBands(state.eqBands, state.autoEqId, false), state.pureBypass || !state.eqEnabled);
 
-  /* ---- Cinema Mode, Command Palette & Wiring ---- */
   const cmdModal = $("cmd-modal"), cmdInput = $("cmd-input"), cmdResults = $("cmd-results"), cinemaOverlay = $("cinema-overlay"); let cinemaHudTimer = null, cmdList = [], cmdFocusIdx = 0;
   const wakeCinemaHud = () => { if (!cinemaOverlay || cinemaOverlay.hidden) return; cinemaOverlay.classList.remove("is-hud-hidden"); if (cinemaHudTimer) clearTimeout(cinemaHudTimer); cinemaHudTimer = setTimeout(() => { if (cinemaOverlay && !cinemaOverlay.hidden) cinemaOverlay.classList.add("is-hud-hidden"); }, 5000); };
   function toggleCinema(force) { if (!cinemaOverlay) return; closeAllPopovers(); const open = typeof force === "boolean" ? force : cinemaOverlay.hidden; cinemaOverlay.hidden = !open; document.body.classList.toggle("is-cinema", open); shaderEngine?.setCinema(open); toggleCls("dock-btn-cinema", "is-active", open); if (open) { closeAllModals(); highlightActiveLyrics(true); wakeCinemaHud(); } else if (cinemaHudTimer) { clearTimeout(cinemaHudTimer); cinemaHudTimer = null; cinemaOverlay.classList.remove("is-hud-hidden"); } loop.wake(); }
   if (cinemaOverlay) ["mousemove", "mousedown", "touchstart", "keydown"].forEach((ev) => cinemaOverlay.addEventListener(ev, wakeCinemaHud, { passive: true }));
-
-  const buildCommands = () => [[state.isPlaying ? "Pause" : "Play", "Playback", togglePlay], ["Next track", "Playback", () => playNext(false)], ["Previous track", "Playback", playPrev], ["Go to Home", "View", () => setView("home")], ["Go to Now Playing", "View", () => setView("stage")], ["Go to Library", "View", () => setView("library")], ["Go to Equalizer & DSP", "View", () => setView("eq")], ["Go to Settings", "View", () => setView("connect")], ["Open Smart TV Mode", "View", () => { window.location.href = "../tv/"; }], ["Signal Path", "Audio", openSignalPathModal], [state.pureBypass ? "Disable Pure Direct" : "Enable Pure Direct Bypass", "Audio", () => setPureBypass(!state.pureBypass)], ["Sing & DJ Drawer", "Audio", () => { setDrawerOpen(true, true); setDrawerTab("sing"); }], ["Lyrics Poster Studio", "Studio", openPosterModal], ["Taste DNA Replay", "Replay", openTasteDnaModal], ["Cinema Mode", "View", () => toggleCinema(true)], [state.theme === "dark" ? "Archival Paper Light" : "Carbon Dark", "Theme", () => { state.theme = state.theme === "dark" ? "light" : "dark"; savePersistedState(); applyTheme(); }], ["Language: English", "Language", () => { state.lang = "en"; savePersistedState(); applyTheme(); }], ["Language: বাংলা (Bangla)", "Language", () => { state.lang = "bn"; savePersistedState(); applyTheme(); }], ...["glass", "minimal", "oled"].map((m) => [`Material: ${m}`, "Material", () => { state.material = m; savePersistedState(); applyTheme(); }]), ...state.tracks.map((tr) => [`Play ${tr.title}`, "Track", () => playTrackById(tr.id)]), ...PALETTES.map((p) => [`Palette: ${p.en}`, "Palette", () => { state.palette = p.id; savePersistedState(); applyTheme(); }])].map(([label, kind, run]) => ({ label, kind, run }));
+  const buildCommands = () => [[state.isPlaying ? "Pause" : "Play", "Playback", togglePlay], ["Next track", "Playback", () => playNext(false)], ["Previous track", "Playback", playPrev], ["Go to Home", "View", () => setView("home")], ["Go to Now Playing", "View", () => setView("stage")], ["Go to Library", "View", () => setView("library")], ["Go to Equalizer & DSP", "View", () => setView("eq")], ["Go to Settings", "View", () => setView("connect")], ["Open Smart TV Mode", "View", () => { window.location.href = "../tv/"; }], ["Signal Path", "Audio", openSignalPathModal], [state.pureBypass ? "Disable Pure Direct" : "Enable Pure Direct Bypass", "Audio", () => setPureBypass(!state.pureBypass)], ["Sing & DJ Drawer", "Audio", () => { setDrawerOpen(true, true); setDrawerTab("sing"); }], ["Lyrics Poster Studio", "Studio", openPosterModal], ["Taste DNA Replay", "Replay", openTasteDnaModal], ["Cinema Mode", "View", () => toggleCinema(true)], [state.theme === "dark" ? "Archival Paper Light" : "Carbon Dark", "Theme", () => setLook("theme", state.theme === "dark" ? "light" : "dark")], ["Language: English", "Language", () => setLook("lang", "en")], ["Language: বাংলা (Bangla)", "Language", () => setLook("lang", "bn")], ...["glass", "minimal", "oled"].map((m) => [`Material: ${m}`, "Material", () => setLook("material", m)]), ...state.tracks.map((tr) => [`Play ${tr.title}`, "Track", () => playTrackById(tr.id)]), ...PALETTES.map((p) => [`Palette: ${p.en}`, "Palette", () => setLook("palette", p.id)])].map(([label, kind, run]) => ({ label, kind, run }));
   function renderCmdResults(q) {
-    if (!cmdResults) return;
-    const raw = (q || "").trim(), ql = raw.toLowerCase(); let trackHits = [], benchTxt = `${state.tracks.length} indexed · ${core?.getBackend?.() || "js"}`;
+    if (!cmdResults) return; const raw = (q || "").trim(), ql = raw.toLowerCase(); let trackHits = [], benchTxt = `${state.tracks.length} indexed · ${core?.getBackend?.() || "js"}`;
     if (ql && core?.searchIndex) { if (!trackSearchIndex || trackSearchIndex.len !== state.tracks.length) rebuildTrackSearchIndex(); const res = core.searchIndex(trackSearchIndex, raw, 6); trackHits = res.items.map((tr) => ({ label: `Play ${tr.title} (${tr.artist})`, kind: tr.album || "Track", run: () => playTrackById(tr.id, true) })); benchTxt = `${res.elapsedUs.toFixed(0)} us · ${res.backend}`; }
     setText("cmd-bench-badge", benchTxt);
     cmdList = [...trackHits, ...buildCommands().filter((it) => (!ql || it.label.toLowerCase().includes(ql) || it.kind.toLowerCase().includes(ql)) && !(trackHits.length && it.kind === "Track"))]; cmdFocusIdx = 0;
@@ -566,7 +532,6 @@
 
   const setLyricsOffset = (ms) => { state.lyricsOffsetMs = Math.max(-5000, Math.min(5000, ms)); setText("offset-reset", `${state.lyricsOffsetMs >= 0 ? "+" : ""}${(state.lyricsOffsetMs / 1000).toFixed(1)}s`); savePersistedState(); highlightActiveLyrics(); };
   const syncVolumeUI = () => { const eff = state.muted ? 0 : state.volume; setVal("dock-volume", Math.round(eff * 100)); $("dock-vol-track")?.style.setProperty("--progress", eff.toFixed(3)); }; syncVolumeUI();
-  const mapIds = (ids, fn) => ids.map((id) => [id, fn]);
 
   bindClicks([
     ...mapIds(["btn-cmd-open", "btn-mobile-cmd"], openCmdPalette), ...mapIds(["btn-cinema", "btn-stage-cinema", "dock-btn-cinema"], () => toggleCinema(true)),
@@ -600,23 +565,23 @@
     ["select-automix", (t) => { state.automixSec = Number(t.value) || 0; savePersistedState(); syncAutomixUI(); updateSignalIndicators(); }],
     ...mapIds(["toggle-pure-bypass", "eq-pure-toggle"], (t) => setPureBypass(t.checked)),
     ["eq-preset-select", (t) => { const p = EQ_PRESETS.find((x) => x.id === t.value); if (p) applyEqPreset(p); }],
-    ["eq-autoeq", (t) => { state.autoEqId = String(t.value || "off"); savePersistedState(); applyDspSettings(); }],
+    ["eq-autoeq", (t) => { state.autoEqId = String(t.value || "off"); commitDsp(); }],
     ["toggle-sponsorblock", (t) => { state.sponsorBlockEnabled = t.checked; savePersistedState(); renderSponsorBands(["stage-mobile-sb-layer", "dock-sb-layer", "cinema-sb-layer"], currentTrack().sponsorSegments, currentTrack().durationSec, state.sponsorBlockEnabled); }],
     ["select-speed", (t) => { state.speed = Number(t.value) || 1; audioDecks.forEach((d) => { if (d) d.playbackRate = state.speed; }); applyDspSettings(); }],
     ["lyrics-translit", (t) => { state.showTranslit = t.checked; renderLyricsUI(); }], ["poster-show-rom", (t) => { posterState.showRom = t.checked; refreshPosterPreview(); }],
-    ...[["eq-enabled", "eqEnabled"], ["dsp-spatial", "spatialEnabled"], ["dsp-warmth", "warmthEnabled"], ["eq-limiter", "eqLimiter"]].map(([id, prop]) => [id, (t) => { state[prop] = t.checked; applyDspSettings(); savePersistedState(); }]),
+    ...[["eq-enabled", "eqEnabled"], ["dsp-spatial", "spatialEnabled"], ["dsp-warmth", "warmthEnabled"], ["eq-limiter", "eqLimiter"]].map(([id, prop]) => [id, (t) => { state[prop] = t.checked; commitDsp(); }]),
   ]);
   bindRanges([
     ...mapIds(["dock-scrubber", "cinema-scrubber", "stage-mobile-scrubber"], (t) => seekTo((Number(t.value) / 1000) * (currentTrack().durationSec || 1))),
     ["library-search", (t) => { state.libQuery = t.value; renderTrackLists(true); }],
-    ["eq-preamp-slider", (t) => { state.eqPreamp = Number(t.value); state.eqPresetId = "custom"; syncEqUI(); applyDspSettings(); savePersistedState(); }],
-    ["dock-volume", (t) => { state.volume = Number(t.value) / 100; state.muted = state.volume <= 0.001; syncVolumeUI(); applyDspSettings(); savePersistedState(); }],
-    ["sing-vocal-slider", (t) => { state.vocalCut = Number(t.value); applyDspSettings(); savePersistedState(); renderSingPanel(); }],
+    ["eq-preamp-slider", (t) => { state.eqPreamp = Number(t.value); state.eqPresetId = "custom"; commitDsp(true); }],
+    ["dock-volume", (t) => { state.volume = Number(t.value) / 100; state.muted = state.volume <= 0.001; syncVolumeUI(); commitDsp(); }],
+    ["sing-vocal-slider", (t) => { state.vocalCut = Number(t.value); commitDsp(); renderSingPanel(); }],
   ]);
 
   function drawAmbientVisualizer(timeSec, energy) {
     if (!visCtx || !visCanvas) return;
-    if (document.hidden || isReducedMotion() || state.visMode === "off" || state.material === "oled") { visCtx.clearRect(0, 0, visCanvas.width, visCanvas.height); return; }
+    if (document.hidden || isReducedMotion() || state.visMode === "off" || state.material === "oled") return visCtx.clearRect(0, 0, visCanvas.width, visCanvas.height);
     const w = visCanvas.width, h = visCanvas.height, bins = dsp.freqData; visCtx.clearRect(0, 0, w, h);
     if (state.visMode === "bars") { visCtx.fillStyle = "rgba(245,245,247,0.18)"; for (let i = 0, bw = (w - 630) / 48; i < 48; i += 1) { const bh = Math.max(12, (state.isPlaying && bins ? Math.max(0.06, bins[i % bins.length] / 255) : 0.08 + 0.04 * Math.sin(timeSec * 1.4 + i * 0.35)) * h * 0.42); visCtx.beginPath(); visCtx.roundRect(80 + i * (bw + 10), h - 48 - bh, bw, bh, bw * 0.5); visCtx.fill(); } return; }
     visCtx.save(); visCtx.translate(w * 0.5, h * 0.48); visCtx.rotate((-18 * Math.PI) / 180); const rx = Math.min(w * 0.36, 460) * (1 + energy * 0.06), ry = rx * 0.28;
@@ -643,10 +608,10 @@
   }
 
   const loop = createRenderLoop({
-    shouldAnimate: () => !isReducedMotion() && (state.material !== "oled" || state.visMode !== "off" || (state.isPlaying && !coverSrc(currentTrack()))),
+    shouldAnimate: () => !isReducedMotion() && (state.isPlaying || state.visMode !== "off" || Boolean(shaderEngine?.isTransitioning?.())),
     shouldTick: () => state.isPlaying || dsp.mix.active || state.sleepEndAt > 0,
     onStatic: () => { if (document.hidden) { dsp.lastTick = 0; return; } const tr = currentTrack(); visCtx?.clearRect(0, 0, visCanvas.width, visCanvas.height); shaderEngine?.render(performance.now(), 0, true); drawCover(coverCanvas, coverCtx, tr, 0); if (cinemaOverlay && !cinemaOverlay.hidden) drawCover(cinemaCoverCanvas, cinemaCoverCtx, tr, 0); },
-    onTick: (nowMs) => { stepPlayback(nowMs); },
+    onTick: (nowMs) => stepPlayback(nowMs),
     onFrame: (nowMs) => {
       const tr = stepPlayback(nowMs); let energy = 0;
       if (state.isPlaying && dsp.analyser && dsp.freqData) { dsp.analyser.getByteFrequencyData(dsp.freqData); for (let i = 0; i < 24; i += 1) energy += dsp.freqData[i]; energy /= 24 * 255; if (dspEngine && dsp.pcmBuf && dsp.analyser.getFloatTimeDomainData) { dsp.analyser.getFloatTimeDomainData(dsp.pcmBuf); dspEngine.feed_f32(dsp.pcmBuf, 1, dsp.ctx?.sampleRate || 48000); } }

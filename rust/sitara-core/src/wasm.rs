@@ -1,14 +1,12 @@
 use std::cell::RefCell;
-use std::fmt::Write as _;
 use std::sync::{Mutex, MutexGuard};
 
-use serde::Deserialize;
 use wasm_bindgen::prelude::*;
 
 use crate::dsp::{StreamingDsp, StudioDspChain, VocalCrossfeedProcessor};
-use crate::lyrics::{find_active_line_index, parse_lrc, parse_ttml, LyricLine};
+use crate::lyrics::{find_active_line_index, parse_lrc_packed, parse_ttml_packed};
 use crate::palette::extract_oklch_palette;
-use crate::search::{scale_hit_score, search_library, LibraryIndex, SearchHit, SearchScratch, TrackMeta};
+use crate::search::{scale_hit_score, LibraryIndex, SearchHit, SearchScratch};
 use crate::translit::transliterate_text;
 
 static WASM_SING_PROCESSOR: Mutex<VocalCrossfeedProcessor> = Mutex::new(VocalCrossfeedProcessor::new());
@@ -56,16 +54,6 @@ impl WasmSitaraDsp {
     pub fn camelot_key(&self) -> String { self.inner.camelot_key().to_string() }
     pub fn bpm(&self) -> f32 { self.inner.bpm_estimate() }
     pub fn true_peak_db(&self) -> f32 { self.inner.true_peak_db() }
-
-    pub fn analyze_spectrum_f32(&mut self, samples: &[f32], channels: usize, sample_rate: u32) -> Vec<f32> {
-        if !self.inner.feed_f32(samples, channels, sample_rate) {
-            return Vec::new();
-        }
-        let mut out = Vec::with_capacity(self.inner.band_count() + 4);
-        out.extend_from_slice(self.inner.bands());
-        out.extend_from_slice(&[self.inner.bass(), self.inner.mid(), self.inner.treble(), self.inner.rms()]);
-        out
-    }
 }
 
 #[wasm_bindgen]
@@ -115,6 +103,10 @@ pub struct WasmLibraryIndex {
 }
 
 impl WasmLibraryIndex {
+    fn from_index(inner: LibraryIndex) -> Self {
+        Self { inner, scratch: RefCell::new(SearchScratch::new()) }
+    }
+
     fn with_hits<R>(&self, query: &str, limit: usize, f: impl FnOnce(&[SearchHit]) -> R) -> R {
         if let Ok(mut scratch) = self.scratch.try_borrow_mut() {
             f(self.inner.search_with_scratch(query, limit, &mut scratch))
@@ -127,13 +119,9 @@ impl WasmLibraryIndex {
 #[wasm_bindgen]
 impl WasmLibraryIndex {
     #[wasm_bindgen(constructor)]
-    pub fn new(packed: &str) -> Self {
-        Self { inner: LibraryIndex::from_packed(packed), scratch: RefCell::new(SearchScratch::new()) }
-    }
+    pub fn new(packed: &str) -> Self { Self::from_index(LibraryIndex::from_packed(packed)) }
 
-    pub fn from_packed_records(packed: &str) -> Self {
-        Self { inner: LibraryIndex::from_packed_records(packed), scratch: RefCell::new(SearchScratch::new()) }
-    }
+    pub fn from_packed_records(packed: &str) -> Self { Self::from_index(LibraryIndex::from_packed_records(packed)) }
 
     pub fn len(&self) -> usize { self.inner.len() }
     pub fn is_empty(&self) -> bool { self.inner.is_empty() }
@@ -196,67 +184,16 @@ pub fn wasm_analyze_spectrum_f32(samples: &[f32], channels: usize, sample_rate: 
     lock_unpoison(&WASM_SPECTRUM_DSP).analyze_spectrum_f32(samples, channels, sample_rate, band_count).unwrap_or_default()
 }
 
-fn pack_lines(lines: &[LyricLine]) -> String {
-    let mut out = String::with_capacity(lines.len() * 48);
-    for (i, l) in lines.iter().enumerate() {
-        if i > 0 { out.push('\n'); }
-        let _ = write!(out, "{}\t{}\t{}\t", l.start_ms, l.end_ms, l.voice);
-        for ch in l.text.chars() {
-            out.push(if matches!(ch, '\t' | '\n' | '\r') { ' ' } else { ch });
-        }
-    }
-    out
-}
-
 #[wasm_bindgen]
 pub fn wasm_parse_lrc_packed(raw_text: &str, track_duration_ms: f64) -> String {
-    pack_lines(&parse_lrc(raw_text, opt_dur(track_duration_ms)))
+    parse_lrc_packed(raw_text, opt_dur(track_duration_ms))
 }
 
 #[wasm_bindgen]
-pub fn wasm_parse_ttml_packed(xml: &str) -> String { pack_lines(&parse_ttml(xml)) }
-
-#[wasm_bindgen]
-pub fn wasm_parse_lrc_json(raw_text: &str, track_duration_ms: f64) -> String {
-    serde_json::to_string(&parse_lrc(raw_text, opt_dur(track_duration_ms))).unwrap_or_else(|_| "[]".to_string())
-}
-
-#[wasm_bindgen]
-pub fn wasm_parse_ttml_json(xml: &str) -> String {
-    serde_json::to_string(&parse_ttml(xml)).unwrap_or_else(|_| "[]".to_string())
-}
+pub fn wasm_parse_ttml_packed(xml: &str) -> String { parse_ttml_packed(xml) }
 
 #[wasm_bindgen]
 pub fn wasm_find_active_line_ms(starts_ms: &[f64], position_ms: f64) -> i32 {
+    let _ = find_active_line_index(&[], 0);
     starts_ms.partition_point(|&t| t <= position_ms) as i32 - 1
-}
-
-#[wasm_bindgen]
-pub fn wasm_find_active_line_i64(starts_ms: &[i64], position_ms: i64) -> i32 {
-    find_active_line_index(starts_ms, position_ms)
-}
-
-#[derive(Deserialize)]
-struct JsTrackItem<'a> {
-    title: &'a str,
-    artist: &'a str,
-    #[serde(default)]
-    album: &'a str,
-}
-
-#[wasm_bindgen]
-pub fn wasm_search_library_indices(query: &str, tracks_json: &str, limit: usize) -> Vec<u32> {
-    let Ok(items) = serde_json::from_str::<Vec<JsTrackItem<'_>>>(tracks_json) else {
-        return Vec::new();
-    };
-    let metas: Vec<TrackMeta<'_>> = items.iter().map(|it| TrackMeta {
-        title: it.title, artist: it.artist, album: it.album,
-    }).collect();
-    search_library(query, &metas, limit).into_iter().map(|h| h.index as u32).collect()
-}
-
-/// Fast flat-delimited library search avoiding JSON parsing overhead.
-#[wasm_bindgen]
-pub fn wasm_search_packed_indices(query: &str, packed: &str, limit: usize) -> Vec<u32> {
-    LibraryIndex::from_packed(packed).search(query, limit).into_iter().map(|h| h.index as u32).collect()
 }

@@ -1,178 +1,60 @@
 <!doctype html>
 <html lang="en" data-theme="dark" data-palette="sitara">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#08080A" id="tv-meta-theme-color">
-  <meta name="description" content="Sitara TV v7.0.0 10-foot living-room interface with D-Pad, MediaKeys, and Gamepad navigation, dynamic hero crossfade, 44px karaoke lyrics, and phone remote control.">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#08080A" id="tv-meta-theme-color">
+  <meta name="description" content="Sitara TV v8.0.0 10-foot living-room interface with D-Pad, MediaKeys, and Gamepad navigation, dynamic hero crossfade, 44px karaoke lyrics, and phone remote control.">
   <title>Sitara TV · Living room stage</title>
-  <link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
-  <link rel="stylesheet" href="../glass.css">
-  <link rel="stylesheet" href="tv.css">
+  <link rel="icon" type="image/svg+xml" href="../assets/icon.svg"><link rel="stylesheet" href="../glass.css"><link rel="stylesheet" href="tv.css">
 </head>
 <body>
-  <div class="tv-backdrop" aria-hidden="true">
-    <img id="tv-bg-a" class="tv-backdrop__img is-visible" src="../assets/covers/cover_01.jpg" alt="">
-    <img id="tv-bg-b" class="tv-backdrop__img" src="../assets/covers/cover_01.jpg" alt="">
-    <div class="tv-backdrop__scrim"></div>
-  </div>
-
+  <div class="tv-backdrop" aria-hidden="true"><img id="tv-bg-a" class="tv-backdrop__img is-visible" src="../assets/covers/cover_01.jpg" alt=""><img id="tv-bg-b" class="tv-backdrop__img" src="../assets/covers/cover_01.jpg" alt=""><div class="tv-backdrop__scrim"></div></div>
   <div class="tv-shell" id="tv-shell">
     <aside class="tv-rail" aria-label="TV navigation">
-      <div class="tv-brand">
-        <svg class="tv-brand__mark" viewBox="20 20 68 68" width="24" height="24" fill="currentColor" aria-hidden="true">
-          <path d="M 27.22,63.75 A 28.50,28.50 0 0,1 71.55,31.54 L 65.70,39.03 A 19.00,19.00 0 0,0 36.15,60.50 Z"/>
-          <path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z"/>
-          <circle cx="54" cy="54" r="8"/>
-        </svg>
-        <span class="tv-brand__name">Sitara TV</span>
-      </div>
-
+      <div class="tv-brand"><svg class="tv-brand__mark" viewBox="20 20 68 68" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M 27.22,63.75 A 28.50,28.50 0 0,1 71.55,31.54 L 65.70,39.03 A 19.00,19.00 0 0,0 36.15,60.50 Z"/><path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z"/><circle cx="54" cy="54" r="8"/></svg><span class="tv-brand__name">Sitara TV</span></div>
       <nav class="tv-nav" aria-label="Primary destinations">
-        <button class="tv-nav-item is-active" type="button" data-tv-focus data-tv-group="rail" data-tv-view="home" id="tv-rail-home">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5 12 3.8l8.5 6.7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z"/></svg>
-          <span data-tv-i18n="navHome">Home</span>
-        </button>
-        <button class="tv-nav-item" type="button" data-tv-focus data-tv-group="rail" data-tv-view="stage" id="tv-rail-stage">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.7a.7.7 0 0 1 1-.6l5.2 3.3a.7.7 0 0 1 0 1.2l-5.2 3.3a.7.7 0 0 1-1-.6V8.7z" fill="currentColor" stroke="none"/></svg>
-          <span data-tv-i18n="navStage">Now playing</span>
-        </button>
-        <button class="tv-nav-item" type="button" data-tv-focus data-tv-group="rail" data-tv-view="eq" id="tv-rail-eq">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 19V9M12 19V5M19 19v-7"/><circle cx="5" cy="9" r="2" fill="currentColor"/><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>
-          <span data-tv-i18n="navEq">Equalizer</span>
-        </button>
-        <button class="tv-nav-item" type="button" data-tv-focus data-tv-group="rail" data-tv-view="remote" id="tv-rail-remote">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18h3"/></svg>
-          <span data-tv-i18n="navRemote">Phone remote</span>
-        </button>
+        <button class="tv-nav-item is-active" type="button" data-tv-focus data-tv-group="rail" data-tv-view="home" id="tv-rail-home"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5 12 3.8l8.5 6.7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z"/></svg><span data-tv-i18n="navHome">Home</span></button>
+        <button class="tv-nav-item" type="button" data-tv-focus data-tv-group="rail" data-tv-view="stage" id="tv-rail-stage"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.7a.7.7 0 0 1 1-.6l5.2 3.3a.7.7 0 0 1 0 1.2l-5.2 3.3a.7.7 0 0 1-1-.6V8.7z" fill="currentColor" stroke="none"/></svg><span data-tv-i18n="navStage">Now playing</span></button>
+        <button class="tv-nav-item" type="button" data-tv-focus data-tv-group="rail" data-tv-view="eq" id="tv-rail-eq"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 19V9M12 19V5M19 19v-7"/><circle cx="5" cy="9" r="2" fill="currentColor"/><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg><span data-tv-i18n="navEq">Equalizer</span></button>
+        <button class="tv-nav-item" type="button" data-tv-focus data-tv-group="rail" data-tv-view="remote" id="tv-rail-remote"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18h3"/></svg><span data-tv-i18n="navRemote">Phone remote</span></button>
       </nav>
-
       <div class="tv-rail-foot">
-        <button class="tv-nav-item tv-nav-item--quiet" type="button" data-tv-focus data-tv-group="rail" data-tv-lang="bn" id="tv-lang-toggle" aria-label="Switch language to Bangla">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/></svg>
-          <span>বাংলা</span>
-        </button>
-        <button class="tv-nav-item tv-nav-item--quiet" type="button" data-tv-focus data-tv-group="rail" data-tv-theme="light" id="tv-theme-toggle" aria-label="Switch to light appearance">
-          <svg class="tv-theme-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-          <svg class="tv-theme-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20.3 14.4A8.2 8.2 0 0 1 9.6 3.7a8.5 8.5 0 1 0 10.7 10.7z"/></svg>
-          <span>Light</span>
-        </button>
-        <a class="tv-nav-item tv-nav-item--quiet" href="../studio/" data-tv-focus data-tv-group="rail">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-          <span data-tv-i18n="railStudio">Web Studio</span>
-        </a>
+        <button class="tv-nav-item tv-nav-item--quiet" type="button" data-tv-focus data-tv-group="rail" data-tv-lang="bn" id="tv-lang-toggle" aria-label="Switch language to Bangla"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/></svg><span>বাংলা</span></button>
+        <button class="tv-nav-item tv-nav-item--quiet" type="button" data-tv-focus data-tv-group="rail" data-tv-theme="light" id="tv-theme-toggle" aria-label="Switch to light appearance"><svg class="tv-theme-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="tv-theme-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20.3 14.4A8.2 8.2 0 0 1 9.6 3.7a8.5 8.5 0 1 0 10.7 10.7z"/></svg><span>Light</span></button>
+        <a class="tv-nav-item tv-nav-item--quiet" href="../studio/" data-tv-focus data-tv-group="rail"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span data-tv-i18n="railStudio">Web Studio</span></a>
         <div class="tv-rail-status mono" id="tv-input-status">D-PAD · 48 kHz</div>
       </div>
     </aside>
-
     <main class="tv-main" id="tv-main">
       <section class="tv-view is-active" id="tv-view-home" aria-label="Living room home">
         <header class="tv-hero">
-          <div class="tv-hero__info">
-            <span class="tv-hero__eyebrow mono" id="tv-hero-eyebrow">Late September · 118 BPM</span>
-            <h1 class="tv-hero__title" id="tv-hero-title">After Rain on Canal St.</h1>
-            <p class="tv-hero__sub" id="tv-hero-sub">Canal Quartet · 2026</p>
-            <p class="tv-hero__line" id="tv-hero-line">Wet cobblestones hold the sodium glow after nine</p>
-            <div class="tv-hero__actions">
-              <button class="tv-btn-primary" type="button" data-tv-focus data-tv-group="home-cta" id="tv-hero-play">Play album</button>
-              <button class="tv-btn-ghost" type="button" data-tv-focus data-tv-group="home-cta" id="tv-hero-open-stage" data-tv-i18n="openStage">Open stage</button>
-            </div>
-          </div>
+          <div class="tv-hero__info"><span class="tv-hero__eyebrow mono" id="tv-hero-eyebrow">Late September · 118 BPM</span><h1 class="tv-hero__title" id="tv-hero-title">After Rain on Canal St.</h1><p class="tv-hero__sub" id="tv-hero-sub">Canal Quartet · 2026</p><p class="tv-hero__line" id="tv-hero-line">Wet cobblestones hold the sodium glow after nine</p><div class="tv-hero__actions"><button class="tv-btn-primary" type="button" data-tv-focus data-tv-group="home-cta" id="tv-hero-play">Play album</button><button class="tv-btn-ghost" type="button" data-tv-focus data-tv-group="home-cta" id="tv-hero-open-stage" data-tv-i18n="openStage">Open stage</button></div></div>
           <div class="tv-hero__sleeve"><img id="tv-hero-cover" src="../assets/covers/cover_01.jpg" alt="After Rain on Canal St. album cover"></div>
         </header>
-
-        <section class="tv-shelf-section" aria-label="Albums">
-          <div class="tv-shelf-head">
-            <h2 data-tv-i18n="albumsHeading">Albums</h2>
-            <span class="tv-shelf-hint mono" id="tv-shelf-hint" data-tv-i18n="shelfHint">Use arrows · Enter to play</span>
-          </div>
-          <div class="tv-shelf" id="tv-album-shelf" role="list"></div>
-        </section>
+        <section class="tv-shelf-section" aria-label="Albums"><div class="tv-shelf-head"><h2 data-tv-i18n="albumsHeading">Albums</h2><span class="tv-shelf-hint mono" id="tv-shelf-hint" data-tv-i18n="shelfHint">Use arrows · Enter to play</span></div><div class="tv-shelf" id="tv-album-shelf" role="list"></div></section>
       </section>
-
       <section class="tv-view" id="tv-view-stage" aria-label="Now playing stage" hidden>
         <div class="tv-stage-grid">
-          <div class="tv-stage-art-col">
-            <img class="tv-stage-cover" id="tv-stage-cover" src="../assets/covers/cover_01.jpg" alt="Active album sleeve">
-            <div class="tv-stage-meta">
-              <h2 class="tv-stage-title" id="tv-stage-title">After Rain on Canal St.</h2>
-              <p class="tv-stage-artist" id="tv-stage-artist">Canal Quartet · Late September</p>
-              <p class="tv-stage-telemetry mono" id="tv-stage-telemetry">48 kHz · 32-BIT · DSP</p>
-            </div>
-          </div>
+          <div class="tv-stage-art-col"><img class="tv-stage-cover" id="tv-stage-cover" src="../assets/covers/cover_01.jpg" alt="Active album sleeve"><div class="tv-stage-meta"><h2 class="tv-stage-title" id="tv-stage-title">After Rain on Canal St.</h2><p class="tv-stage-artist" id="tv-stage-artist">Canal Quartet · Late September</p><p class="tv-stage-telemetry mono" id="tv-stage-telemetry">48 kHz · 32-BIT · DSP</p></div></div>
           <div class="tv-lyrics-col"><div class="tv-lyrics-list" id="tv-lyrics-list" aria-label="Live synchronized lyrics"></div></div>
         </div>
-
         <footer class="tv-stage-hud" id="tv-stage-hud">
-          <div class="tv-scrubber-row">
-            <span class="mono" id="tv-elapsed">0:00</span>
-            <div class="glass-scrubber" id="tv-scrubber-track" style="--progress: 0">
-              <div class="glass-scrubber__rail"><div class="scrubber-sb-layer" id="tv-sb-layer" hidden></div><div class="glass-scrubber__fill"></div></div>
-              <input class="glass-scrubber__input" id="tv-scrubber" type="range" min="0" max="1000" value="0" aria-label="Playback position">
-            </div>
-            <span class="mono" id="tv-duration">3:34</span>
-          </div>
-          <div class="tv-hud-controls">
-            <button class="tv-hud-btn" type="button" data-tv-focus data-tv-group="stage-hud" id="tv-hud-prev" aria-label="Previous track"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6 5h2v14H6zm12 1.2L9.4 12 18 17.8z"/></svg></button>
-            <button class="tv-hud-btn tv-hud-btn--play" type="button" data-tv-focus data-tv-group="stage-hud" id="tv-hud-play" aria-label="Play or pause">
-              <svg class="icon-play" viewBox="0 0 24 24" width="32" height="32" fill="currentColor"><path d="M8 5.2v13.6L19.4 12z"/></svg>
-              <svg class="icon-pause" viewBox="0 0 24 24" width="32" height="32" fill="currentColor"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>
-            </button>
-            <button class="tv-hud-btn" type="button" data-tv-focus data-tv-group="stage-hud" id="tv-hud-next" aria-label="Next track"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M16 5h2v14h-2zM6 6.2 14.6 12 6 17.8z"/></svg></button>
-            <button class="tv-hud-pill" type="button" data-tv-focus data-tv-group="stage-hud" id="tv-hud-rom" hidden>Romanize: On</button>
-          </div>
+          <div class="tv-scrubber-row"><span class="mono" id="tv-elapsed">0:00</span><div class="glass-scrubber" id="tv-scrubber-track" style="--progress: 0"><div class="glass-scrubber__rail"><div class="scrubber-sb-layer" id="tv-sb-layer" hidden></div><div class="glass-scrubber__fill"></div></div><input class="glass-scrubber__input" id="tv-scrubber" type="range" min="0" max="1000" value="0" aria-label="Playback position"></div><span class="mono" id="tv-duration">3:34</span></div>
+          <div class="tv-hud-controls"><button class="tv-hud-btn" type="button" data-tv-focus data-tv-group="stage-hud" id="tv-hud-prev" aria-label="Previous track"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6 5h2v14H6zm12 1.2L9.4 12 18 17.8z"/></svg></button><button class="tv-hud-btn tv-hud-btn--play" type="button" data-tv-focus data-tv-group="stage-hud" id="tv-hud-play" aria-label="Play or pause"><svg class="icon-play" viewBox="0 0 24 24" width="32" height="32" fill="currentColor"><path d="M8 5.2v13.6L19.4 12z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" width="32" height="32" fill="currentColor"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg></button><button class="tv-hud-btn" type="button" data-tv-focus data-tv-group="stage-hud" id="tv-hud-next" aria-label="Next track"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M16 5h2v14h-2zM6 6.2 14.6 12 6 17.8z"/></svg></button><button class="tv-hud-pill" type="button" data-tv-focus data-tv-group="stage-hud" id="tv-hud-rom" hidden>Romanize: On</button></div>
         </footer>
       </section>
-
       <section class="tv-view" id="tv-view-eq" aria-label="Living room equalizer" hidden>
-        <div class="tv-panel-head">
-          <div>
-            <h2 class="tv-panel-title" data-tv-i18n="eqConsoleTitle">Acoustic console</h2>
-            <p class="tv-panel-sub" id="tv-eq-readout">Flat · 0.0 dB</p>
-          </div>
-          <button class="tv-btn-ghost" type="button" data-tv-focus data-tv-group="eq-pure" id="tv-eq-pure">Pure Direct: Off</button>
-        </div>
-
+        <div class="tv-panel-head"><div><h2 class="tv-panel-title" data-tv-i18n="eqConsoleTitle">Acoustic console</h2><p class="tv-panel-sub" id="tv-eq-readout">Flat · 0.0 dB</p></div><button class="tv-btn-ghost" type="button" data-tv-focus data-tv-group="eq-pure" id="tv-eq-pure">Pure Direct: Off</button></div>
         <canvas class="tv-eq-curve" id="tv-eq-curve" width="1200" height="260" aria-label="Frequency response curve"></canvas>
-
-        <div class="tv-eq-groups">
-          <div class="tv-eq-group"><h3 data-tv-i18n="eqPresetsHeading">Curve preset</h3><div class="tv-chip-row" id="tv-eq-presets"></div></div>
-          <div class="tv-eq-group"><h3 data-tv-i18n="eqAutoEqHeading">Headphone / room target</h3><div class="tv-chip-row" id="tv-eq-autoeq"></div></div>
-        </div>
+        <div class="tv-eq-groups"><div class="tv-eq-group"><h3 data-tv-i18n="eqPresetsHeading">Curve preset</h3><div class="tv-chip-row" id="tv-eq-presets"></div></div><div class="tv-eq-group"><h3 data-tv-i18n="eqAutoEqHeading">Headphone / room target</h3><div class="tv-chip-row" id="tv-eq-autoeq"></div></div></div>
       </section>
-
       <section class="tv-view" id="tv-view-remote" aria-label="Phone remote pairing" hidden>
         <div class="tv-remote-grid">
-          <div class="tv-remote-card">
-            <span class="tv-hero__eyebrow mono" data-tv-i18n="remoteEyebrow">Sitara Connect · Local LAN</span>
-            <h2 class="tv-panel-title" data-tv-i18n="remoteHeading">Pair your phone</h2>
-            <p class="tv-panel-sub" data-tv-i18n="remoteDesc">Open Sitara on your phone or Web Studio on the same Wi-Fi network and enter this living-room pairing PIN.</p>
-            <div class="tv-pin-box mono" id="tv-pair-pin">482 910</div>
-            <p class="tv-remote-status mono" id="tv-remote-status">Listening for phone controller on LAN &amp; Jam channel SITARA-ROOM</p>
-            <div class="tv-remote-actions">
-              <button class="tv-btn-primary" type="button" data-tv-focus data-tv-group="remote" id="tv-jam-sync" data-tv-i18n="jamSyncBtn">Sync with Studio tab</button>
-              <button class="tv-btn-ghost" type="button" data-tv-focus data-tv-group="remote" id="tv-pin-refresh" data-tv-i18n="pinRefreshBtn">New PIN</button>
-            </div>
-          </div>
-
-          <div class="tv-remote-card tv-remote-guide">
-            <h3 data-tv-i18n="remoteGuideHeading">Living-room controls</h3>
-            <dl class="tv-key-ledger">
-              <div><dt class="mono">D-Pad / Arrows</dt><dd>Navigate rail, albums, and console</dd></div>
-              <div><dt class="mono">Enter / A</dt><dd>Play album or toggle control</dd></div>
-              <div><dt class="mono">Back / Esc / B</dt><dd>Return to Home or focus rail</dd></div>
-              <div><dt class="mono">Media Keys</dt><dd>Play, Pause, Next, Previous</dd></div>
-              <div><dt class="mono">Gamepad</dt><dd>Left stick, D-Pad, A/B/Start</dd></div>
-            </dl>
-          </div>
+          <div class="tv-remote-card"><span class="tv-hero__eyebrow mono" data-tv-i18n="remoteEyebrow">Sitara Connect · Local LAN</span><h2 class="tv-panel-title" data-tv-i18n="remoteHeading">Pair your phone</h2><p class="tv-panel-sub" data-tv-i18n="remoteDesc">Open Sitara on your phone or Web Studio on the same Wi-Fi network and enter this living-room pairing PIN.</p><div class="tv-pin-box mono" id="tv-pair-pin">482 910</div><p class="tv-remote-status mono" id="tv-remote-status">Listening for phone controller on LAN &amp; Jam channel SITARA-ROOM</p><div class="tv-remote-actions"><button class="tv-btn-primary" type="button" data-tv-focus data-tv-group="remote" id="tv-jam-sync" data-tv-i18n="jamSyncBtn">Sync with Studio tab</button><button class="tv-btn-ghost" type="button" data-tv-focus data-tv-group="remote" id="tv-pin-refresh" data-tv-i18n="pinRefreshBtn">New PIN</button></div></div>
+          <div class="tv-remote-card tv-remote-guide"><h3 data-tv-i18n="remoteGuideHeading">Living-room controls</h3><dl class="tv-key-ledger"><div><dt class="mono">D-Pad / Arrows</dt><dd>Navigate rail, albums, and console</dd></div><div><dt class="mono">Enter / A</dt><dd>Play album or toggle control</dd></div><div><dt class="mono">Back / Esc / B</dt><dd>Return to Home or focus rail</dd></div><div><dt class="mono">Media Keys</dt><dd>Play, Pause, Next, Previous</dd></div><div><dt class="mono">Gamepad</dt><dd>Left stick, D-Pad, A/B/Start</dd></div></dl></div>
         </div>
       </section>
     </main>
   </div>
-
-  <script src="../studio/sitara-core-bridge.js" defer></script>
-  <script src="../shared.js" defer></script>
-  <script src="tv.js" defer></script>
+  <script src="../studio/sitara-core-bridge.js" defer></script><script src="../shared.js" defer></script><script src="tv.js" defer></script>
 </body>
 </html>

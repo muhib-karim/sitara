@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 520" width="1600" height="520" role="img" aria-labelledby="sitara-v7-banner-light-title">
-  <title id="sitara-v7-banner-light-title">Sitara v7.0 · Archival Gallery Paper Edition</title>
+  <title id="sitara-v7-banner-light-title">Sitara v8.0.0 · Archival Gallery Paper Edition</title>
   <defs>
     <radialGradient id="s7l-glow" cx="78%" cy="46%" r="54%">
       <stop offset="0%" stop-color="#A86416" stop-opacity="0.09"/>
@@ -34,7 +34,7 @@
     <g transform="translate(60 4)">
       <rect width="268" height="36" rx="18" fill="#F3F1EC" stroke="#E5E2DA" stroke-width="1"/>
       <circle cx="19" cy="18" r="4.5" fill="#15803D"/>
-      <text x="34" y="22.5" font-family="'JetBrains Mono', 'Inter', monospace" font-size="13" font-weight="600" fill="#121316">Sitara v7.0.0 · GNU GPL-3.0</text>
+      <text x="34" y="22.5" font-family="'JetBrains Mono', 'Inter', monospace" font-size="13" font-weight="600" fill="#121316">Sitara v8.0.0 · GNU GPL-3.0</text>
     </g>
 
     <text x="0" y="108" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.5" fill="#121316">Reference sound.</text>
@@ -46,16 +46,16 @@
     <g transform="translate(0 278)">
       <line x1="0" y1="0" x2="650" y2="0" stroke="#E5E2DA" stroke-width="1"/>
       <g transform="translate(0 26)">
-        <text x="0" y="16" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" fill="#555863">10k search (WASM)</text>
-        <text x="0" y="42" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#121316">7,203.6× <tspan font-size="13" font-weight="600" fill="#15803D">5.89 µs</tspan></text>
+        <text x="0" y="16" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" fill="#555863">100k search (WASM)</text>
+        <text x="0" y="42" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#121316">4,781× <tspan font-size="13" font-weight="600" fill="#15803D">2.19 µs</tspan></text>
       </g>
       <g transform="translate(226 26)">
         <text x="0" y="16" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" fill="#555863">OKLCH 48×48 pass</text>
-        <text x="0" y="42" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#121316">36.81 µs <tspan font-size="13" font-weight="600" fill="#A86416">3.3× v6</tspan></text>
+        <text x="0" y="42" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#121316">26.23 µs <tspan font-size="13" font-weight="600" fill="#A86416">20.9× JS</tspan></text>
       </g>
       <g transform="translate(452 26)">
-        <text x="0" y="16" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" fill="#555863">Ponytail audit</text>
-        <text x="0" y="42" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#121316">−37.5% <tspan font-size="13" font-weight="500" fill="#555863">LOC trimmed</tspan></text>
+        <text x="0" y="16" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" fill="#555863">Codebase compaction</text>
+        <text x="0" y="42" font-family="'Inter', sans-serif" font-size="22" font-weight="700" fill="#121316">−52.1% <tspan font-size="13" font-weight="500" fill="#555863">32.8k LOC</tspan></text>
       </g>
     </g>
   </g>
@@ -96,7 +96,7 @@
     <rect x="30" y="322" width="220" height="5" rx="2.5" fill="#A86416"/>
     <rect x="164" y="321" width="24" height="7" rx="3.5" fill="#15803D" opacity="0.85"/>
     <text x="30" y="346" font-family="'JetBrains Mono', monospace" font-size="11.5" fill="#555863">01:36 / 03:34 · SponsorBlock guard active</text>
-    <text x="494" y="346" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="11.5" fill="#15803D">317 KB WASM</text>
+    <text x="494" y="346" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="11.5" fill="#15803D">256 KB WASM</text>
   </g>
 
   <!-- Native iOS Device Frame beside Desktop (x=1332..1520, non-overlapping) -->
@@ -110,7 +110,7 @@
       <path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z" fill="#A86416"/>
       <circle cx="54" cy="54" r="8" fill="#121316"/>
     </g>
-    <text x="94" y="192" text-anchor="middle" font-family="'Inter', sans-serif" font-size="13.5" font-weight="700" fill="#121316">Sitara iOS 7.0</text>
+    <text x="94" y="192" text-anchor="middle" font-family="'Inter', sans-serif" font-size="13.5" font-weight="700" fill="#121316">Sitara iOS 8.0</text>
     <text x="94" y="210" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10.5" fill="#15803D">SitaraCoreFFI · Metal</text>
     <rect x="30" y="226" width="128" height="4" rx="2" fill="#ECEAE3"/>
     <rect x="30" y="226" width="76" height="4" rx="2" fill="#A86416"/>

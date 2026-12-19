@@ -16,7 +16,6 @@ export class WasmLibraryIndex {
 export class WasmSitaraDsp {
     free(): void;
     [Symbol.dispose](): void;
-    analyze_spectrum_f32(samples: Float32Array | number[], channels: number, sample_rate: number): Float32Array;
     bands(): Float32Array;
     bpm(): number;
     camelot_key(): string;
@@ -43,28 +42,15 @@ export function wasm_analyze_spectrum_f32(samples: Float32Array | number[], chan
 
 export function wasm_extract_oklch_palette(rgba: Uint8Array | number[], width: number, height: number, dark: boolean): Uint32Array;
 
-export function wasm_find_active_line_i64(starts_ms: BigInt64Array | bigint[], position_ms: bigint): number;
-
 export function wasm_find_active_line_ms(starts_ms: Float64Array | number[], position_ms: number): number;
 
-export function wasm_parse_lrc_json(raw_text: string, track_duration_ms: number): string;
-
 export function wasm_parse_lrc_packed(raw_text: string, track_duration_ms: number): string;
-
-export function wasm_parse_ttml_json(xml: string): string;
 
 export function wasm_parse_ttml_packed(xml: string): string;
 
 export function wasm_process_sing_crossfeed(samples: Float32Array, sample_rate: number, vocal_cut: number, crossfeed: number): void;
 
 export function wasm_process_studio_chain(samples: Float32Array, sample_rate: number, bands_db: Float32Array | number[], preamp_db: number, spatial_width: number, bass_warmth: number, vocal_cut: number, crossfeed_strength: number, eq_enabled: boolean): void;
-
-export function wasm_search_library_indices(query: string, tracks_json: string, limit: number): Uint32Array;
-
-/**
- * Fast flat-delimited library search avoiding JSON parsing overhead.
- */
-export function wasm_search_packed_indices(query: string, packed: string, limit: number): Uint32Array;
 
 export function wasm_transliterate(text: string): string;
 
@@ -115,16 +101,11 @@ export interface InitOutput {
     readonly sitara_vocal_crossfeed_reset: (a: number) => void;
     readonly wasm_analyze_spectrum_f32: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly wasm_extract_oklch_palette: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
-    readonly wasm_find_active_line_i64: (a: number, b: number, c: bigint) => number;
     readonly wasm_find_active_line_ms: (a: number, b: number, c: number) => number;
-    readonly wasm_parse_lrc_json: (a: number, b: number, c: number, d: number) => void;
     readonly wasm_parse_lrc_packed: (a: number, b: number, c: number, d: number) => void;
-    readonly wasm_parse_ttml_json: (a: number, b: number, c: number) => void;
     readonly wasm_parse_ttml_packed: (a: number, b: number, c: number) => void;
     readonly wasm_process_sing_crossfeed: (a: number, b: number, c: any, d: number, e: number, f: number) => void;
     readonly wasm_process_studio_chain: (a: number, b: number, c: any, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
-    readonly wasm_search_library_indices: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
-    readonly wasm_search_packed_indices: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly wasm_transliterate: (a: number, b: number, c: number) => void;
     readonly wasmlibraryindex_clear: (a: number) => void;
     readonly wasmlibraryindex_from_packed_records: (a: number, b: number) => number;
@@ -133,7 +114,6 @@ export interface InitOutput {
     readonly wasmlibraryindex_new: (a: number, b: number) => number;
     readonly wasmlibraryindex_search: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly wasmlibraryindex_search_scored: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly wasmsitaradsp_analyze_spectrum_f32: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly wasmsitaradsp_bands: (a: number, b: number) => void;
     readonly wasmsitaradsp_bpm: (a: number) => number;
     readonly wasmsitaradsp_camelot_key: (a: number, b: number) => void;

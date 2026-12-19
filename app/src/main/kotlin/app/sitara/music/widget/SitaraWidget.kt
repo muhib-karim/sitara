@@ -127,21 +127,15 @@ class SitaraWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppW
             val start = if (state.canResume) actionSendBroadcast(resumeIntent(ctx)) else actionStartActivity<MainActivity>()
             Text(ctx.getString(R.string.app_widget_play_something), GlanceModifier.height(48.dp).background(ink.accent).cornerRadius(24.dp).padding(horizontal = 20.dp, vertical = 14.dp).clickable(start), TextStyle(ink.onAccent, 14.sp, FontWeight.Medium), maxLines = 1)
         }
-        is WidgetState.NowPlaying -> {
-            val openPlayer = actionStartActivity<MainActivity>(actionParametersOf(OpenPlayer to true))
+        is WidgetState.NowPlaying -> actionStartActivity<MainActivity>(actionParametersOf(OpenPlayer to true)).let { open ->
             if (tall) {
-                Column(surface.padding(12.dp).clickable(openPlayer)) {
-                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Cover(cover, ink); Spacer(GlanceModifier.width(12.dp)); Titles(state, ink, GlanceModifier.defaultWeight())
-                        Control(if (state.liked) R.drawable.widget_heart_filled else R.drawable.widget_heart, ctx.getString(if (state.liked) R.string.app_widget_unlike else R.string.app_widget_like), actionRunCallback<ToggleLike>(), if (state.liked) ink.accent else ink.content)
-                    }
+                Column(surface.padding(12.dp).clickable(open)) {
+                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Cover(cover, ink); Spacer(GlanceModifier.width(12.dp)); Titles(state, ink, GlanceModifier.defaultWeight()); Control(if (state.liked) R.drawable.widget_heart_filled else R.drawable.widget_heart, ctx.getString(if (state.liked) R.string.app_widget_unlike else R.string.app_widget_like), actionRunCallback<ToggleLike>(), if (state.liked) ink.accent else ink.content) }
                     Spacer(GlanceModifier.defaultWeight()); LinearProgressIndicator(state.progress, GlanceModifier.fillMaxWidth().height(4.dp).cornerRadius(2.dp), ink.accent, ink.track); Spacer(GlanceModifier.defaultWeight())
                     Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) { Transport(state, ink, 24) }
                 }
             } else {
-                Row(surface.padding(horizontal = 12.dp, vertical = 8.dp).clickable(openPlayer), verticalAlignment = Alignment.CenterVertically) {
-                    Cover(cover, ink); Spacer(GlanceModifier.width(12.dp)); Titles(state, ink, GlanceModifier.defaultWeight()); Transport(state, ink, 0)
-                }
+                Row(surface.padding(horizontal = 12.dp, vertical = 8.dp).clickable(open), verticalAlignment = Alignment.CenterVertically) { Cover(cover, ink); Spacer(GlanceModifier.width(12.dp)); Titles(state, ink, GlanceModifier.defaultWeight()); Transport(state, ink, 0) }
             }
         }
     }
@@ -159,8 +153,7 @@ private class Ink(val background: ColorProvider, val content: ColorProvider, val
     Control(ic, ctx.getString(lb), actionRunCallback<TogglePlayback>(), ink.onAccent, GlanceModifier.background(ink.accent).cornerRadius(24.dp)); Spacer(GlanceModifier.width(gap.dp))
     Control(R.drawable.widget_next, ctx.getString(R.string.app_widget_next), actionRunCallback<SkipNext>(), ink.content)
 }
-@Composable private fun Control(icon: Int, label: String, action: Action, tint: ColorProvider, modifier: GlanceModifier = GlanceModifier) =
-    Box(modifier.size(48.dp).semantics { contentDescription = label }.clickable(action), Alignment.Center) { Image(ImageProvider(icon), null, GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(tint)) }
+@Composable private fun Control(icon: Int, label: String, action: Action, tint: ColorProvider, modifier: GlanceModifier = GlanceModifier) = Box(modifier.size(48.dp).semantics { contentDescription = label }.clickable(action), Alignment.Center) { Image(ImageProvider(icon), null, GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(tint)) }
 
 internal fun resumeIntent(context: Context): Intent = Intent(Intent.ACTION_MEDIA_BUTTON).setClass(context, MediaButtonReceiver::class.java).putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
 private suspend fun onEngine(command: (PlaybackEngine) -> Unit) = withContext(Dispatchers.Main) { PlaybackEngineRegistry.engine.value?.also(command) != null }

@@ -130,15 +130,13 @@ sealed interface SignInStep { data object Idle : SignInStep; data object Checkin
 enum class SignInProblem { REFUSED, OFFLINE }
 data class ScrobbleServiceState(val service: ScrobbleService, val account: ScrobbleAccount? = null, val pending: Int = 0, val lastSentAt: Long? = null, val available: Boolean = true, val signIn: SignInStep = SignInStep.Idle)
 data class ScrobblingState(val paused: Boolean = false, val services: List<ScrobbleServiceState> = ScrobbleService.entries.map(::ScrobbleServiceState)) {
-    val summary: String @Composable get() = services.filter { it.account != null }.let { c ->
-        when {
-            c.isEmpty() -> stringResource(R.string.settings_off)
-            paused -> stringResource(R.string.settings_status_paused)
-            else -> c.map { it.service.displayName() }.joinToString(" · ")
-        }
-    }
+    val summary: String @Composable get() = services.filter { it.account != null }.let { c -> when { c.isEmpty() -> stringResource(R.string.settings_off); paused -> stringResource(R.string.settings_status_paused); else -> c.map { it.service.displayName() }.joinToString(" · ") } }
 }
 interface ScrobblingActions { fun connectListenBrainz(token: String) = Unit; fun signInToLastFm() = Unit; fun finishLastFmSignIn() = Unit; fun cancelSignIn(service: ScrobbleService) = Unit; fun sendNow() = Unit; fun disconnect(service: ScrobbleService) = Unit; fun setLibraryOnly(service: ScrobbleService, libraryOnly: Boolean) = Unit; fun setPaused(paused: Boolean) = Unit; object None : ScrobblingActions }
+
+private val BACKUP_ERRORS = mapOf(BackupFailure.NOT_A_BACKUP to R.string.settings_backup_not_a_backup, BackupFailure.DAMAGED to R.string.settings_backup_damaged, BackupFailure.NEWER_VERSION to R.string.settings_backup_newer_version, BackupFailure.UNREADABLE to R.string.settings_backup_unreadable, BackupFailure.UNWRITABLE to R.string.settings_backup_unwritable)
+private val MATERIAL_HINTS = mapOf(SurfaceMaterial.LIQUID_GLASS to R.string.settings_material_liquid_glass_hint, SurfaceMaterial.STUDIO_MINIMAL to R.string.settings_material_studio_minimal_hint, SurfaceMaterial.PURE_OLED to R.string.settings_material_pure_oled_hint)
+private val THEME_CHOICES = listOf(DarkMode.SYSTEM to R.string.settings_theme_system, DarkMode.LIGHT to R.string.settings_theme_light, DarkMode.DARK to R.string.settings_theme_dark)
 
 @Composable fun SettingsScreen(
     settings: SitaraSettings, onChange: (SitaraSettings) -> Unit, downloads: List<SongDownload>, onRemoveAllDownloads: () -> Unit,
@@ -173,11 +171,7 @@ interface ScrobblingActions { fun connectListenBrainz(token: String) = Unit; fun
             row {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LabelBlock(stringResource(R.string.settings_player_art_style), stringResource(R.string.settings_player_art_style_description))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlayerArtStyle.entries.forEach { style ->
-                            Segment(style.displayName(), settings.playerArtStyle == style, Modifier.weight(1f)) { onChange(settings.copy(playerArtStyle = style)) }
-                        }
-                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { PlayerArtStyle.entries.forEach { style -> Segment(style.displayName(), settings.playerArtStyle == style, Modifier.weight(1f)) { onChange(settings.copy(playerArtStyle = style)) } } }
                 }
             }
         }
@@ -198,15 +192,11 @@ interface ScrobblingActions { fun connectListenBrainz(token: String) = Unit; fun
     SettingsGroup(R.string.settings_appearance) {
         row {
             AppearancePreview()
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(DarkMode.SYSTEM to R.string.settings_theme_system, DarkMode.LIGHT to R.string.settings_theme_light, DarkMode.DARK to R.string.settings_theme_dark).forEach { (m, r) -> Segment(stringResource(r), settings.darkMode == m, Modifier.weight(1f)) { onChange(settings.copy(darkMode = m)) } } }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { THEME_CHOICES.forEach { (m, r) -> Segment(stringResource(r), settings.darkMode == m, Modifier.weight(1f)) { onChange(settings.copy(darkMode = m)) } } }
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 TitleText(stringResource(R.string.settings_material))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { SurfaceMaterial.entries.forEach { m -> Segment(m.displayName(), settings.surfaceMaterial == m, Modifier.weight(1f)) { onChange(settings.copy(surfaceMaterial = m)) } } }
-                SubText(stringResource(when (settings.surfaceMaterial) {
-                    SurfaceMaterial.LIQUID_GLASS -> R.string.settings_material_liquid_glass_hint
-                    SurfaceMaterial.STUDIO_MINIMAL -> R.string.settings_material_studio_minimal_hint
-                    SurfaceMaterial.PURE_OLED -> R.string.settings_material_pure_oled_hint
-                }), modifier = Modifier.padding(top = 2.dp))
+                SubText(stringResource(MATERIAL_HINTS.getValue(settings.surfaceMaterial)), modifier = Modifier.padding(top = 2.dp))
             }
         }
         row { val pct = "${(settings.ambientIntensity * 100f).roundToInt()}%"; SliderSettingRow(stringResource(R.string.settings_ambient_intensity), pct, null, pct, settings.ambientIntensity, 0f..1f, 19) { onChange(settings.copy(ambientIntensity = (it * 20f).roundToInt() / 20f)) } }
@@ -216,7 +206,8 @@ interface ScrobblingActions { fun connectListenBrainz(token: String) = Unit; fun
         row { Column(Modifier.selectableGroup()) { LabelBlock(stringResource(R.string.settings_accent), stringResource(if (wall) R.string.settings_accent_description_wallpaper else R.string.settings_accent_description), Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)); Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) { AccentColor.entries.forEach { a -> accentTone(a, dark)?.let { Swatch(a.displayName(), it, !wall && settings.accent == a) { pick(a) } } } }; Choice(AccentColor.ARTWORK.displayName(), !wall && settings.accent == AccentColor.ARTWORK, stringResource(R.string.settings_accent_artwork_description)) { pick(AccentColor.ARTWORK) } } }
         switch(R.string.settings_artwork_colours, R.string.settings_artwork_colours_description, settings.artworkColorsAcrossApp) { onChange(settings.copy(artworkColorsAcrossApp = it)) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) row { LanguageRow() }
-    } }
+    }
+}
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable private fun LanguageRow() {
@@ -229,16 +220,14 @@ interface ScrobblingActions { fun connectListenBrainz(token: String) = Unit; fun
 
 @Composable private fun AppearancePreview() = MaterialTheme.colorScheme.let { c ->
     val dark = c.background.luminance() < 0.5f; val desc = stringResource(R.string.settings_preview_description)
-    val dockTint = if (dark) Color(0xCC141418) else Color(0xF5FFFFFF)
-    val navFill = if (dark) Color.White.copy(0.08f) else Color.Black.copy(0.06f)
+    val dockTint = if (dark) Color(0xCC141418) else Color(0xF5FFFFFF); val navFill = if (dark) Color.White.copy(0.08f) else Color.Black.copy(0.06f)
     Box(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(SitaraRadius.Tile)).background(Brush.verticalGradient(listOf(c.background, c.primary.copy(if (dark) 0.08f else 0.05f), c.surfaceContainerLow))).border(0.5.dp, if (dark) SitaraColors.ObsidianHairline else SitaraColors.AlabasterHairline, RoundedCornerShape(SitaraRadius.Tile)).padding(top = 14.dp).testTag("appearance-preview").clearAndSetSemantics { contentDescription = desc }) {
         GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp), tint = dockTint, elevated = false) {
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(34.dp).clip(RoundedCornerShape(SitaraRadius.Cover)).background(Brush.linearGradient(listOf(c.primary, c.surfaceContainerHighest))))
                     LabelBlock(stringResource(R.string.settings_preview_song_title), stringResource(R.string.settings_preview_artist), Modifier.weight(1f))
-                    Icon(SitaraIcons.Play, null, tint = c.onSurface, modifier = Modifier.size(17.dp))
-                    Icon(SitaraIcons.Next, null, tint = c.onSurface.copy(0.76f), modifier = Modifier.size(17.dp))
+                    Icon(SitaraIcons.Play, null, tint = c.onSurface, modifier = Modifier.size(17.dp)); Icon(SitaraIcons.Next, null, tint = c.onSurface.copy(0.76f), modifier = Modifier.size(17.dp))
                 }
                 Box(Modifier.fillMaxWidth().height(1.5.dp).background(if (dark) Color.White.copy(0.08f) else c.onSurface.copy(0.08f))) { Box(Modifier.fillMaxWidth(0.46f).height(1.5.dp).background(c.primary)) }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -250,8 +239,7 @@ interface ScrobblingActions { fun connectListenBrainz(token: String) = Unit; fun
 }
 
 @Composable private fun Segment(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) = MaterialTheme.colorScheme.let { c ->
-    val dark = c.background.luminance() < 0.5f
-    val border = if (!selected) Modifier.border(0.5.dp, if (dark) SitaraColors.ObsidianHairline else SitaraColors.AlabasterHairline, CircleShape) else Modifier
+    val dark = c.background.luminance() < 0.5f; val border = if (!selected) Modifier.border(0.5.dp, if (dark) SitaraColors.ObsidianHairline else SitaraColors.AlabasterHairline, CircleShape) else Modifier
     Box(modifier.heightIn(min = SitaraSpacing.TouchTarget).clip(CircleShape).background(if (selected) c.primary else c.surfaceContainerHigh).then(border).selectable(selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp), Alignment.Center) { Text(label, style = MaterialTheme.typography.labelMedium, color = if (selected) c.onPrimary else c.onSurface, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
@@ -340,8 +328,9 @@ interface ScrobblingActions { fun connectListenBrainz(token: String) = Unit; fun
         is BackupStatus.BackedUp -> summary(R.string.settings_backed_up, status.likedSongs, status.playlists, status.plays)
         is BackupStatus.Restored -> summary(R.string.settings_restored, status.likedSongs, status.playlists, status.plays)
         BackupStatus.LibraryRestoredSettingsFailed -> BodyText(stringResource(R.string.settings_backup_settings_failed), c.error)
-        is BackupStatus.Failed -> BodyText(stringResource(when (status.failure) { BackupFailure.NOT_A_BACKUP -> R.string.settings_backup_not_a_backup; BackupFailure.DAMAGED -> R.string.settings_backup_damaged; BackupFailure.NEWER_VERSION -> R.string.settings_backup_newer_version; BackupFailure.UNREADABLE -> R.string.settings_backup_unreadable; BackupFailure.UNWRITABLE -> R.string.settings_backup_unwritable }), c.error)
-    } }
+        is BackupStatus.Failed -> BodyText(stringResource(BACKUP_ERRORS.getValue(status.failure)), c.error)
+    }
+}
 
 @Composable fun ScrobblingScreen(state: ScrobblingState, actions: ScrobblingActions, onBack: () -> Unit, modifier: Modifier = Modifier, zone: ZoneId = ZoneId.systemDefault(), nowMs: Long = System.currentTimeMillis(), contentPadding: PaddingValues = PaddingValues()) =
     LazyColumn(modifier.fillMaxSize().testTag("scrobbling-content"), contentPadding = contentPadding) {
@@ -361,20 +350,23 @@ interface ScrobblingActions { fun connectListenBrainz(token: String) = Unit; fun
                 val label = stringResource(res); val desc = stringResource(R.string.settings_status_description, state.service.displayName(), label)
                 Row(Modifier.clip(CircleShape).background(c.surfaceContainerHighest).padding(horizontal = 10.dp, vertical = 6.dp).semantics(mergeDescendants = true) { contentDescription = desc }, verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(8.dp).clip(CircleShape).background(dot)); Text(label, style = MaterialTheme.typography.labelMedium, color = c.onSurface, maxLines = 1, modifier = Modifier.padding(start = 6.dp)) }
             }
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { when {
-                !state.available -> BodyText(stringResource(R.string.settings_no_api_key_description))
-                account == null || account.signInNeeded -> SignInForm(state, actions)
-                else -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        BodyText(lastSent(state.lastSentAt, zone, nowMs), modifier = Modifier.weight(1f).padding(end = 12.dp))
-                        if (state.pending > 0) pluralStringResource(R.plurals.settings_plays_waiting, state.pending, state.pending).let { spoken -> Text(pluralStringResource(R.plurals.settings_pending_badge, state.pending, state.pending), style = MaterialTheme.typography.labelMedium, color = c.onPrimary, maxLines = 1, modifier = Modifier.clip(CircleShape).background(c.primary).padding(horizontal = 10.dp, vertical = 4.dp).clearAndSetSemantics { contentDescription = spoken }) }
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when {
+                    !state.available -> BodyText(stringResource(R.string.settings_no_api_key_description))
+                    account == null || account.signInNeeded -> SignInForm(state, actions)
+                    else -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BodyText(lastSent(state.lastSentAt, zone, nowMs), modifier = Modifier.weight(1f).padding(end = 12.dp))
+                            if (state.pending > 0) pluralStringResource(R.plurals.settings_plays_waiting, state.pending, state.pending).let { spoken -> Text(pluralStringResource(R.plurals.settings_pending_badge, state.pending, state.pending), style = MaterialTheme.typography.labelMedium, color = c.onPrimary, maxLines = 1, modifier = Modifier.clip(CircleShape).background(c.primary).padding(horizontal = 10.dp, vertical = 4.dp).clearAndSetSemantics { contentDescription = spoken }) }
+                        }
+                        ConnectedActions(state, actions)
                     }
-                    ConnectedActions(state, actions)
                 }
-            } }
+            }
         }
         if (account != null && !account.signInNeeded) switch(R.string.settings_library_only, R.string.settings_library_only_description, account.libraryOnly) { actions.setLibraryOnly(state.service, it) }
-    } }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun ConnectedActions(state: ScrobbleServiceState, actions: ScrobblingActions) {

@@ -24,16 +24,20 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 internal const val SCROBBLE_USER_AGENT = "Sitara (https://github.com/muhib-karim/sitara)"
 internal val scrobbleHttp: OkHttpClient by lazy { OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build() }
-private val LASTFM = "https://ws.audioscrobbler.com/2.0/".toHttpUrl()
-private val LISTENBRAINZ = "https://api.listenbrainz.org/".toHttpUrl()
-private val JSON = "application/json".toMediaType()
+private val LASTFM = "https://ws.audioscrobbler.com/2.0/".toHttpUrl(); private val LISTENBRAINZ = "https://api.listenbrainz.org/".toHttpUrl()
+private val JSON = "application/json".toMediaType(); private const val HEX = "0123456789abcdef"
 
 sealed interface SignIn { data class Done(val userName: String, val secret: String) : SignIn; data object Refused : SignIn; data object Waiting : SignIn; data object Unreachable : SignIn }
 internal class Answer(val code: Int, val body: String)
 internal suspend fun OkHttpClient.call(request: Request): Answer? = try { runInterruptible(Dispatchers.IO) { newCall(request.newBuilder().header("User-Agent", SCROBBLE_USER_AGENT).build()).execute().use { Answer(it.code, it.body.string()) } } } catch (_: IOException) { null }
 internal fun String.asJsonObject(): JsonObject? = try { JsonParser.`object`().from(this) } catch (_: JsonParserException) { null }
 class LastFmKeys(val apiKey: String, val secret: String)
-internal fun lastFmSignature(params: Map<String, String>, secret: String) = MessageDigest.getInstance("MD5").digest((params.filterKeys { it != "format" }.toSortedMap().entries.joinToString("") { (k, v) -> k + v } + secret).encodeToByteArray()).joinToString("") { "%02x".format(it) }
+internal fun lastFmSignature(params: Map<String, String>, secret: String): String {
+    val bytes = MessageDigest.getInstance("MD5").digest((params.filterKeys { it != "format" }.toSortedMap().entries.joinToString("") { (k, v) -> k + v } + secret).encodeToByteArray())
+    val chars = CharArray(bytes.size * 2)
+    for (i in bytes.indices) { val v = bytes[i].toInt() and 0xFF; chars[i * 2] = HEX[v ushr 4]; chars[i * 2 + 1] = HEX[v and 15] }
+    return chars.concatToString()
+}
 
 private class LastFmApi(private val keys: LastFmKeys, private val http: OkHttpClient, private val baseUrl: HttpUrl) {
     class Reply(val code: Int, val error: Int?, val body: JsonObject?)

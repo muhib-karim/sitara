@@ -41,11 +41,7 @@ class ScrobbleAccounts(private val store: DataStore<Preferences>, private val ci
     val setup: Flow<ScrobbleSetup> = store.data.map { p -> ScrobbleSetup(p[PAUSED] ?: false, ScrobbleService.entries.mapNotNull { s -> p[userKey(s)]?.let { ScrobbleAccount(s, it, p[boolKey(s, "library_only")] ?: false, p[boolKey(s, "sign_in_needed")] ?: false) } }) }
     suspend fun secret(service: ScrobbleService) = store.data.first()[secretKey(service)]?.let(cipher::decrypt)
     suspend fun connect(service: ScrobbleService, userName: String, secret: String) { val sealed = cipher.encrypt(secret); store.edit { it[userKey(service)] = userName; it[secretKey(service)] = sealed; it.remove(boolKey(service, "sign_in_needed")) } }
-    suspend fun disconnect(service: ScrobbleService) {
-        store.edit { p ->
-            listOf(userKey(service), secretKey(service), boolKey(service, "library_only"), boolKey(service, "sign_in_needed")).forEach { p.remove(it) }
-        }
-    }
+    suspend fun disconnect(service: ScrobbleService) { store.edit { p -> p.remove(userKey(service)); p.remove(secretKey(service)); p.remove(boolKey(service, "library_only")); p.remove(boolKey(service, "sign_in_needed")) } }
     suspend fun signInNeeded(service: ScrobbleService) { store.edit { it[boolKey(service, "sign_in_needed")] = true } }
     suspend fun setLibraryOnly(service: ScrobbleService, libraryOnly: Boolean) { store.edit { it[boolKey(service, "library_only")] = libraryOnly } }
     suspend fun setPaused(paused: Boolean) { store.edit { it[PAUSED] = paused } }

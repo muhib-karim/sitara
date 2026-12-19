@@ -1,6 +1,6 @@
 ---
 version: alpha
-name: Sitara Carbon Studio & Archival Gallery Paper (v7.0.0)
+name: Sitara Carbon Studio & Archival Gallery Paper (v8.0.0)
 description: >-
   Unified eight-surface design system for Sitara across Native iOS & iPadOS, Android Phone/Tablet/Auto,
   Android TV Leanback, Desktop (macOS/Windows/Linux + Big-Picture TV), Homepage, Web Studio PWA, and Smart TV Web.
