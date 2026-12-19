@@ -33,7 +33,7 @@
           "date": "2026-12-19",
           "localizedDescription": "Sitara v8.0.0 lean flagship release: 52.1% codebase compaction (68.5k -> 32.8k LOC), 256 KB Binaryen v134 SIMD128 WASM core, WOFF2 typography, AutoMix warmup alignment fix, PlaylistImports cancellation fix, and refreshed visual brand kit.",
           "downloadURL": "https://github.com/muhib-karim/sitara/releases/download/v8.0.0/Sitara-v8.0.0-unsigned.ipa",
-          "size": 1687457,
+          "size": 1615700,
           "minOSVersion": "17.0"
         },
         {

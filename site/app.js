@@ -141,7 +141,7 @@
   }
   const renderShots = () => $("shots-rail")?.replaceChildren(...SHOTS.map((sh) => {
     const src = state.shotTheme === "light" ? sh.light : sh.dark;
-    const card = el("article", { class: `shot-card ${sh.wide === "phone" ? "shot-card--phone" : sh.wide === "tablet" ? "shot-card--tablet" : "shot-card--wide"}` }, el("div", { class: "shot-card__media" }, el("img", { src, alt: `${sh.title} screen preview`, loading: "lazy", decoding: "async", onError: shotFallback(src) })), el("div", { class: "shot-card__meta" }, el("span", { class: "shot-card__title", text: sh.title }), el("span", { class: "shot-card__kind", text: sh.kind })));
+    const card = el("article", { class: `shot-card ${sh.wide === "phone" ? "shot-card--phone" : sh.wide === "tablet" ? "shot-card--tablet" : "shot-card--wide"}` }, el("div", { class: "shot-card__media" }, el("img", { src, alt: `${sh.title} screen preview`, decoding: "async", onError: shotFallback(src) })), el("div", { class: "shot-card__meta" }, el("span", { class: "shot-card__title", text: sh.title }), el("span", { class: "shot-card__kind", text: sh.kind })));
     return sh.href ? el("a", { href: sh.href, class: "shot-card-link" }, card) : card;
   }));
   function loadDemoScript(idx) {
