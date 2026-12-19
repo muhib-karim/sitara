@@ -43,7 +43,7 @@
   function drawColophon(ctx, w, h, o, dark = true) {
     const padX = 84, fy = h - 104, ink = dark ? "#F5F5F7" : "#111113";
     ctx.strokeStyle = dark ? "rgba(255,255,255,0.12)" : "rgba(17,17,19,0.12)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(padX, fy - 24); ctx.lineTo(w - padX, fy - 24); ctx.stroke();
-    ctx.fillStyle = ink; ctx.font = `700 28px ${F_DISP}`; ctx.fillText("Sitara Studio · v8.0.0", padX, fy + 16);
+    ctx.fillStyle = ink; ctx.font = `700 28px ${F_DISP}`; ctx.fillText("Sitara Studio · v8.1.0", padX, fy + 16);
     ctx.fillStyle = dark ? "rgba(245,245,247,0.64)" : "rgba(17,17,19,0.62)"; ctx.font = `500 21px ${F_BODY}`; ctx.fillText(`${o.artist || "Sitara"} · ${o.album || "Studio Edition"}`, padX, fy + 50, w - padX * 2 - 70);
     drawMark(ctx, w - padX - 22, fy + 20, 48, 0.96, ink);
   }

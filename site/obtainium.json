@@ -1,0 +1,8 @@
+{
+  "id": "app.sitara.music",
+  "url": "https://github.com/muhib-karim/sitara",
+  "author": "muhib-karim",
+  "name": "Sitara",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"dontSortReleasesList\":false,\"useLatestAssetDateAsReleaseDate\":false,\"trackOnly\":false,\"versionExtractionRegEx\":\"\",\"matchGroupToUse\":\"\",\"versionDetection\":true,\"releaseDateAsVersion\":false,\"useVersionCodeAsOSVersion\":false,\"excludeFromInstalled\":false,\"supportIncludePrereleases\":false,\"apkFilterRegEx\":\"sitara-v.*\\\\.apk$\",\"invertAPKFilter\":false,\"autoApkFilterByArch\":true,\"appName\":\"Sitara\",\"shizukuPretendToBeGooglePlay\":false,\"allowInsecure\":false,\"exemptFromBackgroundUpdates\":false,\"skipUpdateNotifications\":false,\"about\":\"Open-source 8-surface music studio with Rust DSP, AutoEQ, SponsorBlock & 6-script karaoke (GPL-3.0).\"}"
+}

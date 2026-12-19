@@ -1,0 +1,53 @@
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+import update_packaging as pkg
+
+
+class UpdatePackagingTest(unittest.TestCase):
+    def test_repo_packaging_manifests_validate(self):
+        repo_root = Path(__file__).resolve().parent.parent
+        self.assertEqual([], pkg.validate_all(repo_root))
+
+    def test_sync_updates_versions_checksums_and_product_code(self):
+        repo_root = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in ("Casks", "packaging/winget", "packaging/flatpak", "packaging/fdroid", "fastlane", "site"):
+                src = repo_root / rel
+                dst = root / rel
+                if src.is_dir():
+                    shutil.copytree(src, dst)
+            # Only altstore & obtainium needed in site copy
+            dmg_sha = "a" * 64
+            msi_sha = "B" * 64
+            jar_sha = "c" * 64
+            pc = "{11111111-2222-3333-4444-555555555555}"
+            pkg.sync_all(
+                root,
+                version="8.2.0",
+                build_code="82",
+                dmg_sha256=dmg_sha,
+                msi_sha256=msi_sha,
+                msi_product_code=pc,
+                linux_jar_sha256=jar_sha,
+                ipa_size=1700000,
+                release_date="2026-12-20",
+            )
+            cask = (root / "Casks/sitara.rb").read_text(encoding="utf-8")
+            self.assertIn('version "8.2.0"', cask)
+            self.assertIn(f'sha256 "{dmg_sha}"', cask)
+            wg_inst = (root / "packaging/winget/manifests/m/MuhibKarim/Sitara/8.2.0/MuhibKarim.Sitara.installer.yaml").read_text(encoding="utf-8")
+            self.assertIn(f"InstallerSha256: {msi_sha.upper()}", wg_inst)
+            self.assertIn(f"ProductCode: '{pc}'", wg_inst)
+            fp_yml = (root / "packaging/flatpak/app.sitara.music.yml").read_text(encoding="utf-8")
+            self.assertIn("Sitara-linux-x64-8.2.0.jar", fp_yml)
+            self.assertIn(f"sha256: {jar_sha}", fp_yml)
+            self.assertEqual([], pkg.validate_all(root))
+
+
+if __name__ == "__main__":
+    unittest.main()

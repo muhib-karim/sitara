@@ -1,0 +1,44 @@
+app-id: app.sitara.music
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.openjdk21
+command: sitara
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  - --filesystem=xdg-music:ro
+  - --talk-name=org.freedesktop.Notifications
+modules:
+  - name: sitara-jre
+    buildsystem: simple
+    build-commands:
+      - cp -r /usr/lib/sdk/openjdk21/jvm/openjdk-21 /app/jre
+  - name: sitara
+    buildsystem: simple
+    sources:
+      - type: file
+        url: https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-linux-x64-8.1.0.jar
+        sha256: 0000000000000000000000000000000000000000000000000000000000000000
+        dest-filename: sitara.jar
+      - type: file
+        path: app.sitara.music.desktop
+      - type: file
+        path: app.sitara.music.metainfo.xml
+      - type: file
+        path: ../../desktop/src/main/resources/icons/sitara.png
+    build-commands:
+      - install -Dm644 sitara.jar /app/lib/sitara/sitara.jar
+      - |
+        install -Dm755 /dev/stdin /app/bin/sitara <<'SH'
+        #!/bin/sh
+        exec /app/jre/bin/java -jar /app/lib/sitara/sitara.jar "$@"
+        SH
+      - install -Dm644 app.sitara.music.desktop /app/share/applications/app.sitara.music.desktop
+      - install -Dm644 app.sitara.music.metainfo.xml /app/share/metainfo/app.sitara.music.metainfo.xml
+      - install -Dm644 sitara.png /app/share/icons/hicolor/512x512/apps/app.sitara.music.png

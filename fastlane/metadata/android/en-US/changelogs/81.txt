@@ -1,0 +1,1 @@
+Sitara v8.1.0 distribution & audio release: signed F-Droid-reproducible APK (Google DependencyInfoBlock excluded), keyless SLSA build provenance attestations, bundled Desktop native audio (mpv / static ffmpeg + Rust SIMD DSP), Homebrew/Winget/Flatpak/F-Droid/Obtainium manifests, and real-device field-test runner.

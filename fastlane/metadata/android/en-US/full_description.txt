@@ -1,0 +1,10 @@
+Sitara is a free, open-source (GPL-3.0) music studio engineered for clarity, zero telemetry, and deep audio transparency across phone, tablet, Android Auto, and Android TV Leanback.
+
+KEY FEATURES
+- 5-Node Signal Path & 1-Tap Pure Direct Bypass: Inspect source codec, bitrate, sample rate, DSP chain, and USB DAC / LDAC route telemetry, then toggle Pure Direct to bypass all filters immediately.
+- 10-Band EQ & AutoEQ Headphone Compensation: Constant-Q logarithmic equalizer with built-in targets for Harman Over-Ear 2019, HD 600/650, DT 770 Pro, ATH-M50x, AirPods Pro 2, WH-1000XM5, Blessing 3, and Sundara.
+- Sitara Sing, Bauer Crossfeed & Camelot DJ AutoMix: LR4 190 Hz vocal-reduction fader, bs2b headphone crossfeed, beat-matched harmonic transitions, and A-B practice loops.
+- Offline 6-Script Karaoke & Word Sweep: Concurrent lyrics lookup (LRCLIB, SimpMusic, BetterLyrics, KuGou, YouTube Music, local .lrc/.ttml) with RTL Urdu/Arabic support and offline Rust JNI transliteration across Bangla, Hindi, Urdu, Japanese, Korean, and Cyrillic.
+- SponsorBlock Audio Skipping: Privacy-preserving SHA-256 prefix lookup with timeline markers and optional auto-skip.
+- Editorial Poster Studio & Zero-Cloud Sonic DNA: Export 4:5 and 9:16 lyric cards and local-only listening analytics. Backup/restore with Sitara v2 JSON.
+- Carbon Studio Dark & Archival Gallery Paper Light: API 33+ AGSL shaders, adaptive tablet navigation rail, Glance home-screen widget, and full English & Bangla UI.

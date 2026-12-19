@@ -1,0 +1,1 @@
+Sitara v8.0.0 lean flagship: 52.1% codebase compaction with zero feature or test loss, 256 KB SIMD128 WASM core, WOFF2 typography, AutoMix warmup alignment fix, PlaylistImports cancel race fix, and refreshed visual brand kit.

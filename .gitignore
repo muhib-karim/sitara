@@ -34,3 +34,7 @@ ios/Sitara.xcodeproj/
 ios/build/
 ios/DerivedData/
 *.ipa
+
+# CI-downloaded bundled desktop audio binaries
+desktop/resources/*/bin/
+desktop/resources/*/lib/

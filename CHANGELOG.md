@@ -4,6 +4,14 @@ All notable changes to Sitara are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.1.0] - 2026-12-19
+
+**Sitara v8.1.0** delivers production-grade distribution, bundled native Desktop audio, cryptographic build provenance, and turnkey package-manager & field-testing infrastructure across all 8 platforms:
+- **Signed & F-Droid-Reproducible Android APK**: Disabled Google's encrypted `DependencyInfoBlock` (`0x504b4453`) via `dependenciesInfo { includeInApk = false; includeInBundle = false }` in `app/build.gradle.kts`, added automated APK Signing Block verification (`tools/field_test.py apk-audit --require-signed`), plus Fastlane metadata (`fastlane/metadata/android/en-US/`), `packaging/fdroid/app.sitara.music.yml`, and `site/obtainium.json`.
+- **Keyless SLSA Provenance & Opt-In Signing**: Added `actions/attest-build-provenance@v2` across Android, Desktop (Linux/macOS/Windows), iOS, and SDK release jobs, plus opt-in Apple Developer ID notarization & Windows Authenticode hooks documented in `docs/RELEASE_SIGNING.md`.
+- **Bundled Native Desktop Audio & Native Installers**: Added `appResourcesRootDir`, `java.desktop` jlink module, generated `sitara.ico` / `sitara.icns` icons, macOS `bundleID` / Windows `upgradeUuid` / Linux DEB `Recommends: mpv`, bundled-first `DesktopBinaryLocator`, and new `FfmpegJavaSoundAudioBackend` driving live 48 kHz PCM through `SitaraNativeCore.processStudioChain` & `analyzeSpectrum`. Release installers bundle `mpv` (Windows/macOS via `tools/bundle_macos_mpv.py` + `dylibbundler`) and static `ffmpeg` (Linux), smoke-tested via `tools/field_test.py desktop --null-audio` in CI.
+- **Package Managers & Field Testing**: Added Homebrew Tap (`Casks/sitara.rb`), Winget `1.9.0` manifests (`packaging/winget/`), Flatpak/AppStream (`packaging/flatpak/`), `tools/update_packaging.py` (`--sync` & `--validate`), and physical-device test runner/protocol (`tools/field_test.py`, `docs/FIELD_TESTING.md`).
+
 ## [8.0.0] - 2026-12-19
 
 **Sitara v8.0.0** — full-codebase lean compaction (**`−52.1%`**, `68,509 → 32,789` editable LOC across `353 → 168` files) with 100% feature, baseline, and test parity across all 8 platforms, `256 KB` Binaryen v134 SIMD128 WASM, `WOFF2` webfont delivery (`−65.9%`), live **Multi-Platform Download Hub** on GitHub Pages, refreshed `v8.0.0` adaptive Brand Kit, and AutoMix / PlaylistImports reliability fixes.

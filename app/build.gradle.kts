@@ -48,8 +48,8 @@ android {
         applicationId = "app.sitara.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 80
-        versionName = "8.0.0"
+        versionCode = 81
+        versionName = "8.1.0"
         testInstrumentationRunner = "app.sitara.music.WidgetCheckInstrumentation"
         buildConfigField("String", "LASTFM_API_KEY", "\"${lastFm("LASTFM_API_KEY")}\"")
         buildConfigField("String", "LASTFM_SHARED_SECRET", "\"${lastFm("LASTFM_SHARED_SECRET")}\"")
@@ -101,6 +101,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         // NewPipeExtractor calls Java 9+ APIs (List.of, Map.of) that Android only has from API 30.
         isCoreLibraryDesugaringEnabled = true
+    }
+
+    dependenciesInfo {
+        // Exclude Google Play's proprietary encrypted DependencyInfoBlock (0x504b4453) for F-Droid / IzzyOnDroid reproducible builds.
+        includeInApk = false
+        includeInBundle = false
     }
 
     buildFeatures {

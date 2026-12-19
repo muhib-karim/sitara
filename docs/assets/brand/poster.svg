@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1240" width="1600" height="1240" role="img" aria-labelledby="sitara-v7-poster-title">
-  <title id="sitara-v7-poster-title">Sitara v8.0.0 Eight-Surface Multi-Platform Architecture</title>
+  <title id="sitara-v7-poster-title">Sitara v8.1.0 Eight-Surface Multi-Platform Architecture</title>
   <rect width="1600" height="1240" fill="#0E0F12"/>
 
   <!-- Header -->
@@ -10,7 +10,7 @@
       <path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z" fill="#F6CA70"/>
       <circle cx="54" cy="54" r="8" fill="#F5F5F7"/>
     </g>
-    <text x="72" y="24" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600" fill="#F6CA70">Architecture · Sitara v8.0.0 · Carbon Studio</text>
+    <text x="72" y="24" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600" fill="#F6CA70">Architecture · Sitara v8.1.0 · Carbon Studio</text>
     <text x="72" y="58" font-family="'Inter', -apple-system, sans-serif" font-size="36" font-weight="800" letter-spacing="-0.8" fill="#F5F5F7">Eight Surfaces. One Acoustic Engine.</text>
     <text x="1440" y="38" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="13" fill="#22C58B">Pure Direct · GNU GPL-3.0</text>
   </g>
@@ -55,7 +55,7 @@
     <text x="32" y="42" font-family="'JetBrains Mono', monospace" font-size="12.5" font-weight="600" fill="#F6CA70">Tier 02A · Native iOS &amp; iPadOS (2,661 LOC · −59.6%)</text>
     <line x1="32" y1="62" x2="672" y2="62" stroke="#2B2E36" stroke-width="1"/>
     <g transform="translate(32 84)" font-family="'Inter', sans-serif">
-      <text x="0" y="24" font-size="22" font-weight="700" fill="#F5F5F7">Sitara iOS 8.0 (.ipa + AltStore)</text>
+      <text x="0" y="24" font-size="22" font-weight="700" fill="#F5F5F7">Sitara iOS 8.1 (.ipa + AltStore)</text>
       <text x="0" y="54" font-size="14" fill="#A1A6B3">SwiftUI + Metal AtmosphereShader + zero-alloc 15 Hz AVAudioEngine tap</text>
       <text x="0" y="78" font-size="14" fill="#A1A6B3">SitaraCore.xcframework (arm64 device + arm64 simulator) via SitaraCoreFFI</text>
       <line x1="0" y1="104" x2="640" y2="104" stroke="#2B2E36" stroke-width="1"/>
@@ -68,7 +68,7 @@
     <text x="768" y="42" font-family="'JetBrains Mono', monospace" font-size="12.5" font-weight="600" fill="#F6CA70">Tier 02B · Android Phone, Tablet &amp; Auto</text>
     <line x1="768" y1="62" x2="1408" y2="62" stroke="#2B2E36" stroke-width="1"/>
     <g transform="translate(768 84)" font-family="'Inter', sans-serif">
-      <text x="0" y="24" font-size="22" font-weight="700" fill="#F5F5F7">Sitara Android 8.0 (.apk · versionCode 80)</text>
+      <text x="0" y="24" font-size="22" font-weight="700" fill="#F5F5F7">Sitara Android 8.1 (Signed .apk · F-Droid clean)</text>
       <text x="0" y="54" font-size="14" fill="#A1A6B3">Kotlin + Jetpack Compose + Media3 ExoPlayer + API 33+ AGSL LiquidGlassShader</text>
       <text x="0" y="78" font-size="14" fill="#A1A6B3">16KB-aligned arm64-v8a / x86_64 + armeabi-v7a JNI native audio pipeline</text>
       <line x1="0" y1="104" x2="640" y2="104" stroke="#2B2E36" stroke-width="1"/>
@@ -109,7 +109,7 @@
       <text x="0" y="22" font-size="20" font-weight="700" fill="#F5F5F7">Homepage &amp; Offline Installable Studio</text>
       <text x="0" y="54" font-size="13.5" fill="#A1A6B3">WebAudio 10-band EQ + Bauer crossfeed + Sing</text>
       <text x="0" y="78" font-size="13.5" fill="#A1A6B3">Canvas 2D Poster Studio · Ctrl+K Command Bar</text>
-      <text x="0" y="102" font-size="13.5" fill="#A1A6B3">Visibility/reduced-motion loop pause · SW v13</text>
+      <text x="0" y="102" font-size="13.5" fill="#A1A6B3">Visibility/reduced-motion loop pause · SW v14</text>
       <text x="0" y="158" font-family="'JetBrains Mono', monospace" font-size="11.5" fill="#22C58B">256 KB WASM · 684 KB WOFF2 (−66%) · PWA</text>
     </g>
   </g>
