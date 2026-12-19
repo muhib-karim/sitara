@@ -33,7 +33,7 @@
           "date": "2026-12-19",
           "localizedDescription": "Sitara v8.1.0 distribution & native audio release: signed F-Droid-reproducible Android APK (no DependencyInfoBlock), keyless SLSA build provenance attestations, bundled Desktop native audio (mpv / static ffmpeg + Rust SIMD DSP), native macOS/Windows/Linux installers & icons, Homebrew/Winget/Flatpak/F-Droid/Obtainium manifests, and real-device field-test runner.",
           "downloadURL": "https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-v8.1.0-unsigned.ipa",
-          "size": 1615700,
+          "size": 1615723,
           "minOSVersion": "17.0"
         },
         {

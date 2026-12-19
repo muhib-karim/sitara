@@ -24,7 +24,7 @@ modules:
     sources:
       - type: file
         url: https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-linux-x64-8.1.0.jar
-        sha256: 0000000000000000000000000000000000000000000000000000000000000000
+        sha256: 4dac61741b2b54844688713dfc59e588f83a118c0e543b704fc3a2fdb4e2f7a4
         dest-filename: sitara.jar
       - type: file
         path: app.sitara.music.desktop
