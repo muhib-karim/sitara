@@ -274,7 +274,7 @@ class DesktopV5FeaturesTest {
         assertEquals(bundledMpv.toAbsolutePath().toString(), foundMpv?.executablePath)
         assertTrue(Files.exists(sysMpv))
         val winDir = Files.createDirectories(tempDir.resolve("win"))
-        val winMpv = Files.writeString(winDir.resolve("mpv.exe"), "MZ")
+        val winMpv = Files.writeString(winDir.resolve("mpv.exe"), "MZ").apply { toFile().setExecutable(true, false) }
         val foundWin = DesktopBinaryLocator.detect(osName = "Windows 11", pathEnv = "", resourcesDir = null, bundledBinOverride = winDir.toString())
         assertEquals(AudioBackendKind.MPV, foundWin?.kind)
         assertTrue(foundWin?.bundled == true)
