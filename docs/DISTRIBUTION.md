@@ -88,5 +88,5 @@ python3 tools/publish_stores.py --tag v8.1.0 --version 8.1.0 \
   --verify-release --dry-run --no-upload          # checks release assets + reports channels
 ```
 
-Release CI runs `python3 tools/publish_stores.py --tag "$GITHUB_REF_NAME" --verify-release --upload-assets --summary "$GITHUB_STEP_SUMMARY"`
+Release CI runs `python3 tools/publish_stores.py --tag "$GITHUB_REF_NAME" --verify-release --summary "$GITHUB_STEP_SUMMARY"`
 in the `publish-stores` job after `release`, `release-desktop`, and `release-ios`.
