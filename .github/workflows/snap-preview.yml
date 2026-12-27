@@ -44,10 +44,11 @@ jobs:
           snap list sitara
           test -x /snap/sitara/current/opt/sitara/bin/Sitara
           snap connections sitara
-      - name: Check a Sitara window opens under strict confinement
+      - name: Check strict confinement, window launch, and real output audio
         run: |
+          set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool pulseaudio pulseaudio-utils
           uid=$(id -u)
           export XDG_RUNTIME_DIR="/run/user/$uid"
           export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
@@ -56,21 +57,107 @@ jobs:
           test -S "$XDG_RUNTIME_DIR/bus"
           systemctl --user is-active dbus.socket
           test "$(snap debug confinement)" = strict
-          # Use xvfb-run's private temporary Xauthority file. snapd validates and
-          # copies files under /tmp to its confined X11-readable runtime path.
+          snap connections sitara | awk '$1 == "audio-playback" && $2 == "sitara:audio-playback" && $3 != "-" {good=1} END {exit !good}'
+          # Let snapd handle the private Xvfb Xauthority file normally.
           systemd-run --user --wait --pipe --collect --setenv=TMPDIR=/tmp \
-            xvfb-run --auto-servernum bash -eu -o pipefail <<'SMOKE'
+            xvfb-run --auto-servernum --server-args='-screen 0 1440x960x24' \
+            bash -eu -o pipefail <<'SMOKE'
           case "${XAUTHORITY:?}" in /tmp/*) ;; *) exit 1 ;; esac
           test "$(stat -c %u "$XAUTHORITY")" = "$(id -u)"
           test "$(stat -c %a "$(dirname "$XAUTHORITY")")" = 700
-          xdotool getdisplaygeometry >/dev/null
-          logfile=$(mktemp)
-          snap run sitara >"$logfile" 2>&1 &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; rm -f "$logfile"' EXIT
-          timeout 60 xdotool search --sync --onlyvisible --name 'Sitara' || {
-            tail -n 50 "$logfile"
+          test "$(xdotool getdisplaygeometry)" = '1440 960'
+          unset SITARA_AUDIO_NULL
+
+          work=$(mktemp -d)
+          app_pid=''
+          silence_pid=''
+          module_id=''
+          default_sink=''
+          cleanup() {
+            if [[ -n $app_pid ]]; then kill "$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true; fi
+            if [[ -n $silence_pid ]]; then kill "$silence_pid" 2>/dev/null || true; wait "$silence_pid" 2>/dev/null || true; fi
+            if [[ -n $default_sink ]]; then pactl set-default-sink "$default_sink" || true; fi
+            if [[ -n $module_id ]]; then pactl unload-module "$module_id" || true; fi
+            rm -rf -- "$work"
+          }
+          trap cleanup EXIT
+          export PULSE_SERVER="unix:$XDG_RUNTIME_DIR/pulse/native"
+          pactl info || pulseaudio --start --exit-idle-time=-1
+          default_sink=$(pactl get-default-sink 2>/dev/null || true)
+          module_id=$(pactl load-module module-null-sink sink_name=sitara_ci rate=48000 channels=2)
+          pactl set-default-sink sitara_ci
+          export PULSE_SINK=sitara_ci
+          # The audio service sees the packaged app's PCM; only the CI sink is virtual.
+          # Real test source: SoundHelix Song 1 by T. Schürger (soundhelix.com/audio-examples).
+          snap_rev=$(snap list sitara | awk 'NR == 2 && $1 == "sitara" {print $3}')
+          [[ "$snap_rev" =~ ^x?[0-9]+$ ]]
+          config="$HOME/snap/sitara/$snap_rev/.config"
+          mkdir -p "$config/sitara"
+          cat > "$config/sitara/sitara-desktop-state.json" <<'QUEUE'
+          {"version":1,"volume":0.85,"discordRpcEnabled":false,"savedQueue":{"currentIndex":0,"positionMs":0,"repeatMode":"OFF","tracks":[{"id":"tr-01","title":"Starlit Avenue","artist":"Lumen Drift","album":"Afterglow Atlas","durationMs":372000}]}}
+          QUEUE
+          export LIBGL_ALWAYS_SOFTWARE=1
+
+          env -u PULSE_SERVER -u PULSE_SINK snap run sitara > "$work/app.log" 2>&1 &
+          app_pid=$!
+          timeout 65 xdotool search --sync --onlyvisible --name 'Sitara' > "$work/windows" || {
+            tail -n 50 "$work/app.log"
             exit 1
           }
-          kill -0 "$pid"
+          read -r win < "$work/windows"
+          kill -0 "$app_pid"
+          grep -Fqx 'snap.sitara.sitara (enforce)' "/proc/$app_pid/attr/current"
+          xdotool windowfocus --sync "$win"
+          sleep 2
+
+          # Keep the monitor awake with zero PCM; require a separate Sitara-owned stream.
+          head -c 11520000 /dev/zero > "$work/silence.raw"
+          paplay --raw --format=s16le --rate=48000 --channels=2 "$work/silence.raw" &
+          silence_pid=$!
+          capture() {
+            local seconds=$1 target=$2 status=0
+            timeout "$seconds" parec --device=sitara_ci.monitor --format=s16le --rate=48000 \
+              --channels=2 --raw --latency-msec=50 > "$target" || status=$?
+            test "$status" = 124
+          }
+          capture 3 "$work/quiet.pcm"
+          # At 1440x960 the real featured track Play control is centered here.
+          xdotool mousemove 514 347 click 1
+          sink_index=$(pactl -f json list sinks | jq -er '.[] | select(.name == "sitara_ci") | .index')
+          stream_found=0
+          for _ in $(seq 1 35); do
+            if pactl -f json list sink-inputs | jq -e --arg pid "$app_pid" --argjson sink "$sink_index" \
+                'any(.[]; .sink == $sink and (.properties["application.process.id"] == $pid or .properties["application.process.binary"] == "Sitara"))' > "$work/stream"; then
+              stream_found=1
+              break
+            fi
+            sleep 1
+          done
+          if [[ $stream_found != 1 ]]; then
+            tail -n 50 "$work/app.log"
+            echo 'No audio stream owned by the confined Sitara application reached the test sink.' >&2
+            exit 1
+          fi
+          capture 4 "$work/playing.pcm"
+          python3 - "$work" <<'PCM'
+          from array import array
+          from math import sqrt
+          from pathlib import Path
+          import sys
+
+          root = Path(sys.argv[1])
+
+          def rms(name):
+              samples = array('h')
+              samples.frombytes((root / name).read_bytes())
+              if len(samples) < 48000:
+                  raise SystemExit(f'Too little captured PCM for {name}: {len(samples)} samples')
+              return sqrt(sum(x * x for x in samples) / len(samples))
+
+          silence = rms('quiet.pcm')
+          playing = rms('playing.pcm')
+          print(f'Sitara PulseAudio monitor: baseline RMS {silence:.2f}; playback RMS {playing:.2f}')
+          if not (silence < 1 and playing > 100):
+              raise SystemExit('Expected silent baseline and sustained, non-silent output from Sitara')
+          PCM
           SMOKE
