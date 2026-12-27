@@ -20,6 +20,9 @@ apps:
       LD_LIBRARY_PATH: $SNAP/usr/lib/x86_64-linux-gnu/pulseaudio:$LD_LIBRARY_PATH
       # Snaps get a private XDG_RUNTIME_DIR; the user's audio socket sits above it.
       PULSE_SERVER: unix:/run/user/$SNAP_UID/pulse/native
+      # alsa-lib refuses to open "default" without its main config, which lives in
+      # libasound2-data, not in the runtime library package.
+      ALSA_CONFIG_PATH: $SNAP/usr/share/alsa/alsa.conf
 layout:
   /etc/asound.conf:
     bind-file: $SNAP/etc/asound.conf
@@ -41,6 +44,7 @@ parts:
       chmod 0755 "$CRAFT_PART_INSTALL/opt/sitara/lib/app/resources/bin/ffmpeg"
     stage-packages:
       - libasound2t64
+      - libasound2-data
       - libasound2-plugins
       - libfontconfig1
       - libgl1
