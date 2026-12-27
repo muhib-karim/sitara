@@ -21,8 +21,8 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/muhib-karim/sitara/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/muhib-karim/sitara/actions/workflows/ci.yml)
 [![End-User UX](https://img.shields.io/github/actions/workflow/status/muhib-karim/sitara/end-user-agents.yml?branch=main&label=UX%20Agents&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/muhib-karim/sitara/actions/workflows/end-user-agents.yml)
-[![Release](https://img.shields.io/github/v/release/muhib-karim/sitara?style=flat-square&color=F6CA70)](https://github.com/muhib-karim/sitara/releases/latest)
-[![sitara GitHub release downloads across all releases](https://img.shields.io/github/downloads/muhib-karim/sitara/total?label=GitHub%20release%20downloads&style=flat-square&color=F6CA70)](https://github.com/muhib-karim/sitara/releases)
+<a href="https://github.com/muhib-karim/sitara/releases/latest"><img src="docs/badge-release.svg" alt="Latest release"></a>
+<a href="https://github.com/muhib-karim/sitara/releases"><img src="docs/badge-downloads.svg" alt="Sitara GitHub release downloads across all releases"></a>
 [![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-F6CA70?style=flat-square)](LICENSE)
 [![8 Platforms](https://img.shields.io/badge/platforms-iOS%20%C2%B7%20Android%20%C2%B7%20TV%20%C2%B7%20Desktop%20%C2%B7%20Web-0E0F12?style=flat-square)](https://muhib-karim.github.io/sitara/)
 [![Swift 5.9 + Metal](https://img.shields.io/badge/Swift-iOS%2017%2B%20%C2%B7%20Metal-F05138?style=flat-square&logo=swift&logoColor=white)](ios/)
