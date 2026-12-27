@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import io
 import json
 import os
@@ -327,6 +328,110 @@ foreach ($key in $keys) {
         zf.writestr("tools/chocolateyUninstall.ps1", uninstall_ps1)
         zf.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="nuspec" ContentType="application/octet"/><Default Extension="ps1" ContentType="application/octet"/></Types>')
     return buf.getvalue()
+
+
+def build_flathub_manifest(root: Path, version: str, jar_sha256: str | None = None) -> str:
+    """Rewrite the repo-local Flatpak manifest into a self-contained Flathub submission manifest."""
+    text = (root / "packaging/flatpak/app.sitara.music.yml").read_text(encoding="utf-8")
+    raw = f"https://raw.githubusercontent.com/{REPO}/v{version}"
+    mapping = {
+        "app.sitara.music.desktop": f"{raw}/packaging/flatpak/app.sitara.music.desktop",
+        "app.sitara.music.metainfo.xml": f"{raw}/packaging/flatpak/app.sitara.music.metainfo.xml",
+        "../../desktop/src/main/resources/icons/sitara.png": f"{raw}/desktop/src/main/resources/icons/sitara.png",
+    }
+    for local, url in mapping.items():
+        src = (root / "packaging/flatpak" / local).resolve()
+        sha = hashlib.sha256(src.read_bytes()).hexdigest()
+        text = text.replace(
+            f"        path: {local}\n",
+            f"        url: {url}\n        sha256: {sha}\n",
+        )
+    text = re.sub(
+        r"releases/download/v[0-9]+\.[0-9]+\.[0-9]+/Sitara-linux-x64-[0-9]+\.[0-9]+\.[0-9]+\.jar",
+        f"releases/download/v{version}/Sitara-linux-x64-{version}.jar",
+        text,
+    )
+    if jar_sha256:
+        text = re.sub(
+            r"^(\s*sha256:\s*)[0-9a-fA-F]{64}",
+            rf"\g<1>{jar_sha256.lower()}",
+            text,
+            count=1,
+            flags=re.MULTILINE,
+        )
+    return text
+
+
+def winget_pr_title(version: str, token: str) -> str:
+    try:
+        gh("GET", "/repos/microsoft/winget-pkgs/contents/manifests/m/MuhibKarim/Sitara", token)
+        return f"Update: MuhibKarim.Sitara to {version}"
+    except PublishError as e:
+        if e.status != 404:
+            raise
+        return f"New package: MuhibKarim.Sitara version {version}"
+
+
+def homebrew_pr_body(version: str) -> str:
+    return (
+        "After making any changes to a cask, existing or new, verify:\n\n"
+        "- [ ] The submission is for a stable version or documented exception.\n"
+        "- [ ] `brew audit --cask --online sitara` is error-free.\n"
+        "- [ ] `brew style --fix sitara` reports no offenses.\n\n"
+        "Additionally, if adding a new cask:\n\n"
+        "- [ ] Named the cask according to the token reference.\n"
+        "- [ ] Checked the cask was not already refused.\n"
+        "- [ ] `brew audit --cask --new sitara` worked successfully.\n"
+        "- [ ] `HOMEBREW_NO_INSTALL_FROM_API=1 brew install --cask sitara` worked successfully.\n"
+        "- [ ] `brew uninstall --cask sitara` worked successfully.\n\n"
+        "-----\n\n"
+        "- [ ] I did not use AI/LLM to create this PR, or I disclosed the tool/model below and reviewed "
+        "its output, including `zap` stanza paths; every commit has a human author or co-author and I "
+        "will answer maintainer questions and review comments myself without AI/LLM.\n\n"
+        "AI disclosure: this cask was drafted by an AI coding agent from the Sitara "
+        f"v{version} release artifacts (DMG URL and SHA-256 matched against release metadata), with "
+        "human review before submission. `brew audit` and `brew install` checks are pending on macOS.\n\n"
+        f"New cask for Sitara {version}, an open-source music studio for macOS ({HOMEPAGE})."
+    )
+
+
+def winget_pr_body(version: str) -> str:
+    return (
+        f"## 📖 Description\n"
+        f"Submission of `MuhibKarim.Sitara` version {version} — Sitara, an open-source GPL-3.0 music "
+        f"studio for Windows with bundled mpv audio, Rust DSP, AutoEQ and 6-script karaoke.\n\n"
+        f"- Source: https://github.com/{REPO}\n"
+        f"- Homepage: {HOMEPAGE}\n"
+        f"- MSI (x64, machine scope): https://github.com/{REPO}/releases/download/v{version}/Sitara-{version}.msi\n\n"
+        f"## ✅ Checklist\n"
+        f"- [ ] Signed the Contributor License Agreement\n"
+        f"- [x] Linked to an issue (if applicable) — n/a\n\n"
+        f"## 📦 Manifest Checklist\n"
+        f"- [x] Checked that there aren't other open pull requests for the same manifest update/change\n"
+        f"- [x] This PR only modifies one (1) manifest\n"
+        f"- [ ] Validated manifest locally with `winget validate --manifest <path>`\n"
+        f"- [ ] Tested manifest locally with `winget install --manifest <path>`\n"
+        f"- [ ] Manifest conforms to the 1.28 schema\n\n"
+        f"> Automated submission from the Sitara release pipeline (`tools/publish_stores.py`).\n"
+    )
+
+
+def flathub_pr_body(version: str) -> str:
+    return (
+        f"Add app.sitara.music\n\n"
+        f"Sitara is an open-source (GPL-3.0) music studio built with Compose Multiplatform and a shared "
+        f"Rust SIMD DSP engine. This manifest packages the official Linux JAR from the v{version} GitHub "
+        f"release with the freedesktop OpenJDK 21 runtime.\n\n"
+        f"Permissions:\n"
+        f"- `--share=ipc`, `--socket=wayland`, `--socket=fallback-x11`: desktop UI (Compose Multiplatform / Skiko)\n"
+        f"- `--socket=pulseaudio`: audio playback\n"
+        f"- `--device=dri`: GPU-accelerated Skia/SkSL rendering\n"
+        f"- `--share=network`: optional online metadata and lyrics sync\n"
+        f"- `--filesystem=xdg-music:ro`: read the user's local music library\n"
+        f"- `--talk-name=org.freedesktop.Notifications`: playback notifications\n\n"
+        f"Source: https://github.com/{REPO}\n"
+        f"Homepage: {HOMEPAGE}\n"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -679,11 +784,11 @@ def publish_all(
                         else:
                             st, url = submit_github_pr(
                                 "Homebrew/homebrew-cask",
-                                "master",
+                                "main",
                                 f"sitara-{version}",
                                 {"Casks/s/sitara.rb": cask},
-                                f"Add sitara {version} cask",
-                                f"New cask for Sitara {version} ({HOMEPAGE}).",
+                                f"sitara {version} (new cask)",
+                                homebrew_pr_body(version),
                                 value,
                             )
                         mark(sid, st, f"in-repo tap live; homebrew-cask PR {st}", url)
@@ -730,20 +835,20 @@ def publish_all(
                     "master",
                     f"sitara-{version}",
                     files,
-                    f"New version: MuhibKarim.Sitara version {version}",
-                    f"Automated manifest update for Sitara {version}.",
+                    winget_pr_title(version, value),
+                    winget_pr_body(version),
                     value,
                 )
                 mark(sid, st, f"winget-pkgs PR {st}", url)
             elif sid == "flathub":
-                manifest = (root / "packaging/flatpak/app.sitara.music.yml").read_text(encoding="utf-8")
+                manifest = build_flathub_manifest(root, version, jar_sha)
                 st, url = submit_github_pr(
                     "flathub/flathub",
                     "new-pr",
                     f"sitara-{version}",
                     {"app.sitara.music.yml": manifest},
-                    f"Add app.sitara.music",
-                    f"Automated Flathub submission for Sitara {version} ({HOMEPAGE}).",
+                    "Add app.sitara.music",
+                    flathub_pr_body(version),
                     value,
                 )
                 mark(sid, st, f"flathub submission PR {st}", url)

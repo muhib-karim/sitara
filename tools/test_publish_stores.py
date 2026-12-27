@@ -59,6 +59,17 @@ class PublishStoresTest(unittest.TestCase):
         self.assertIn(msi_sha, install)
         self.assertIn("Install-ChocolateyPackage", install)
 
+    def test_flathub_manifest_has_no_local_paths_and_pins_remote_sources(self):
+        manifest = ps.build_flathub_manifest(ROOT, "8.1.0", "e" * 64)
+        self.assertNotIn("path:", manifest)
+        self.assertIn(
+            "https://raw.githubusercontent.com/muhib-karim/sitara/v8.1.0/packaging/flatpak/app.sitara.music.desktop",
+            manifest,
+        )
+        self.assertIn("sha256: " + "e" * 64, manifest)
+        self.assertIn("/usr/lib/sdk/openjdk21/install.sh", manifest)
+        self.assertIn("https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-linux-x64-8.1.0.jar", manifest)
+
     def test_summary_lists_results_and_missing_secrets(self):
         stores = ps.load_stores(ROOT)["stores"]
         by_id = {s["id"]: s for s in stores}
