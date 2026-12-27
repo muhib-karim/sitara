@@ -29,6 +29,11 @@ parts:
   sitara-release:
     plugin: dump
     source: payload
+    # The release package ships the bundled decoder without the execute bit, and a
+    # snap is read-only at run time, so set it while building.
+    override-build: |
+      craftctl default
+      chmod 0755 "$CRAFT_PART_INSTALL/opt/sitara/lib/app/resources/bin/ffmpeg"
     stage-packages:
       - libasound2t64
       - libasound2-plugins
