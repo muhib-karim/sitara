@@ -1,0 +1,61 @@
+name: Snap package preview
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/snap-preview.yml
+      - packaging/snap/**
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Exact already-published stable release tag
+        required: true
+        default: v8.1.0
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'muhib-karim/sitara'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      RELEASE_TAG: ${{ inputs.tag || 'v8.1.0' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Verify and stage exact desktop release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 packaging/snap/prepare.py "$RELEASE_TAG" --project packaging/snap
+      - name: Build strict-confinement preview
+        id: build
+        uses: snapcore/action-build@b391f430cb2650fd359ed4d2cfe88b2c481800e0 # v1
+        with:
+          path: packaging/snap
+      - name: Validate local Snap installation
+        env:
+          SNAP_PATH: ${{ steps.build.outputs.snap }}
+        run: |
+          sudo snap install --dangerous "$SNAP_PATH"
+          snap list sitara
+          test -x /snap/sitara/current/opt/sitara/bin/Sitara
+          snap connections sitara
+      - name: Check a Sitara window opens under strict confinement
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool
+          xvfb-run --auto-servernum dbus-run-session -- bash -eu -o pipefail <<'SMOKE'
+          logfile=$(mktemp)
+          snap run sitara >"$logfile" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; rm -f "$logfile"' EXIT
+          timeout 60 xdotool search --sync --onlyvisible --name 'Sitara' || {
+            tail -n 50 "$logfile"
+            exit 1
+          }
+          kill -0 "$pid"
+          SMOKE
