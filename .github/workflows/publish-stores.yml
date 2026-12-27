@@ -17,7 +17,8 @@ permissions:
 
 jobs:
   preview:
-    if: inputs.dry_run
+    # A feature-branch run is always a preview, regardless of the input.
+    if: inputs.dry_run || github.ref != 'refs/heads/main'
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -38,7 +39,7 @@ jobs:
           name: distribution-plan
           path: distribution-report.json
   publish:
-    if: '!inputs.dry_run'
+    if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
