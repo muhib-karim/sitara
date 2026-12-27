@@ -7,14 +7,39 @@ on:
         description: "Release tag to (re)publish to every store"
         required: true
         default: "v8.1.0"
+      dry_run:
+        description: "Preview only, with no store writes"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
-  id-token: write
-  attestations: write
 
 jobs:
+  preview:
+    # A feature-branch run is always a preview, regardless of the input.
+    if: inputs.dry_run || github.ref != 'refs/heads/main'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Plan distribution without store credentials
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: python3 tools/publish_stores.py --tag "$RELEASE_TAG" --verify-release --dry-run --no-upload --summary "$GITHUB_STEP_SUMMARY"
+      - name: Upload plan
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: distribution-plan
+          path: distribution-report.json
   publish:
+    if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -26,11 +51,11 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           FDROID_GITLAB_TOKEN: ${{ secrets.FDROID_GITLAB_TOKEN }}
-          CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
           WINGET_GITHUB_TOKEN: ${{ secrets.WINGET_GITHUB_TOKEN }}
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           CHOCO_API_KEY: ${{ secrets.CHOCO_API_KEY }}
-        run: python3 tools/publish_stores.py --tag "${{ inputs.tag }}" --verify-release --summary "$GITHUB_STEP_SUMMARY"
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: python3 tools/publish_stores.py --tag "$RELEASE_TAG" --verify-release --summary "$GITHUB_STEP_SUMMARY"
       - name: Upload distribution report
         if: always()
         uses: actions/upload-artifact@v4

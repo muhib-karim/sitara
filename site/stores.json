@@ -13,7 +13,7 @@
       "status": "live",
       "mode": "Published on tag push",
       "url": "https://github.com/muhib-karim/sitara/releases/latest",
-      "note": "Signed APK, IPA, DMG, MSI, DEB, portable JARs, SDK bundles, SHA256SUMS and SLSA provenance — the source of truth every other channel pulls from."
+      "note": "Android APK, unsigned iOS IPA, DMG, MSI, DEB, portable JARs, SDK bundles, SHA256SUMS and SLSA provenance — the source of truth every other channel pulls from."
     },
     {
       "id": "obtainium",
@@ -91,12 +91,12 @@
       "id": "izzyondroid",
       "name": "IzzyOnDroid",
       "platforms": "Android",
-      "tier": "auto-secret",
-      "status": "auto-on-secret",
-      "mode": "Auto inclusion request on Codeberg",
-      "secret": "CODEBERG_TOKEN",
+      "tier": "vendor-console",
+      "status": "manual",
+      "mode": "Human-reviewed inclusion request on Codeberg",
+      "secret": "",
       "url": "https://codeberg.org/IzzyOnDroid/repodata/issues",
-      "note": "publish-stores files the [AppRequest] Sitara inclusion issue once, then verifies the app stays listed."
+      "note": "Initial inclusion is a human-reviewed request; its declarations are not submitted by automation."
     },
     {
       "id": "flathub",
@@ -198,7 +198,7 @@
       "status": "na",
       "mode": "Not a distribution channel",
       "url": "https://morphe.software/",
-      "note": "Morphe is an Android bytecode patcher for YouTube, YouTube Music and Reddit — not an app store. There is nothing to publish there; Sitara already ships its signed APK directly, via Obtainium, Komi, F-Droid and IzzyOnDroid."
+      "note": "Morphe is an Android bytecode patcher for YouTube, YouTube Music and Reddit — not an app store. There is nothing to publish there; Use the GitHub release or its Obtainium source for the Sitara APK."
     }
   ]
 }

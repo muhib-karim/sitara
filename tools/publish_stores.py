@@ -6,8 +6,9 @@ GitHub Pages feeds (AltStore, Obtainium, stores.json), the in-repo Homebrew tap,
 a release-attached Scoop manifest, and Komi Store's GitHub-release index.
 
 Tier 2 (auto-secret) channels open their upstream submission automatically on
-every release as soon as their secret exists: F-Droid (GitLab MR), IzzyOnDroid
-(Codeberg issue), WinGet (GitHub PR), AUR (SSH push), Chocolatey (API push).
+every release as soon as their secret exists: F-Droid (GitLab MR), WinGet
+(GitHub PR), AUR (SSH push), Chocolatey (API push). Initial IzzyOnDroid
+inclusion remains manual because it requires contributor declarations.
 Unconfigured channels are reported by secret name in the run summary — never
 skipped silently. Flathub's submission policy forbids AI-automated PRs, so this
 tool only prepares its manifest (`app.sitara.music.flathub.yml` release asset)
@@ -41,7 +42,6 @@ ROOT = Path(__file__).resolve().parent.parent
 API = "https://api.github.com"
 UPLOADS = "https://uploads.github.com"
 GITLAB = "https://gitlab.com/api/v4"
-CODEBERG = "https://codeberg.org/api/v1"
 HOMEPAGE = "https://muhib-karim.github.io/sitara/"
 DESCRIPTION = (
     "Open-source 8-surface music studio with bundled audio, Rust DSP, AutoEQ, "
@@ -63,7 +63,6 @@ REQUIRED_ASSETS = (
 
 SECRET_NAMES = (
     "FDROID_GITLAB_TOKEN",
-    "CODEBERG_TOKEN",
     "WINGET_GITHUB_TOKEN",
     "AUR_SSH_PRIVATE_KEY",
     "CHOCO_API_KEY",
@@ -539,23 +538,6 @@ def submit_gitlab_mr(
     return "submitted", mr["web_url"]
 
 
-def submit_codeberg_issue(token: str, owner_repo: str, title: str, body: str) -> tuple[str, str]:
-    auth = {"Authorization": f"token {token}", "Accept": "application/json"}
-    q = urllib.parse.urlencode({"state": "open", "limit": 50})
-    issues = http_json("GET", f"{CODEBERG}/repos/{owner_repo}/issues?{q}", None, headers=auth)
-    for issue in issues:
-        if issue.get("title") == title:
-            return "already-submitted", issue["html_url"]
-    created = http_json(
-        "POST",
-        f"{CODEBERG}/repos/{owner_repo}/issues",
-        None,
-        {"title": title, "body": body},
-        headers=auth,
-    )
-    return "submitted", created["html_url"]
-
-
 def push_aur(version: str, pkgbuild: str, srcinfo: str, key_material: str) -> tuple[str, str]:
     key_text = key_material
     if "BEGIN" not in key_text:
@@ -662,6 +644,12 @@ def publish_all(
     upload_assets: bool = True,
 ) -> list[dict]:
     env = env if env is not None else os.environ
+    if repo.casefold() != REPO.casefold() or not re.fullmatch(r"v\d+\.\d+\.\d+", tag) or tag != f"v{version}":
+        raise PublishError("expected a stable tag from the canonical Sitara repository")
+    if release is not None and (release.get("draft") is not False or release.get("prerelease") is not False or release.get("tag_name") != tag):
+        raise PublishError("release must be public, stable and match the requested tag")
+    if release is None and not dry_run:
+        raise PublishError("a verified release is required outside dry-run mode")
     stores = load_stores(root)["stores"]
     by_id = {s["id"]: s for s in stores}
     results: list[dict] = []
@@ -722,21 +710,22 @@ def publish_all(
         secret = store.get("secret", "")
         value = env.get(secret, "") if secret else ""
 
+        if sid == "izzyondroid":
+            mark(sid, "manual", "initial listing requires human review of inclusion declarations; no issue submitted")
+            continue
+
         if tier == "zero-gate":
             note = store.get("note", store.get("mode", ""))
             if sid == "scoop":
                 if "sitara-scoop.json" in created:
-                    detail = "sitara-scoop.json " + ("prepared (dry run)" if dry_run else "attached to release")
-                    mark(sid, "live", detail)
+                    detail = "sitara-scoop.json " + ("prepared locally" if dry_run or not upload_assets else "attached to release")
+                    mark(sid, "prepared" if dry_run or not upload_assets else ("failed" if upload_error else "published"), detail if not upload_error else upload_error)
                 elif release is None:
                     mark(sid, "prepared", "would generate sitara-scoop.json from the release MSI checksum")
                 else:
                     mark(sid, "failed", "missing MSI checksum in release SHA256SUMS")
                 continue
-            if sid == "homebrew":
-                mark(sid, "live", note)
-                continue
-            mark(sid, "live", note)
+            mark(sid, "declared", note)
             continue
 
         if tier == "not-a-store":
@@ -747,14 +736,19 @@ def publish_all(
             mark(sid, "manual", store.get("note", "requires vendor console account"))
             continue
 
-        # tier == auto-secret
+        # A plan can describe channels without loading publishing credentials.
+        if dry_run:
+            if sid == "aur" and "PKGBUILD" not in created:
+                mark(sid, "failed" if release is not None else "planned", "missing Linux JAR checksum for PKGBUILD generation")
+            elif sid == "chocolatey" and f"sitara.{version}.nupkg" not in created:
+                mark(sid, "failed" if release is not None else "planned", "missing MSI checksum for package generation")
+            else:
+                mark(sid, "planned", f"would prepare or submit to {store.get('url', '')}; no request sent")
+            continue
         if not value:
             mark(sid, "skipped-unconfigured", f"add secret {secret} to activate automatic submission")
             continue
         try:
-            if dry_run:
-                mark(sid, "prepared", f"dry run: would submit to {store.get('url', '')} using {secret}")
-                continue
             if upload_error and sid == "chocolatey":
                 raise PublishError(f"nupkg upload failed: {upload_error}")
             if parity_errors:
@@ -790,21 +784,6 @@ def publish_all(
                     f"Automated fdroiddata merge request for Sitara v{version} from {REPO}.",
                 )
                 mark(sid, st, f"fdroiddata MR {st}", url)
-            elif sid == "izzyondroid":
-                body = (
-                    "Guidelines:\n"
-                    "[x] I am the developer of the app\n"
-                    "[x] The app complies with the App Inclusion Policy\n"
-                    "[x] The app is not already listed in the repo or issue tracker\n"
-                    "[x] The Fastlane folder is available in the app's repo\n\n"
-                    f"Link to the source code: https://github.com/{repo}\n"
-                    f"License used: GPL-3.0-or-later\n"
-                    f"Categories: Multimedia\n\n"
-                    f"Summary: {DESCRIPTION}. Signed release APK attached to every GitHub release, "
-                    f"Fastlane metadata in `fastlane/metadata/android/en-US/`."
-                )
-                st, url = submit_codeberg_issue(value, "IzzyOnDroid/repodata", "[AppRequest] Sitara", body)
-                mark(sid, st, f"IzzyOnDroid inclusion issue {st}", url)
             elif sid == "aur":
                 if "PKGBUILD" not in created or "SRCINFO" not in created:
                     raise PublishError("missing Linux JAR checksum for PKGBUILD generation")
@@ -861,7 +840,10 @@ def main(argv: list[str] | None = None) -> int:
             print("ERROR: --verify-release requires GITHUB_TOKEN", file=sys.stderr)
             return 2
         try:
-            release = gh("GET", f"/repos/{args.repo}/releases/tags/{tag}", token)
+            repo_meta = gh("GET", f"/repos/{REPO}", token)
+            if repo_meta.get("private") is not False or repo_meta.get("full_name", "").casefold() != REPO.casefold() or args.repo.casefold() != REPO.casefold():
+                raise PublishError("could not verify the canonical public release repository")
+            release = gh("GET", f"/repos/{REPO}/releases/tags/{tag}", token)
             sums = download_checksums(args.repo, release, token)
         except PublishError as e:
             print(f"ERROR: could not inspect release {tag}: {e}", file=sys.stderr)
