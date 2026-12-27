@@ -31,12 +31,12 @@ jobs:
         run: python3 tools/generate_badges.py --out-dir docs --value-color "#F6CA70"
       - name: Commit if changed
         run: |
-          if git diff --quiet -- docs/badge-release.svg docs/badge-downloads.svg; then
+          if git diff --quiet -- 'docs/badge-*.svg'; then
             echo "badges already current"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/badge-release.svg docs/badge-downloads.svg
+          git add 'docs/badge-*.svg'
           git commit -m "chore: refresh README badges"
           git push

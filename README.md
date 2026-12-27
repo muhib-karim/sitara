@@ -19,8 +19,8 @@
 </p>
 <!-- vet-brand-kit:end -->
 
-[![CI](https://img.shields.io/github/actions/workflow/status/muhib-karim/sitara/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/muhib-karim/sitara/actions/workflows/ci.yml)
-[![End-User UX](https://img.shields.io/github/actions/workflow/status/muhib-karim/sitara/end-user-agents.yml?branch=main&label=UX%20Agents&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/muhib-karim/sitara/actions/workflows/end-user-agents.yml)
+<a href="https://github.com/muhib-karim/sitara/actions/workflows/ci.yml"><img src="docs/badge-ci.svg" alt="CI"></a>
+<a href="https://github.com/muhib-karim/sitara/actions/workflows/end-user-agents.yml"><img src="docs/badge-ux-agents.svg" alt="End-User UX"></a>
 <a href="https://github.com/muhib-karim/sitara/releases/latest"><img src="docs/badge-release.svg" alt="Latest release"></a>
 <a href="https://github.com/muhib-karim/sitara/releases"><img src="docs/badge-downloads.svg" alt="Sitara GitHub release downloads across all releases"></a>
 [![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-F6CA70?style=flat-square)](LICENSE)

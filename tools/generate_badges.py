@@ -34,6 +34,30 @@ def _get(url: str, token: str = "") -> object:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _latest_completed_run(repo: str, workflow_file: str, branch: str, token: str = "") -> dict:
+    """Newest completed run of a workflow, so a status badge never reads 'running'."""
+    try:
+        data = _get(f"{API}/repos/{repo}/actions/workflows/{workflow_file}/runs?branch={branch}&per_page=5", token)
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+        return {}
+    runs = [r for r in ((data or {}).get("workflow_runs") or []) if isinstance(r, dict)]
+    for run in runs:
+        if str(run.get("status") or "").lower() == "completed":
+            return run
+    return runs[0] if runs else {}
+
+
+def _state(run: dict) -> str:
+    conclusion = str(run.get("conclusion") or "").lower()
+    if conclusion == "success":
+        return "passing"
+    if conclusion in ("failure", "timed_out", "action_required", "startup_failure"):
+        return "failing"
+    if conclusion in ("cancelled", "skipped", "neutral"):
+        return "cancelled"
+    return "unknown"
+
+
 def collect(repo: str, token: str = "") -> dict:
     releases: list[dict] = []
     page = 1
@@ -48,11 +72,15 @@ def collect(repo: str, token: str = "") -> dict:
     published = [r for r in releases if not r.get("draft")]
     total = sum(int(a.get("download_count") or 0) for r in published for a in r.get("assets") or [])
     latest = next((r for r in published if not r.get("prerelease")), published[0] if published else None)
+    info = _get(f"{API}/repos/{repo}", token)
+    branch = (info or {}).get("default_branch") or "main"
     return {
         "repo": repo,
         "latest_tag": (latest or {}).get("tag_name") or "no release",
         "total_downloads": total,
         "published_releases": len(published),
+        "ci_status": _state(_latest_completed_run(repo, "ci.yml", branch, token)),
+        "ux_status": _state(_latest_completed_run(repo, "end-user-agents.yml", branch, token)),
     }
 
 
@@ -93,9 +121,12 @@ def render_badge(label: str, value: str, label_color: str, value_color: str) -> 
 
 
 def render_badges(metrics: dict, label_color: str = "#0B192E", value_color: str = "#38BDF8") -> dict[str, str]:
+    status_color = {"passing": "#22C58B", "failing": "#EF4444", "cancelled": "#94A3B8", "unknown": "#94A3B8"}
     return {
         "badge-release.svg": render_badge("release", str(metrics["latest_tag"]), label_color, value_color),
         "badge-downloads.svg": render_badge("Downloads", compact(int(metrics["total_downloads"])), label_color, value_color),
+        "badge-ci.svg": render_badge("CI", str(metrics.get("ci_status") or "unknown"), label_color, status_color.get(metrics.get("ci_status"), "#94A3B8")),
+        "badge-ux-agents.svg": render_badge("UX Agents", str(metrics.get("ux_status") or "unknown"), label_color, status_color.get(metrics.get("ux_status"), "#94A3B8")),
     }
 
 
