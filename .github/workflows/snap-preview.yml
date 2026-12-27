@@ -146,8 +146,9 @@ jobs:
             echo '--- bundled ffmpeg'; ls -l /snap/sitara/current/opt/sitara/lib/app/resources/bin/ || true
             snap run --shell sitara -c 'f=$SNAP/opt/sitara/lib/app/resources/bin/ffmpeg; test -f $f && echo regular; test -x $f && echo executable; $f -version 2>&1 | head -3; echo rc=$?' || true
             grep -n resources /snap/sitara/current/opt/sitara/lib/app/Sitara.cfg || true
-            echo '--- decoder fetch inside snap'; snap run --shell sitara -c 'timeout 30 $SNAP/opt/sitara/lib/app/resources/bin/ffmpeg -nostdin -v error -i https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3 -t 2 -f null - 2>&1 | head -5; echo rc=${PIPESTATUS[0]}' || true
+            echo '--- decoder fetch inside snap'; snap run --shell sitara -c '$SNAP/opt/sitara/lib/app/resources/bin/ffmpeg -nostdin -v error -rw_timeout 20000000 -i https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3 -t 2 -f null - 2>&1 | head -5; echo rc=${PIPESTATUS[0]}' || true
             echo '--- alsa pulse plugin deps'; snap run --shell sitara -c 'ldd $SNAP/usr/lib/x86_64-linux-gnu/alsa-lib/libasound_module_pcm_pulse.so | grep -E "pulse|not found"' || true
+            echo '--- alsa view inside snap'; snap run --shell sitara -c 'cat /etc/asound.conf; ls /proc/asound /dev/snd 2>&1' || true
             echo '--- sink inputs'; pactl list sink-inputs | head -60 || true
             echo '--- confinement denials'; sudo dmesg | grep -E 'DENIED|SECCOMP' | grep -iE 'sitara|ffmpeg|java' | tail -40 || true
             echo '--- app log'; head -c 6000 "$work/app.log" || true
