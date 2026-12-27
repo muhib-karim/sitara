@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool pulseaudio pulseaudio-utils
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool pulseaudio pulseaudio-utils imagemagick
           uid=$(id -u)
           export XDG_RUNTIME_DIR="/run/user/$uid"
           export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
@@ -62,7 +62,7 @@ jobs:
           test "$(snap debug confinement)" = strict
           snap connections sitara | awk '$1 == "audio-playback" && $2 == "sitara:audio-playback" && $3 != "-" {good=1} END {exit !good}'
           # Let snapd handle the private Xvfb Xauthority file normally.
-          systemd-run --user --wait --pipe --collect --setenv=TMPDIR=/tmp \
+          systemd-run --user --wait --pipe --collect --setenv=TMPDIR=/tmp --setenv=GITHUB_WORKSPACE="$GITHUB_WORKSPACE" \
             xvfb-run --auto-servernum --server-args='-screen 0 1440x960x24' \
             bash -eu -o pipefail <<'SMOKE'
           case "${XAUTHORITY:?}" in /tmp/*) ;; *) exit 1 ;; esac
@@ -125,6 +125,7 @@ jobs:
           }
           capture 3 "$work/quiet.pcm"
           # At 1440x960 the real featured track Play control is centered here.
+          import -window root "$GITHUB_WORKSPACE/ci-before-click.png"
           xdotool mousemove 514 347 click 1
           sink_index=$(pactl -f json list sinks | jq -er '.[] | select(.name == "sitara_ci") | .index')
           stream_found=0
@@ -138,6 +139,8 @@ jobs:
           done
           if [[ $stream_found != 1 ]]; then
             tail -n 50 "$work/app.log"
+            import -window root "$GITHUB_WORKSPACE/ci-after-click.png"
+            cp "$work/app.log" "$GITHUB_WORKSPACE/ci-app.log"
             echo 'No audio stream owned by the confined Sitara application reached the test sink.' >&2
             exit 1
           fi
@@ -164,3 +167,11 @@ jobs:
               raise SystemExit('Expected silent baseline and sustained, non-silent output from Sitara')
           PCM
           SMOKE
+      - name: Keep launch evidence when the audio check fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snap-audio-evidence
+          path: ci-*
+          if-no-files-found: warn
+          retention-days: 7
