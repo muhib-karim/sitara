@@ -155,9 +155,20 @@ def validate_all(root: Path = ROOT) -> list[str]:
             errors.append("fdroid yml missing CurrentVersion")
         else:
             versions["fdroid"] = m.group(1)
-        for key in ("License: GPL-3.0-or-later", "Binaries:", "dependenciesInfo"):
+        for key in ("License: GPL-3.0-or-later", "Binaries:"):
             if key not in fd:
                 errors.append(f"fdroid yml missing {key}")
+
+        # The source disables dependency metadata. A recipe need not rewrite it.
+        gradle = root / "app/build.gradle.kts"
+        if not gradle.is_file():
+            errors.append("missing Android build.gradle.kts for F-Droid validation")
+        else:
+            block = re.search(r"^[ \t]*dependenciesInfo[ \t]*\{([^{}]*)\}", read_text(gradle), re.MULTILINE)
+            for key in ("includeInApk", "includeInBundle"):
+                assignments = re.findall(rf"^[ \t]*{key}[ \t]*=[ \t]*(\w+)", block[1], re.MULTILINE) if block else []
+                if assignments != ["false"]:
+                    errors.append(f"Android dependency metadata must set {key} = false once")
 
     # 7. Cross-manifest version parity
     unique_vers = set(versions.values())
