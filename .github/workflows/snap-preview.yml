@@ -150,6 +150,7 @@ jobs:
             echo '--- alsa pulse plugin deps'; snap run --shell sitara -c 'ldd $SNAP/usr/lib/x86_64-linux-gnu/alsa-lib/libasound_module_pcm_pulse.so | grep -E "pulse|not found"' || true
             echo '--- alsa view inside snap'; snap run --shell sitara -c 'cat /etc/asound.conf; ls /proc/asound /dev/snd 2>&1' || true
             echo '--- app audio env'; tr '\0' '\n' < "/proc/$app_pid/environ" | grep -E '^(PULSE|ALSA|XDG_RUNTIME_DIR|LD_LIBRARY_PATH)' || true
+            echo '--- alsa open default'; printf '%s\n' 'import ctypes as c' 'a = c.CDLL("libasound.so.2")' 'a.snd_strerror.restype = c.c_char_p' 'h = c.c_void_p()' 'r = a.snd_pcm_open(c.byref(h), b"default", 0, 1)' 'print("open", r, a.snd_strerror(r).decode())' | snap run --shell sitara -c 'python3 - 2>&1' || true
             echo '--- sink inputs'; pactl list sink-inputs | head -60 || true
             echo '--- confinement denials'; sudo dmesg | grep -E 'DENIED|SECCOMP' | grep -iE 'sitara|ffmpeg|java' | tail -40 || true
             echo '--- app log'; head -c 6000 "$work/app.log" || true
