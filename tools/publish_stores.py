@@ -7,9 +7,11 @@ a release-attached Scoop manifest, and Komi Store's GitHub-release index.
 
 Tier 2 (auto-secret) channels open their upstream submission automatically on
 every release as soon as their secret exists: F-Droid (GitLab MR), IzzyOnDroid
-(Codeberg issue), Flathub (GitHub PR), WinGet (GitHub PR), Homebrew Cask
-(GitHub PR), AUR (SSH push), Chocolatey (API push). Unconfigured channels are
-reported by secret name in the run summary — never skipped silently.
+(Codeberg issue), WinGet (GitHub PR), Homebrew Cask (GitHub PR), AUR (SSH push),
+Chocolatey (API push). Unconfigured channels are reported by secret name in the
+run summary — never skipped silently. Flathub's submission policy forbids
+AI-automated PRs, so this tool only prepares its manifest
+(`app.sitara.music.flathub.yml` release asset) for a human submission.
 
 Tier 3 vendor consoles (Google Play, App Store, Snap Store, Amazon, Samsung,
 Huawei) require account onboarding and are listed as manual.
@@ -62,7 +64,6 @@ REQUIRED_ASSETS = (
 SECRET_NAMES = (
     "FDROID_GITLAB_TOKEN",
     "CODEBERG_TOKEN",
-    "FLATHUB_GITHUB_TOKEN",
     "WINGET_GITHUB_TOKEN",
     "HOMEBREW_CASK_TOKEN",
     "AUR_SSH_PRIVATE_KEY",
@@ -416,24 +417,6 @@ def winget_pr_body(version: str) -> str:
     )
 
 
-def flathub_pr_body(version: str) -> str:
-    return (
-        f"Add app.sitara.music\n\n"
-        f"Sitara is an open-source (GPL-3.0) music studio built with Compose Multiplatform and a shared "
-        f"Rust SIMD DSP engine. This manifest packages the official Linux JAR from the v{version} GitHub "
-        f"release with the freedesktop OpenJDK 21 runtime.\n\n"
-        f"Permissions:\n"
-        f"- `--share=ipc`, `--socket=wayland`, `--socket=fallback-x11`: desktop UI (Compose Multiplatform / Skiko)\n"
-        f"- `--socket=pulseaudio`: audio playback\n"
-        f"- `--device=dri`: GPU-accelerated Skia/SkSL rendering\n"
-        f"- `--share=network`: optional online metadata and lyrics sync\n"
-        f"- `--filesystem=xdg-music:ro`: read the user's local music library\n"
-        f"- `--talk-name=org.freedesktop.Notifications`: playback notifications\n\n"
-        f"Source: https://github.com/{REPO}\n"
-        f"Homepage: {HOMEPAGE}\n"
-    )
-
-
 # ---------------------------------------------------------------------------
 # External submission adapters
 # ---------------------------------------------------------------------------
@@ -736,6 +719,7 @@ def publish_all(
     if jar_sha:
         created["PKGBUILD"] = build_pkgbuild(version, release_url(jar_name), jar_sha).encode("utf-8")
         created["SRCINFO"] = build_srcinfo(version, release_url(jar_name), jar_sha).encode("utf-8")
+        created["app.sitara.music.flathub.yml"] = build_flathub_manifest(root, version, jar_sha).encode("utf-8")
 
     upload_error = None
     if created and release is not None and upload_assets and not dry_run:
@@ -840,18 +824,6 @@ def publish_all(
                     value,
                 )
                 mark(sid, st, f"winget-pkgs PR {st}", url)
-            elif sid == "flathub":
-                manifest = build_flathub_manifest(root, version, jar_sha)
-                st, url = submit_github_pr(
-                    "flathub/flathub",
-                    "new-pr",
-                    f"sitara-{version}",
-                    {"app.sitara.music.yml": manifest},
-                    "Add app.sitara.music",
-                    flathub_pr_body(version),
-                    value,
-                )
-                mark(sid, st, f"flathub submission PR {st}", url)
             elif sid == "fdroid":
                 recipe = (root / "packaging/fdroid/app.sitara.music.yml").read_text(encoding="utf-8")
                 st, url = submit_gitlab_mr(

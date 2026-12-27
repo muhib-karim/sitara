@@ -108,6 +108,7 @@ class PublishStoresTest(unittest.TestCase):
         self.assertEqual(status["obtainium"], "live")
         self.assertEqual(status["altstore"], "live")
         self.assertEqual(status["morphe"], "not-applicable")
+        self.assertEqual(status["flathub"], "manual")
         self.assertEqual(status["fdroid"], "skipped-unconfigured")
         self.assertEqual(status["winget"], "skipped-unconfigured")
 
@@ -118,7 +119,7 @@ class PublishStoresTest(unittest.TestCase):
             root=ROOT, env=env, release=None, checksums={}, dry_run=True,
         )
         status = {r["id"]: r["status"] for r in results}
-        for sid in ("winget", "fdroid", "izzyondroid", "flathub", "aur", "chocolatey", "homebrew"):
+        for sid in ("winget", "fdroid", "izzyondroid", "aur", "chocolatey", "homebrew"):
             self.assertEqual(status[sid], "prepared", sid)
         self.assertEqual([r for r in results if r["status"] == "failed"], [])
 

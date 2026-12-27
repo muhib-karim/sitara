@@ -103,12 +103,11 @@
       "id": "flathub",
       "name": "Flathub",
       "platforms": "Linux",
-      "tier": "auto-secret",
-      "status": "auto-on-secret",
-      "mode": "Manifest in repo + auto PR to flathub/flathub",
-      "secret": "FLATHUB_GITHUB_TOKEN",
+      "tier": "vendor-console",
+      "status": "manual",
+      "mode": "Human submission PR (Flathub forbids AI-automated PRs)",
       "url": "https://flathub.org/apps/app.sitara.music",
-      "note": "AppStream, desktop entry and manifest live in packaging/flatpak; publish-stores opens the new-pr submission PR automatically."
+      "note": "Flathub's submission policy requires a human-authored PR with its checklist and a Linux Flatpak video. publish-stores attaches a ready app.sitara.music.flathub.yml to every release and the manifest lives in packaging/flatpak."
     },
     {
       "id": "aur",

@@ -67,14 +67,14 @@
 [![AltStore / SideStore](https://img.shields.io/badge/AltStore%20%C2%B7%20SideStore-live-F5F5F7?style=flat-square&labelColor=0E0F12)](https://muhib-karim.github.io/sitara/altstore.json)
 [![F-Droid](https://img.shields.io/badge/F--Droid-auto%20MR-22C58B?style=flat-square&labelColor=0E0F12)](packaging/fdroid/app.sitara.music.yml)
 [![IzzyOnDroid](https://img.shields.io/badge/IzzyOnDroid-auto%20request-F6CA70?style=flat-square&labelColor=0E0F12)](docs/DISTRIBUTION.md#tier-2--auto-submit-channels-one-secret--automatic-on-every-release)
-[![Flathub](https://img.shields.io/badge/Flathub-auto%20PR-5FA8F5?style=flat-square&labelColor=0E0F12)](packaging/flatpak/app.sitara.music.yml)
+[![Flathub](https://img.shields.io/badge/Flathub-ready%20manifest-5FA8F5?style=flat-square&labelColor=0E0F12)](packaging/flatpak/app.sitara.music.yml)
 [![Homebrew](https://img.shields.io/badge/Homebrew-live-F5F5F7?style=flat-square&labelColor=0E0F12)](Casks/sitara.rb)
 [![WinGet](https://img.shields.io/badge/WinGet-auto%20PR-5FA8F5?style=flat-square&labelColor=0E0F12)](packaging/winget)
 [![Scoop](https://img.shields.io/badge/Scoop-live-F6CA70?style=flat-square&labelColor=0E0F12)](https://github.com/muhib-karim/sitara/releases/latest/download/sitara-scoop.json)
 [![AUR](https://img.shields.io/badge/AUR-auto%20push-22C58B?style=flat-square&labelColor=0E0F12)](docs/DISTRIBUTION.md#tier-2--auto-submit-channels-one-secret--automatic-on-every-release)
 [![Chocolatey](https://img.shields.io/badge/Chocolatey-auto%20push-F6CA70?style=flat-square&labelColor=0E0F12)](docs/DISTRIBUTION.md#tier-2--auto-submit-channels-one-secret--automatic-on-every-release)
 
-**Every `v*` tag push builds all eight surfaces, attests every binary, and fans the release out across every store, feed, tap, and package manager CI can reach — see the rule in [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).** Obtainium and Komi Store are live today; F-Droid, IzzyOnDroid, Flathub, WinGet, Homebrew Cask, AUR, and Chocolatey submit themselves automatically the moment their repo secret exists.
+**Every `v*` tag push builds all eight surfaces, attests every binary, and fans the release out across every store, feed, tap, and package manager CI can reach — see the rule in [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).** Obtainium and Komi Store are live today; F-Droid, IzzyOnDroid, WinGet, Homebrew Cask, AUR, and Chocolatey submit themselves automatically the moment their repo secret exists. Flathub's policy requires a human-authored PR, so the release attaches a ready manifest instead.
 
 </div>
 <!-- distribution-banner:end -->
@@ -254,7 +254,7 @@ Distribution is part of the release itself (`tools/publish_stores.py`, wired int
 | **Scoop** | Windows | `sitara-scoop.json` generated and attached to every release | Live |
 | **F-Droid** | Android | Auto GitLab MR to `fdroid/fdroiddata` (`FDROID_GITLAB_TOKEN`) | Auto on secret |
 | **IzzyOnDroid** | Android | Auto Codeberg `[AppRequest]` issue (`CODEBERG_TOKEN`) | Auto on secret |
-| **Flathub** | Linux | Auto `new-pr` PR to `flathub/flathub` (`FLATHUB_GITHUB_TOKEN`) | Auto on secret |
+| **Flathub** | Linux | Ready `app.sitara.music.flathub.yml` attached to every release for human submission (Flathub forbids AI-automated PRs) | Human submit |
 | **WinGet** | Windows | Auto PR to `microsoft/winget-pkgs` (`WINGET_GITHUB_TOKEN`) | Auto on secret |
 | **AUR** | Linux | Generated `PKGBUILD` + `.SRCINFO`, auto push (`AUR_SSH_PRIVATE_KEY`) | Auto on secret |
 | **Chocolatey** | Windows | Generated `sitara.<ver>.nupkg`, auto push (`CHOCO_API_KEY`) | Auto on secret |

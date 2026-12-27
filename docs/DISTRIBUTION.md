@@ -46,14 +46,13 @@ and is idempotent (an existing open PR/MR/issue is reported, not duplicated).
 | --- | --- | --- | --- |
 | **F-Droid** | Android | `FDROID_GITLAB_TOKEN` | GitLab MR to `fdroid/fdroiddata` adding `metadata/app.sitara.music.yml` from `packaging/fdroid/app.sitara.music.yml`. |
 | **IzzyOnDroid** | Android | `CODEBERG_TOKEN` | Codeberg issue `[AppRequest] Sitara` on `IzzyOnDroid/repodata` (inclusion is handled on Codeberg). |
-| **Flathub** | Linux | `FLATHUB_GITHUB_TOKEN` | GitHub PR to `flathub/flathub` (`new-pr` base) with `app.sitara.music.yml`. |
 | **WinGet** | Windows | `WINGET_GITHUB_TOKEN` | GitHub PR to `microsoft/winget-pkgs` with the 3 manifests from `packaging/winget/`. |
 | **Homebrew Cask** | macOS | `HOMEBREW_CASK_TOKEN` | GitHub PR to `Homebrew/homebrew-cask` adding `Casks/s/sitara.rb` (the in-repo tap is already live without it). |
 | **AUR** | Linux | `AUR_SSH_PRIVATE_KEY` | Generates `PKGBUILD` + `.SRCINFO` from the release JAR SHA-256, attaches them to the release, and pushes `aur.archlinux.org/sitara.git`. |
 | **Chocolatey** | Windows | `CHOCO_API_KEY` | Builds `sitara.<ver>.nupkg` from the MSI, attaches it to the release, and pushes to `community.chocolatey.org`. |
 
 Secrets required by the GitHub PR adapters must belong to a GitHub user that can
-fork `microsoft/winget-pkgs`, `Homebrew/homebrew-cask`, and `flathub/flathub`
+fork `microsoft/winget-pkgs` and `Homebrew/homebrew-cask`
 (fine-grained PAT with `public_repo` scope; `GITHUB_TOKEN` only reaches this repo).
 
 ## Tier 3 — Vendor consoles (account onboarding required, listed as `manual`)
@@ -61,6 +60,7 @@ fork `microsoft/winget-pkgs`, `Homebrew/homebrew-cask`, and `flathub/flathub`
 | Channel | Platforms | Why manual |
 | --- | --- | --- |
 | **Snap Store** | Linux | Snapcraft store account + snap build/review. |
+| **Flathub** | Linux | Flathub's submission policy requires a human-authored PR, the Flathub submission checklist, and a Linux Flatpak video; AI-automated PRs are closed by their submission checker. `publish-stores` attaches a ready `app.sitara.music.flathub.yml` manifest to every release. |
 | **Google Play** | Android | Play Console developer account, AAB, review (Fastlane metadata already committed). |
 | **App Store / TestFlight** | iOS · iPadOS | Paid Apple Developer Program + signing certificate/profile. |
 | **Amazon Appstore** | Android · Fire TV | Amazon Developer Console submission. |
