@@ -1,0 +1,53 @@
+name: sitara
+base: core24
+version: 'RELEASE_VERSION'
+summary: Open-source music player
+# This package is a distribution preview; it is not submitted by this project.
+description: Desktop music player built from the official Sitara release.
+license: GPL-3.0-only
+grade: devel
+confinement: strict
+platforms:
+  amd64:
+apps:
+  sitara:
+    command: opt/sitara/bin/Sitara
+    desktop: usr/share/applications/sitara.desktop
+    extensions: [gnome]
+    plugs: [audio-playback, network]
+    environment:
+      # libpulse keeps its private library in a subdirectory the loader does not search.
+      LD_LIBRARY_PATH: $SNAP/usr/lib/x86_64-linux-gnu/pulseaudio:$LD_LIBRARY_PATH
+      # Snaps get a private XDG_RUNTIME_DIR; the user's audio socket sits above it.
+      PULSE_SERVER: unix:/run/user/$SNAP_UID/pulse/native
+      # alsa-lib refuses to open "default" without its main config, which lives in
+      # libasound2-data, not in the runtime library package.
+      ALSA_CONFIG_PATH: $SNAP/usr/share/alsa/alsa.conf
+layout:
+  /etc/asound.conf:
+    bind-file: $SNAP/etc/asound.conf
+  /usr/lib/x86_64-linux-gnu/alsa-lib:
+    bind: $SNAP/usr/lib/x86_64-linux-gnu/alsa-lib
+parts:
+  alsa-default:
+    plugin: nil
+    override-build: |
+      mkdir -p "$CRAFT_PART_INSTALL/etc"
+      printf 'pcm.!default { type pulse }\nctl.!default { type pulse }\n' > "$CRAFT_PART_INSTALL/etc/asound.conf"
+  sitara-release:
+    plugin: dump
+    source: payload
+    # The release package ships the bundled decoder without the execute bit, and a
+    # snap is read-only at run time, so set it while building.
+    override-build: |
+      craftctl default
+      chmod 0755 "$CRAFT_PART_INSTALL/opt/sitara/lib/app/resources/bin/ffmpeg"
+    stage-packages:
+      - libasound2t64
+      - libasound2-data
+      - libasound2-plugins
+      - libfontconfig1
+      - libgl1
+      - libxi6
+      - libxrender1
+      - libxtst6
