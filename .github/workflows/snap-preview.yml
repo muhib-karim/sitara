@@ -56,6 +56,9 @@ jobs:
           sudo systemctl start "user@$uid.service"
           test -S "$XDG_RUNTIME_DIR/bus"
           systemctl --user is-active dbus.socket
+          # Start the distro's own user audio service, as a desktop login would.
+          systemctl --user daemon-reload
+          systemctl --user start pulseaudio.socket pulseaudio.service
           test "$(snap debug confinement)" = strict
           snap connections sitara | awk '$1 == "audio-playback" && $2 == "sitara:audio-playback" && $3 != "-" {good=1} END {exit !good}'
           # Let snapd handle the private Xvfb Xauthority file normally.
@@ -82,7 +85,7 @@ jobs:
           }
           trap cleanup EXIT
           export PULSE_SERVER="unix:$XDG_RUNTIME_DIR/pulse/native"
-          pactl info || pulseaudio --start --exit-idle-time=-1
+          pactl info
           default_sink=$(pactl get-default-sink 2>/dev/null || true)
           module_id=$(pactl load-module module-null-sink sink_name=sitara_ci rate=48000 channels=2)
           pactl set-default-sink sitara_ci
