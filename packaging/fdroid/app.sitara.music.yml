@@ -28,8 +28,6 @@ Builds:
     subdir: app
     gradle:
       - yes
-    prebuild:
-      - sed -i -e '/dependenciesInfo/!b;n;n;c\        includeInApk = false\n        includeInBundle = false' build.gradle.kts
     output: build/outputs/apk/release/app-release-unsigned.apk
 
 AutoUpdateMode: Version

@@ -21,7 +21,7 @@ class UpdatePackagingTest(unittest.TestCase):
                 dst = root / rel
                 if src.is_dir():
                     shutil.copytree(src, dst)
-            for rel in ("docs/DISTRIBUTION.md", "tools/publish_stores.py", ".github/workflows/release.yml", "AGENTS.md", "README.md"):
+            for rel in ("app/build.gradle.kts", "docs/DISTRIBUTION.md", "tools/publish_stores.py", ".github/workflows/release.yml", "AGENTS.md", "README.md"):
                 dst = root / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(repo_root / rel, dst)
@@ -51,6 +51,14 @@ class UpdatePackagingTest(unittest.TestCase):
             self.assertIn("Sitara-linux-x64-8.2.0.jar", fp_yml)
             self.assertIn(f"sha256: {jar_sha}", fp_yml)
             self.assertEqual([], pkg.validate_all(root))
+            gradle = root / "app/build.gradle.kts"
+            original = gradle.read_text(encoding="utf-8")
+            for key in ("includeInApk", "includeInBundle"):
+                with self.subTest(key=key):
+                    gradle.write_text(original.replace(f"{key} = false", f"{key} = true"), encoding="utf-8")
+                    self.assertIn(f"Android dependency metadata must set {key} = false once", pkg.validate_all(root))
+            gradle.write_text(original, encoding="utf-8")
+
 
 
 if __name__ == "__main__":
