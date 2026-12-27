@@ -48,8 +48,8 @@ android {
         applicationId = "app.sitara.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 81
-        versionName = "8.1.0"
+        versionCode = 82
+        versionName = "8.1.1"
         testInstrumentationRunner = "app.sitara.music.WidgetCheckInstrumentation"
         buildConfigField("String", "LASTFM_API_KEY", "\"${lastFm("LASTFM_API_KEY")}\"")
         buildConfigField("String", "LASTFM_SHARED_SECRET", "\"${lastFm("LASTFM_SHARED_SECRET")}\"")

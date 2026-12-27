@@ -14,6 +14,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Obtainium** (live via `site/obtainium.json` + signed release APK) and **Komi Store** (indexed from GitHub release binaries) are supported distribution channels; **Morphe** is an Android bytecode patcher, not an app store, and is recorded as not-a-store.
 - **Vendor consoles** (Snap Store, Google Play, App Store/TestFlight, Amazon Appstore, Samsung Galaxy Store, Huawei AppGallery) require account onboarding and are reported as `manual` by the release summary until onboarded.
 
+## [8.1.1] - 2026-12-27
+
+### Fixed
+- **Linux DEB ships a runnable bundled ffmpeg**: the packaged decoder in `opt/sitara/lib/app/resources/bin/ffmpeg` is now forced to mode 0755 inside the unpacked package before it is repacked, and the release step fails closed unless the DEB listing shows `-rwxr-xr-x`. v8.1.0 shipped it non-executable, which left installed Linux users without the bundled decoder.
+
 ## [8.1.0] - 2026-12-19
 
 **Sitara v8.1.0** delivers production-grade distribution, bundled native Desktop audio, cryptographic build provenance, and turnkey package-manager & field-testing infrastructure across all 8 platforms:

@@ -49,7 +49,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Sitara"
-            packageVersion = "8.1.0"
+            packageVersion = "8.1.1"
             description = "Sitara Multi-Platform Music Studio"
             vendor = "Sitara Open Source"
             copyright = "© 2026 Sitara Contributors (GPL-3.0-or-later)"
