@@ -141,6 +141,7 @@ jobs:
             tail -n 50 "$work/app.log"
             import -window root "$GITHUB_WORKSPACE/ci-after-click.png"
             cp "$work/app.log" "$GITHUB_WORKSPACE/ci-app.log"
+            convert "$GITHUB_WORKSPACE/ci-after-click.png" -resize 720x -quality 55 jpg:- | base64 -w 200 | sed 's/^/SHOT:/'
             echo 'No audio stream owned by the confined Sitara application reached the test sink.' >&2
             exit 1
           fi
