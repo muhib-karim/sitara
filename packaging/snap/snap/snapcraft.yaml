@@ -15,12 +15,23 @@ apps:
     desktop: usr/share/applications/sitara.desktop
     extensions: [gnome]
     plugs: [audio-playback, network]
+layout:
+  /etc/asound.conf:
+    bind-file: $SNAP/etc/asound.conf
+  /usr/lib/x86_64-linux-gnu/alsa-lib:
+    bind: $SNAP/usr/lib/x86_64-linux-gnu/alsa-lib
 parts:
+  alsa-default:
+    plugin: nil
+    override-build: |
+      mkdir -p "$CRAFT_PART_INSTALL/etc"
+      printf 'pcm.!default { type pulse }\nctl.!default { type pulse }\n' > "$CRAFT_PART_INSTALL/etc/asound.conf"
   sitara-release:
     plugin: dump
     source: payload
     stage-packages:
       - libasound2t64
+      - libasound2-plugins
       - libfontconfig1
       - libgl1
       - libxi6
