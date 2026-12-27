@@ -95,7 +95,7 @@ class PublishStoresTest(unittest.TestCase):
         self.assertEqual(len(ids), len(data["stores"]), "store ids must be unique")
         self.assertEqual(by_tier(data, "not-a-store"), {"morphe"})
 
-    def test_publish_all_dry_run_without_secrets_has_no_failures(self):
+    def test_publish_all_dry_run_declares_sources_and_plans_adapters(self):
         results = ps.publish_all(
             version="8.1.0", tag="v8.1.0", repo=ps.REPO, token=None,
             root=ROOT, env={}, release=None, checksums={}, dry_run=True,
@@ -103,25 +103,21 @@ class PublishStoresTest(unittest.TestCase):
         failed = [r for r in results if r["status"] == "failed"]
         self.assertEqual(failed, [])
         status = {r["id"]: r["status"] for r in results}
-        self.assertEqual(status["github-releases"], "live")
-        self.assertEqual(status["komi"], "live")
-        self.assertEqual(status["obtainium"], "live")
-        self.assertEqual(status["altstore"], "live")
+        for sid in ("github-releases", "komi", "obtainium", "altstore"):
+            self.assertEqual(status[sid], "declared", sid)
         self.assertEqual(status["morphe"], "not-applicable")
         self.assertEqual(status["flathub"], "manual")
-        self.assertEqual(status["fdroid"], "skipped-unconfigured")
-        self.assertEqual(status["winget"], "skipped-unconfigured")
+        self.assertEqual(status["izzyondroid"], "manual")
+        for sid in ("winget", "fdroid", "aur", "chocolatey"):
+            self.assertEqual(status[sid], "planned", sid)
 
-    def test_publish_all_dry_run_with_all_secrets_prepares_every_auto_channel(self):
-        env = {name: "x" for name in ps.SECRET_NAMES}
-        results = ps.publish_all(
-            version="8.1.0", tag="v8.1.0", repo=ps.REPO, token=None,
-            root=ROOT, env=env, release=None, checksums={}, dry_run=True,
-        )
-        status = {r["id"]: r["status"] for r in results}
-        for sid in ("winget", "fdroid", "izzyondroid", "aur", "chocolatey"):
-            self.assertEqual(status[sid], "prepared", sid)
-        self.assertEqual([r for r in results if r["status"] == "failed"], [])
+    def test_publish_all_dry_run_does_not_change_with_secrets(self):
+        options = dict(version="8.1.0", tag="v8.1.0", repo=ps.REPO, token=None,
+                       root=ROOT, release=None, checksums={}, dry_run=True)
+        unconfigured = ps.publish_all(env={}, **options)
+        configured = ps.publish_all(env={name: "fixture" for name in ps.SECRET_NAMES}, **options)
+        self.assertEqual(unconfigured, configured)
+        self.assertFalse({r["status"] for r in configured} & {"live", "published", "submitted"})
 
 
 def by_tier(data, tier):
