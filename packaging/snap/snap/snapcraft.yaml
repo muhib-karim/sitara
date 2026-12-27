@@ -15,6 +15,9 @@ apps:
     desktop: usr/share/applications/sitara.desktop
     extensions: [gnome]
     plugs: [audio-playback, network]
+    environment:
+      # libpulse keeps its private library in a subdirectory the loader does not search.
+      LD_LIBRARY_PATH: $SNAP/usr/lib/x86_64-linux-gnu/pulseaudio:$LD_LIBRARY_PATH
 layout:
   /etc/asound.conf:
     bind-file: $SNAP/etc/asound.conf
