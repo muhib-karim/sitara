@@ -7,11 +7,11 @@ a release-attached Scoop manifest, and Komi Store's GitHub-release index.
 
 Tier 2 (auto-secret) channels open their upstream submission automatically on
 every release as soon as their secret exists: F-Droid (GitLab MR), IzzyOnDroid
-(Codeberg issue), WinGet (GitHub PR), Homebrew Cask (GitHub PR), AUR (SSH push),
-Chocolatey (API push). Unconfigured channels are reported by secret name in the
-run summary — never skipped silently. Flathub's submission policy forbids
-AI-automated PRs, so this tool only prepares its manifest
-(`app.sitara.music.flathub.yml` release asset) for a human submission.
+(Codeberg issue), WinGet (GitHub PR), AUR (SSH push), Chocolatey (API push).
+Unconfigured channels are reported by secret name in the run summary — never
+skipped silently. Flathub's submission policy forbids AI-automated PRs, so this
+tool only prepares its manifest (`app.sitara.music.flathub.yml` release asset)
+for a human submission.
 
 Tier 3 vendor consoles (Google Play, App Store, Snap Store, Amazon, Samsung,
 Huawei) require account onboarding and are listed as manual.
@@ -65,7 +65,6 @@ SECRET_NAMES = (
     "FDROID_GITLAB_TOKEN",
     "CODEBERG_TOKEN",
     "WINGET_GITHUB_TOKEN",
-    "HOMEBREW_CASK_TOKEN",
     "AUR_SSH_PRIVATE_KEY",
     "CHOCO_API_KEY",
 )
@@ -371,29 +370,6 @@ def winget_pr_title(version: str, token: str) -> str:
         if e.status != 404:
             raise
         return f"New package: MuhibKarim.Sitara version {version}"
-
-
-def homebrew_pr_body(version: str) -> str:
-    return (
-        "After making any changes to a cask, existing or new, verify:\n\n"
-        "- [ ] The submission is for a stable version or documented exception.\n"
-        "- [ ] `brew audit --cask --online sitara` is error-free.\n"
-        "- [ ] `brew style --fix sitara` reports no offenses.\n\n"
-        "Additionally, if adding a new cask:\n\n"
-        "- [ ] Named the cask according to the token reference.\n"
-        "- [ ] Checked the cask was not already refused.\n"
-        "- [ ] `brew audit --cask --new sitara` worked successfully.\n"
-        "- [ ] `HOMEBREW_NO_INSTALL_FROM_API=1 brew install --cask sitara` worked successfully.\n"
-        "- [ ] `brew uninstall --cask sitara` worked successfully.\n\n"
-        "-----\n\n"
-        "- [ ] I did not use AI/LLM to create this PR, or I disclosed the tool/model below and reviewed "
-        "its output, including `zap` stanza paths; every commit has a human author or co-author and I "
-        "will answer maintainer questions and review comments myself without AI/LLM.\n\n"
-        "AI disclosure: this cask was drafted by an AI coding agent from the Sitara "
-        f"v{version} release artifacts (DMG URL and SHA-256 matched against release metadata), with "
-        "human review before submission. `brew audit` and `brew install` checks are pending on macOS.\n\n"
-        f"New cask for Sitara {version}, an open-source music studio for macOS ({HOMEPAGE})."
-    )
 
 
 def winget_pr_body(version: str) -> str:
@@ -758,29 +734,6 @@ def publish_all(
                     mark(sid, "failed", "missing MSI checksum in release SHA256SUMS")
                 continue
             if sid == "homebrew":
-                if secret and value:
-                    try:
-                        cask = (root / "Casks/sitara.rb").read_text(encoding="utf-8")
-                        if parity_errors:
-                            raise PublishError("manifest version mismatch: " + "; ".join(parity_errors))
-                        if dry_run:
-                            st, url = "prepared", store["url"]
-                        else:
-                            st, url = submit_github_pr(
-                                "Homebrew/homebrew-cask",
-                                "main",
-                                f"sitara-{version}",
-                                {"Casks/s/sitara.rb": cask},
-                                f"sitara {version} (new cask)",
-                                homebrew_pr_body(version),
-                                value,
-                            )
-                        mark(sid, st, f"in-repo tap live; homebrew-cask PR {st}", url)
-                        continue
-                    except PublishError as e:
-                        mark(sid, "failed", f"homebrew-cask: {e}")
-                        continue
-                note = "in-repo tap live; official homebrew-cask PR auto-opens with HOMEBREW_CASK_TOKEN"
                 mark(sid, "live", note)
                 continue
             mark(sid, "live", note)

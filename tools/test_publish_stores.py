@@ -119,7 +119,7 @@ class PublishStoresTest(unittest.TestCase):
             root=ROOT, env=env, release=None, checksums={}, dry_run=True,
         )
         status = {r["id"]: r["status"] for r in results}
-        for sid in ("winget", "fdroid", "izzyondroid", "aur", "chocolatey", "homebrew"):
+        for sid in ("winget", "fdroid", "izzyondroid", "aur", "chocolatey"):
             self.assertEqual(status[sid], "prepared", sid)
         self.assertEqual([r for r in results if r["status"] == "failed"], [])
 

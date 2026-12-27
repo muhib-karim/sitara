@@ -28,7 +28,6 @@ jobs:
           FDROID_GITLAB_TOKEN: ${{ secrets.FDROID_GITLAB_TOKEN }}
           CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
           WINGET_GITHUB_TOKEN: ${{ secrets.WINGET_GITHUB_TOKEN }}
-          HOMEBREW_CASK_TOKEN: ${{ secrets.HOMEBREW_CASK_TOKEN }}
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           CHOCO_API_KEY: ${{ secrets.CHOCO_API_KEY }}
         run: python3 tools/publish_stores.py --tag "${{ inputs.tag }}" --verify-release --summary "$GITHUB_STEP_SUMMARY"

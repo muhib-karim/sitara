@@ -34,7 +34,7 @@ Machine-readable source of truth: [`site/stores.json`](../site/stores.json) (ren
 | **AltStore / SideStore** | iOS · iPadOS | `site/altstore.json` is the AltStore source JSON consumed by AltStore, SideStore, and compatible sideloaders. |
 | **Obtainium** | Android | `site/obtainium.json` + `sitara-v<ver>.apk` release asset. |
 | **Komi Store** | Android · Windows · macOS · Linux | Indexed from GitHub Releases (named binaries + repo topics). |
-| **Homebrew Tap** | macOS | `Casks/sitara.rb` version/SHA locked to the release DMG (`brew tap muhib-karim/sitara https://github.com/muhib-karim/sitara && brew install --cask sitara`). |
+| **Homebrew Tap** | macOS | `Casks/sitara.rb` version/SHA locked to the release DMG (`brew tap muhib-karim/sitara https://github.com/muhib-karim/sitara && brew install --cask sitara`). The official `homebrew-cask` repository additionally requires Apple Developer ID notarization and repository notability (225+ stars / 90+ forks and watchers) before a cask is accepted. |
 | **Scoop** | Windows | `publish-stores` generates `sitara-scoop.json` from the MSI SHA-256 and attaches it to every release (`scoop install https://github.com/muhib-karim/sitara/releases/latest/download/sitara-scoop.json`). |
 
 ## Tier 2 — Auto-submit channels (one secret → automatic on every release)
@@ -47,12 +47,11 @@ and is idempotent (an existing open PR/MR/issue is reported, not duplicated).
 | **F-Droid** | Android | `FDROID_GITLAB_TOKEN` | GitLab MR to `fdroid/fdroiddata` adding `metadata/app.sitara.music.yml` from `packaging/fdroid/app.sitara.music.yml`. |
 | **IzzyOnDroid** | Android | `CODEBERG_TOKEN` | Codeberg issue `[AppRequest] Sitara` on `IzzyOnDroid/repodata` (inclusion is handled on Codeberg). |
 | **WinGet** | Windows | `WINGET_GITHUB_TOKEN` | GitHub PR to `microsoft/winget-pkgs` with the 3 manifests from `packaging/winget/`. |
-| **Homebrew Cask** | macOS | `HOMEBREW_CASK_TOKEN` | GitHub PR to `Homebrew/homebrew-cask` adding `Casks/s/sitara.rb` (the in-repo tap is already live without it). |
 | **AUR** | Linux | `AUR_SSH_PRIVATE_KEY` | Generates `PKGBUILD` + `.SRCINFO` from the release JAR SHA-256, attaches them to the release, and pushes `aur.archlinux.org/sitara.git`. |
 | **Chocolatey** | Windows | `CHOCO_API_KEY` | Builds `sitara.<ver>.nupkg` from the MSI, attaches it to the release, and pushes to `community.chocolatey.org`. |
 
 Secrets required by the GitHub PR adapters must belong to a GitHub user that can
-fork `microsoft/winget-pkgs` and `Homebrew/homebrew-cask`
+fork `microsoft/winget-pkgs`
 (fine-grained PAT with `public_repo` scope; `GITHUB_TOKEN` only reaches this repo).
 
 ## Tier 3 — Vendor consoles (account onboarding required, listed as `manual`)
@@ -61,6 +60,7 @@ fork `microsoft/winget-pkgs` and `Homebrew/homebrew-cask`
 | --- | --- | --- |
 | **Snap Store** | Linux | Snapcraft store account + snap build/review. |
 | **Flathub** | Linux | Flathub's submission policy requires a human-authored PR, the Flathub submission checklist, and a Linux Flatpak video; AI-automated PRs are closed by their submission checker. `publish-stores` attaches a ready `app.sitara.music.flathub.yml` manifest to every release. |
+| **Homebrew Cask** | macOS | Official `homebrew-cask` requires Apple Developer ID notarization of the DMG and repository notability (225+ stars, 90+ forks/watchers); the project tap (`Casks/sitara.rb`) is live meanwhile. |
 | **Google Play** | Android | Play Console developer account, AAB, review (Fastlane metadata already committed). |
 | **App Store / TestFlight** | iOS · iPadOS | Paid Apple Developer Program + signing certificate/profile. |
 | **Amazon Appstore** | Android · Fire TV | Amazon Developer Console submission. |

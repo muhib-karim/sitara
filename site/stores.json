@@ -53,8 +53,7 @@
       "status": "live",
       "mode": "brew tap muhib-karim/sitara",
       "url": "https://github.com/muhib-karim/sitara/blob/main/Casks/sitara.rb",
-      "note": "Casks/sitara.rb is locked to the release DMG SHA-256 and installs straight from this repo. Official homebrew-cask PR opens automatically when HOMEBREW_CASK_TOKEN is set.",
-      "secret": "HOMEBREW_CASK_TOKEN"
+      "note": "Casks/sitara.rb is locked to the release DMG SHA-256 and installs from this repo's tap (`brew tap muhib-karim/sitara https://github.com/muhib-karim/sitara`). Official homebrew-cask requires Apple Developer ID notarization and repository notability (225+ stars) first."
     },
     {
       "id": "scoop",
