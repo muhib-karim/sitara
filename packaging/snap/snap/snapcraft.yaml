@@ -1,0 +1,28 @@
+name: sitara
+base: core24
+version: 'RELEASE_VERSION'
+summary: Open-source music player
+# This package is a distribution preview; it is not submitted by this project.
+description: Desktop music player built from the official Sitara release.
+license: GPL-3.0-only
+grade: devel
+confinement: strict
+platforms:
+  amd64:
+apps:
+  sitara:
+    command: opt/sitara/bin/Sitara
+    desktop: usr/share/applications/sitara.desktop
+    extensions: [gnome]
+    plugs: [audio-playback, network]
+parts:
+  sitara-release:
+    plugin: dump
+    source: payload
+    stage-packages:
+      - libasound2t64
+      - libfontconfig1
+      - libgl1
+      - libxi6
+      - libxrender1
+      - libxtst6
