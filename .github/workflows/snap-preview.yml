@@ -143,6 +143,9 @@ jobs:
             cp "$work/app.log" "$GITHUB_WORKSPACE/ci-app.log"
             convert "$GITHUB_WORKSPACE/ci-after-click.png" -resize 720x -quality 55 jpg:- | base64 -w 200 | sed 's/^/SHOT:/'
             echo '--- processes'; ps -eo pid,ppid,args | grep -iE 'sitara|ffmpeg' | grep -v grep | cut -c1-220 || true
+            echo '--- bundled ffmpeg'; ls -l /snap/sitara/current/opt/sitara/lib/app/resources/bin/ || true
+            snap run --shell sitara -c 'f=$SNAP/opt/sitara/lib/app/resources/bin/ffmpeg; test -f $f && echo regular; test -x $f && echo executable; $f -version 2>&1 | head -3; echo rc=$?' || true
+            grep -n resources /snap/sitara/current/opt/sitara/lib/app/Sitara.cfg || true
             echo '--- sink inputs'; pactl list sink-inputs | head -60 || true
             echo '--- confinement denials'; sudo dmesg | grep -E 'DENIED|SECCOMP' | grep -iE 'sitara|ffmpeg|java' | tail -40 || true
             echo '--- app log'; head -c 6000 "$work/app.log" || true
