@@ -18,6 +18,8 @@ apps:
     environment:
       # libpulse keeps its private library in a subdirectory the loader does not search.
       LD_LIBRARY_PATH: $SNAP/usr/lib/x86_64-linux-gnu/pulseaudio:$LD_LIBRARY_PATH
+      # Snaps get a private XDG_RUNTIME_DIR; the user's audio socket sits above it.
+      PULSE_SERVER: unix:/run/user/$SNAP_UID/pulse/native
 layout:
   /etc/asound.conf:
     bind-file: $SNAP/etc/asound.conf
