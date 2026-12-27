@@ -48,7 +48,17 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool
-          xvfb-run --auto-servernum dbus-run-session -- bash -eu -o pipefail <<'SMOKE'
+          uid=$(id -u)
+          export XDG_RUNTIME_DIR="/run/user/$uid"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          sudo loginctl enable-linger "$(id -un)"
+          sudo systemctl start "user@$uid.service"
+          test -S "$XDG_RUNTIME_DIR/bus"
+          systemctl --user is-active dbus.socket
+          test "$(snap debug confinement)" = strict
+          systemd-run --user --wait --pipe --collect \
+            xvfb-run --auto-servernum --auth-file="$XDG_RUNTIME_DIR/sitara-smoke.Xauthority" \
+            bash -eu -o pipefail <<'SMOKE'
           logfile=$(mktemp)
           snap run sitara >"$logfile" 2>&1 &
           pid=$!
