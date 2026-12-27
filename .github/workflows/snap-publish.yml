@@ -1,0 +1,58 @@
+name: Snap publish
+
+# Publishes the verified strict-confinement snap for a release tag.
+# Inert until the SNAPCRAFT_STORE_CREDENTIALS repository secret exists: the
+# credential can only be minted by `snapcraft export-login`, which needs the
+# publisher's Ubuntu One password and 2FA on the machine that runs it.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Exact already-published stable release tag
+        required: true
+        default: v8.1.1
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'muhib-karim/sitara'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Check for store credentials
+        id: creds
+        run: |
+          if [ -n "${SNAPCRAFT_STORE_CREDENTIALS:-}" ]; then
+            echo "have=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "have=no" >> "$GITHUB_OUTPUT"
+            echo "No SNAPCRAFT_STORE_CREDENTIALS secret is configured, so nothing is uploaded."
+          fi
+      - name: Verify and stage exact desktop release
+        if: steps.creds.outputs.have == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 packaging/snap/prepare.py "$RELEASE_TAG" --project packaging/snap
+      - name: Build snap
+        if: steps.creds.outputs.have == 'yes'
+        id: build
+        uses: snapcore/action-build@b391f430cb2650fd359ed4d2cfe88b2c481800e0 # v1
+        with:
+          path: packaging/snap
+      - name: Publish to the Snap Store
+        if: steps.creds.outputs.have == 'yes'
+        uses: snapcore/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40 # v1
+        with:
+          snap: ${{ steps.build.outputs.snap }}
+          release: stable
