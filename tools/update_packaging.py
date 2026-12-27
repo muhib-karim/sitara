@@ -164,6 +164,42 @@ def validate_all(root: Path = ROOT) -> list[str]:
     if len(unique_vers) > 1:
         errors.append(f"version mismatch across manifests: {versions}")
 
+    # 8. Distribution registry & mandatory release fan-out rule
+    stores_path = root / "site/stores.json"
+    try:
+        stores_doc = json.loads(read_text(stores_path))
+        stores = stores_doc.get("stores", [])
+        ids = [s.get("id") for s in stores]
+        if len(stores) < 12 or len(ids) != len(set(ids)):
+            errors.append("site/stores.json must list at least 12 uniquely identified stores")
+        for s in stores:
+            for key in ("id", "name", "platforms", "tier", "status", "mode", "url"):
+                if not s.get(key):
+                    errors.append(f"site/stores.json store {s.get('id')} missing {key}")
+        allowed_tiers = {"zero-gate", "auto-secret", "vendor-console", "not-a-store"}
+        bad_tiers = {s.get("tier") for s in stores} - allowed_tiers
+        if bad_tiers:
+            errors.append(f"site/stores.json invalid tiers: {sorted(bad_tiers)}")
+        if not any(s.get("id") == "morphe" and s.get("tier") == "not-a-store" for s in stores):
+            errors.append("site/stores.json must mark Morphe as not-a-store")
+        if unique_vers and str(stores_doc.get("version", "")) not in unique_vers:
+            errors.append(f"site/stores.json version {stores_doc.get('version')} != manifest version {sorted(unique_vers)}")
+    except Exception as e:
+        errors.append(f"site/stores.json invalid: {e}")
+
+    for rel in ("docs/DISTRIBUTION.md", "tools/publish_stores.py"):
+        if not (root / rel).is_file():
+            errors.append(f"missing distribution file: {rel}")
+    wf = root / ".github/workflows/release.yml"
+    if not wf.is_file() or "tools/publish_stores.py" not in read_text(wf):
+        errors.append("release.yml must invoke tools/publish_stores.py on every release")
+    agents = root / "AGENTS.md"
+    if not agents.is_file() or "Release distribution rule" not in read_text(agents):
+        errors.append("AGENTS.md missing mandatory Release distribution rule")
+    readme = root / "README.md"
+    if not readme.is_file() or "docs/DISTRIBUTION.md" not in read_text(readme):
+        errors.append("README.md must link docs/DISTRIBUTION.md")
+
     return errors
 
 
@@ -279,6 +315,15 @@ def sync_all(
             })
         alt_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         updated.append(str(alt_path.relative_to(root)))
+
+    # Distribution registry version
+    stores_path = root / "site/stores.json"
+    if stores_path.is_file():
+        data = json.loads(read_text(stores_path))
+        if data.get("version") != version:
+            data["version"] = version
+            stores_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            updated.append(str(stores_path.relative_to(root)))
 
     return updated
 

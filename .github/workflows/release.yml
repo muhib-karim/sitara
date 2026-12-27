@@ -350,3 +350,30 @@ jobs:
             "dist-ios/sitara-core-ios-xcframework-${GITHUB_REF_NAME}.tar.gz" \
             "dist-ios/SHA256SUMS.ios" \
             --clobber
+
+  publish-stores:
+    name: Publish to every store & feed
+    needs: [release, release-desktop, release-ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fan out release to all stores
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          FDROID_GITLAB_TOKEN: ${{ secrets.FDROID_GITLAB_TOKEN }}
+          CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+          FLATHUB_GITHUB_TOKEN: ${{ secrets.FLATHUB_GITHUB_TOKEN }}
+          WINGET_GITHUB_TOKEN: ${{ secrets.WINGET_GITHUB_TOKEN }}
+          HOMEBREW_CASK_TOKEN: ${{ secrets.HOMEBREW_CASK_TOKEN }}
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          CHOCO_API_KEY: ${{ secrets.CHOCO_API_KEY }}
+        run: python3 tools/publish_stores.py --tag "$RELEASE_TAG" --verify-release --upload-assets --summary "$GITHUB_STEP_SUMMARY"
+      - name: Upload distribution report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: distribution-report
+          path: distribution-report.json

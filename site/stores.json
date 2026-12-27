@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "version": "8.1.0",
+  "headline": "Every release ships everywhere, automatically.",
+  "lead": "One tag push builds all eight surfaces, attests every binary, and fans the release out to every store, feed, tap, and package manager that CI can reach.",
+  "rule": "Every v* tag runs the release workflow, then publish-stores fans the artifacts out to every configured channel. Channels that need a token report the secret name in the run summary until it is added — nothing is skipped silently.",
+  "stores": [
+    {
+      "id": "github-releases",
+      "name": "GitHub Releases",
+      "platforms": "All 8 surfaces",
+      "tier": "zero-gate",
+      "status": "live",
+      "mode": "Published on tag push",
+      "url": "https://github.com/muhib-karim/sitara/releases/latest",
+      "note": "Signed APK, IPA, DMG, MSI, DEB, portable JARs, SDK bundles, SHA256SUMS and SLSA provenance — the source of truth every other channel pulls from."
+    },
+    {
+      "id": "obtainium",
+      "name": "Obtainium",
+      "platforms": "Android",
+      "tier": "zero-gate",
+      "status": "live",
+      "mode": "Auto-update config",
+      "url": "https://muhib-karim.github.io/sitara/obtainium.json",
+      "note": "Add the Obtainium JSON once; it tracks the signed APK on every GitHub release automatically."
+    },
+    {
+      "id": "komi",
+      "name": "Komi Store",
+      "platforms": "Android · Windows · macOS · Linux",
+      "tier": "zero-gate",
+      "status": "live",
+      "mode": "Indexed from GitHub releases",
+      "url": "https://komistore.app/",
+      "note": "Komi Store (formerly GitHub Store) indexes GitHub releases with installable binaries. Named APK/MSI/DMG/DEB assets and repo topics keep Sitara discoverable."
+    },
+    {
+      "id": "altstore",
+      "name": "AltStore · SideStore",
+      "platforms": "iOS · iPadOS",
+      "tier": "zero-gate",
+      "status": "live",
+      "mode": "AltStore source feed",
+      "url": "https://muhib-karim.github.io/sitara/altstore.json",
+      "note": "One source JSON feeds AltStore, SideStore and compatible sideloaders; every release updates version, build, date, IPA size and download URL."
+    },
+    {
+      "id": "homebrew",
+      "name": "Homebrew Tap",
+      "platforms": "macOS",
+      "tier": "zero-gate",
+      "status": "live",
+      "mode": "brew tap muhib-karim/sitara",
+      "url": "https://github.com/muhib-karim/sitara/blob/main/Casks/sitara.rb",
+      "note": "Casks/sitara.rb is locked to the release DMG SHA-256 and installs straight from this repo. Official homebrew-cask PR opens automatically when HOMEBREW_CASK_TOKEN is set.",
+      "secret": "HOMEBREW_CASK_TOKEN"
+    },
+    {
+      "id": "scoop",
+      "name": "Scoop",
+      "platforms": "Windows",
+      "tier": "zero-gate",
+      "status": "live",
+      "mode": "Manifest attached to every release",
+      "url": "https://github.com/muhib-karim/sitara/releases/latest/download/sitara-scoop.json",
+      "note": "scoop install <manifest URL> works directly; publish-stores generates sitara-scoop.json from the release MSI checksum on every tag."
+    },
+    {
+      "id": "winget",
+      "name": "WinGet",
+      "platforms": "Windows",
+      "tier": "auto-secret",
+      "status": "auto-on-secret",
+      "mode": "Manifest in repo + auto PR to winget-pkgs",
+      "secret": "WINGET_GITHUB_TOKEN",
+      "url": "https://github.com/muhib-karim/sitara/tree/main/packaging/winget",
+      "note": "Manifests are version-synced for every release; the microsoft/winget-pkgs PR auto-opens once a public-repo PAT secret is present."
+    },
+    {
+      "id": "fdroid",
+      "name": "F-Droid",
+      "platforms": "Android",
+      "tier": "auto-secret",
+      "status": "auto-on-secret",
+      "mode": "Recipe in repo + auto MR to fdroiddata",
+      "secret": "FDROID_GITLAB_TOKEN",
+      "url": "https://gitlab.com/fdroid/fdroiddata",
+      "note": "The signed, reproducible recipe lives in packaging/fdroid; publish-stores opens the fdroiddata merge request with the updated metadata on each tag."
+    },
+    {
+      "id": "izzyondroid",
+      "name": "IzzyOnDroid",
+      "platforms": "Android",
+      "tier": "auto-secret",
+      "status": "auto-on-secret",
+      "mode": "Auto inclusion request on Codeberg",
+      "secret": "CODEBERG_TOKEN",
+      "url": "https://codeberg.org/IzzyOnDroid/repodata/issues",
+      "note": "publish-stores files the [AppRequest] Sitara inclusion issue once, then verifies the app stays listed."
+    },
+    {
+      "id": "flathub",
+      "name": "Flathub",
+      "platforms": "Linux",
+      "tier": "auto-secret",
+      "status": "auto-on-secret",
+      "mode": "Manifest in repo + auto PR to flathub/flathub",
+      "secret": "FLATHUB_GITHUB_TOKEN",
+      "url": "https://flathub.org/apps/app.sitara.music",
+      "note": "AppStream, desktop entry and manifest live in packaging/flatpak; publish-stores opens the new-pr submission PR automatically."
+    },
+    {
+      "id": "aur",
+      "name": "AUR",
+      "platforms": "Linux",
+      "tier": "auto-secret",
+      "status": "auto-on-secret",
+      "mode": "PKGBUILD attached + auto push",
+      "secret": "AUR_SSH_PRIVATE_KEY",
+      "url": "https://aur.archlinux.org/packages/sitara",
+      "note": "publish-stores emits PKGBUILD and .SRCINFO from the release JAR checksum, attaches them to the release and pushes to aur.archlinux.org when the SSH key secret exists."
+    },
+    {
+      "id": "chocolatey",
+      "name": "Chocolatey",
+      "platforms": "Windows",
+      "tier": "auto-secret",
+      "status": "auto-on-secret",
+      "mode": "Nupkg built + auto push",
+      "secret": "CHOCO_API_KEY",
+      "url": "https://community.chocolatey.org/packages/sitara",
+      "note": "publish-stores packages the MSI into sitara.<version>.nupkg, attaches it to the release and pushes to community.chocolatey.org when the API key secret is present."
+    },
+    {
+      "id": "snap",
+      "name": "Snap Store",
+      "platforms": "Linux",
+      "tier": "vendor-console",
+      "status": "manual",
+      "mode": "Vendor account + store review",
+      "url": "https://snapcraft.io/store",
+      "note": "Needs a snapcraft store account; the portable JAR and DEB ship on every release meanwhile."
+    },
+    {
+      "id": "google-play",
+      "name": "Google Play",
+      "platforms": "Android",
+      "tier": "vendor-console",
+      "status": "manual",
+      "mode": "Play Console developer account",
+      "url": "https://play.google.com/console",
+      "note": "Requires a Play Console account, an AAB and review; fastlane metadata is already committed for the listing."
+    },
+    {
+      "id": "app-store",
+      "name": "App Store · TestFlight",
+      "platforms": "iOS · iPadOS",
+      "tier": "vendor-console",
+      "status": "manual",
+      "mode": "Apple Developer Program",
+      "url": "https://appstoreconnect.apple.com/",
+      "note": "Requires a paid Apple Developer account and signed build; the unsigned IPA keeps shipping to AltStore and SideStore."
+    },
+    {
+      "id": "amazon-appstore",
+      "name": "Amazon Appstore",
+      "platforms": "Android · Fire TV",
+      "tier": "vendor-console",
+      "status": "manual",
+      "mode": "Amazon Developer Console",
+      "url": "https://developer.amazon.com/apps-and-games",
+      "note": "Vendor-console submission; uses the same signed APK as GitHub Releases."
+    },
+    {
+      "id": "samsung-galaxy-store",
+      "name": "Samsung Galaxy Store",
+      "platforms": "Android",
+      "tier": "vendor-console",
+      "status": "manual",
+      "mode": "Galaxy Store Seller Portal",
+      "url": "https://seller.samsungapps.com/",
+      "note": "Vendor-console submission; uses the same signed APK as GitHub Releases."
+    },
+    {
+      "id": "huawei-appgallery",
+      "name": "Huawei AppGallery",
+      "platforms": "Android",
+      "tier": "vendor-console",
+      "status": "manual",
+      "mode": "AppGallery Connect",
+      "url": "https://developer.huawei.com/consumer/en/appgallery/",
+      "note": "Vendor-console submission; uses the same signed APK as GitHub Releases."
+    },
+    {
+      "id": "morphe",
+      "name": "Morphe",
+      "platforms": "Android",
+      "tier": "not-a-store",
+      "status": "na",
+      "mode": "Not a distribution channel",
+      "url": "https://morphe.software/",
+      "note": "Morphe is an Android bytecode patcher for YouTube, YouTube Music and Reddit — not an app store. There is nothing to publish there; Sitara already ships its signed APK directly, via Obtainium, Komi, F-Droid and IzzyOnDroid."
+    }
+  ]
+}

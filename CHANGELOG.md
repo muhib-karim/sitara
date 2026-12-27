@@ -4,6 +4,16 @@ All notable changes to Sitara are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Every release, everywhere, automatically (mandatory distribution rule)**: Added `tools/publish_stores.py` (plus unit tests in `tools/test_publish_stores.py`), `site/stores.json` as the machine-readable channel registry, `docs/DISTRIBUTION.md`, the `publish-stores` job in `.github/workflows/release.yml`, and the re-runnable `Publish Stores` (`workflow_dispatch`) workflow. Every `v*` tag now fans out to GitHub Releases, Pages AltStore/Obtainium feeds, the in-repo Homebrew tap, a release-attached Scoop manifest, and Komi Store discovery with zero secrets, and automatically opens/submits F-Droid (GitLab MR), IzzyOnDroid (Codeberg issue), Flathub PR, WinGet PR, Homebrew Cask PR, AUR push, and Chocolatey push as soon as their repo secret exists. Generated per release: `sitara-scoop.json`, `PKGBUILD`/`SRCINFO`, `sitara.<ver>.nupkg`, and `distribution-report.json`.
+- **Distribution banners & channel UI**: Added a top `#distribution-banner` ribbon and `#stores` section (rendered from `site/stores.json`) to the homepage, the README distribution banner and channel matrix, and highlighted the rule in `AGENTS.md` with a prominent note in `docs/PROJECT_BRAIN.md`.
+
+### Clarified
+- **Obtainium** (live via `site/obtainium.json` + signed release APK) and **Komi Store** (indexed from GitHub release binaries) are supported distribution channels; **Morphe** is an Android bytecode patcher, not an app store, and is recorded as not-a-store.
+- **Vendor consoles** (Snap Store, Google Play, App Store/TestFlight, Amazon Appstore, Samsung Galaxy Store, Huawei AppGallery) require account onboarding and are reported as `manual` by the release summary until onboarded.
+
 ## [8.1.0] - 2026-12-19
 
 **Sitara v8.1.0** delivers production-grade distribution, bundled native Desktop audio, cryptographic build provenance, and turnkey package-manager & field-testing infrastructure across all 8 platforms:

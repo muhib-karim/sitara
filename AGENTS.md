@@ -23,9 +23,11 @@
   - `wasm-pack build rust/sitara-core --release --target web --out-dir site/studio/pkg -- --features wasm` followed by `wasm-opt >= v122 -O4 --enable-simd ...`
   - `node --check` on all 8 JS files (`site/*.js`, `site/studio/*.js`, `site/tv/*.js`)
   - `node rust/sitara-core/bench/bench_parity.mjs` (both default `wasm-node` and `SITARA_FORCE_JS=1`)
-- Workflows: `ci.yml`, `end-user-agents.yml`, `pages.yml`, `release.yml`, `gitleaks.yml`, `screenshots.yml`, `performance-profile.yml`.
+- Workflows: `ci.yml`, `end-user-agents.yml`, `pages.yml`, `release.yml`, `publish-stores.yml`, `gitleaks.yml`, `screenshots.yml`, `performance-profile.yml`.
 
 ## Rules
+- **Release distribution rule (mandatory)**: every `v*` tag push MUST ship all surfaces and run the `Release` workflow's final `publish-stores` job (`python3 tools/publish_stores.py`), which fans the release out to **every** channel registered in [`site/stores.json`](site/stores.json) per [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md). Zero-gate channels publish from the tag push itself (GitHub Releases, Pages AltStore/Obtainium feeds, in-repo Homebrew tap, release-attached Scoop manifest, Komi Store discovery); secret-gated channels (F-Droid MR, IzzyOnDroid request, Flathub PR, WinGet PR, Homebrew Cask PR, AUR push, Chocolatey push) submit automatically the moment their repo secret exists. Unconfigured channels must be reported by secret name in the run summary — never dropped silently. A release is not complete until the `publish-stores` job is green; re-run it for any tag with the `Publish Stores` workflow (`workflow_dispatch`). Adding a store means updating `site/stores.json`, adding an adapter in `tools/publish_stores.py`, documenting it in `docs/DISTRIBUTION.md`, and keeping the site + README banners in sync.
+- **Packaging parity gate**: before tagging, run `python3 tools/update_packaging.py --sync --version X --build-code N ...` then `python3 tools/update_packaging.py --validate`; validation enforces the store registry, distribution-rule wiring, and cross-manifest version parity.
 - Follow [`DESIGN.md`](DESIGN.md) as canonical visual source of truth across all 8 surfaces; never bump `site/studio/` static assets without incrementing `CACHE_NAME` in `site/studio/sw.js`.
 - Never execute heavy builds (`gradle`, `cargo`, `xcodebuild`, Playwright) on low-power local VMs when cloud CI/Colab is required; run clean verification in cloud runners.
 - Run `gitleaks` / secret hygiene checks before pushing; never commit secrets, API tokens, or local machine paths.

@@ -21,6 +21,10 @@ class UpdatePackagingTest(unittest.TestCase):
                 dst = root / rel
                 if src.is_dir():
                     shutil.copytree(src, dst)
+            for rel in ("docs/DISTRIBUTION.md", "tools/publish_stores.py", ".github/workflows/release.yml", "AGENTS.md", "README.md"):
+                dst = root / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(repo_root / rel, dst)
             # Only altstore & obtainium needed in site copy
             dmg_sha = "a" * 64
             msi_sha = "B" * 64

@@ -236,12 +236,40 @@
       el("code", { class: "dl-sdk-cmd mono", text: "gh attestation verify <file> --repo muhib-karim/sitara" }),
     );
   }
+  const STORE_STATUS_LABELS = { live: "Live", "auto-on-secret": "Auto on secret", manual: "Vendor console", na: "Not a store" };
+  const STORE_GROUPS = [
+    ["zero-gate", "Ships on every tag push"],
+    ["auto-secret", "Submits itself when its secret exists"],
+    ["vendor-console", "Vendor console required"],
+  ];
+  async function renderStores() {
+    const host = $("stores-grid"); if (!host) return;
+    try {
+      const res = await fetch("stores.json", { cache: "no-cache" });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json(), stores = Array.isArray(data.stores) ? data.stores : [];
+      host.replaceChildren(...STORE_GROUPS.map(([tier, heading]) => {
+        const list = stores.filter((s) => s.tier === tier); if (!list.length) return null;
+        return el("div", { class: "stores-group" }, el("h3", { class: "stores-group__title", text: heading }),
+          el("div", { class: "stores-group__grid" }, ...list.map((s) => el("a", { class: `store-card store-card--${s.status}`, href: s.url, target: "_blank", rel: "noopener noreferrer" },
+            el("div", { class: "store-card__head" }, el("span", { class: "store-card__name", text: s.name }), el("span", { class: "store-card__status mono", text: STORE_STATUS_LABELS[s.status] || s.status })),
+            el("span", { class: "store-card__platforms mono", text: s.platforms }),
+            el("p", { class: "store-card__note", text: s.note }),
+            s.secret && s.status !== "live" ? el("span", { class: "store-card__secret mono", text: `secret: ${s.secret}` }) : null,
+          ))));
+      }).filter(Boolean));
+      const others = stores.filter((s) => s.tier === "not-a-store"), foot = $("stores-footnote");
+      if (foot) foot.textContent = others.map((s) => `${s.name}: ${s.note}`).join(" ");
+    } catch {
+      host.replaceChildren(el("p", { class: "stores-fallback", text: "Channel registry unavailable offline — see stores.json or docs/DISTRIBUTION.md." }));
+    }
+  }
   $("craft-ledger")?.replaceChildren(...CRAFT.map(([t, c]) => el("div", { class: "craft-row" }, el("dt", { text: t }), el("dd", { text: c }))));
   $("bench-ledger")?.replaceChildren(...BENCHMARKS.map(([l, v, m]) => el("div", { class: "bench-item" }, el("div", { class: "bench-item__label", text: l }), el("div", { class: "bench-item__val" }, el("strong", { text: v })), el("div", { class: "bench-item__meta", text: m }))));
   $("compare-tbody")?.replaceChildren(...COMPARE_ROWS.map((r) => el("tr", {}, ...r.map((cell, i) => el(i === 0 ? "th" : "td", i === 0 ? { scope: "row", text: cell } : { class: i === 1 ? "is-sitara" : "", text: cell })))));
   document.querySelectorAll(".visual-plate img").forEach((im) => im.addEventListener("error", shotFallback(im.getAttribute("src") || "")));
   window.addEventListener("resize", () => { shaderEngine?.resize(); drawAllEqCurves(); });
-  renderShots(); renderDownloads(); loadTrack(0, 13.5); syncEqInputs(); applyEqAudio(); loadDemoScript(0); renderPlatform("android");
+  renderShots(); renderDownloads(); renderStores(); loadTrack(0, 13.5); syncEqInputs(); applyEqAudio(); loadDemoScript(0); renderPlatform("android");
   window.SitaraCore?.initWasm?.().then(() => { renderSignalPanel(); loadDemoScript(state.demoScriptIdx); }).catch(() => {});
   shaderEngine?.render(performance.now(), 0.14); loop.wake();
 })();

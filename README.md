@@ -56,6 +56,29 @@
 
 </div>
 
+<!-- distribution-banner:start -->
+<div align="center">
+
+### Every release ships everywhere — automatically.
+
+[![Distribution rule](https://img.shields.io/badge/rule-one%20tag%20push%20%E2%86%92%20every%20store-F5B841?style=for-the-badge&labelColor=0E0F12)](docs/DISTRIBUTION.md)
+[![Obtainium](https://img.shields.io/badge/Obtainium-live-22C58B?style=flat-square&labelColor=0E0F12)](https://muhib-karim.github.io/sitara/obtainium.json)
+[![Komi Store](https://img.shields.io/badge/Komi%20Store-live-F6CA70?style=flat-square&labelColor=0E0F12)](https://komistore.app/)
+[![AltStore / SideStore](https://img.shields.io/badge/AltStore%20%C2%B7%20SideStore-live-F5F5F7?style=flat-square&labelColor=0E0F12)](https://muhib-karim.github.io/sitara/altstore.json)
+[![F-Droid](https://img.shields.io/badge/F--Droid-auto%20MR-22C58B?style=flat-square&labelColor=0E0F12)](packaging/fdroid/app.sitara.music.yml)
+[![IzzyOnDroid](https://img.shields.io/badge/IzzyOnDroid-auto%20request-F6CA70?style=flat-square&labelColor=0E0F12)](docs/DISTRIBUTION.md#tier-2--auto-submit-channels-one-secret--automatic-on-every-release)
+[![Flathub](https://img.shields.io/badge/Flathub-auto%20PR-5FA8F5?style=flat-square&labelColor=0E0F12)](packaging/flatpak/app.sitara.music.yml)
+[![Homebrew](https://img.shields.io/badge/Homebrew-live-F5F5F7?style=flat-square&labelColor=0E0F12)](Casks/sitara.rb)
+[![WinGet](https://img.shields.io/badge/WinGet-auto%20PR-5FA8F5?style=flat-square&labelColor=0E0F12)](packaging/winget)
+[![Scoop](https://img.shields.io/badge/Scoop-live-F6CA70?style=flat-square&labelColor=0E0F12)](https://github.com/muhib-karim/sitara/releases/latest/download/sitara-scoop.json)
+[![AUR](https://img.shields.io/badge/AUR-auto%20push-22C58B?style=flat-square&labelColor=0E0F12)](docs/DISTRIBUTION.md#tier-2--auto-submit-channels-one-secret--automatic-on-every-release)
+[![Chocolatey](https://img.shields.io/badge/Chocolatey-auto%20push-F6CA70?style=flat-square&labelColor=0E0F12)](docs/DISTRIBUTION.md#tier-2--auto-submit-channels-one-secret--automatic-on-every-release)
+
+**Every `v*` tag push builds all eight surfaces, attests every binary, and fans the release out across every store, feed, tap, and package manager CI can reach — see the rule in [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).** Obtainium and Komi Store are live today; F-Droid, IzzyOnDroid, Flathub, WinGet, Homebrew Cask, AUR, and Chocolatey submit themselves automatically the moment their repo secret exists.
+
+</div>
+<!-- distribution-banner:end -->
+
 ---
 
 <!-- vet-poster:start -->
@@ -215,6 +238,31 @@ See [DESIGN.md](DESIGN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [d
 
 ---
 
+<a id="distribution"></a>
+
+## Every release, everywhere — automatically
+
+Distribution is part of the release itself (`tools/publish_stores.py`, wired into the `Release` workflow's final `publish-stores` job and re-runnable via the `Publish Stores` workflow). A tag push is not done until the fan-out is green. Full rule and secret setup: **[docs/DISTRIBUTION.md](docs/DISTRIBUTION.md)** · live registry: [`site/stores.json`](site/stores.json).
+
+| Channel | Platforms | How it ships | Status |
+| --- | --- | --- | --- |
+| **GitHub Releases** | All 8 surfaces | Signed APK, IPA, DMG, MSI, DEB, JARs, SDKs, `SHA256SUMS*`, SLSA provenance | Live on every push |
+| **Obtainium** | Android | [`obtainium.json`](https://muhib-karim.github.io/sitara/obtainium.json) tracks the signed APK on every release | Live |
+| **Komi Store** | Android · Windows · macOS · Linux | Indexed from GitHub Releases (named binaries + app-store topics) | Live / discoverable |
+| **AltStore · SideStore** | iOS · iPadOS | [`altstore.json`](https://muhib-karim.github.io/sitara/altstore.json) source feed | Live |
+| **Homebrew Tap** | macOS | `Casks/sitara.rb` in this repo (official cask PR auto-opens with `HOMEBREW_CASK_TOKEN`) | Live |
+| **Scoop** | Windows | `sitara-scoop.json` generated and attached to every release | Live |
+| **F-Droid** | Android | Auto GitLab MR to `fdroid/fdroiddata` (`FDROID_GITLAB_TOKEN`) | Auto on secret |
+| **IzzyOnDroid** | Android | Auto Codeberg `[AppRequest]` issue (`CODEBERG_TOKEN`) | Auto on secret |
+| **Flathub** | Linux | Auto `new-pr` PR to `flathub/flathub` (`FLATHUB_GITHUB_TOKEN`) | Auto on secret |
+| **WinGet** | Windows | Auto PR to `microsoft/winget-pkgs` (`WINGET_GITHUB_TOKEN`) | Auto on secret |
+| **AUR** | Linux | Generated `PKGBUILD` + `.SRCINFO`, auto push (`AUR_SSH_PRIVATE_KEY`) | Auto on secret |
+| **Chocolatey** | Windows | Generated `sitara.<ver>.nupkg`, auto push (`CHOCO_API_KEY`) | Auto on secret |
+| **Snap · Google Play · App Store · Amazon · Samsung · Huawei** | Linux · Android · iOS | Vendor consoles with account onboarding; listed as `manual` by the release report | Vendor account |
+| **Morphe** | — | Not an app store (Android bytecode patcher for YouTube/Reddit); nothing to publish | Not applicable |
+
+---
+
 <a id="install"></a>
 
 ## Install & Release Packaging
@@ -222,10 +270,10 @@ See [DESIGN.md](DESIGN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [d
 | Platform | Package / Distribution | Link / Verification |
 | --- | --- | --- |
 | **iOS & iPadOS (17.0+)** | `Sitara-v8.1.0-unsigned.ipa` · AltStore / SideStore feed | [Direct IPA](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-v8.1.0-unsigned.ipa) · [AltStore Source](https://muhib-karim.github.io/sitara/altstore.json) · `SHA256SUMS.ios` |
-| **Android & Android TV (8.0+ / API 26+)** | `sitara-v8.1.0.apk` *(**Signed** v2/v3 · **F-Droid-reproducible**, no `DependencyInfoBlock`)* | [Direct APK](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/sitara-v8.1.0.apk) · [Obtainium JSON](https://muhib-karim.github.io/sitara/obtainium.json) · [F-Droid Recipe](packaging/fdroid/app.sitara.music.yml) |
-| **Linux (x86_64 / arm64)** | `sitara_8.1.0_amd64.deb` *(bundled static `ffmpeg` + Rust DSP, `Recommends: mpv`)* + `Sitara-linux-x64-8.1.0.jar` | [Direct DEB](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/sitara_8.1.0_amd64.deb) · [JAR](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-linux-x64-8.1.0.jar) · [Flatpak](packaging/flatpak/app.sitara.music.yml) |
+| **Android & Android TV (8.0+ / API 26+)** | `sitara-v8.1.0.apk` *(**Signed** v2/v3 · **F-Droid-reproducible**, no `DependencyInfoBlock`)* | [Direct APK](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/sitara-v8.1.0.apk) · [Obtainium JSON](https://muhib-karim.github.io/sitara/obtainium.json) · [Komi Store](https://komistore.app/) · [F-Droid Recipe](packaging/fdroid/app.sitara.music.yml) · [IzzyOnDroid](docs/DISTRIBUTION.md) |
+| **Linux (x86_64 / arm64)** | `sitara_8.1.0_amd64.deb` *(bundled static `ffmpeg` + Rust DSP, `Recommends: mpv`)* + `Sitara-linux-x64-8.1.0.jar` | [Direct DEB](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/sitara_8.1.0_amd64.deb) · [JAR](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-linux-x64-8.1.0.jar) · [Flatpak](packaging/flatpak/app.sitara.music.yml) · [AUR](docs/DISTRIBUTION.md) |
 | **macOS** | `Sitara-8.1.0.dmg` *(bundled static `ffmpeg` + Rust DSP)* + `Sitara-macos-arm64-8.1.0.jar` | [Direct DMG](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-8.1.0.dmg) · [JAR](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-macos-arm64-8.1.0.jar) · `brew tap muhib-karim/sitara https://github.com/muhib-karim/sitara.git && brew install --cask muhib-karim/sitara/sitara` |
-| **Windows (x86_64)** | `Sitara-8.1.0.msi` *(bundled `mpv.exe`)* + `Sitara-windows-x64-8.1.0.jar` | [Direct MSI](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-8.1.0.msi) · [JAR](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-windows-x64-8.1.0.jar) · [Winget Manifest](packaging/winget/manifests/m/MuhibKarim/Sitara/8.1.0/MuhibKarim.Sitara.yaml) |
+| **Windows (x86_64)** | `Sitara-8.1.0.msi` *(bundled `mpv.exe`)* + `Sitara-windows-x64-8.1.0.jar` | [Direct MSI](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-8.1.0.msi) · [JAR](https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-windows-x64-8.1.0.jar) · [WinGet Manifest](packaging/winget/manifests/m/MuhibKarim/Sitara/8.1.0/MuhibKarim.Sitara.yaml) · [Scoop](https://github.com/muhib-karim/sitara/releases/latest/download/sitara-scoop.json) |
 | **Web Studio PWA** *(Browser / iOS Safari)* | Instant offline PWA (`sitara-studio-v14` SW) | [muhib-karim.github.io/sitara/studio/](https://muhib-karim.github.io/sitara/studio/) |
 | **Smart TV 10-Foot Web** | Instant D-Pad & Gamepad TV stage | [muhib-karim.github.io/sitara/tv/](https://muhib-karim.github.io/sitara/tv/) |
 | **Developer Native / SDK Artifacts** | `sitara-core-ios-xcframework-v8.1.0.tar.gz`, `sitara-core-native-v8.1.0.tar.gz`, `sitara-core-wasm-v8.1.0.tar.gz` | [Releases (`v8.1.0`)](https://github.com/muhib-karim/sitara/releases/latest) · `sha256sum -c SHA256SUMS*` · `gh attestation verify <file> --repo muhib-karim/sitara` |

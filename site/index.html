@@ -2,19 +2,27 @@
 <html lang="en" data-theme="dark" data-palette="sitara" data-material="liquid">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#0E0F12">
-  <meta name="description" content="Sitara v8.1.0 delivers bit-transparent playback, headphone-calibrated AutoEQ, six-script offline karaoke, and Rust acceleration across iOS, iPadOS, Android, Android TV, Desktop, Web Studio, and Smart TV.">
+  <meta name="description" content="Sitara v8.1.0 delivers bit-transparent playback, AutoEQ, offline six-script karaoke, and Rust acceleration across eight surfaces — and every release ships everywhere automatically: GitHub Releases, Obtainium, Komi Store, AltStore/SideStore, F-Droid, Flathub, Homebrew, WinGet, AUR, Scoop, Chocolatey and more.">
   <title>Sitara v8.1.0 · Reference Sound. Eight Platforms.</title>
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg"><link rel="canonical" href="https://muhib-karim.github.io/sitara/">
   <meta property="og:type" content="website"><meta property="og:title" content="Sitara v8.1.0 · Reference Sound. Eight Platforms.">
-  <meta property="og:description" content="Bit-transparent playback, headphone-calibrated AutoEQ, six-script offline karaoke, and Rust C-ABI/JNI/WASM acceleration across eight platforms.">
+  <meta property="og:description" content="Eight-surface music studio that ships everywhere automatically: GitHub Releases, Obtainium, Komi Store, AltStore/SideStore, F-Droid, Flathub, Homebrew, WinGet, AUR, Scoop, Chocolatey and more.">
   <meta property="og:url" content="https://muhib-karim.github.io/sitara/"><meta property="og:image" content="https://muhib-karim.github.io/sitara/assets/brand/banner.png">
   <meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="glass.css"><link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <canvas id="hero-shader-canvas" class="ambient-shader-canvas" aria-hidden="true"></canvas>
+  <aside id="distribution-banner" class="release-ribbon" aria-label="Every release ships everywhere automatically">
+    <div class="release-ribbon__inner">
+      <span class="release-ribbon__pulse" aria-hidden="true"></span>
+      <span class="release-ribbon__text">Every release ships everywhere — automatically.</span>
+      <span class="release-ribbon__chips mono">GitHub · Obtainium · Komi · AltStore · F-Droid · Flathub · Homebrew · WinGet · AUR · Scoop · Chocolatey</span>
+      <a class="release-ribbon__link" href="#stores">See every channel</a>
+    </div>
+  </aside>
   <header id="site-header" class="site-header"><div class="site-header__inner">
     <a class="brand" href="#top" aria-label="Sitara home"><svg class="brand__mark" viewBox="20 20 68 68" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M 27.22,63.75 A 28.50,28.50 0 0,1 71.55,31.54 L 65.70,39.03 A 19.00,19.00 0 0,0 36.15,60.50 Z"/><path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z"/><circle cx="54" cy="54" r="8"/></svg><span class="brand__name">Sitara</span></a>
-    <nav id="primary-nav" class="site-nav" aria-label="Primary navigation"><a href="#screens">Screens</a><a href="#downloads">Downloads</a><a href="studio/">Studio</a><a href="#lyrics-demo">Karaoke</a><a href="#platforms">Devices</a><a href="#compare">Compare</a></nav>
+    <nav id="primary-nav" class="site-nav" aria-label="Primary navigation"><a href="#screens">Screens</a><a href="#downloads">Downloads</a><a href="#stores">Stores</a><a href="studio/">Studio</a><a href="#lyrics-demo">Karaoke</a><a href="#platforms">Devices</a><a href="#compare">Compare</a></nav>
     <div class="site-header__actions">
       <button id="home-theme-toggle" class="icon-btn" type="button" aria-label="Switch to light appearance" title="Toggle theme"><svg class="icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.3M19.2 12h2.3M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg><svg class="icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M20.3 14.4A8.2 8.2 0 0 1 9.6 3.7a8.5 8.5 0 1 0 10.7 10.7z"/></svg></button>
       <a class="nav-pill-cta nav-cta" href="studio/">Open Studio</a>
@@ -28,7 +36,7 @@
         <span class="hero__eyebrow mono"><span class="hero__eyebrow-dot" aria-hidden="true"></span>Sitara v8.1.0 · Eight platforms · GNU GPL-3.0</span>
         <h1 id="hero-title" class="hero__title">Reference sound. Eight platforms.</h1>
         <p class="hero__sub">Bit-transparent playback, headphone-calibrated AutoEQ, six-script offline karaoke, and Rust C-ABI / JNI / WASM speed across iOS, Android, Desktop, Web, and TV.</p>
-        <div class="hero__actions"><a class="btn-primary" href="studio/">Open Web Studio</a><a class="btn-glass" href="#downloads">Download v8.0.0</a><div class="hero__links"><a class="inline-link" href="tv/">Smart TV Mode</a><a class="inline-link" href="altstore.json" target="_blank" rel="noopener noreferrer">AltStore iOS Feed</a><a class="inline-link" href="https://github.com/muhib-karim/sitara" target="_blank" rel="noopener noreferrer">GitHub Repo</a></div></div>
+        <div class="hero__actions"><a class="btn-primary" href="studio/">Open Web Studio</a><a class="btn-glass" href="#downloads">Download v8.1.0</a><div class="hero__links"><a class="inline-link" href="tv/">Smart TV Mode</a><a class="inline-link" href="altstore.json" target="_blank" rel="noopener noreferrer">AltStore iOS Feed</a><a class="inline-link" href="https://github.com/muhib-karim/sitara" target="_blank" rel="noopener noreferrer">GitHub Repo</a></div></div>
       </div>
 
       <section class="workbench" aria-label="Interactive listening stage">
@@ -79,10 +87,26 @@
     <section id="downloads" class="section wrap">
       <div class="section__head">
         <div><h2 class="section__title">Download Sitara v8.1.0.</h2><p class="section__lead">Verified native installers with bundled audio, signed F-Droid-reproducible Android APK, SLSA attestations, AltStore feed, and instant web apps from one release pipeline.</p></div>
-        <div class="section__tools"><span id="downloads-os-hint" class="dl-hint mono">All 8 surfaces · GPL-3.0</span><a class="btn-glass btn-glass--sm" href="https://github.com/muhib-karim/sitara/releases/tag/v8.1.0" target="_blank" rel="noopener noreferrer">All v8.0.0 Releases</a></div>
+        <div class="section__tools"><span id="downloads-os-hint" class="dl-hint mono">All 8 surfaces · GPL-3.0</span><a class="btn-glass btn-glass--sm" href="https://github.com/muhib-karim/sitara/releases/tag/v8.1.0" target="_blank" rel="noopener noreferrer">All v8.1.0 Releases</a></div>
       </div>
       <div id="download-grid" class="dl-grid"></div>
       <div id="dl-sdk-bar" class="dl-sdk-bar" aria-label="Checksums and developer SDK bundles"></div>
+    </section>
+
+    <section id="stores" class="section wrap">
+      <div class="section__head">
+        <div><h2 class="section__title">Every release, every store, automatically.</h2><p class="section__lead">One tag push builds all eight surfaces, attests every binary, then <code>publish-stores</code> fans the release out to every channel CI can reach. Live status comes from <a class="inline-link" href="stores.json">stores.json</a>; the rule lives in <a class="inline-link" href="https://github.com/muhib-karim/sitara/blob/main/docs/DISTRIBUTION.md">docs/DISTRIBUTION.md</a>.</p></div>
+        <div class="section__tools"><span class="stores-rule-pill mono">tag push → build → attest → fan out</span></div>
+      </div>
+      <ol class="publish-pipeline" aria-label="Automatic release pipeline">
+        <li><span class="publish-pipeline__step mono">01</span><strong>Tag push</strong><span>One <code>v*</code> tag starts Release</span></li>
+        <li><span class="publish-pipeline__step mono">02</span><strong>Build all surfaces</strong><span>APK, IPA, DMG, MSI, DEB, JARs, SDKs</span></li>
+        <li><span class="publish-pipeline__step mono">03</span><strong>Attest &amp; checksum</strong><span>SLSA provenance + SHA256SUMS</span></li>
+        <li><span class="publish-pipeline__step mono">04</span><strong>Fan out everywhere</strong><span><code>publish_stores.py</code> submits every channel</span></li>
+        <li><span class="publish-pipeline__step mono">05</span><strong>Published</strong><span>Reported in the run summary, never silently skipped</span></li>
+      </ol>
+      <div id="stores-grid" class="stores-grid" aria-live="polite"></div>
+      <p id="stores-footnote" class="stores-footnote"></p>
     </section>
 
     <section id="console" class="section wrap">
@@ -120,7 +144,7 @@
     </section>
   </main>
 
-  <footer class="site-footer wrap"><div class="site-footer__left"><span>Sitara v8.1.0 · GNU GPL-3.0 Open Source</span><span class="footer-note">Local FLAC/ALAC lossless · Standard AAC/Opus YouTube streams</span></div><div class="site-footer__links"><a href="#downloads">Downloads</a><a href="studio/">Web Studio</a><a href="tv/">Smart TV</a><a href="altstore.json" target="_blank" rel="noopener noreferrer">AltStore Feed</a><a href="https://github.com/muhib-karim/sitara" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://github.com/muhib-karim/sitara/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a><a href="https://buymeacoffee.com/muhib.karim" target="_blank" rel="noopener noreferrer">Support Sitara</a></div></footer>
+  <footer class="site-footer wrap"><div class="site-footer__left"><span>Sitara v8.1.0 · GNU GPL-3.0 Open Source</span><span class="footer-note">Local FLAC/ALAC lossless · Standard AAC/Opus YouTube streams</span></div><div class="site-footer__links"><a href="#downloads">Downloads</a><a href="#stores">Stores</a><a href="studio/">Web Studio</a><a href="tv/">Smart TV</a><a href="altstore.json" target="_blank" rel="noopener noreferrer">AltStore Feed</a><a href="https://github.com/muhib-karim/sitara" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://github.com/muhib-karim/sitara/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a><a href="https://buymeacoffee.com/muhib.karim" target="_blank" rel="noopener noreferrer">Support Sitara</a></div></footer>
   <script src="studio/sitara-core-bridge.js"></script><script src="shared.js"></script><script src="studio/shader.js"></script><script src="app.js"></script>
 </body>
 </html>
