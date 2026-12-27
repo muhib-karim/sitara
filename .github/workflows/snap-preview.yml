@@ -56,9 +56,14 @@ jobs:
           test -S "$XDG_RUNTIME_DIR/bus"
           systemctl --user is-active dbus.socket
           test "$(snap debug confinement)" = strict
-          systemd-run --user --wait --pipe --collect \
-            xvfb-run --auto-servernum --auth-file="$XDG_RUNTIME_DIR/sitara-smoke.Xauthority" \
-            bash -eu -o pipefail <<'SMOKE'
+          # Use xvfb-run's private temporary Xauthority file. snapd validates and
+          # copies files under /tmp to its confined X11-readable runtime path.
+          systemd-run --user --wait --pipe --collect --setenv=TMPDIR=/tmp \
+            xvfb-run --auto-servernum bash -eu -o pipefail <<'SMOKE'
+          case "${XAUTHORITY:?}" in /tmp/*) ;; *) exit 1 ;; esac
+          test "$(stat -c %u "$XAUTHORITY")" = "$(id -u)"
+          test "$(stat -c %a "$(dirname "$XAUTHORITY")")" = 700
+          xdotool getdisplaygeometry >/dev/null
           logfile=$(mktemp)
           snap run sitara >"$logfile" 2>&1 &
           pid=$!
