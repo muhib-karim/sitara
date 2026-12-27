@@ -59,7 +59,7 @@ jobs:
           ndk_version=27.2.12479018
           ndk="$ANDROID_HOME/ndk/$ndk_version"
           if [[ ! -d "$ndk" ]]; then
-            sdkmanager --install "ndk;$ndk_version"
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk_version"
           fi
           bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
           test -x "$bin/llvm-strip"
