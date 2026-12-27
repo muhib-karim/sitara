@@ -142,6 +142,10 @@ jobs:
             import -window root "$GITHUB_WORKSPACE/ci-after-click.png"
             cp "$work/app.log" "$GITHUB_WORKSPACE/ci-app.log"
             convert "$GITHUB_WORKSPACE/ci-after-click.png" -resize 720x -quality 55 jpg:- | base64 -w 200 | sed 's/^/SHOT:/'
+            echo '--- processes'; ps -eo pid,ppid,args | grep -iE 'sitara|ffmpeg' | grep -v grep | cut -c1-220 || true
+            echo '--- sink inputs'; pactl list sink-inputs | head -60 || true
+            echo '--- confinement denials'; sudo dmesg | grep -E 'DENIED|SECCOMP' | grep -iE 'sitara|ffmpeg|java' | tail -40 || true
+            echo '--- app log'; head -c 6000 "$work/app.log" || true
             echo 'No audio stream owned by the confined Sitara application reached the test sink.' >&2
             exit 1
           fi
