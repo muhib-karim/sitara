@@ -1,0 +1,138 @@
+name: Verify exact F-Droid source rebuild
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/fdroid-rebuild-preview.yml
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Exact published stable version to rebuild and compare
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'muhib-karim/sitara'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      TAG: ${{ inputs.tag || 'v8.1.0' }}
+    steps:
+      - name: Verify exact release metadata and official checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          output="$RUNNER_TEMP/sitara-upstream"
+          mkdir -p "$output"
+          gh api --method GET "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$output/release.json"
+          jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false and .prerelease == false' "$output/release.json"
+          apk="sitara-$TAG.apk"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$output" \
+            --pattern "$apk" --pattern SHA256SUMS
+          expected=$(jq -er --arg apk "$apk" '[.assets[]|select(.name == $apk)] | select(length == 1) | .[0].digest | select(test("^sha256:[a-f0-9]{64}$")) | sub("^sha256:"; "")' "$output/release.json")
+          actual=$(sha256sum "$output/$apk")
+          [[ "${actual%% *}" == "$expected" ]]
+          awk -v apk="$apk" -v expected="$expected" '$2 == apk || $2 == "*" apk {count++; if ($1 != expected) wrong=1} END {exit !(count == 1 && !wrong)}' "$output/SHA256SUMS"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.8.1'
+          cache-disabled: true
+
+      - name: Rebuild Android Rust JNI from source for every published ABI
+        run: |
+          set -euo pipefail
+          ndk_version=27.2.12479018
+          ndk="$ANDROID_HOME/ndk/$ndk_version"
+          if [[ ! -d "$ndk" ]]; then
+            sdkmanager --install "ndk;$ndk_version"
+          fi
+          bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$bin/llvm-strip"
+          rust_version=1.100.1
+          rustup toolchain install "$rust_version" --profile minimal \
+            --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/sitara-rust-android"
+          build_native() {
+            local target=$1 abi=$2 compiler=$3 linker_name out existing
+            linker_name="CARGO_TARGET_${target^^}_LINKER"
+            linker_name="${linker_name//-/_}"
+            existing="app/src/main/jniLibs/$abi/libsitara_core.so"
+            test -f "$existing"
+            test -x "$bin/$compiler"
+            env "$linker_name=$bin/$compiler" "AR=$bin/llvm-ar" \
+              cargo "+$rust_version" build --locked --release --target "$target" \
+                --manifest-path rust/sitara-core/Cargo.toml
+            out="$CARGO_TARGET_DIR/$target/release/libsitara_core.so"
+            test -s "$out"
+            if cmp -s "$out" "$existing"; then
+              printf '%s: rebuilt native bytes match tag input\n' "$abi"
+            else
+              printf '%s: rebuilt native bytes differ from tag input\n' "$abi"
+            fi
+            install -m 0644 "$out" "$existing"
+          }
+          build_native aarch64-linux-android arm64-v8a aarch64-linux-android26-clang
+          build_native armv7-linux-androideabi armeabi-v7a armv7a-linux-androideabi26-clang
+          build_native x86_64-linux-android x86_64 x86_64-linux-android26-clang
+
+      - name: Rebuild from public source without release credentials
+        run: |
+          set -euo pipefail
+          test -z "${SITARA_KEYSTORE_PATH:-}"
+          test -z "${LASTFM_API_KEY:-}"
+          test -z "${LASTFM_SHARED_SECRET:-}"
+          gradle --no-daemon :app:assembleRelease --stacktrace
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Compare unsigned rebuild with the original signed release
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/apk-verify"
+          cat > "$RUNNER_TEMP/apk-verify/requirements.txt" <<'REQ'
+          apksigcopier==1.1.1 --hash=sha256:0834bb7d6f3607bb0994cf8cd2e26b8f0c9d481e13b75872e0fa9cec052e519b
+          click==8.3.0 --hash=sha256:9b9f285302c6e3064f4330c05f05b81945b2a39544279343e6e7c5f27a9baddc
+          REQ
+          "$RUNNER_TEMP/apk-verify/bin/pip" install --require-hashes --only-binary=:all: -r "$RUNNER_TEMP/apk-verify/requirements.txt"
+          tool=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -x "$tool"
+          export PATH="$(dirname "$tool"):$PATH"
+          original="$RUNNER_TEMP/sitara-upstream/sitara-$TAG.apk"
+          rebuild=app/build/outputs/apk/release/app-release-unsigned.apk
+          apksigner verify "$original"
+          if ! "$RUNNER_TEMP/apk-verify/bin/apksigcopier" compare "$original" --unsigned "$rebuild" > "$RUNNER_TEMP/apk-verify/compare.log" 2>&1; then
+            echo 'Unsigned rebuild did not pass the exact signed-release comparison. No store submission.' >&2
+            python3 - "$original" "$rebuild" <<'PY'
+          import hashlib
+          import sys
+          import zipfile
+
+          def entries(apk):
+              with zipfile.ZipFile(apk) as archive:
+                  return {item.filename: hashlib.sha256(archive.read(item)).digest()
+                          for item in archive.infolist()
+                          if not item.is_dir() and not item.filename.startswith('META-INF/')}
+
+          a, b = map(entries, sys.argv[1:])
+          changed = sorted(k for k in a.keys() & b.keys() if a[k] != b[k])
+          print('Different payload entry count:', len(changed))
+          print('Only in upstream/rebuild:', len(a.keys() - b.keys()), len(b.keys() - a.keys()))
+          print('DEX payload differs:', any(k.endswith('.dex') for k in changed))
+          PY
+            exit 1
+          fi
+          printf 'The public-source Android rebuild at `%s` matches the checked, signed upstream APK. This verifies the build only; no storefront write occurred.\n' "$TAG" >> "$GITHUB_STEP_SUMMARY"
