@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="20" viewBox="0 0 168 20" role="img" aria-label="Rust: C-ABI · JNI · WASM">
+  <title>Rust: C-ABI · JNI · WASM</title>
+  <rect width="168" height="20" rx="4" fill="#DEA584"/>
+  <rect width="38" height="20" rx="4" fill="#0B192E"/><path d="M38 0h6v20h-6z" fill="#DEA584"/>
+  <g text-anchor="middle" dominant-baseline="central" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11" font-weight="700" letter-spacing="0">
+    <text x="19.0" y="10" fill="#FFFFFF">Rust</text>
+    <text x="103.0" y="10" fill="#FFFFFF">C-ABI · JNI · WASM</text>
+  </g>
+</svg>
