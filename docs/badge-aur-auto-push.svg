@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="102" height="20" viewBox="0 0 102 20" role="img" aria-label="AUR: auto push">
+  <title>AUR: auto push</title>
+  <rect width="102" height="20" rx="4" fill="#22C58B"/>
+  <rect width="31" height="20" rx="4" fill="#0E0F12"/><path d="M31 0h6v20h-6z" fill="#22C58B"/>
+  <g text-anchor="middle" dominant-baseline="central" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11" font-weight="700" letter-spacing="0">
+    <text x="15.5" y="10" fill="#FFFFFF">AUR</text>
+    <text x="66.5" y="10" fill="#FFFFFF">auto push</text>
+  </g>
+</svg>
