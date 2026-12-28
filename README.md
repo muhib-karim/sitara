@@ -23,24 +23,24 @@
 <a href="https://github.com/muhib-karim/sitara/actions/workflows/end-user-agents.yml"><img src="docs/badge-ux-agents.svg" alt="End-User UX"></a>
 <a href="https://github.com/muhib-karim/sitara/releases/latest"><img src="docs/badge-release.svg" alt="Latest release"></a>
 <a href="https://github.com/muhib-karim/sitara/releases"><img src="docs/badge-downloads.svg" alt="Sitara GitHub release downloads across all releases"></a>
-[![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-F6CA70?style=flat-square)](LICENSE)
-[![8 Platforms](https://img.shields.io/badge/platforms-iOS%20%C2%B7%20Android%20%C2%B7%20TV%20%C2%B7%20Desktop%20%C2%B7%20Web-0E0F12?style=flat-square)](https://muhib-karim.github.io/sitara/)
-[![Swift 5.9 + Metal](https://img.shields.io/badge/Swift-iOS%2017%2B%20%C2%B7%20Metal-F05138?style=flat-square&logo=swift&logoColor=white)](ios/)
-[![Kotlin 2.4 + Compose](https://img.shields.io/badge/Kotlin-Android%20%C2%B7%20TV%20%C2%B7%20Desktop-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](app/)
-[![Rust C-ABI / JNI / WASM](https://img.shields.io/badge/Rust-C--ABI%20%C2%B7%20JNI%20%C2%B7%20WASM-DEA584?style=flat-square&logo=rust&logoColor=white)](rust/sitara-core)
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=071222&labelColor=0B192E)](https://buymeacoffee.com/muhib.karim)
+[![Licence: GPL-3.0](docs/badge-licence-gpl-3-0.svg)](LICENSE)
+[![8 Platforms](docs/badge-platforms-ios-android-tv-desktop-web.svg)](https://muhib-karim.github.io/sitara/)
+[![Swift 5.9 + Metal](docs/badge-swift-ios-17-metal.svg)](ios/)
+[![Kotlin 2.4 + Compose](docs/badge-kotlin-android-tv-desktop.svg)](app/)
+[![Rust C-ABI / JNI / WASM](docs/badge-rust-c-abi-jni-wasm.svg)](rust/sitara-core)
+[![Buy Me a Coffee](docs/badge-buy-me-a-coffee-support.svg)](https://buymeacoffee.com/muhib.karim)
 
 **An open-source, eight-surface music studio for Native iOS & iPadOS, Android Phone/Tablet/Auto, Android TV Leanback, Desktop (macOS, Windows, Linux + Big-Picture TV Mode), WebGL2 Web Studio PWA, and Smart TV Web (`site/tv/`) — unified in Carbon Studio & Archival Gallery Paper (`DESIGN.md`), compacted `−52.1%` (`68,509 → 32,789` LOC), and powered by `rust/sitara-core` across C-ABI, JNI, and `256 KB` Binaryen v134 SIMD128 WASM.**
 
 <p align="center">
-  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/sitara-v8.1.0.apk"><img src="https://img.shields.io/badge/Android_APK-v8.1.0-0E0F12?style=flat-square&logo=android&logoColor=22C58B" alt="Download Android APK"></a>
-  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-v8.1.0-unsigned.ipa"><img src="https://img.shields.io/badge/iOS_IPA-v8.1.0-0E0F12?style=flat-square&logo=apple&logoColor=F5F5F7" alt="Download iOS IPA"></a>
-  <a href="https://muhib-karim.github.io/sitara/altstore.json"><img src="https://img.shields.io/badge/AltStore-Source-F6CA70?style=flat-square&labelColor=0E0F12" alt="AltStore iOS Source"></a>
-  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-8.1.0.dmg"><img src="https://img.shields.io/badge/macOS-DMG-0E0F12?style=flat-square&logo=apple&logoColor=F5F5F7" alt="Download macOS DMG"></a>
-  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-8.1.0.msi"><img src="https://img.shields.io/badge/Windows-MSI-0E0F12?style=flat-square&logo=windows&logoColor=5FA8F5" alt="Download Windows MSI"></a>
-  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/sitara_8.1.0_amd64.deb"><img src="https://img.shields.io/badge/Linux-DEB-0E0F12?style=flat-square&logo=linux&logoColor=F6CA70" alt="Download Linux DEB"></a>
-  <a href="https://muhib-karim.github.io/sitara/studio/"><img src="https://img.shields.io/badge/Web_Studio-PWA-22C58B?style=flat-square&labelColor=0E0F12" alt="Open Web Studio PWA"></a>
-  <a href="https://muhib-karim.github.io/sitara/tv/"><img src="https://img.shields.io/badge/Smart_TV-10--Foot-F6CA70?style=flat-square&labelColor=0E0F12" alt="Open Smart TV Web App"></a>
+  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/sitara-v8.1.0.apk"><img src="docs/badge-android-apk-v8-1-0.svg" alt="Download Android APK"></a>
+  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-v8.1.0-unsigned.ipa"><img src="docs/badge-ios-ipa-v8-1-0.svg" alt="Download iOS IPA"></a>
+  <a href="https://muhib-karim.github.io/sitara/altstore.json"><img src="docs/badge-altstore-source.svg" alt="AltStore iOS Source"></a>
+  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-8.1.0.dmg"><img src="docs/badge-macos-dmg.svg" alt="Download macOS DMG"></a>
+  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/Sitara-8.1.0.msi"><img src="docs/badge-windows-msi.svg" alt="Download Windows MSI"></a>
+  <a href="https://github.com/muhib-karim/sitara/releases/download/v8.1.0/sitara_8.1.0_amd64.deb"><img src="docs/badge-linux-deb.svg" alt="Download Linux DEB"></a>
+  <a href="https://muhib-karim.github.io/sitara/studio/"><img src="docs/badge-web-studio-pwa.svg" alt="Open Web Studio PWA"></a>
+  <a href="https://muhib-karim.github.io/sitara/tv/"><img src="docs/badge-smart-tv-10-foot.svg" alt="Open Smart TV Web App"></a>
 </p>
 
 [Homepage](https://muhib-karim.github.io/sitara/) ·
@@ -62,18 +62,18 @@
 
 ### Every release ships everywhere — automatically.
 
-[![Distribution rule](https://img.shields.io/badge/rule-one%20tag%20push%20%E2%86%92%20every%20store-F5B841?style=for-the-badge&labelColor=0E0F12)](docs/DISTRIBUTION.md)
-[![Obtainium](https://img.shields.io/badge/Obtainium-live-22C58B?style=flat-square&labelColor=0E0F12)](https://muhib-karim.github.io/sitara/obtainium.json)
-[![Komi Store](https://img.shields.io/badge/Komi%20Store-live-F6CA70?style=flat-square&labelColor=0E0F12)](https://komistore.app/)
-[![AltStore / SideStore](https://img.shields.io/badge/AltStore%20%C2%B7%20SideStore-live-F5F5F7?style=flat-square&labelColor=0E0F12)](https://muhib-karim.github.io/sitara/altstore.json)
-[![F-Droid](https://img.shields.io/badge/F--Droid-auto%20MR-22C58B?style=flat-square&labelColor=0E0F12)](packaging/fdroid/app.sitara.music.yml)
-[![IzzyOnDroid](https://img.shields.io/badge/IzzyOnDroid-auto%20request-F6CA70?style=flat-square&labelColor=0E0F12)](docs/DISTRIBUTION.md#tier-2--auto-submit-channels-one-secret--automatic-on-every-release)
-[![Flathub](https://img.shields.io/badge/Flathub-ready%20manifest-5FA8F5?style=flat-square&labelColor=0E0F12)](packaging/flatpak/app.sitara.music.yml)
-[![Homebrew](https://img.shields.io/badge/Homebrew-live-F5F5F7?style=flat-square&labelColor=0E0F12)](Casks/sitara.rb)
-[![WinGet](https://img.shields.io/badge/WinGet-auto%20PR-5FA8F5?style=flat-square&labelColor=0E0F12)](packaging/winget)
-[![Scoop](https://img.shields.io/badge/Scoop-live-F6CA70?style=flat-square&labelColor=0E0F12)](https://github.com/muhib-karim/sitara/releases/latest/download/sitara-scoop.json)
-[![AUR](https://img.shields.io/badge/AUR-auto%20push-22C58B?style=flat-square&labelColor=0E0F12)](docs/DISTRIBUTION.md#tier-2--auto-submit-channels-one-secret--automatic-on-every-release)
-[![Chocolatey](https://img.shields.io/badge/Chocolatey-auto%20push-F6CA70?style=flat-square&labelColor=0E0F12)](docs/DISTRIBUTION.md#tier-2--auto-submit-channels-one-secret--automatic-on-every-release)
+[![Distribution rule](docs/badge-rule-one-tag-push-every-store.svg)](docs/DISTRIBUTION.md)
+[![Obtainium](docs/badge-obtainium-live.svg)](https://muhib-karim.github.io/sitara/obtainium.json)
+[![Komi Store](docs/badge-komi-store-live.svg)](https://komistore.app/)
+[![AltStore / SideStore](docs/badge-altstore-sidestore-live.svg)](https://muhib-karim.github.io/sitara/altstore.json)
+[![F-Droid](docs/badge-f-droid-auto-mr.svg)](packaging/fdroid/app.sitara.music.yml)
+[![IzzyOnDroid](docs/badge-izzyondroid-auto-request.svg)](docs/DISTRIBUTION.md#tier-2--auto-submit-channels-one-secret--automatic-on-every-release)
+[![Flathub](docs/badge-flathub-ready-manifest.svg)](packaging/flatpak/app.sitara.music.yml)
+[![Homebrew](docs/badge-homebrew-live.svg)](Casks/sitara.rb)
+[![WinGet](docs/badge-winget-auto-pr.svg)](packaging/winget)
+[![Scoop](docs/badge-scoop-live.svg)](https://github.com/muhib-karim/sitara/releases/latest/download/sitara-scoop.json)
+[![AUR](docs/badge-aur-auto-push.svg)](docs/DISTRIBUTION.md#tier-2--auto-submit-channels-one-secret--automatic-on-every-release)
+[![Chocolatey](docs/badge-chocolatey-auto-push.svg)](docs/DISTRIBUTION.md#tier-2--auto-submit-channels-one-secret--automatic-on-every-release)
 
 **Every `v*` tag push builds all eight surfaces, attests every binary, and fans the release out across every store, feed, tap, and package manager CI can reach — see the rule in [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).** Obtainium and Komi Store are live today; F-Droid, IzzyOnDroid, WinGet, AUR, and Chocolatey submit themselves automatically the moment their repo secret exists. Flathub's policy requires a human-authored PR (ready manifest attached), and the official Homebrew cask awaits notarization + repo notability (the in-repo tap is live).
 
