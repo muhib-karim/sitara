@@ -22,7 +22,7 @@
 <a href="https://github.com/muhib-karim/sitara/actions/workflows/ci.yml"><img src="docs/badge-ci.svg" alt="CI"></a>
 <a href="https://github.com/muhib-karim/sitara/actions/workflows/end-user-agents.yml"><img src="docs/badge-ux-agents.svg" alt="End-User UX"></a>
 <a href="https://github.com/muhib-karim/sitara/releases/latest"><img src="docs/badge-release.svg" alt="Latest release"></a>
-<a href="https://github.com/muhib-karim/sitara/releases"><img src="docs/badge-downloads.svg" alt="Sitara GitHub release downloads across all releases"></a>
+<a href="https://github.com/muhib-karim/sitara/releases"><img src="https://badge-service.ai-dev-2024.workers.dev/muhib-karim/sitara.svg" alt="Sitara total downloads"></a>
 [![Licence: GPL-3.0](docs/badge-licence-gpl-3-0.svg)](LICENSE)
 [![8 Platforms](docs/badge-platforms-ios-android-tv-desktop-web.svg)](https://muhib-karim.github.io/sitara/)
 [![Swift 5.9 + Metal](docs/badge-swift-ios-17-metal.svg)](ios/)
