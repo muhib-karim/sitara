@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 96" width="560" height="96" role="img" aria-label="Sitara v8.1.1">
+  <g transform="translate(8 10) scale(0.7037)">
+  <rect width="108" height="108" rx="26" fill="#FFFFFF" stroke="#CEC9BC" stroke-width="2.2"/>
+  <path d="M 27.22,63.75 A 28.50,28.50 0 0,1 71.55,31.54 L 65.70,39.03 A 19.00,19.00 0 0,0 36.15,60.50 Z" fill="#121316"/>
+  <path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z" fill="#A86416"/>
+  <circle cx="54" cy="54" r="8" fill="#121316"/>
+
+  </g>
+  <text x="104" y="48" font-family="'Noto Sans Display', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="38" font-weight="800" letter-spacing="-1.0" fill="#121316">Sitara</text>
+  <rect x="232" y="24" width="66" height="24" rx="12" fill="#F6EFE1" stroke="#A86416" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="265" y="40" text-anchor="middle" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="11.5" font-weight="700" fill="#A86416">v8.1.1</text>
+  <text x="105" y="72" font-family="'Noto Sans Bengali', 'Noto Sans', sans-serif" font-size="14.5" font-weight="500" fill="#50545F">সিতারা · <tspan font-family="'Noto Naskh Arabic', 'Noto Sans', sans-serif">ستارہ</tspan><tspan font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="12.5" fill="#5E626E"> · star · GNU GPL-3.0</tspan></text>
+</svg>

@@ -21,10 +21,19 @@ class UpdatePackagingTest(unittest.TestCase):
                 dst = root / rel
                 if src.is_dir():
                     shutil.copytree(src, dst)
-            for rel in ("app/build.gradle.kts", "docs/DISTRIBUTION.md", "tools/publish_stores.py", ".github/workflows/release.yml", "AGENTS.md", "README.md"):
+            for rel in ("app/build.gradle.kts", "desktop/build.gradle.kts", "ios/project.yml", "rust/sitara-core/Cargo.toml", "docs/DISTRIBUTION.md", "tools/publish_stores.py", ".github/workflows/release.yml", "AGENTS.md", "README.md"):
                 dst = root / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(repo_root / rel, dst)
+            # Simulate source version bump before running packaging sync & validation.
+            for rel, old_pat, new_val in (
+                ("app/build.gradle.kts", 'versionName = "8.1.1"', 'versionName = "8.2.0"'),
+                ("desktop/build.gradle.kts", 'packageVersion = "8.1.1"', 'packageVersion = "8.2.0"'),
+                ("ios/project.yml", 'MARKETING_VERSION: "8.1.1"', 'MARKETING_VERSION: "8.2.0"'),
+                ("rust/sitara-core/Cargo.toml", 'version = "8.1.1"', 'version = "8.2.0"'),
+            ):
+                p = root / rel
+                p.write_text(p.read_text(encoding="utf-8").replace(old_pat, new_val), encoding="utf-8")
             # Only altstore & obtainium needed in site copy
             dmg_sha = "a" * 64
             msi_sha = "B" * 64

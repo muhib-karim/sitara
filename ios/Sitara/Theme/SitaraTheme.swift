@@ -91,7 +91,7 @@ struct CarbonToggleRow<LabelContent: View>: View {
         HStack(spacing: 12) {
             label()
             Spacer(minLength: 8)
-            Toggle("", isOn: $isOn).labelsHidden().tint(tint).frame(minWidth: 51, minHeight: 44).carbonAccessibility(id: identifier, label: accessibilityLabel)
+            Toggle("", isOn: $isOn).labelsHidden().toggleStyle(.switch).fixedSize().tint(tint).frame(minWidth: 51, minHeight: 44).carbonAccessibility(id: identifier, label: accessibilityLabel)
         }
     }
 }

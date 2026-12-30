@@ -66,6 +66,7 @@ SECRET_NAMES = (
     "WINGET_GITHUB_TOKEN",
     "AUR_SSH_PRIVATE_KEY",
     "CHOCO_API_KEY",
+    "SNAPCRAFT_STORE_CREDENTIALS",
 )
 
 
@@ -737,6 +738,15 @@ def publish_all(
             continue
 
         # A plan can describe channels without loading publishing credentials.
+        if sid == "snap":
+            if dry_run:
+                mark(sid, "planned", "managed by .github/workflows/snap-publish.yml on release; no request sent")
+            elif not value:
+                mark(sid, "skipped-unconfigured", f"add secret {secret} to activate automatic Snap Store upload via snap-publish.yml")
+            else:
+                mark(sid, "declared", "published automatically by .github/workflows/snap-publish.yml on release")
+            continue
+
         if dry_run:
             if sid == "aur" and "PKGBUILD" not in created:
                 mark(sid, "failed" if release is not None else "planned", "missing Linux JAR checksum for PKGBUILD generation")

@@ -1,9 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="208" height="20" viewBox="0 0 208 20" role="img" aria-label="Kotlin: Android · TV · Desktop">
-  <title>Kotlin: Android · TV · Desktop</title>
-  <rect width="208" height="20" rx="4" fill="#7F52FF"/>
-  <rect width="51" height="20" rx="4" fill="#0B192E"/><path d="M51 0h6v20h-6z" fill="#7F52FF"/>
-  <g text-anchor="middle" dominant-baseline="central" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11" font-weight="700" letter-spacing="0">
-    <text x="25.5" y="10" fill="#FFFFFF">Kotlin</text>
-    <text x="129.5" y="10" fill="#FFFFFF">Android · TV · Desktop</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="255" height="28" viewBox="0 0 255 28" role="img" aria-label="Kotlin 2.4: Android · TV · Desktop">
+  <title>Kotlin 2.4: Android · TV · Desktop</title>
+  <clipPath id="r"><rect width="255" height="28" rx="5" fill="#fff"/></clipPath>
+  <g clip-path="url(#r)"><rect width="97" height="28" fill="#131417"/><rect x="97" width="158" height="28" fill="#5B21B6"/></g>
+  <rect x="0.5" y="0.5" width="254" height="27" rx="4.5" fill="none" stroke="#2B2E36" stroke-width="1"/>
+  <svg x="8" y="6.5" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><polygon points="4,4 20,4 12,12 20,20 4,20" fill="#A78BFA"/></svg>
+  <g text-anchor="middle" dominant-baseline="central" font-family="Noto Sans, Inter, DejaVu Sans, sans-serif" font-size="11.5">
+    <text x="59.5" y="14.0" fill="#F5F5F7" font-weight="600">Kotlin 2.4</text>
+    <text x="176.0" y="14.0" fill="#F5F5F7" font-weight="700">Android · TV · Desktop</text>
   </g>
 </svg>

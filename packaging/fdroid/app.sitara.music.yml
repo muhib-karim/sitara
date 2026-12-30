@@ -22,9 +22,9 @@ Repo: https://github.com/muhib-karim/sitara.git
 Binaries: https://github.com/muhib-karim/sitara/releases/download/v%v/sitara-v%v.apk
 
 Builds:
-  - versionName: 8.1.0
-    versionCode: 81
-    commit: v8.1.0
+  - versionName: 8.1.1
+    versionCode: 82
+    commit: v8.1.1
     subdir: app
     gradle:
       - yes
@@ -33,5 +33,5 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
 UpdateCheckData: ^v([0-9]+\.[0-9]+\.[0-9]+)$
-CurrentVersion: 8.1.0
-CurrentVersionCode: 81
+CurrentVersion: 8.1.1
+CurrentVersionCode: 82

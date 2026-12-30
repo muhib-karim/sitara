@@ -724,8 +724,20 @@ private struct SponsorScrubberView: View {
         }.frame(height: 44).contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 0).onChanged { dragFraction = min(1, max(0, $0.location.x / w)) }.onEnded { let f = min(1, max(0, $0.location.x / w)); dragFraction = nil; onSeek(f * durationSec) })
     }
 }
+private struct SignalTelemetryCaption: View {
+    @Environment(SitaraStore.self) private var store
+    @Environment(\.sitaraTokens) private var tokens
+    let sampleRateHz: Int
+    let channelCount: Int
+    let bitDepthLabel: String
+    var body: some View {
+        Text("\(sampleRateHz) Hz · \(channelCount) ch · \(bitDepthLabel) · \(String(format: "%.1f", store.telemetry.lufs)) LUFS").font(.caption.monospaced()).foregroundStyle(tokens.textSecondary)
+    }
+}
 struct SignalPathSheet: View {
-    @Environment(SitaraStore.self) private var store; @Environment(\.sitaraTokens) private var tokens; @Environment(\.dismiss) private var dismiss
+    @Environment(SitaraStore.self) private var store
+    @Environment(\.sitaraTokens) private var tokens
+    @Environment(\.dismiss) private var dismiss
     private func statusBadge(_ st: SignalNodeStatus) -> (Color, String) { st == .pure ? (tokens.pureEmerald, store.t("status_pure")) : (st == .bypassed ? (tokens.textMuted, store.t("status_bypassed")) : (tokens.signalGold, store.t("status_active"))) }
     var body: some View {
         let path = store.signalPath
@@ -736,7 +748,7 @@ struct SignalPathSheet: View {
                         Circle().fill(store.pureBypass ? tokens.pureEmerald : tokens.signalGold).frame(width: 10, height: 10)
                         Text(path.verdictReason).font(.subheadline.weight(.bold)).foregroundStyle(tokens.textPrimary)
                     }
-                    Text("\(path.sampleRateHz) Hz · \(path.channelCount) ch · \(path.bitDepthLabel) · \(String(format: "%.1f", store.telemetry.lufs)) LUFS").font(.caption.monospaced()).foregroundStyle(tokens.textSecondary)
+                    SignalTelemetryCaption(sampleRateHz: path.sampleRateHz, channelCount: path.channelCount, bitDepthLabel: path.bitDepthLabel)
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading).carbonSurface(tokens, radius: 16, elevated: true)
                 CarbonToggleRow(isOn: Binding(get: { store.pureBypass }, set: { if $0 != store.pureBypass { store.togglePureBypass() } }), tint: tokens.pureEmerald, identifier: "signal-pure-toggle", accessibilityLabel: store.t("pure_bypass_title")) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -759,8 +771,8 @@ struct SignalPathSheet: View {
                         if idx < path.nodes.count - 1 { CarbonHairlineDivider(tokens: tokens).padding(.leading, 48) }
                     }
                 }.carbonSurface(tokens, radius: 16)
-            }
-        }.accessibilityElement(children: .contain).accessibilityIdentifier("signal-path-sheet")
+            }.accessibilityIdentifier("signal-path-sheet")
+        }
     }
 }
 struct LyricsView: View {

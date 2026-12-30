@@ -1,9 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="156" height="20" viewBox="0 0 156 20" role="img" aria-label="Swift: iOS 17+ · Metal">
-  <title>Swift: iOS 17+ · Metal</title>
-  <rect width="156" height="20" rx="4" fill="#F05138"/>
-  <rect width="45" height="20" rx="4" fill="#0B192E"/><path d="M45 0h6v20h-6z" fill="#F05138"/>
-  <g text-anchor="middle" dominant-baseline="central" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11" font-weight="700" letter-spacing="0">
-    <text x="22.5" y="10" fill="#FFFFFF">Swift</text>
-    <text x="100.5" y="10" fill="#FFFFFF">iOS 17+ · Metal</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="203" height="28" viewBox="0 0 203 28" role="img" aria-label="Swift 5.9: iOS 17+ · Metal">
+  <title>Swift 5.9: iOS 17+ · Metal</title>
+  <clipPath id="r"><rect width="203" height="28" rx="5" fill="#fff"/></clipPath>
+  <g clip-path="url(#r)"><rect width="95" height="28" fill="#131417"/><rect x="95" width="108" height="28" fill="#C2410C"/></g>
+  <rect x="0.5" y="0.5" width="202" height="27" rx="4.5" fill="none" stroke="#2B2E36" stroke-width="1"/>
+  <svg x="8" y="6.5" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 15.5C17 19 11 20 6 16c4 .5 6.5-.5 8-2-3.5-1.5-6.5-4.5-8.5-7.5 2.5 2 5 3.5 7 4-2-2.5-3.2-4.8-3.8-6.5 2.5 2.6 5.2 4.8 7.8 6-.3-2.5-1.2-4.6-2.5-6 3.8 3.2 5.9 7.8 5.5 11.5Z" fill="#F05138"/></svg>
+  <g text-anchor="middle" dominant-baseline="central" font-family="Noto Sans, Inter, DejaVu Sans, sans-serif" font-size="11.5">
+    <text x="58.5" y="14.0" fill="#F5F5F7" font-weight="600">Swift 5.9</text>
+    <text x="149.0" y="14.0" fill="#F5F5F7" font-weight="700">iOS 17+ · Metal</text>
   </g>
 </svg>

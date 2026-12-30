@@ -1,112 +1,98 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" width="1600" height="760" role="img" aria-labelledby="sitara-v7-bench-title">
-  <title id="sitara-v7-bench-title">Sitara v8.1.0 Measured Speedups and Full-Codebase Lean Compaction</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" width="1600" height="760" role="img" aria-labelledby="bm-dark-title">
+  <title id="bm-dark-title">Sitara v8.1.1 Measured Speedups and Full-Codebase Lean Compaction</title>
   <rect width="1600" height="760" fill="#0E0F12"/>
 
   <g transform="translate(80 64)">
-    <text x="0" y="0" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600" fill="#F6CA70">Measured on Colab Xeon &amp; GitHub Actions · Binaryen v134 wasm-opt -O4 SIMD · Sitara v8.1.0</text>
-    <text x="0" y="42" font-family="'Inter', -apple-system, sans-serif" font-size="35" font-weight="800" letter-spacing="-0.8" fill="#F5F5F7">Measured Speedups &amp; Full-Codebase Lean Compaction (−52.1%)</text>
+    <text x="0" y="0" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="12.5" font-weight="700" fill="#F6CA70">Measured on Colab Xeon &amp; GitHub Actions · Binaryen v134 wasm-opt -O4 SIMD · Sitara v8.1.1</text>
+    <text x="0" y="42" font-family="'Noto Sans Display', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="35" font-weight="800" letter-spacing="-0.8" fill="#F5F5F7">Measured Speedups &amp; Full-Codebase Lean Compaction (−52.1%)</text>
     <line x1="0" y1="68" x2="1440" y2="68" stroke="#2B2E36" stroke-width="1"/>
   </g>
 
-  <!-- Left Panel: Speedups (log10 speedup bars + color semantics legend) -->
   <g transform="translate(80 162)">
     <rect width="740" height="516" rx="18" fill="#131417" stroke="#2B2E36" stroke-width="1.2"/>
-    <text x="28" y="42" font-family="'Inter', sans-serif" font-size="19" font-weight="700" fill="#F5F5F7">Kernel &amp; WASM Speedup (log10 scale)</text>
+    <text x="28" y="42" font-family="'Noto Sans Display', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="19" font-weight="800" fill="#F5F5F7">Kernel &amp; WASM Speedup (log10 scale)</text>
     <g transform="translate(712 37)">
-      <circle cx="-258" cy="-4" r="4" fill="#F6CA70"/>
-      <text x="-248" y="0" font-family="'JetBrains Mono', monospace" font-size="11" fill="#A1A6B3">CSR index (&gt;100×)</text>
-      <circle cx="-118" cy="-4" r="4" fill="#22C58B"/>
-      <text x="-108" y="0" font-family="'JetBrains Mono', monospace" font-size="11" fill="#A1A6B3">SIMD / LUT / scan</text>
+      <circle cx="-272" cy="-4" r="4" fill="#F6CA70"/>
+      <text x="-262" y="0" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="10.5" fill="#A8AEBC">CSR index (&gt;100×)</text>
+      <circle cx="-122" cy="-4" r="4" fill="#22C58B"/>
+      <text x="-112" y="0" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="10.5" fill="#A8AEBC">SIMD / LUT / scan</text>
     </g>
     <line x1="28" y1="62" x2="712" y2="62" stroke="#2B2E36" stroke-width="1"/>
 
-    <!-- Row 1: 4781x -> log10 = 3.680 / 4.0 = 92.0% -> 629px -->
     <g transform="translate(28 90)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">100k Library Index Search (Linear → 3-Gram CSR)</text>
-      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#F6CA70">4,781× faster</text>
+      <text x="0" y="16" font-family="'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="14.5" font-weight="700" fill="#F5F5F7">100k Library Index Search (Linear → 3-Gram CSR)</text>
+      <text x="684" y="16" text-anchor="end" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="13.5" font-weight="700" fill="#F6CA70">4,781× faster</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
       <rect x="0" y="28" width="629" height="10" rx="5" fill="#F6CA70"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Linear scan: 10,473 µs/op  ·  v8.1 CSR WASM: 2.19 µs/op (PARITY_OK)</text>
+      <text x="0" y="56" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="11.5" fill="#8B919E">Linear scan: 10,473 µs/op · v8.1.1 CSR WASM: 2.19 µs/op (PARITY_OK)</text>
     </g>
-
-    <!-- Row 2: 4512x -> log10 = 3.654 / 4.0 = 91.4% -> 625px -->
     <g transform="translate(28 176)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">10k Fuzzy Library Search (JS → Rust CSR WASM)</text>
-      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#F6CA70">4,512× faster</text>
+      <text x="0" y="16" font-family="'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="14.5" font-weight="700" fill="#F5F5F7">10k Fuzzy Library Search (JS → Rust CSR WASM)</text>
+      <text x="684" y="16" text-anchor="end" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="13.5" font-weight="700" fill="#F6CA70">4,512× faster</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
       <rect x="0" y="28" width="625" height="10" rx="5" fill="#F6CA70"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Pure JS linear: 15,971 µs/op  ·  v8.1 CSR WASM: 3.54 µs/op</text>
+      <text x="0" y="56" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="11.5" fill="#8B919E">Pure JS linear: 15,971 µs/op · v8.1.1 CSR WASM: 3.54 µs/op</text>
     </g>
-
-    <!-- Row 3: 20.9x -> log10 = 1.320 / 4.0 = 33.0% -> 226px -->
     <g transform="translate(28 262)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">48×48 OKLCH Palette Extraction (Const LUT + 1-NR)</text>
-      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">20.9× faster</text>
+      <text x="0" y="16" font-family="'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="14.5" font-weight="700" fill="#F5F5F7">48×48 OKLCH Palette Extraction (Const LUT + 1-NR)</text>
+      <text x="684" y="16" text-anchor="end" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="13.5" font-weight="700" fill="#22C58B">20.9× faster</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
       <rect x="0" y="28" width="226" height="10" rx="5" fill="#22C58B"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Pure JS: 547.0 µs/op  ·  v8.1 WASM: 26.23 µs/op (&lt;100 µs gate PASS)</text>
+      <text x="0" y="56" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="11.5" fill="#8B919E">Pure JS: 547.0 µs/op · v8.1.1 WASM: 26.23 µs/op (&lt;100 µs gate PASS)</text>
     </g>
-
-    <!-- Row 4: 2.38x -> floor 102px for readability -->
     <g transform="translate(28 348)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">32×256-pt Radix-2 FFT + LUFS + Beat Flux</text>
-      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">2.38× vs JS</text>
+      <text x="0" y="16" font-family="'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="14.5" font-weight="700" fill="#F5F5F7">32×256-pt Radix-2 FFT + LUFS + Beat Flux</text>
+      <text x="684" y="16" text-anchor="end" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="13.5" font-weight="700" fill="#22C58B">2.38× vs JS</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
       <rect x="0" y="28" width="102" height="10" rx="5" fill="#22C58B"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">v8.1 WASM: 215.17 µs/op  ·  N/2 real-FFT + precomputed Goertzel chroma</text>
+      <text x="0" y="56" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="11.5" fill="#8B919E">v8.1.1 WASM: 215.17 µs/op · N/2 real-FFT + Goertzel chroma</text>
     </g>
-
-    <!-- Row 5: 2.10x -> floor 92px for readability -->
     <g transform="translate(28 434)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">TTML 200-Line Syllable Parse (Zero-Copy Scan)</text>
-      <text x="684" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="14" font-weight="700" fill="#22C58B">2.10× vs JS</text>
+      <text x="0" y="16" font-family="'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="14.5" font-weight="700" fill="#F5F5F7">TTML 200-Line Syllable Parse (Zero-Copy Scan)</text>
+      <text x="684" y="16" text-anchor="end" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="13.5" font-weight="700" fill="#22C58B">2.10× vs JS</text>
       <rect x="0" y="28" width="684" height="10" rx="5" fill="#1F2229"/>
       <rect x="0" y="28" width="92" height="10" rx="5" fill="#22C58B"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">v8.1 WASM: 307.50 µs/op  ·  262,573 B WASM (−17.2% vs 317,250 B)</text>
+      <text x="0" y="56" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="11.5" fill="#8B919E">v8.1.1 WASM: 307.50 µs/op · 262,573 B WASM (−17.2% vs 317,250 B)</text>
     </g>
   </g>
 
-  <!-- Right Panel: Full-Codebase Lean Compaction -->
   <g transform="translate(852 162)">
     <rect width="668" height="516" rx="18" fill="#131417" stroke="#2B2E36" stroke-width="1.2"/>
-    <text x="28" y="42" font-family="'Inter', sans-serif" font-size="19" font-weight="700" fill="#F5F5F7">Full-Codebase Lean Compaction (−52.1% LOC)</text>
+    <text x="28" y="42" font-family="'Noto Sans Display', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="19" font-weight="800" fill="#F5F5F7">Full-Codebase Lean Compaction (−52.1% LOC)</text>
     <line x1="28" y1="62" x2="640" y2="62" stroke="#2B2E36" stroke-width="1"/>
 
     <g transform="translate(28 92)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">Kotlin Test Suites (169 → 39 files)</text>
-      <text x="612" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="13.5" font-weight="700" fill="#F6CA70">23,640 → 6,455 (−72.7%)</text>
+      <text x="0" y="16" font-family="'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="14.5" font-weight="700" fill="#F5F5F7">Kotlin Test Suites (169 → 39 files)</text>
+      <text x="612" y="16" text-anchor="end" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="13" font-weight="700" fill="#F6CA70">23,640 → 6,455 (−72.7%)</text>
       <rect x="0" y="28" width="612" height="12" rx="6" fill="#1F2229"/>
       <rect x="0" y="28" width="167" height="12" rx="6" fill="#F6CA70"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">All 1,474 @Tests &amp; 204 Roborazzi PNGs intact</text>
+      <text x="0" y="56" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="11.5" fill="#8B919E">All 1,474 @Tests &amp; 204 Roborazzi PNGs intact</text>
     </g>
-
     <g transform="translate(28 182)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">UX Agents &amp; Python Tools (15 files)</text>
-      <text x="612" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="13.5" font-weight="700" fill="#22C58B">4,682 → 1,608 (−65.7%)</text>
+      <text x="0" y="16" font-family="'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="14.5" font-weight="700" fill="#F5F5F7">UX Agents &amp; Python Tools (15+ files)</text>
+      <text x="612" y="16" text-anchor="end" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="13" font-weight="700" fill="#22C58B">4,682 → 1,608 (−65.7%)</text>
       <rect x="0" y="28" width="612" height="12" rx="6" fill="#1F2229"/>
       <rect x="0" y="28" width="210" height="12" rx="6" fill="#22C58B"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">80/80 cross-surface journeys · 43/43 Python tests</text>
+      <text x="0" y="56" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="11.5" fill="#8B919E">11 surfaces · 18 personas · 56/56 Python tests OK</text>
     </g>
-
     <g transform="translate(28 272)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">Desktop &amp; Native iOS (38 → 15 files)</text>
-      <text x="612" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="13.5" font-weight="700" fill="#F6CA70">11,848 → 4,464 (−62.3%)</text>
+      <text x="0" y="16" font-family="'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="14.5" font-weight="700" fill="#F5F5F7">Desktop &amp; Native iOS (38 → 15 files)</text>
+      <text x="612" y="16" text-anchor="end" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="13" font-weight="700" fill="#F6CA70">11,848 → 4,464 (−62.3%)</text>
       <rect x="0" y="28" width="612" height="12" rx="6" fill="#1F2229"/>
       <rect x="0" y="28" width="231" height="12" rx="6" fill="#F6CA70"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Desktop −65.8% · iOS −59.6% · 0 ktlint/Swift errors</text>
+      <text x="0" y="56" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="11.5" fill="#8B919E">Desktop −65.8% · iOS −59.6% · 0 ktlint/Swift errors</text>
     </g>
-
     <g transform="translate(28 362)">
-      <text x="0" y="16" font-family="'Inter', sans-serif" font-size="14.5" font-weight="600" fill="#F5F5F7">Web, Rust &amp; Kotlin Prod (97 → 65 files)</text>
-      <text x="612" y="16" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="13.5" font-weight="700" fill="#22C58B">25,933 → 17,845 (−31.2%)</text>
+      <text x="0" y="16" font-family="'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="14.5" font-weight="700" fill="#F5F5F7">Web, Rust &amp; Kotlin Prod (97 → 65 files)</text>
+      <text x="612" y="16" text-anchor="end" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="13" font-weight="700" fill="#22C58B">25,933 → 17,845 (−31.2%)</text>
       <rect x="0" y="28" width="612" height="12" rx="6" fill="#1F2229"/>
       <rect x="0" y="28" width="421" height="12" rx="6" fill="#22C58B"/>
-      <text x="0" y="56" font-family="'JetBrains Mono', monospace" font-size="12" fill="#8B919E">Web −43.2% · Rust −40.9% · WASM −17.2% · WOFF2 −66%</text>
+      <text x="0" y="56" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="11.5" fill="#8B919E">Web −43.2% · Rust −40.9% · WASM −17.2% · WOFF2 −66%</text>
     </g>
 
     <line x1="28" y1="436" x2="640" y2="436" stroke="#2B2E36" stroke-width="1"/>
-    <text x="28" y="472" font-family="'Inter', sans-serif" font-size="16" font-weight="700" fill="#F5F5F7">Total: <tspan fill="#F6CA70">68,509 → 32,789 LOC (−52.1% · 353 → 168 files)</tspan></text>
+    <text x="28" y="472" font-family="'Noto Sans Display', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="800" fill="#F5F5F7">Total: <tspan fill="#F6CA70">68,509 → 32,789 LOC (−52.1% · 353 → 168 files)</tspan></text>
   </g>
 
-  <text x="800" y="724" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="12.5" fill="#8B919E">Cloud-verified on Colab &amp; GitHub Actions · 25/25 CI &amp; UX Checks · 80/80 Journeys · Cold Start 1,470 ms · AutoMix 0.0292 beat</text>
+  <text x="800" y="724" text-anchor="middle" font-family="'DejaVu Sans Mono', 'Noto Mono', monospace" font-size="12" fill="#8B919E">Cloud-verified on Colab &amp; GitHub Actions · 22/22 v8.1.1 assets · Cold Start 1,470 ms · AutoMix 0.0292 beat</text>
 </svg>

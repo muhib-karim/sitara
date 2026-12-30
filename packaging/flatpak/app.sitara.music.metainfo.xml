@@ -43,6 +43,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="8.1.1" date="2026-12-27">
+      <url type="details">https://github.com/muhib-karim/sitara/releases/tag/v8.1.1</url>
+    </release>
     <release version="8.1.0" date="2026-12-19">
       <url type="details">https://github.com/muhib-karim/sitara/releases/tag/v8.1.0</url>
     </release>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="163" height="28" viewBox="0 0 163 28" role="img" aria-label="Snap: secret-gated">
+  <title>Snap: secret-gated</title>
+  <clipPath id="r"><rect width="163" height="28" rx="5" fill="#fff"/></clipPath>
+  <g clip-path="url(#r)"><rect width="67" height="28" fill="#131417"/><rect x="67" width="96" height="28" fill="#475569"/></g>
+  <rect x="0.5" y="0.5" width="162" height="27" rx="4.5" fill="none" stroke="#2B2E36" stroke-width="1"/>
+  <svg x="8" y="6.5" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2.5" fill="none" stroke="#F6CA70" stroke-width="1.8"/><path d="m8 10 2.5 2L8 14m4 0h4" fill="none" stroke="#F6CA70" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <g text-anchor="middle" dominant-baseline="central" font-family="Noto Sans, Inter, DejaVu Sans, sans-serif" font-size="11.5">
+    <text x="44.5" y="14.0" fill="#F5F5F7" font-weight="600">Snap</text>
+    <text x="115.0" y="14.0" fill="#F5F5F7" font-weight="700">secret-gated</text>
+  </g>
+</svg>

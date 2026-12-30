@@ -18,6 +18,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - **Linux DEB ships a runnable bundled ffmpeg**: the packaged decoder in `opt/sitara/lib/app/resources/bin/ffmpeg` is now forced to mode 0755 inside the unpacked package before it is repacked, and the release step fails closed unless the DEB listing shows `-rwxr-xr-x`. v8.1.0 shipped it non-executable, which left installed Linux users without the bundled decoder.
+- **iOS `SignalPathSheet` Pure Direct toggle stability**: Isolated 15 Hz `store.telemetry.lufs` observation into a dedicated `SignalTelemetryCaption` leaf view, stabilized `CarbonToggleRow` switch layout with `.toggleStyle(.switch).fixedSize()`, and hardened XCUITest `playback_transport` with `isHittable` waits and pre-dismiss failure screenshots.
+- **Rust `Cargo.lock` parity**: Removed orphaned `serde`/`serde_json` entries from `rust/sitara-core/Cargo.lock` and bumped `Cargo.toml`/`Cargo.lock` to `8.1.1` so `cargo --locked` rebuilds cleanly.
+- **Full `v8.1.1` cross-platform parity & validator**: Synced iOS, Desktop, Rust, Web (`sitara-studio-v15`), AltStore, Homebrew, WinGet, Flatpak, F-Droid, Fastlane changelog `82.txt`, and `site/stores.json` to `8.1.1` (build `82`), and hardened `tools/update_packaging.py --validate` to verify source files against manifests.
+- **Brand kit, badges & dedicated store repos**: Upgraded two-tone Pearl + Starlight Gold logo, adaptive dark/light wordmarks, banners, architecture & benchmark posters, new Store Distribution banner, `1280×640` `social-preview.png`, uniform `28px` WCAG-AA+ inline-icon badges (replacing unreadable white-on-gold pills), one-tap Obtainium redirect link, and dedicated auto-synced `muhib-karim/homebrew-sitara` tap & `muhib-karim/scoop-sitara` bucket.
 
 ## [8.1.0] - 2026-12-19
 

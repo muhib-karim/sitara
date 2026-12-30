@@ -1,10 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="129" height="20" role="img" aria-label="UX Agents: failing">
+<svg xmlns="http://www.w3.org/2000/svg" width="156" height="28" viewBox="0 0 156 28" role="img" aria-label="UX Agents: failing">
   <title>UX Agents: failing</title>
-  <linearGradient id="s" x2="0" y2="100%"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>
-  <clipPath id="r"><rect width="129" height="20" rx="3" fill="#fff"/></clipPath>
-  <g clip-path="url(#r)"><rect width="71" height="20" fill="#0B192E"/><rect x="71" width="58" height="20" fill="#EF4444"/><rect width="129" height="20" fill="url(#s)"/></g>
-  <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">
-    <text x="35.5" y="14">UX Agents</text>
-    <text x="100" y="14">failing</text>
+  <clipPath id="r"><rect width="156" height="28" rx="5" fill="#fff"/></clipPath>
+  <g clip-path="url(#r)"><rect width="99" height="28" fill="#131417"/><rect x="99" width="57" height="28" fill="#DC2626"/></g>
+  <rect x="0.5" y="0.5" width="155" height="27" rx="4.5" fill="none" stroke="#2B2E36" stroke-width="1"/>
+  <svg x="8" y="6.5" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#A1A6B3" stroke-width="1.8"/><path d="M8.8 12.2 11 14.4l4.5-4.7" fill="none" stroke="#F6CA70" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <g text-anchor="middle" dominant-baseline="central" font-family="Noto Sans, Inter, DejaVu Sans, sans-serif" font-size="11.5">
+    <text x="60.5" y="14.0" fill="#F5F5F7" font-weight="600">UX Agents</text>
+    <text x="127.5" y="14.0" fill="#F5F5F7" font-weight="700">failing</text>
   </g>
 </svg>

@@ -10,7 +10,7 @@ on:
       tag:
         description: Exact already-published stable release tag
         required: true
-        default: v8.1.0
+        default: v8.1.1
         type: string
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      RELEASE_TAG: ${{ inputs.tag || 'v8.1.0' }}
+      RELEASE_TAG: ${{ inputs.tag || 'v8.1.1' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:

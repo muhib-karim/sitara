@@ -6,7 +6,7 @@ on:
       tag:
         description: "Release tag to (re)publish to every store"
         required: true
-        default: "v8.1.0"
+        default: "v8.1.1"
       dry_run:
         description: "Preview only, with no store writes"
         type: boolean
