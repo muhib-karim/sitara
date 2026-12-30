@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version": "8.1.0",
+  "version": "8.1.1",
   "headline": "Every release ships everywhere, automatically.",
   "lead": "One tag push builds all eight surfaces, attests every binary, and fans the release out to every store, feed, tap, and package manager that CI can reach.",
-  "rule": "Every v* tag runs the release workflow, then publish-stores fans the artifacts out to every configured channel. Channels that need a token report the secret name in the run summary until it is added — nothing is skipped silently.",
+  "rule": "Every v* tag runs the release workflow, then publish-stores fans the artifacts out to every configured channel. Channels that need a token report the secret name in the run summary until it is added \u2014 nothing is skipped silently.",
   "stores": [
     {
       "id": "github-releases",
@@ -13,7 +13,7 @@
       "status": "live",
       "mode": "Published on tag push",
       "url": "https://github.com/muhib-karim/sitara/releases/latest",
-      "note": "Android APK, unsigned iOS IPA, DMG, MSI, DEB, portable JARs, SDK bundles, SHA256SUMS and SLSA provenance — the source of truth every other channel pulls from."
+      "note": "Android APK, unsigned iOS IPA, DMG, MSI, DEB, portable JARs, SDK bundles, SHA256SUMS and SLSA provenance \u2014 the source of truth every other channel pulls from."
     },
     {
       "id": "obtainium",
@@ -23,12 +23,12 @@
       "status": "live",
       "mode": "Auto-update config",
       "url": "https://muhib-karim.github.io/sitara/obtainium.json",
-      "note": "Add the Obtainium JSON once; it tracks the signed APK on every GitHub release automatically."
+      "note": "Open-source one-tap Obtainium import (apps.obtainium.imranr.dev redirect or obtainium.json) tracks sitara-v*.apk on every GitHub release automatically."
     },
     {
       "id": "komi",
       "name": "Komi Store",
-      "platforms": "Android · Windows · macOS · Linux",
+      "platforms": "Android \u00b7 Windows \u00b7 macOS \u00b7 Linux",
       "tier": "zero-gate",
       "status": "live",
       "mode": "Indexed from GitHub releases",
@@ -37,8 +37,8 @@
     },
     {
       "id": "altstore",
-      "name": "AltStore · SideStore",
-      "platforms": "iOS · iPadOS",
+      "name": "AltStore \u00b7 SideStore",
+      "platforms": "iOS \u00b7 iPadOS",
       "tier": "zero-gate",
       "status": "live",
       "mode": "AltStore source feed",
@@ -52,18 +52,18 @@
       "tier": "zero-gate",
       "status": "live",
       "mode": "brew tap muhib-karim/sitara",
-      "url": "https://github.com/muhib-karim/sitara/blob/main/Casks/sitara.rb",
-      "note": "Casks/sitara.rb is locked to the release DMG SHA-256 and installs from this repo's tap (`brew tap muhib-karim/sitara https://github.com/muhib-karim/sitara`). Official homebrew-cask requires Apple Developer ID notarization and repository notability (225+ stars) first."
+      "url": "https://github.com/muhib-karim/homebrew-sitara",
+      "note": "Dedicated tap muhib-karim/homebrew-sitara syncs Casks/sitara.rb hourly from the latest DMG SHA-256 (`brew tap muhib-karim/sitara && brew install --cask sitara`). Official homebrew-cask requires Apple Developer ID notarization and 225+ stars first."
     },
     {
       "id": "scoop",
-      "name": "Scoop",
+      "name": "Scoop Bucket",
       "platforms": "Windows",
       "tier": "zero-gate",
       "status": "live",
-      "mode": "Manifest attached to every release",
-      "url": "https://github.com/muhib-karim/sitara/releases/latest/download/sitara-scoop.json",
-      "note": "scoop install <manifest URL> works directly; publish-stores generates sitara-scoop.json from the release MSI checksum on every tag."
+      "mode": "scoop bucket add sitara",
+      "url": "https://github.com/muhib-karim/scoop-sitara",
+      "note": "Dedicated bucket muhib-karim/scoop-sitara syncs bucket/sitara.json hourly (`scoop bucket add sitara https://github.com/muhib-karim/scoop-sitara && scoop install sitara`), and sitara-scoop.json is attached to every release."
     },
     {
       "id": "winget",
@@ -134,11 +134,12 @@
       "id": "snap",
       "name": "Snap Store",
       "platforms": "Linux",
-      "tier": "vendor-console",
-      "status": "manual",
-      "mode": "Vendor account + store review",
-      "url": "https://snapcraft.io/store",
-      "note": "Needs a snapcraft store account; the portable JAR and DEB ship on every release meanwhile."
+      "tier": "auto-secret",
+      "status": "auto-on-secret",
+      "mode": "Strict snap auto-publish workflow",
+      "secret": "SNAPCRAFT_STORE_CREDENTIALS",
+      "url": "https://snapcraft.io/sitara",
+      "note": "Strict-confinement snap workflow (.github/workflows/snap-publish.yml) builds and publishes automatically once SNAPCRAFT_STORE_CREDENTIALS is configured."
     },
     {
       "id": "google-play",
@@ -152,8 +153,8 @@
     },
     {
       "id": "app-store",
-      "name": "App Store · TestFlight",
-      "platforms": "iOS · iPadOS",
+      "name": "App Store \u00b7 TestFlight",
+      "platforms": "iOS \u00b7 iPadOS",
       "tier": "vendor-console",
       "status": "manual",
       "mode": "Apple Developer Program",
@@ -163,7 +164,7 @@
     {
       "id": "amazon-appstore",
       "name": "Amazon Appstore",
-      "platforms": "Android · Fire TV",
+      "platforms": "Android \u00b7 Fire TV",
       "tier": "vendor-console",
       "status": "manual",
       "mode": "Amazon Developer Console",
@@ -198,7 +199,7 @@
       "status": "na",
       "mode": "Not a distribution channel",
       "url": "https://morphe.software/",
-      "note": "Morphe is an Android bytecode patcher for YouTube, YouTube Music and Reddit — not an app store. There is nothing to publish there; Use the GitHub release or its Obtainium source for the Sitara APK."
+      "note": "Morphe is an Android bytecode patcher for YouTube, YouTube Music and Reddit \u2014 not an app store. There is nothing to publish there; Use the GitHub release or its Obtainium source for the Sitara APK."
     }
   ]
 }

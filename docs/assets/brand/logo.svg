@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-labelledby="sitara-v6-mark-title">
-  <title id="sitara-v6-mark-title">Sitara acoustic resonance mark</title>
-  <rect width="108" height="108" rx="26" fill="#0B0B0E"/>
-  <rect x="0.75" y="0.75" width="106.5" height="106.5" rx="25.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="1.2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-labelledby="sitara-logo-title">
+  <title id="sitara-logo-title">Sitara split-orbital acoustic mark</title>
+  <rect width="108" height="108" rx="26" fill="#131417"/>
+  <rect x="0.9" y="0.9" width="106.2" height="106.2" rx="25.1" fill="none" stroke="#2B2E36" stroke-width="1.8"/>
   <path d="M 27.22,63.75 A 28.50,28.50 0 0,1 71.55,31.54 L 65.70,39.03 A 19.00,19.00 0 0,0 36.15,60.50 Z" fill="#F5F5F7"/>
-  <path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z" fill="#F5F5F7"/>
+  <path d="M 80.78,44.25 A 28.50,28.50 0 0,1 36.45,76.46 L 42.30,68.97 A 19.00,19.00 0 0,0 71.85,47.50 Z" fill="#F6CA70"/>
   <circle cx="54" cy="54" r="8" fill="#F5F5F7"/>
 </svg>

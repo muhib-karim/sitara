@@ -1,0 +1,1 @@
+Sitara v8.1.1 fixes & distribution sync: preserves executable bit on bundled Linux DEB ffmpeg, fixes iOS Signal Path Pure Direct toggle stability, repairs rust/sitara-core Cargo.lock for --locked builds, adds strict Snap publish support, dedicated Homebrew tap & Scoop bucket, upgraded adaptive brand kit/badges, and full cross-platform v8.1.1 parity.

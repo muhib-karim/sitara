@@ -36,8 +36,18 @@ final class SitaraUxAgentUITests: XCTestCase {
             defer { if app.descendants(matching: .any)["signal-path-sheet"].exists || app.switches["signal-pure-toggle"].exists { dismissTopModalIfPresent(); waitSec(0.35) }; if dis.exists { safeTap(dis); waitSec(0.35) } }
             for id in ["player-play", "player-next", "player-prev"] { try require(app.buttons[id].exists, "\(id) missing") }
             let shotP = captureStep("now-playing"); let pill = app.buttons["player-signal-pill"]; try require(pill.exists, "player-signal-pill missing"); safeTap(pill)
-            let pt = app.switches["signal-pure-toggle"]; try require(pt.waitForExistence(timeout: 6), "Signal Path Pure toggle missing")
-            let iv = switchValue(pt); try require(toggleSwitchAndConfirm(pt), "Pure bypass toggle stuck (\(iv))"); let shotS = captureStep("signal-path"); toggleSwitchAndConfirm(pt)
+            let pt = app.switches["signal-pure-toggle"]
+            if !pt.waitForExistence(timeout: 6) {
+                let missShot = captureStep("signal-path-missing")
+                throw JourneyFailure(message: "Signal Path Pure toggle missing [\(missShot)]")
+            }
+            waitHittable(pt, timeout: 2.0)
+            let iv = switchValue(pt)
+            if !toggleSwitchAndConfirm(pt) {
+                let failShot = captureStep("signal-path-stuck")
+                throw JourneyFailure(message: "Pure bypass toggle stuck (\(iv)) [\(failShot)]")
+            }
+            let shotS = captureStep("signal-path"); toggleSwitchAndConfirm(pt)
             return ("Played showcase track, inspected Now Playing, and toggled Pure Direct in Signal Path.", [shotP, shotS])
         } }
         if shouldRun("equalizer_pure_direct") { runJourney("equalizer_pure_direct") {
@@ -86,9 +96,13 @@ final class SitaraUxAgentUITests: XCTestCase {
         if UIDevice.current.userInterfaceIdiom == .pad { el.coordinate(withNormalizedOffset: offset).tap(); return }
         if !el.isHittable { scrollToReveal(el); waitSec(0.25) }; if el.isHittable { el.tap() } else { el.coordinate(withNormalizedOffset: offset).tap() }
     }
+    private func waitHittable(_ el: XCUIElement, timeout: TimeInterval = 2.0) { let deadline = Date().addingTimeInterval(timeout); while !el.isHittable && Date() < deadline { waitSec(0.1) } }
     @discardableResult private func toggleSwitchAndConfirm(_ sw: XCUIElement) -> Bool {
-        let initVal = switchValue(sw); waitSec(0.35); let offsets: [CGVector?] = UIDevice.current.userInterfaceIdiom == .pad ? [CGVector(dx: 0.5, dy: 0.5), CGVector(dx: 0.72, dy: 0.5), CGVector(dx: 0.28, dy: 0.5)] : [nil, CGVector(dx: 0.72, dy: 0.5), CGVector(dx: 0.28, dy: 0.5)]
-        for offset in offsets { if let offset { sw.coordinate(withNormalizedOffset: offset).tap() } else { sw.tap() }; for _ in 0..<5 { waitSec(0.15); if switchValue(sw) != initVal { return true } } }; return switchValue(sw) != initVal
+        let initVal = switchValue(sw); waitHittable(sw, timeout: 1.5); waitSec(0.25)
+        let actions: [() -> Void] = UIDevice.current.userInterfaceIdiom == .pad
+            ? [{ sw.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }, { sw.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.08) }, { sw.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.5)).tap() }, { sw.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.5)).tap() }]
+            : [{ sw.tap() }, { sw.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.08) }, { sw.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.5)).tap() }, { sw.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.5)).tap() }]
+        for act in actions { act(); for _ in 0..<6 { waitSec(0.15); if switchValue(sw) != initVal { return true } } }; return switchValue(sw) != initVal
     }
     private func runJourney(_ key: String, block: () throws -> (String, [String])) { do { let (s, e) = try block(); recordedJourneys.append(JourneyOutcome(key: key, status: "passed", summary: s, evidence: e)) } catch { recordedJourneys.append(JourneyOutcome(key: key, status: "failed", summary: error.localizedDescription, evidence: [captureStep("fail-\(key)")])) } }
     private func tapNav(_ id: String) { let b = app.buttons[id]; if b.waitForExistence(timeout: 6) { safeTap(b) } }

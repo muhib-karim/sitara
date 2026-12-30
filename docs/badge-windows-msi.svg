@@ -1,9 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="89" height="20" viewBox="0 0 89 20" role="img" aria-label="Windows: MSI">
+<svg xmlns="http://www.w3.org/2000/svg" width="131" height="28" viewBox="0 0 131 28" role="img" aria-label="Windows: MSI">
   <title>Windows: MSI</title>
-  <rect width="89" height="20" rx="4" fill="#0E0F12"/>
-  <rect width="58" height="20" rx="4" fill="#0B192E"/><path d="M58 0h6v20h-6z" fill="#0E0F12"/>
-  <g text-anchor="middle" dominant-baseline="central" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11" font-weight="700" letter-spacing="0">
-    <text x="29.0" y="10" fill="#FFFFFF">Windows</text>
-    <text x="73.5" y="10" fill="#FFFFFF">MSI</text>
+  <clipPath id="r"><rect width="131" height="28" rx="5" fill="#fff"/></clipPath>
+  <g clip-path="url(#r)"><rect width="87" height="28" fill="#131417"/><rect x="87" width="44" height="28" fill="#1D4ED8"/></g>
+  <rect x="0.5" y="0.5" width="130" height="27" rx="4.5" fill="none" stroke="#2B2E36" stroke-width="1"/>
+  <svg x="8" y="6.5" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="#5FA8F5"/></svg>
+  <g text-anchor="middle" dominant-baseline="central" font-family="Noto Sans, Inter, DejaVu Sans, sans-serif" font-size="11.5">
+    <text x="54.5" y="14.0" fill="#F5F5F7" font-weight="600">Windows</text>
+    <text x="109.0" y="14.0" fill="#F5F5F7" font-weight="700">MSI</text>
   </g>
 </svg>

@@ -170,7 +170,23 @@ def validate_all(root: Path = ROOT) -> list[str]:
                 if assignments != ["false"]:
                     errors.append(f"Android dependency metadata must set {key} = false once")
 
-    # 7. Cross-manifest version parity
+    # 7. Cross-manifest & source-file version parity
+    source_specs = [
+        ("app_gradle", root / "app/build.gradle.kts", r'^\s*versionName\s*=\s*"([^"]+)"'),
+        ("desktop_gradle", root / "desktop/build.gradle.kts", r'^\s*packageVersion\s*=\s*"([^"]+)"'),
+        ("ios_project", root / "ios/project.yml", r'^\s*MARKETING_VERSION:\s*"([^"]+)"'),
+        ("rust_cargo", root / "rust/sitara-core/Cargo.toml", r'^version\s*=\s*"([^"]+)"'),
+    ]
+    for label, path, pattern in source_specs:
+        if not path.is_file():
+            errors.append(f"missing source version file: {path}")
+            continue
+        m = re.search(pattern, read_text(path), re.MULTILINE)
+        if not m:
+            errors.append(f"{label} ({path.name}) missing version field")
+        else:
+            versions[label] = m.group(1)
+
     unique_vers = set(versions.values())
     if len(unique_vers) > 1:
         errors.append(f"version mismatch across manifests: {versions}")

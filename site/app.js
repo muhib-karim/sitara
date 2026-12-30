@@ -33,7 +33,8 @@
     ["Photographic Sleeve Fidelity", "Real album covers anchor OKLCH atmosphere extraction without synthetic glow mud in light mode."],
     ["Honest Audio Telemetry", "Displays exact container, sample rate, DSP route, and limiter headroom without upscaling myths."],
   ];
-  const REL = "https://github.com/muhib-karim/sitara/releases/download/v8.1.0";
+  const REL = "https://github.com/muhib-karim/sitara/releases/download/v8.1.1";
+  const OBT_REDIRECT = "https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.sitara.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fmuhib-karim%2Fsitara%22%2C%22author%22%3A%22muhib-karim%22%2C%22name%22%3A%22Sitara%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22sitara-v.%2A%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D";
   const DL_ICONS = {
     ios: "M15 2H9a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2Zm-3 17h.01",
     android: "M7 10v7a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-7M5 10h14M8.5 7 7 4.5M15.5 7 17 4.5",
@@ -43,17 +44,17 @@
     web: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18",
   };
   const DOWNLOADS = [
-    ["ios", "iOS & iPadOS", "iOS 17.0+ · Unsigned arm64 IPA (Metal + Rust XCFramework) via AltStore / SideStore.", "Download iOS IPA", `${REL}/Sitara-v8.1.0-unsigned.ipa`, "AltStore Feed", "altstore.json"],
-    ["android", "Android & Android TV", "API 26+ · Signed & F-Droid-reproducible 16KB-aligned APK for phone, tablet, Auto & TV.", "Download Signed APK", `${REL}/sitara-v8.1.0.apk`, "Obtainium JSON", "obtainium.json"],
-    ["macos", "macOS", "DMG installer with bundled static ffmpeg + Rust DSP (Homebrew Tap ready) & portable ARM64 JAR.", "Download macOS DMG", `${REL}/Sitara-8.1.0.dmg`, "macOS JAR", `${REL}/Sitara-macos-arm64-8.1.0.jar`],
-    ["windows", "Windows", "x86_64 MSI installer with bundled mpv.exe (Winget manifest) & portable JAR.", "Download Windows MSI", `${REL}/Sitara-8.1.0.msi`, "Windows JAR", `${REL}/Sitara-windows-x64-8.1.0.jar`],
-    ["linux", "Linux", "amd64 DEB with bundled static ffmpeg + Rust DSP (Recommends: mpv) & Flatpak manifest.", "Download Linux DEB", `${REL}/sitara_8.1.0_amd64.deb`, "Linux JAR", `${REL}/Sitara-linux-x64-8.1.0.jar`],
-    ["web", "Web Studio & Smart TV", "Zero-install offline PWA (SW v14, 256 KB WASM) and 10-foot D-Pad TV stage.", "Launch Web Studio", "studio/", "Launch Smart TV", "tv/"],
+    ["ios", "iOS & iPadOS", "iOS 17.0+ · Unsigned arm64 IPA (Metal + Rust XCFramework) via AltStore / SideStore.", "Download iOS IPA", `${REL}/Sitara-v8.1.1-unsigned.ipa`, "AltStore Feed", "altstore.json"],
+    ["android", "Android & Android TV", "API 26+ · Signed & F-Droid-reproducible 16KB-aligned APK for phone, tablet, Auto & TV.", "Download Signed APK", `${REL}/sitara-v8.1.1.apk`, "1-Tap Obtainium", OBT_REDIRECT],
+    ["macos", "macOS", "DMG installer with bundled static ffmpeg + Rust DSP (homebrew-sitara tap) & ARM64 JAR.", "Download macOS DMG", `${REL}/Sitara-8.1.1.dmg`, "Homebrew Tap", "https://github.com/muhib-karim/homebrew-sitara"],
+    ["windows", "Windows", "x86_64 MSI installer with bundled mpv.exe (scoop-sitara bucket & WinGet PR) & JAR.", "Download Windows MSI", `${REL}/Sitara-8.1.1.msi`, "Scoop Bucket", "https://github.com/muhib-karim/scoop-sitara"],
+    ["linux", "Linux", "amd64 DEB with bundled runnable ffmpeg + Rust DSP (Recommends: mpv), Snap & Flatpak.", "Download Linux DEB", `${REL}/sitara_8.1.1_amd64.deb`, "Linux JAR", `${REL}/Sitara-linux-x64-8.1.1.jar`],
+    ["web", "Web Studio & Smart TV", "Zero-install offline PWA (SW v15, 256 KB WASM) and 10-foot D-Pad TV stage.", "Launch Web Studio", "studio/", "Launch Smart TV", "tv/"],
   ];
   const SDK_LINKS = [
     ["SHA256SUMS", `${REL}/SHA256SUMS`], ["SHA256SUMS.ios", `${REL}/SHA256SUMS.ios`],
-    ["WASM Core", `${REL}/sitara-core-wasm-v8.1.0.tar.gz`], ["Native JNI/C-ABI", `${REL}/sitara-core-native-v8.1.0.tar.gz`],
-    ["iOS XCFramework", `${REL}/sitara-core-ios-xcframework-v8.1.0.tar.gz`],
+    ["WASM Core", `${REL}/sitara-core-wasm-v8.1.1.tar.gz`], ["Native JNI/C-ABI", `${REL}/sitara-core-native-v8.1.1.tar.gz`],
+    ["iOS XCFramework", `${REL}/sitara-core-ios-xcframework-v8.1.1.tar.gz`],
   ];
   const BENCHMARKS = [
     ["100k Index 3-Gram Search", "4,781×", "10,473 µs linear → 2.19 µs Rust CSR WASM (PARITY_OK)"],

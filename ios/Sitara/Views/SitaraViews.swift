@@ -581,12 +581,31 @@ enum NowPlayingMode: String, CaseIterable, Identifiable {
     private static let keys: [Self: String] = [.playing: "mode_playing", .lyrics: "mode_lyrics", .queue: "mode_queue"]
     @MainActor func title(in s: SitaraStore) -> String { s.t(Self.keys[self]!) }
 }
+private struct NowPlayingBackdrop: View {
+    @Environment(SitaraStore.self) private var store
+    @Environment(\.sitaraTokens) private var tokens
+    @Environment(\.accessibilityReduceMotion) private var redMotion
+    var body: some View {
+        AtmosphericBackdropView(tokens: tokens, energy: Double(store.telemetry.rms), reduceMotion: redMotion, isStatic: !store.isPlaying).ignoresSafeArea()
+    }
+}
+private struct NowPlayingScrubberCluster: View {
+    @Environment(SitaraStore.self) private var store
+    @Environment(\.sitaraTokens) private var tokens
+    let sponsorBands: [(start: Double, end: Double, category: String)]
+    var body: some View {
+        VStack(spacing: 18) {
+            SponsorScrubberView(positionSec: store.positionSec, durationSec: max(1, store.durationSec), sponsorBands: sponsorBands, loopASec: store.loopASec, loopBSec: store.loopBSec, tokens: tokens) { store.seek(to: $0) }
+            SitaraKvRow(store.formattedClock(store.positionSec), "-\(store.formattedClock(max(0, store.durationSec - store.positionSec)))", lColor: tokens.textSecondary, rColor: tokens.textSecondary, lFont: .caption.monospacedDigit().weight(.medium), rFont: .caption.monospacedDigit().weight(.medium))
+        }
+    }
+}
 struct NowPlayingSheet: View {
     @Environment(SitaraStore.self) private var store; @Environment(\.sitaraTokens) private var tokens; @Environment(\.dismiss) private var dismiss; @Environment(\.accessibilityReduceMotion) private var redMotion
     @State private var mode: NowPlayingMode = .playing; @State private var showSignalPath = false; @State private var showPosterStudio = false
     var body: some View {
         ZStack {
-            AtmosphericBackdropView(tokens: tokens, energy: Double(store.telemetry.rms), reduceMotion: redMotion, isStatic: !store.isPlaying).ignoresSafeArea()
+            NowPlayingBackdrop()
             VStack(spacing: 14) {
                 HStack(spacing: 10) {
                     CarbonCircleIconButton(icon: "chevron.down", iconSize: 17, identifier: "player-dismiss", accessibilityLabel: store.t("dismiss_player"), tokens: tokens) { dismiss() }
@@ -623,8 +642,7 @@ struct NowPlayingSheet: View {
                         SitaraIconBtn(liked ? "heart.fill" : "heart", size: 20, tint: liked ? tokens.signalGold : tokens.textSecondary, id: "player-like", label: store.t(liked ? "action_unlike" : "action_like")) { store.toggleLike(track) }
                     }
                     signalPillRow
-                    SponsorScrubberView(positionSec: store.positionSec, durationSec: max(1, store.durationSec), sponsorBands: sponsorBands, loopASec: store.loopASec, loopBSec: store.loopBSec, tokens: tokens) { store.seek(to: $0) }
-                    SitaraKvRow(store.formattedClock(store.positionSec), "-\(store.formattedClock(max(0, store.durationSec - store.positionSec)))", lColor: tokens.textSecondary, rColor: tokens.textSecondary, lFont: .caption.monospacedDigit().weight(.medium), rFont: .caption.monospacedDigit().weight(.medium))
+                    NowPlayingScrubberCluster(sponsorBands: sponsorBands)
                     transportCluster
                     CarbonHairlineDivider(tokens: tokens)
                     utilityRow
@@ -724,8 +742,20 @@ private struct SponsorScrubberView: View {
         }.frame(height: 44).contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 0).onChanged { dragFraction = min(1, max(0, $0.location.x / w)) }.onEnded { let f = min(1, max(0, $0.location.x / w)); dragFraction = nil; onSeek(f * durationSec) })
     }
 }
+private struct SignalTelemetryCaption: View {
+    @Environment(SitaraStore.self) private var store
+    @Environment(\.sitaraTokens) private var tokens
+    let sampleRateHz: Int
+    let channelCount: Int
+    let bitDepthLabel: String
+    var body: some View {
+        Text("\(sampleRateHz) Hz · \(channelCount) ch · \(bitDepthLabel) · \(String(format: "%.1f", store.telemetry.lufs)) LUFS").font(.caption.monospaced()).foregroundStyle(tokens.textSecondary)
+    }
+}
 struct SignalPathSheet: View {
-    @Environment(SitaraStore.self) private var store; @Environment(\.sitaraTokens) private var tokens; @Environment(\.dismiss) private var dismiss
+    @Environment(SitaraStore.self) private var store
+    @Environment(\.sitaraTokens) private var tokens
+    @Environment(\.dismiss) private var dismiss
     private func statusBadge(_ st: SignalNodeStatus) -> (Color, String) { st == .pure ? (tokens.pureEmerald, store.t("status_pure")) : (st == .bypassed ? (tokens.textMuted, store.t("status_bypassed")) : (tokens.signalGold, store.t("status_active"))) }
     var body: some View {
         let path = store.signalPath
@@ -736,7 +766,7 @@ struct SignalPathSheet: View {
                         Circle().fill(store.pureBypass ? tokens.pureEmerald : tokens.signalGold).frame(width: 10, height: 10)
                         Text(path.verdictReason).font(.subheadline.weight(.bold)).foregroundStyle(tokens.textPrimary)
                     }
-                    Text("\(path.sampleRateHz) Hz · \(path.channelCount) ch · \(path.bitDepthLabel) · \(String(format: "%.1f", store.telemetry.lufs)) LUFS").font(.caption.monospaced()).foregroundStyle(tokens.textSecondary)
+                    SignalTelemetryCaption(sampleRateHz: path.sampleRateHz, channelCount: path.channelCount, bitDepthLabel: path.bitDepthLabel)
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading).carbonSurface(tokens, radius: 16, elevated: true)
                 CarbonToggleRow(isOn: Binding(get: { store.pureBypass }, set: { if $0 != store.pureBypass { store.togglePureBypass() } }), tint: tokens.pureEmerald, identifier: "signal-pure-toggle", accessibilityLabel: store.t("pure_bypass_title")) {
                     VStack(alignment: .leading, spacing: 3) {

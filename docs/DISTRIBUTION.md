@@ -10,7 +10,7 @@
 > considered complete until `publish-stores` is green.
 >
 > Re-run the fan-out for any existing tag:
-> `gh workflow run publish-stores.yml -f tag=v8.1.0` (or Actions → **Publish
+> `gh workflow run publish-stores.yml -f tag=v8.1.1` (or Actions → **Publish
 > Stores** → Run workflow).
 
 Machine-readable source of truth: [`site/stores.json`](../site/stores.json) (rendered on the
@@ -21,7 +21,7 @@ Machine-readable source of truth: [`site/stores.json`](../site/stores.json) (ren
 
 | Service | Verdict | How Sitara ships there |
 | --- | --- | --- |
-| **Obtainium** | **Yes — live** | Obtainium is an open-source Android installer that follows GitHub Releases directly. Add [`https://muhib-karim.github.io/sitara/obtainium.json`](https://muhib-karim.github.io/sitara/obtainium.json) once; it matches `sitara-v*.apk` on every release and auto-updates. Nothing else to submit. |
+| **Obtainium** | **Yes — live** | Obtainium is an open-source Android installer that follows GitHub Releases directly. Use the [one-tap Obtainium redirect](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.sitara.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fmuhib-karim%2Fsitara%22%2C%22author%22%3A%22muhib-karim%22%2C%22name%22%3A%22Sitara%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22sitara-v.%2A%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D) or add [`https://muhib-karim.github.io/sitara/obtainium.json`](https://muhib-karim.github.io/sitara/obtainium.json) once; it matches `sitara-v*.apk` on every release and auto-updates. |
 | **Komi Store** (formerly GitHub Store) | **Yes — live / discoverable** | [Komi Store](https://komistore.app/) indexes GitHub releases with installable binaries (APK, EXE/MSI, DMG, AppImage/DEB) and ranks them per platform. Sitara publishes named APK/MSI/DMG/DEB assets and app-store topics on every release; no catalogue submission is needed. |
 | **Morphe** | **Not a store** | [Morphe](https://morphe.software/) is an Android bytecode patcher for YouTube, YouTube Music, and Reddit — it does not distribute third-party apps. There is nothing to publish there; Sitara's signed APK already ships direct, via Obtainium, Komi, F-Droid, and IzzyOnDroid. (**Morphe Video Browser** on the App Store is an unrelated closed browser.) |
 
@@ -34,8 +34,8 @@ Machine-readable source of truth: [`site/stores.json`](../site/stores.json) (ren
 | **AltStore / SideStore** | iOS · iPadOS | `site/altstore.json` is the AltStore source JSON consumed by AltStore, SideStore, and compatible sideloaders. |
 | **Obtainium** | Android | `site/obtainium.json` + `sitara-v<ver>.apk` release asset. |
 | **Komi Store** | Android · Windows · macOS · Linux | Indexed from GitHub Releases (named binaries + repo topics). |
-| **Homebrew Tap** | macOS | `Casks/sitara.rb` version/SHA locked to the release DMG (`brew tap muhib-karim/sitara https://github.com/muhib-karim/sitara && brew install --cask sitara`). The official `homebrew-cask` repository additionally requires Apple Developer ID notarization and repository notability (225+ stars / 90+ forks and watchers) before a cask is accepted. |
-| **Scoop** | Windows | `publish-stores` generates `sitara-scoop.json` from the MSI SHA-256 and attaches it to every release (`scoop install https://github.com/muhib-karim/sitara/releases/latest/download/sitara-scoop.json`). |
+| **Homebrew Tap** | macOS | Dedicated auto-synced tap [`muhib-karim/homebrew-sitara`](https://github.com/muhib-karim/homebrew-sitara) updates `Casks/sitara.rb` hourly from the latest DMG SHA-256 (`brew tap muhib-karim/sitara && brew install --cask sitara`). Official `homebrew-cask` requires Apple Developer ID notarization and 225+ stars first. |
+| **Scoop Bucket** | Windows | Dedicated auto-synced bucket [`muhib-karim/scoop-sitara`](https://github.com/muhib-karim/scoop-sitara) updates `bucket/sitara.json` hourly (`scoop bucket add sitara https://github.com/muhib-karim/scoop-sitara && scoop install sitara`), and `publish-stores` also attaches `sitara-scoop.json` to every release. |
 
 ## Tier 2 — Auto-submit channels (one secret → automatic on every release)
 
@@ -49,6 +49,7 @@ and is idempotent (an existing open PR/MR/issue is reported, not duplicated).
 | **WinGet** | Windows | `WINGET_GITHUB_TOKEN` | GitHub PR to `microsoft/winget-pkgs` with the 3 manifests from `packaging/winget/`. |
 | **AUR** | Linux | `AUR_SSH_PRIVATE_KEY` | Generates `PKGBUILD` + `.SRCINFO` from the release JAR SHA-256, attaches them to the release, and pushes `aur.archlinux.org/sitara.git`. |
 | **Chocolatey** | Windows | `CHOCO_API_KEY` | Builds `sitara.<ver>.nupkg` from the MSI, attaches it to the release, and pushes to `community.chocolatey.org`. |
+| **Snap Store** | Linux | `SNAPCRAFT_STORE_CREDENTIALS` | Dedicated `.github/workflows/snap-publish.yml` builds and publishes the strict-confinement snap on every release. |
 
 Secrets required by the GitHub PR adapters must belong to a GitHub user that can
 fork `microsoft/winget-pkgs`
@@ -84,7 +85,7 @@ signed APK/IPA already ships from Tier 1 while console onboarding is pending.
 ```bash
 python3 tools/update_packaging.py --validate      # manifests + stores.json + rule wiring
 python3 -m unittest discover -s tools -p 'test_*.py'
-python3 tools/publish_stores.py --tag v8.1.0 --version 8.1.0 \
+python3 tools/publish_stores.py --tag v8.1.1 --version 8.1.1 \
   --verify-release --dry-run --no-upload          # checks release assets + reports channels
 ```
 

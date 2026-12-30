@@ -21,6 +21,10 @@ struct LiveAudioTelemetry: Sendable, Equatable {
     var durationSec = 0.0
     var telemetry = LiveAudioTelemetry()
     var sleepRemainingSec: Int? = nil
+    var outputSampleRateHz = 48_000
+    var outputRouteLabel = "Built-in Speaker"
+    var isHardwareDac = false
+    var detectedCamelotKey = ""
     @ObservationIgnored var onTrackEnded: (() -> Void)?
     @ObservationIgnored var onRemoteNext: (() -> Void)?
     @ObservationIgnored var onRemotePrevious: (() -> Void)?
@@ -96,7 +100,12 @@ struct LiveAudioTelemetry: Sendable, Equatable {
     private func refreshAudioRouteTelemetry() {
         let s = AVAudioSession.sharedInstance(); let hw = Int(s.sampleRate.rounded()); let rate = hw >= 8_000 ? hw : 48_000; let out = s.currentRoute.outputs.first; let pt = out?.portType; let isDac = pt == .usbAudio
         let fb = isDac ? "USB DAC" : (pt == .bluetoothA2DP || pt == .bluetoothHFP || pt == .bluetoothLE) ? "Bluetooth Audio" : (pt == .headphones || pt == .lineOut) ? "Wired Headphones" : pt == .airPlay ? "AirPlay" : (pt == .HDMI || pt == .carAudio) ? "External Output" : "Built-in Speaker"
-        telemetry.sampleRateHz = rate; telemetry.outputRouteLabel = (out?.portName ?? "").nonEmpty ?? fb; telemetry.isHardwareDac = isDac; renderState.setSampleRate(Double(rate))
+        let routeName = (out?.portName ?? "").nonEmpty ?? fb
+        telemetry.sampleRateHz = rate; telemetry.outputRouteLabel = routeName; telemetry.isHardwareDac = isDac
+        if outputSampleRateHz != rate { outputSampleRateHz = rate }
+        if outputRouteLabel != routeName { outputRouteLabel = routeName }
+        if isHardwareDac != isDac { isHardwareDac = isDac }
+        renderState.setSampleRate(Double(rate))
     }
     private func setupAudioEngineGraph() {
         let e = AVAudioEngine(); let outR = e.outputNode.outputFormat(forBus: 0).sampleRate; let sessR = AVAudioSession.sharedInstance().sampleRate; let rate = outR >= 8_000 ? outR : (sessR >= 8_000 ? sessR : 48_000); renderState.setSampleRate(rate)
@@ -135,7 +144,9 @@ struct LiveAudioTelemetry: Sendable, Equatable {
         if isPlaying { let n = DispatchTime.now().uptimeNanoseconds; let l = renderState.lastRenderTimestampNanos(); if !(engineRunning && l > 0 && n >= l && (n - l) < 250_000_000) { renderState.processFallbackTick(dt: dt) } }
         let snap = renderState.readSnapshot(base: telemetry); positionSec = snap.positionSec
         if let dec = activeDecodeSession { if let req = snap.pendingSeekRequest, req.generation == snap.pcmGeneration { scheduleLocalChunkFill(decoder: dec, targetSeekSec: req.sec, generation: req.generation) } else if snap.needsMoreChunks && !snap.pcmEndReachedByDecoder { scheduleLocalChunkFill(decoder: dec, targetSeekSec: nil, generation: snap.pcmGeneration) } }
-        telemetry = snap.telemetry; if snap.reachedEnd && !didEmitTrackEnded { didEmitTrackEnded = true; isPlaying = false; syncNowPlaying(track: nil, liked: currentTrackLiked); onTrackEnded?() } else if !isPlaying { decayIdleVisualizerIfNeeded() }
+        telemetry = snap.telemetry
+        if detectedCamelotKey != snap.telemetry.camelotKey { detectedCamelotKey = snap.telemetry.camelotKey }
+        if snap.reachedEnd && !didEmitTrackEnded { didEmitTrackEnded = true; isPlaying = false; syncNowPlaying(track: nil, liked: currentTrackLiked); onTrackEnded?() } else if !isPlaying { decayIdleVisualizerIfNeeded() }
     }
     private func updateStreamTelemetryPulse() {
         guard isPlaying else { decayIdleVisualizerIfNeeded(); return }; streamVisualizerPhase += 0.28; let base: Float = settings.muted ? 0.02 : max(0.08, min(0.55, settings.volume * sleepGain * 0.45))
@@ -576,18 +587,18 @@ actor LyricsAndSponsorClient {
     var activeLyricIndex: Int { let l = activeLyrics; guard !l.isEmpty else { return -1 }; let k = "\(currentTrack?.id ?? "")|\(l.count)|\(l.first?.startMs ?? -1)"; if cachedLyricKey != k { cachedLyricKey = k; cachedLyricStarts = l.map(\.startMs) }; return SitaraCore.activeLyricLine(startsMs: cachedLyricStarts, positionMs: Int64((positionSec * 1000.0).rounded())) }
     var combinedEqBandsDb: [Float] { (0..<10).map { i in max(-12, min(12, ((eqEnabled && i < eqBandsDb.count) ? eqBandsDb[i] : 0) + (i < autoEq.bandsDb.count ? autoEq.bandsDb[i] : 0))) } }
     var signalPath: AudioSignalPath {
-        let t = currentTrack; let hz = telemetry.sampleRateHz > 0 ? telemetry.sampleRateHz : 48_000; let khz = hz % 1_000 == 0 ? "\(hz / 1_000) kHz" : String(format: "%.1f kHz", Double(hz) / 1_000); let route = telemetry.outputRouteLabel; let bt = route.lowercased().contains("bluetooth") || route.lowercased().contains("airpods"); let loc = t?.isLocal ?? false; let yt = t?.isYouTube ?? false; var st: [String] = []
+        let t = currentTrack; let hz = audioEngine.outputSampleRateHz > 0 ? audioEngine.outputSampleRateHz : 48_000; let khz = hz % 1_000 == 0 ? "\(hz / 1_000) kHz" : String(format: "%.1f kHz", Double(hz) / 1_000); let route = audioEngine.outputRouteLabel; let bt = route.lowercased().contains("bluetooth") || route.lowercased().contains("airpods"); let loc = t?.isLocal ?? false; let yt = t?.isYouTube ?? false; var st: [String] = []
         if eqEnabled && (eqBandsDb.contains { abs($0) > 0.05 } || abs(preampDb) > 0.05) { st.append("10-band EQ") }; if autoEq != .off { st.append("AutoEQ") }; if spatialWidth > 0.01 { st.append("Spatial \(Int((spatialWidth * 100).rounded()))%") }; if bassWarmth > 0.01 { st.append("Warmth \(Int((bassWarmth * 100).rounded()))%") }; if vocalCut > 0.01 { st.append("Sing \(Int((vocalCut * 100).rounded()))%") }; if crossfeed != .off { st.append("Crossfeed \(crossfeed.label)") }
         let active = !pureBypass && !st.isEmpty; let badge = pureBypass ? "PURE" : (active ? "DSP" : "UNITY")
         let reason: String
         if bt { reason = "Bluetooth wireless transport re-encodes audio before reaching your headphones." }
         else if active { reason = "Shaped cleanly in 32-bit float by \(st.joined(separator: ", "))." }
-        else if pureBypass { reason = telemetry.isHardwareDac ? "Pure Direct USB DAC passthrough active." : "Pure Direct engaged — Sitara DSP bypassed cleanly." }
+        else if pureBypass { reason = audioEngine.isHardwareDac ? "Pure Direct USB DAC passthrough active." : "Pure Direct engaged — Sitara DSP bypassed cleanly." }
         else { reason = "Unity Sitara Studio DSP; handed cleanly to \(route)." }
-        return AudioSignalPath(verdictReason: reason, bitDepthLabel: "32-bit", compactBadge: badge, sampleRateHz: hz, channelCount: 2, camelotKey: telemetry.camelotKey.isEmpty ? t?.camelotKey : telemetry.camelotKey, nodes: [
+        return AudioSignalPath(verdictReason: reason, bitDepthLabel: "32-bit", compactBadge: badge, sampleRateHz: hz, channelCount: 2, camelotKey: audioEngine.detectedCamelotKey.isEmpty ? t?.camelotKey : audioEngine.detectedCamelotKey, nodes: [
             SignalNode(title: "Source · \(t?.formatLabel ?? "OPUS 160K")", detail: loc ? "Local PCM / Files source" : (yt ? "YouTube Music adaptive stream" : "Studio waveform synthesizer"), status: loc ? .pure : .processed), SignalNode(title: "Audio decoder", detail: loc ? "AVAudioFile float32 converter" : (yt ? "AVPlayer adaptive media decoder" : "Real-time harmonic oscillator"), status: .pure),
             SignalNode(title: "PCM pipeline", detail: "\(khz) · 32-bit float · Stereo", status: .pure), SignalNode(title: "Sitara Studio DSP", detail: pureBypass ? "Pure bypass active — zero-copy passthrough" : (active ? st.joined(separator: " · ") : "Unity gain — bit-exact passthrough"), status: pureBypass ? .bypassed : (active ? .processed : .pure)),
-            SignalNode(title: "Output sink", detail: route, status: (!bt && (pureBypass || telemetry.isHardwareDac)) ? .pure : .processed)])
+            SignalNode(title: "Output sink", detail: route, status: (!bt && (pureBypass || audioEngine.isHardwareDac)) ? .pure : .processed)])
     }
     var sonicDnaReport: SonicDnaReport {
         let total = max(totalPlayCount, listenHistory.count); let sig = classifySoundSignature(); let key = (listenHistory.count, totalPlayCount, purePlayCount, sig); if let ck = cachedDnaKey, ck == key, let cr = cachedDnaReport { return cr }; let report: SonicDnaReport
@@ -676,7 +687,7 @@ actor LyricsAndSponsorClient {
         let liked = likedIds.sorted().compactMap { id -> SitaraBackupLikedEntry? in (byId[id] ?? (currentTrack?.id == id ? currentTrack : nil)).map { SitaraBackupLikedEntry(track: SitaraBackupTrackPayload(from: $0), likedAt: nowMs) } }
         let pls = playlists.map { pl in SitaraBackupPlaylistEntry(name: pl.name, createdAt: nowMs, updatedAt: nowMs, songs: pl.tracks.map { SitaraBackupPlaylistSongEntry(track: SitaraBackupTrackPayload(from: $0), addedAt: nowMs) }) }
         let cfg = ["ios_language": language.rawValue, "theme_mode": themeMode.rawValue, "surface_material": material.rawValue, "palette": palette.rawValue, "art_style": artStyle.rawValue, "equaliser_on": String(eqEnabled), "equaliser_bands": eqBandsDb.map { String(Int($0.rounded())) }.joined(separator: ","), "equaliser_preamp": String(Int(preampDb.rounded())), "equaliser_spatial_width": String(spatialWidth), "equaliser_bass_warmth": String(bassWarmth), "vocal_cut": String(vocalCut), "crossfeed": crossfeed.rawValue, "pure_bypass": String(pureBypass), "auto_eq_profile": autoEq.rawValue, "sponsor_block_enabled": String(sponsorBlockEnabled), "show_transliteration": String(transliterationEnabled), "recent_searches": recentSearches.joined(separator: "\n")]
-        let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]; return (try? enc.encode(SitaraBackupV2(format: SitaraBackupV2.expectedFormat, schemaVersion: SitaraBackupV2.currentSchemaVersion, appVersion: "8.1.0", createdAt: nowMs, liked: liked, playlists: pls, history: listenHistory, settings: cfg))) ?? Data(#"{"format":"sitara-backup","schemaVersion":2}"#.utf8)
+        let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]; return (try? enc.encode(SitaraBackupV2(format: SitaraBackupV2.expectedFormat, schemaVersion: SitaraBackupV2.currentSchemaVersion, appVersion: "8.1.1", createdAt: nowMs, liked: liked, playlists: pls, history: listenHistory, settings: cfg))) ?? Data(#"{"format":"sitara-backup","schemaVersion":2}"#.utf8)
     }
     @discardableResult func importBackupJsonData(_ data: Data) -> Bool {
         guard let b = try? SitaraBackupV2.decode(data) else { return false }; var known = Set(tracks.map(\.id)); func res(_ p: SitaraBackupTrackPayload) -> SitaraTrack { if let e = tracks.first(where: { $0.id == p.id }) { return e }; let built = p.toSitaraTrack(); if known.insert(built.id).inserted { tracks.append(built) }; return built }

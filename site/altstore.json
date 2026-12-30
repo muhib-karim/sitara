@@ -28,6 +28,15 @@
       ],
       "versions": [
         {
+          "version": "8.1.1",
+          "buildVersion": "82",
+          "date": "2026-12-27",
+          "localizedDescription": "Sitara v8.1.1 release: preserves bundled Linux DEB ffmpeg executable bit, fixes iOS Signal Path Pure Direct toggle stability, repairs rust/sitara-core Cargo.lock for --locked builds, adds strict Snap publishing, dedicated Homebrew tap & Scoop bucket, and full 8-surface v8.1.1 parity.",
+          "downloadURL": "https://github.com/muhib-karim/sitara/releases/download/v8.1.1/Sitara-v8.1.1-unsigned.ipa",
+          "size": 1615723,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "8.1.0",
           "buildVersion": "81",
           "date": "2026-12-19",

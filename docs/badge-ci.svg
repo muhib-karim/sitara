@@ -1,10 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="129" height="20" role="img" aria-label="CI: passing">
+<svg xmlns="http://www.w3.org/2000/svg" width="119" height="28" viewBox="0 0 119 28" role="img" aria-label="CI: passing">
   <title>CI: passing</title>
-  <linearGradient id="s" x2="0" y2="100%"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>
-  <clipPath id="r"><rect width="129" height="20" rx="3" fill="#fff"/></clipPath>
-  <g clip-path="url(#r)"><rect width="71" height="20" fill="#0B192E"/><rect x="71" width="58" height="20" fill="#22C58B"/><rect width="129" height="20" fill="url(#s)"/></g>
-  <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">
-    <text x="35.5" y="14">CI</text>
-    <text x="100" y="14">passing</text>
+  <clipPath id="r"><rect width="119" height="28" rx="5" fill="#fff"/></clipPath>
+  <g clip-path="url(#r)"><rect width="58" height="28" fill="#131417"/><rect x="58" width="61" height="28" fill="#15803D"/></g>
+  <rect x="0.5" y="0.5" width="118" height="27" rx="4.5" fill="none" stroke="#2B2E36" stroke-width="1"/>
+  <svg x="8" y="6.5" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19.5 6v5.5c0 4.8-3.2 8.3-7.5 10-4.3-1.7-7.5-5.2-7.5-10V6L12 2.5Z" fill="none" stroke="#A1A6B3" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.8 12.1 2.2 2.2 4.4-4.5" fill="none" stroke="#22C58B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <g text-anchor="middle" dominant-baseline="central" font-family="Noto Sans, Inter, DejaVu Sans, sans-serif" font-size="11.5">
+    <text x="40.0" y="14.0" fill="#F5F5F7" font-weight="600">CI</text>
+    <text x="88.5" y="14.0" fill="#F5F5F7" font-weight="700">passing</text>
   </g>
 </svg>

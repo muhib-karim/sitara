@@ -97,7 +97,7 @@ class PublishStoresTest(unittest.TestCase):
 
     def test_publish_all_dry_run_declares_sources_and_plans_adapters(self):
         results = ps.publish_all(
-            version="8.1.0", tag="v8.1.0", repo=ps.REPO, token=None,
+            version="8.1.1", tag="v8.1.1", repo=ps.REPO, token=None,
             root=ROOT, env={}, release=None, checksums={}, dry_run=True,
         )
         failed = [r for r in results if r["status"] == "failed"]
@@ -108,11 +108,11 @@ class PublishStoresTest(unittest.TestCase):
         self.assertEqual(status["morphe"], "not-applicable")
         self.assertEqual(status["flathub"], "manual")
         self.assertEqual(status["izzyondroid"], "manual")
-        for sid in ("winget", "fdroid", "aur", "chocolatey"):
+        for sid in ("winget", "fdroid", "aur", "chocolatey", "snap"):
             self.assertEqual(status[sid], "planned", sid)
 
     def test_publish_all_dry_run_does_not_change_with_secrets(self):
-        options = dict(version="8.1.0", tag="v8.1.0", repo=ps.REPO, token=None,
+        options = dict(version="8.1.1", tag="v8.1.1", repo=ps.REPO, token=None,
                        root=ROOT, release=None, checksums={}, dry_run=True)
         unconfigured = ps.publish_all(env={}, **options)
         configured = ps.publish_all(env={name: "fixture" for name in ps.SECRET_NAMES}, **options)

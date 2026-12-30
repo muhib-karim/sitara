@@ -15,10 +15,10 @@ For an existing release, do not retag or rerun the build merely to preview it. O
 | GitHub Releases | Canonical signed APK and platform assets plus checksum files. |
 | Obtainium | Existing direct APK update source for GitHub Releases, not an external curated listing. |
 | AltStore / SideStore | Existing direct feed for compatible sideloading. This is not an Apple App Store or AltStore PAL listing. |
-| Project Homebrew tap and Scoop manifest | Existing direct distribution. The [project cask](../Casks/sitara.rb) and release's `sitara-scoop.json` use the installer release checksums. These are not upstream catalog listings. |
+| Project Homebrew tap and Scoop bucket | Dedicated auto-synced repos: [`muhib-karim/homebrew-sitara`](https://github.com/muhib-karim/homebrew-sitara) and [`muhib-karim/scoop-sitara`](https://github.com/muhib-karim/scoop-sitara), plus `Casks/sitara.rb` and release-attached `sitara-scoop.json`. |
 | Komi | GitHub discovery, not a confirmed store listing. |
-| WinGet | Candidate MSI manifest prepared. Installer validation and initial upstream acceptance are pending. |
-| Snap Store | [Strict Snap preview #18](https://github.com/muhib-karim/sitara/pull/18) launched a real window. Confined playback and store submission are pending. |
+| WinGet | [PR #518455](https://github.com/microsoft/winget-pkgs/pull/518455) updated to `8.1.1` (CLA signed, validation passed; awaiting moderator clearing `Needs-Author-Feedback`). |
+| Snap Store | Strict-confinement snap build + `.github/workflows/snap-publish.yml` ready; inert until `SNAPCRAFT_STORE_CREDENTIALS` is configured. |
 | F-Droid / IzzyOnDroid | No confirmed listing. [Recipe cleanup #17](https://github.com/muhib-karim/sitara/pull/17) is under review. Do not claim a reproducible or accepted build before testing; the initial IzzyOnDroid request is manual. |
 | MacUpdate | v8.1.0 submitted for standard review; not yet a verified public listing. |
 | FlatPark | [Request #2560](https://github.com/flatpark/flatpark/issues/2560) is pending, not a listing. Verify acceptance before relying on tokenless refresh. |
@@ -35,7 +35,7 @@ The release job can prepare Scoop, Arch, and Chocolatey recipes or artifacts. An
 ```bash
 python3 tools/update_packaging.py --validate
 python3 -m unittest discover -s tools -p 'test_*.py'
-python3 tools/publish_stores.py --tag v8.1.0 --version 8.1.0 \
+python3 tools/publish_stores.py --tag v8.1.1 --version 8.1.1 \
   --verify-release --dry-run --no-upload
 ```
 
