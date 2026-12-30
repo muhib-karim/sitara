@@ -581,12 +581,31 @@ enum NowPlayingMode: String, CaseIterable, Identifiable {
     private static let keys: [Self: String] = [.playing: "mode_playing", .lyrics: "mode_lyrics", .queue: "mode_queue"]
     @MainActor func title(in s: SitaraStore) -> String { s.t(Self.keys[self]!) }
 }
+private struct NowPlayingBackdrop: View {
+    @Environment(SitaraStore.self) private var store
+    @Environment(\.sitaraTokens) private var tokens
+    @Environment(\.accessibilityReduceMotion) private var redMotion
+    var body: some View {
+        AtmosphericBackdropView(tokens: tokens, energy: Double(store.telemetry.rms), reduceMotion: redMotion, isStatic: !store.isPlaying).ignoresSafeArea()
+    }
+}
+private struct NowPlayingScrubberCluster: View {
+    @Environment(SitaraStore.self) private var store
+    @Environment(\.sitaraTokens) private var tokens
+    let sponsorBands: [(start: Double, end: Double, category: String)]
+    var body: some View {
+        VStack(spacing: 18) {
+            SponsorScrubberView(positionSec: store.positionSec, durationSec: max(1, store.durationSec), sponsorBands: sponsorBands, loopASec: store.loopASec, loopBSec: store.loopBSec, tokens: tokens) { store.seek(to: $0) }
+            SitaraKvRow(store.formattedClock(store.positionSec), "-\(store.formattedClock(max(0, store.durationSec - store.positionSec)))", lColor: tokens.textSecondary, rColor: tokens.textSecondary, lFont: .caption.monospacedDigit().weight(.medium), rFont: .caption.monospacedDigit().weight(.medium))
+        }
+    }
+}
 struct NowPlayingSheet: View {
     @Environment(SitaraStore.self) private var store; @Environment(\.sitaraTokens) private var tokens; @Environment(\.dismiss) private var dismiss; @Environment(\.accessibilityReduceMotion) private var redMotion
     @State private var mode: NowPlayingMode = .playing; @State private var showSignalPath = false; @State private var showPosterStudio = false
     var body: some View {
         ZStack {
-            AtmosphericBackdropView(tokens: tokens, energy: Double(store.telemetry.rms), reduceMotion: redMotion, isStatic: !store.isPlaying).ignoresSafeArea()
+            NowPlayingBackdrop()
             VStack(spacing: 14) {
                 HStack(spacing: 10) {
                     CarbonCircleIconButton(icon: "chevron.down", iconSize: 17, identifier: "player-dismiss", accessibilityLabel: store.t("dismiss_player"), tokens: tokens) { dismiss() }
@@ -623,8 +642,7 @@ struct NowPlayingSheet: View {
                         SitaraIconBtn(liked ? "heart.fill" : "heart", size: 20, tint: liked ? tokens.signalGold : tokens.textSecondary, id: "player-like", label: store.t(liked ? "action_unlike" : "action_like")) { store.toggleLike(track) }
                     }
                     signalPillRow
-                    SponsorScrubberView(positionSec: store.positionSec, durationSec: max(1, store.durationSec), sponsorBands: sponsorBands, loopASec: store.loopASec, loopBSec: store.loopBSec, tokens: tokens) { store.seek(to: $0) }
-                    SitaraKvRow(store.formattedClock(store.positionSec), "-\(store.formattedClock(max(0, store.durationSec - store.positionSec)))", lColor: tokens.textSecondary, rColor: tokens.textSecondary, lFont: .caption.monospacedDigit().weight(.medium), rFont: .caption.monospacedDigit().weight(.medium))
+                    NowPlayingScrubberCluster(sponsorBands: sponsorBands)
                     transportCluster
                     CarbonHairlineDivider(tokens: tokens)
                     utilityRow
@@ -771,8 +789,8 @@ struct SignalPathSheet: View {
                         if idx < path.nodes.count - 1 { CarbonHairlineDivider(tokens: tokens).padding(.leading, 48) }
                     }
                 }.carbonSurface(tokens, radius: 16)
-            }.accessibilityIdentifier("signal-path-sheet")
-        }
+            }
+        }.accessibilityElement(children: .contain).accessibilityIdentifier("signal-path-sheet")
     }
 }
 struct LyricsView: View {

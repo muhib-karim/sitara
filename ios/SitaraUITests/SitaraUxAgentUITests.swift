@@ -36,7 +36,11 @@ final class SitaraUxAgentUITests: XCTestCase {
             defer { if app.descendants(matching: .any)["signal-path-sheet"].exists || app.switches["signal-pure-toggle"].exists { dismissTopModalIfPresent(); waitSec(0.35) }; if dis.exists { safeTap(dis); waitSec(0.35) } }
             for id in ["player-play", "player-next", "player-prev"] { try require(app.buttons[id].exists, "\(id) missing") }
             let shotP = captureStep("now-playing"); let pill = app.buttons["player-signal-pill"]; try require(pill.exists, "player-signal-pill missing"); safeTap(pill)
-            let pt = app.switches["signal-pure-toggle"]; try require(pt.waitForExistence(timeout: 6), "Signal Path Pure toggle missing")
+            let pt = app.switches["signal-pure-toggle"]
+            if !pt.waitForExistence(timeout: 6) {
+                let missShot = captureStep("signal-path-missing")
+                throw JourneyFailure(message: "Signal Path Pure toggle missing [\(missShot)]")
+            }
             waitHittable(pt, timeout: 2.0)
             let iv = switchValue(pt)
             if !toggleSwitchAndConfirm(pt) {
